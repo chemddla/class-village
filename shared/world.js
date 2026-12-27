@@ -474,6 +474,7 @@ export function elemMult(atk = 'neutral', def = 'neutral') {
 export const DEEP_GROW = { hp: 0.04, def: 0.3, xp: 0.1 };
 // DESERT_GROW: 사막(Lv40~50) 몬스터. 학생 공격력·체력은 이 구간에 레벨마다 2~3%만 오르므로 공격력도 13% 대신 3%씩 (docs/사막_몬스터_설계.md 1장)
 export const DESERT_GROW = { hp: 0.04, atk: 0.03, def: 0.3, xp: 0.05 };
+export const DESERT_BOSS_GROW = { hp: 0.1, atk: 0.06, def: 0.4, xp: 0.12 }; // 사막 던전 보스 (난이도마다 레벨이 2씩 오르므로 필드보스보다 가파르게)
 export const MONSTERS = {
   nalgae: { name: '날개콩', lv: 1, hp: 90, atk: 19, def: 0, eva: 0.08, crit: 0.05, xp: 20, el: 'grass' }, // 작고 말랑한 콩: 파닥여서 조금 잘 피함
   gugu: { name: '구구', lv: 1, hp: 72, atk: 17, def: 0, eva: 0.12, crit: 0.05, xp: 18, el: 'neutral' }, // 비둘기: 약하지만 푸드덕 잘 피함
@@ -521,6 +522,7 @@ export const MONSTERS = {
   sanyang: { name: '각도기 산양', lv: 47, hp: 1280, atk: 335, def: 30, eva: 0.03, crit: 0.1, xp: 710, el: 'ground', grow: DESERT_GROW }, // 골짜기 끝: 뿔이 각도기(학용품), 바닥에 뜬 각도만큼 들이받음
   sorage: { name: '나침반 소라게', lv: 42, hp: 4300, atk: 245, def: 26, eva: 0, crit: 0.1, xp: 2300, el: 'water' }, // 어귀 필드보스 (shared/desert.js DESERT_CRAB): 묻힌 배에서 주운 나침반 껍데기, 방향을 읽는 기믹
   julja: { name: '줄자 모래지렁이', lv: 45, hp: 5000, atk: 275, def: 24, eva: 0.03, crit: 0.12, xp: 2700, el: 'ground' }, // 골짜기 필드보스 (shared/desert.js DESERT_WORM): 몸이 줄자, 길이를 읽는 보스
+  gaemi: { name: '모래시계 개미귀신', lv: 45, hp: 9600, atk: 400, def: 26, eva: 0, crit: 0.1, xp: 3600, el: 'ground', grow: DESERT_BOSS_GROW }, // 모래시계 굴 보스 (shared/dungeon.js DUNGEONS[3]): 개미지옥 한가운데에 묻혀 모래를 안팎으로 흘림
   mulgam: { name: '물감통 대장', lv: 30, hp: 2700, atk: 150, def: 20, eva: 0, crit: 0.1, xp: 1200, el: 'water' }, // 이끼 골짜기 끝 웅덩이: 물감을 뿌려 느리게 하고 웅덩이를 남김 (전기에 약함)
   udu: { name: '늑대 우두머리', lv: 40, hp: 3900, atk: 230, def: 24, eva: 0.05, crit: 0.15, xp: 2000, el: 'neutral' }, // 가장 깊은 공터: 숲에서 가장 센 필드보스, 일직선으로 달려들어 물고 늑대를 부름
   daram: { name: '대왕 다람쥐', lv: 25, hp: 3300, atk: 135, def: 16, eva: 0.05, crit: 0.12, xp: 950, el: 'grass' }, // 옛 깊은 숲 던전 '도토리 굴' 보스 (던전은 없앰 · 몸·싸움 코드와 황금 도토리 부산물 이름표로 남김): 볼이 빵빵한 큰 다람쥐, 도토리 더미에 숨는다
@@ -1140,7 +1142,7 @@ export const STATUS = {
 // 학생에게 걸려 친구 화면에도 보이는 상태 (서버 'status' 메시지가 이 이름만 전한다). 몬스터 스킬 st (shared/monskill.js) · 보스 상태 이상 (forestboss.js) 로 걸린다
 export const PLAYER_STATUS = ['stun', 'slow', 'bleed', 'shock', 'poison', 'dizzy', 'blind'];
 // 화염 내성 (0 ~ 0.9): 화상이 걸릴 확률과 시간을 이만큼 줄인다. 불 몬스터 0.6 · 물 몬스터 0.3 · 필드보스·던전 보스 0.4 (더 큰 쪽)
-export const BOSS_KINDS = new Set(['chul', 'aegom', 'akeo', 'manyeon', 'dukkeobi', 'sorage', 'julja', 'mulgam', 'udu', 'daram', 'eomgom']);
+export const BOSS_KINDS = new Set(['chul', 'aegom', 'akeo', 'manyeon', 'dukkeobi', 'sorage', 'julja', 'gaemi', 'mulgam', 'udu', 'daram', 'eomgom']);
 // 처형 (SKILLS.execute): 남은 체력이 이 값 이하면 처형할 수 있다 · hpMax: 몬스터 전체 체력 · atk: 내 한 대 공격력
 export const executeAt = (hpMax, atk, boss = false) => Math.max(hpMax * (boss ? SKILLS.execute.bossCut : SKILLS.execute.hpCut), atk * SKILLS.execute.atkCut);
 export const FIRE_RES_EL = { fire: 0.6, water: 0.3 };
@@ -2056,6 +2058,7 @@ RAID_PILLARS.push(...portalPillars(PORTALS.find((p) => p.raidOut))); // 레이�
 for (const c of portalPillars(PORTALS[5])) addSwampCollider(c);
 for (const g of DG_ENTRY_GATES.filter((_, k) => DUNGEONS[k].gate.map === 'forest')) for (const c of portalPillars(g)) addForestCollider(c); // 숲 던전 포탈 기둥
 for (const g of DG_ENTRY_GATES.filter((_, k) => DUNGEONS[k].gate.map === 'swamp')) for (const c of portalPillars(g)) addSwampCollider(c); // 늪 던전 포탈 기둥
+for (const g of DG_ENTRY_GATES.filter((_, k) => DUNGEONS[k].gate.map === 'desert')) for (const c of portalPillars(g)) addDesertCollider(c); // 사막 던전 포탈 기둥
 FIELD_MAP.colliders.push(...portalPillars(FIELD_DG_GATE)); // 던전 포탈 기둥 (들판 지도를 만든 뒤에 붙여 나무·바위 자리와 번호는 그대로)
 // ── 깊은 숲 채집: 벨 수 있는 숲 나무 · 캘 수 있는 숲 바위 ── (docs/숲_사냥터_설계.md 6장)
 // 숲 꾸밈 나무(FOREST_MAP.trees)와 따로, 들판처럼 마을 목록 뒤(들판 다음)에 이어 붙인다: 벌목·바위 깨기·도토리가 번호 하나로 똑같이 돈다

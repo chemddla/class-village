@@ -2328,6 +2328,17 @@ const LOOT_MODEL = {
     p.push(tint(new THREE.SphereGeometry(0.02, 14, 10).scale(1, 1, 1.9).translate(-0.03, 0.092, 0), 0xe5383b));
     return p;
   },
+  // 시간의 모래: 나무 마개로 막은 둥근 유리병, 속에 금빛 모래
+  loot_timesand(C) {
+    const V = (l) => l.map(([r, y]) => new THREE.Vector2(r, y));
+    return [
+      tint(new THREE.LatheGeometry(V([[0.0001, 0.004], [0.05, 0.004], [0.086, 0.03], [0.095, 0.07], [0.09, 0.092], [0.0001, 0.104]]), 28), C, (c, X, Y) => c.multiplyScalar(0.82 + Y * 2.2)),
+      tint(new THREE.LatheGeometry(V([[0.092, 0.09], [0.078, 0.125], [0.045, 0.15], [0.036, 0.166], [0.04, 0.176], [0.0001, 0.176]]), 28), 0xd6eef8, (c, X, Y) => c.multiplyScalar(0.85 + (Y - 0.09) * 2)),
+      tint(new THREE.CylinderGeometry(0.034, 0.03, 0.04, 16).translate(0, 0.194, 0), 0xa5673c),
+      tint(new THREE.TorusGeometry(0.041, 0.008, 8, 22).rotateX(Math.PI / 2).translate(0, 0.163, 0), 0xe5484a),
+      ...[[0.12, 0.03, 0.013], [0.1, 0.075, 0.009], [-0.115, 0.05, 0.011]].map(([x, z, r]) => tint(new THREE.IcosahedronGeometry(r, 0).translate(x, r * 0.8, z), 0xffe08a)),
+    ];
+  },
   // 왕악어 이빨: 휘어진 크림빛 이빨 셋, 뿌리는 누렇게
   loot_crocfang() {
     const fang = (x, z, a, k) => {
@@ -2419,7 +2430,7 @@ const LOOT_LEN = {
   loot_strider: 0.34, loot_snailshell: 0.3, loot_glue: 0.28, loot_snakescale: 0.28, loot_heron: 0.42, loot_ink: 0.24,
   loot_eelskin: 0.38, loot_turtleshell: 0.36, loot_tape: 0.3, loot_crocfang: 0.36, loot_wart: 0.38, loot_nib: 0.42,
   // 모래바람 사막
-  loot_foxear: 0.34, loot_sting: 0.36, loot_cactus: 0.3, loot_droplet: 0.28, loot_needle: 0.42, loot_tapelink: 0.42,
+  loot_foxear: 0.34, loot_sting: 0.36, loot_cactus: 0.3, loot_droplet: 0.28, loot_needle: 0.42, loot_tapelink: 0.42, loot_timesand: 0.4,
   loot_frill: 0.36, loot_sandpaper: 0.34, loot_vulture: 0.4, loot_goathorn: 0.36,
 };
 // 애기곰 보상 상자: 나무 보물 상자 (둥근 뚜껑 · 금빛 띠 · 자물쇠), 난이도가 높을수록 띠·자물쇠 색이 화려함

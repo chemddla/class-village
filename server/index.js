@@ -1313,7 +1313,7 @@ class VillageRoom extends Room {
       if (!Array.isArray(m) || !this.state.players.has(client.sessionId)) return;
       const id = monId(m[0]);
       const kinds = m.slice(1, 4).map(Number);
-      if (!id || id[0] !== 'b' || kinds.length !== 3 || !kinds.every((k) => Number.isInteger(k) && k >= 0 && k < 10)) return;
+      if (!id || (id[0] !== 'b' && !this.dungeon.bossOf(id, client.sessionId)) || kinds.length !== 3 || !kinds.every((k) => Number.isInteger(k) && k >= 0 && k < 10)) return;
       const now = Date.now();
       if (now - (this.bossSpillAt.get(id) ?? 0) < BOSS_SPILL_GAP) return;
       this.bossSpillAt.set(id, now);

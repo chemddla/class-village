@@ -1,9 +1,10 @@
 // 던전 (규칙 · 맵): 들판의 애기곰의 숲길 · 깊은 숲의 엄마곰의 굴. 던전들이 같은 칸(DG_SLOTS)을 함께 쓰고, 판을 열 때 그 칸에 어느 던전을 펼칠지 정한다 (DG_KIND). 화면(client/src/dungeon.js)과 서버(server/dungeon.js)가 함께 쓴다
 // 설계: docs/애기곰_던전_설계.md
 // 갈라지는 구조(엄마곰의 굴 · 왕악어의 연꽃 늪): docs/숲_늪_던전_구조_설계.md
-// 이 파일은 forest.js(아무것도 불러오지 않음) 말고는 다른 shared 파일을 불러오지 않는다 (world.js 가 isBlocked 에서 이 파일을 쓰므로, 서로 부르면 순서가 꼬인다)
+// 이 파일은 forest.js·swamp.js·desert.js(world.js 를 부르지 않음) 말고는 다른 shared 파일을 불러오지 않는다 (world.js 가 isBlocked 에서 이 파일을 쓰므로, 서로 부르면 순서가 꼬인다)
 import { FOREST_DG } from './forest.js';
 import { SWAMP_DG } from './swamp.js';
+import { DESERT_CAVE } from './desert.js';
 //
 // ── 규칙 (1단계: 길과 구역) ──
 // 1. 들판 가운데 공터 곁의 '애기곰의 숲길' 포탈(DG_GATE)로 들어가면 던전 0구역(입구)에 선다
@@ -45,7 +46,7 @@ export const DG_DIFFS = [
 ];
 export const dgDiffOk = (d) => Number.isInteger(d) && d >= 0 && d < DG_DIFFS.length;
 // 클리어 기록 (학생 저장 항목 dc, uint32): 던전마다 4비트, 깬 난이도마다 비트 하나 (docs/숲_사냥터_설계.md 3장)
-//   던전 0 = 애기곰의 숲길 (비트 0~3) · 1 = 엄마곰의 굴 (4~7) · 2 = 왕악어의 연꽃 늪 (8~11). 도토리 굴(옛 1)을 없애며 엄마곰의 굴이 2 → 1 로 당겨졌다 (예전 4~11 비트는 아직 아무 데도 안 써서 옮기지 않음)
+//   던전 0 = 애기곰의 숲길 (비트 0~3) · 1 = 엄마곰의 굴 (4~7) · 2 = 왕악어의 연꽃 늪 (8~11) · 3 = 모래시계 굴 (12~15). 도토리 굴(옛 1)을 없애며 엄마곰의 굴이 2 → 1 로 당겨졌다 (예전 4~11 비트는 아직 아무 데도 안 써서 옮기지 않음)
 export const DC_MAX = 0xffffffff; // 저장을 읽을 때의 한도 (server/index.js): 이보다 좁으면 잘려 나가며 다른 던전까지 깬 것으로 바뀐다
 export const dgClearBit = (dungeon, diff) => 1 << (dungeon * DG_DIFFS.length + diff);
 export const dgCleared = (dc, dungeon, diff) => ((dc ?? 0) & dgClearBit(dungeon, diff)) !== 0;
@@ -66,7 +67,13 @@ export const desertOpen = (dc) => DESERT_READY && dgCleared(dc, 1, DG_DIFFS.leng
 //   half: 길목 반폭 (없으면 DG_PATH) · mud: 진흙 둑길
 // water: 구역이 물 위의 섬. need 길목은 가시덤불 대신 물속에서 떠오르는 다리다 (닫혀 있으면 길 전체가 물)
 // mud · dry: 진흙 땅 · 그 안의 마른 둔덕 [[dx, dz, r], …] (칸 가운데에서). 진흙에서는 학생이 느려진다 (swamp.js SWAMP_MUD_SLOW)
-// blocks: 빈터 안에 부딪히는 것 { dx, dz, r } (칸 가운데에서)
+// blocks: 빈터 안에 부딪히는 것 { dx, dz, r, look } (칸 가운데에서 · look: 'stump' 그루터기(기본) · 'rock' 바위 · 'glass' 큰 모래시계)
+// trap: 구역의 방 기믹 (client/src/dungeon-traps.js 가 화면마다 셈: 서버는 모른다). 그 구역에 산 몬스터가 있는 동안만 움직이고, 못 풀어도 던전이 막히지 않는다
+//   crack 금 간 바닥 { still 초 서 있으면 금, sink 초 뒤 빠짐, slow 초 느려짐 }
+//   flow 흐르는 모래 { v m/초 (+ 밖으로 · - 안으로), pads 모래시계 발판 [[dx, dz], …] (칸 가운데에서), stay 초 서면 뒤집힘, off 초 멈춤 }
+//   glass 큰 모래시계 { every 초마다 뒤집힘, v } : 위에 모래가 많으면 안으로, 적으면 밖으로
+//   rocks 낙석 { every 초마다 n 개, warn 초 예고, r 반지름, mul 아픔, stun 몬스터가 멍해지는 초 }
+//   wind 바람 { every 초마다, warn 초 예고, dist m 밀림 } : 동쪽으로 붊. rock 번째 blocks 뒤(동쪽)가 안전
 // den: 보스가 자는 굴 속이 있음 (애기곰 곰굴 DG_DEN) · creek: 3구역 개울 (DG_CREEK) — 둘 다 애기곰의 숲길만
 function makeDungeon(id, def) {
   const zones = def.zones;
@@ -186,7 +193,44 @@ export const DUNGEONS = [
     mud: [[18, 20, 9], [-5, -61, 3], [6, -55, 2.5], [-7, -14, 2.8], [8, -18, 2.8], [-3, -29, 2.8]],
     dry: [[14, 24, 3.2], [21, 22, 3], [16, 15, 2.8]],
   }),
+  // 모래시계 굴: 모래바람 사막 골짜기 들머리 바위산 남쪽(DESERT_CAVE) 포탈. 사막 어귀·골짜기 몬스터 · 보스 모래시계 개미귀신 (docs/사막_몬스터_설계.md 3-1)
+  // 갈림길이 둘이고 저마다 한쪽만 비워도 문이 열린다 (서쪽은 수가 많고, 동쪽은 적지만 세다). 방 기믹(trap)은 보스 기믹의 연습
+  // (몸·싸움은 client/src/monsters/gaemi.js · forestboss.js: 모래시계 뒤집기로 안팎으로 끌고, 벽 둘레 모래시계를 모두 켜면 무너짐)
+  makeDungeon(3, {
+    key: 'gaemi', name: '모래시계 굴', icon: '⏳', bossName: '모래시계 개미귀신', out: '모래바람 사막', lv: [40, 42, 44, 46],
+    gate: { map: 'desert', x: DESERT_CAVE.x, z: DESERT_CAVE.z, rot: DESERT_CAVE.rot, front: true }, // front: 바위산을 등진 포탈이라 나올 때 화면을 앞(남쪽)에 둔다 (등 뒤에 두면 산속에 묻힘)
+    rock: true, door: '돌문이 열렸어요!',
+    zones: [
+      { name: '굴 입구', dx: 0, dz: 64, r: 7, mobs: [] },
+      { name: '금 간 바닥', dx: 0, dz: 43, r: 9, trap: { kind: 'crack', still: 2, sink: 1, slow: 1.5 }, mobs: [
+        [-3.5, -2, 1.6, ['jeongal', 0]], [3.5, -2, 1.6, ['jeongal', 0]], [-2, 3, 1.4, ['ttat', 0]], [3, 3.2, 1.4, ['ttat', 1]],
+      ] },
+      { name: '모래폭포 방', dx: -18, dz: 22, r: 9, trap: { kind: 'flow', v: -1.2, stay: 1.2, off: 12, pads: [[-24.4, 21.5]] }, mobs: [ // 수는 많고 쉬움
+        [-2, -3.5, 1.6, ['ttat', 1], ['ttat', 1]], [3.8, -2.5, 1.6, ['sapo', 2], ['sapo', 2]], [0.5, 3.8, 1.6, ['ttat', 2], ['jeongal', 1]],
+      ] },
+      { name: '낙석 방', dx: 18, dz: 22, r: 9, trap: { kind: 'rocks', every: 5, warn: 1.5, n: 3, r: 1.7, mul: 0.6, stun: 2 }, mobs: [ // 적지만 셈
+        [-3.5, -2.5, 1.6, ['sanyang', 2]], [3.5, -3, 1.6, ['sanyang', 2]], [0.5, 4, 1.3, ['jeongal', 3, 'elite']],
+      ] },
+      { name: '모래시계 목', dx: 0, dz: 2, r: 8, trap: { kind: 'glass', every: 10, v: 1.4 }, mobs: [
+        [-4.2, 0.8, 1.2, ['domabaem', 3]], [4.2, 0.8, 1.2, ['domabaem', 3]], [0, -4.4, 1.2, ['sapo', 3]],
+      ] },
+      { name: '모래톱', dx: -18, dz: -20, r: 9, trap: { kind: 'flow', v: -1.5, stay: 1.2, off: 12, pads: [[-23.6, -23.2], [-20.6, -13.8]] }, mobs: [
+        [-1.5, -3.8, 1.6, ['sapo', 3], ['sapo', 3]], [4, 1, 1.6, ['domabaem', 3], ['domabaem', 4]], [-2.5, 1.2, 1.6, ['ttat', 4], ['ttat', 4]],
+      ] },
+      { name: '벼랑길', dx: 18, dz: -20, r: 9, trap: { kind: 'wind', every: 9, warn: 3.5, dist: 4, rock: 1 }, mobs: [
+        [-4, -2, 1.6, ['sanyang', 4]], [1, -4.5, 1.4, ['domabaem', 4]], [0, 4, 1.3, ['sapo', 4, 'elite']],
+      ] },
+      { name: '개미지옥', dx: 0, dz: -53, r: 14, mobs: [[0, 0, 0, ['gaemi', 5, 'boss']]] }, // 보스방: 개미귀신이 한가운데 모래에 묻혀 있음 (움직이지 않음)
+    ],
+    links: [
+      [0, 1, { need: [] }], [1, 2, { need: [1] }], [1, 3, { need: [1] }], [2, 4, { need: [2] }], [3, 4, { need: [3] }],
+      [4, 5, { need: [4] }], [4, 6, { need: [4] }], [5, 7, { need: [5] }], [6, 7, { need: [6] }],
+    ],
+    blocks: [{ dx: 0, dz: 2, r: 1.6, look: 'glass' }, { dx: 22.5, dz: -18, r: 1, look: 'rock' }],
+  }),
 ];
+// 학생에게 열린 던전만 (칭호 '모든 던전'처럼 다 모아야 하는 것이 아직 닫힌 사막 던전 때문에 막히지 않게)
+export const dgOpenKinds = () => DUNGEONS.filter((D) => D.gate.map !== 'desert' || DESERT_READY).map((D) => D.id);
 export const dgKindOk = (k) => Number.isInteger(k) && k >= 0 && k < DUNGEONS.length;
 // 칸마다 지금 펼쳐 둔 던전 (DUNGEONS 차례): 서버는 판 상태로, 화면은 서버가 알려 준 대로 채운다 (isBlocked 가 본다)
 export const DG_KIND = DG_SLOTS.map(() => 0);
@@ -199,6 +243,7 @@ export const DG_FEE = [
   [0, 150, 250, 400], // 애기곰의 숲길
   [450, 700, 1000, 1500], // 엄마곰의 굴
   [300, 500, 800, 1200], // 왕악어의 연꽃 늪
+  [650, 950, 1400, 2000], // 모래시계 굴
 ];
 export const dgFee = (kind, d, shopLv = 1) => (shopLv >= 1 ? DG_FEE[kind]?.[d] ?? 0 : 0);
 export const dgMobLv = (D, i, d) => D.lv[d] + D.mobs[i].up;

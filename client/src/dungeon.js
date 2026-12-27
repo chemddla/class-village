@@ -10,6 +10,8 @@ import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, seasonLeaves, snowG
 import { buildDecor } from './dungeon-decor.js';
 import { buildPortal } from './portal.js';
 import { swampTrees, putReeds, putPads, MUD, DEEP, DEEP_IN } from './swamp.js';
+import { buildRocks, buildStoneGate, buildRockBlock, buildCaveDecor, chasmIn } from './dungeon-cave.js';
+import { createTraps } from './dungeon-traps.js';
 import { ICO } from './icons.js';
 import { eul, iga, ro } from '../../shared/josa.js';
 
@@ -21,6 +23,8 @@ const LOOKS = {
   // 엄마곰의 굴: 반딧불 숲속 (푸르스름한 그늘 · 달빛 얼룩) · 반딧불 골짜기는 청록 · 샛길은 더 어둡게 · 늑대 길은 짙은 풀 · 굴 앞은 어두운 흙
   // 왕악어의 연꽃 늪: 물빛 도는 풀 · 안개 섬은 잿빛 초록 (물·진흙 빛은 swamp.js 와 같이)
   akeo: { grassA: 0x9cbf86, grassB: 0x85ab76, forest: 0x3f5a3e, dirt: 0x8e7a5a, sun: 0xb3d4b0, cave: 0x6a5d45, tint: [0xa5c98e, 0xa9b86a, 0x8fbfa4, 0x86a87a, 0x7f8f7c, 0x86a87a, 0x86a87a, 0xb0cf9a], autumn: 0, dark: 0.15 },
+  // 모래시계 굴: 모래 바닥 · 둘레는 어두운 바위 · 방마다 모래빛이 조금씩 (금 간 바닥은 잿빛, 모래폭포는 노랑, 낙석 방은 붉은 흙, 벼랑길은 바랜 돌)
+  gaemi: { grassA: 0xe8cc90, grassB: 0xd9b877, forest: 0x7d5a3e, dirt: 0xc79f64, sun: 0xf3dda6, cave: 0xc79452, tint: [0xe8cc90, 0xc9b392, 0xf2d488, 0xd9a878, 0xe6c47c, 0xf2d488, 0xd2bc98, 0xdcb06a], autumn: 0 },
   eomgom: { grassA: 0x86b48e, grassB: 0x6f9f80, forest: 0x35513f, dirt: 0xa08c68, sun: 0xa9d6b2, cave: 0x6e5a45, tint: [0x8fbf98, 0x7aae8c, 0x7cbaa8, 0x8a9e7a, 0x93a87a, 0x5f8468, 0x5f8468, 0x5f8468, 0x6f9172], autumn: 0, dark: 0.2 },
 };
 const lookOf = (D) => {
@@ -92,6 +96,14 @@ function buildGround(sx, D) {
       continue;
     }
     const wob = Math.sin(x * 0.83 + z * 0.37) * 0.28 + Math.sin(z * 1.31 - x * 0.52 + 1.3) * 0.18; // 흙길 가장자리가 굽이굽이 (칸보다 굵은 물결이어야 계단처럼 안 보인다)
+    if (D.rock) { // 굴: 길목은 다져진 흙길, 보스방은 가운데로 갈수록 짙어지는 깔때기 물결, 벼랑 아래는 어둠
+      const d = Math.hypot(lx - cave.dx, lz - cave.dz), pit = smooth(cave.r - d, 0, 2);
+      if (pit) c.lerp(CAVE, pit * (0.25 + 0.75 * (1 - d / cave.r)) + pit * 0.1 * Math.sin(d * 2.1)).multiplyScalar(1 - 0.22 * pit * smooth(5 - d, 0, 5));
+      road(i, pc.copy(DIRT), path + wob - (open > path + 0.3 ? 9 : 0));
+      c.lerp(FOREST, smooth(-open, -0.6, 1.4)).multiplyScalar(1 - 0.8 * chasmIn(D, lx, lz));
+      colors.set([c.r, c.g, c.b], i * 3);
+      continue;
+    }
     const yard = smooth(cave.r - 3 - Math.hypot(lx - cave.dx, lz - cave.dz), -2, 2) * 0.7;
     road(i, pc.copy(DIRT).lerp(CAVE, yard).multiplyScalar(1 - deep(lz) * 0.16), path + wob);
     c.lerp(CAVE, yard);
@@ -101,7 +113,9 @@ function buildGround(sx, D) {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  return tiled(geo, seg, snowGround(toon(0xffffff, { vertexColors: true }), D.water && 'mud'));
+  const mat = snowGround(toon(0xffffff, { vertexColors: true }), D.water && 'mud');
+  if (D.rock) { const base = mat.onBeforeCompile; mat.onBeforeCompile = (s, r) => { base(s, r); s.uniforms.uGroundSnow = { value: 0 }; }; } // 굴 속에는 눈이 안 쌓인다
+  return tiled(geo, seg, mat);
 }
 
 // 둘레 숲: 빈터·길목 가장자리 바깥으로 빽빽하게 (안으로는 한 그루도 안 들어오게)
@@ -434,15 +448,18 @@ function buildSlot(scene, k, kind) {
   const sx = DG_SLOTS[k];
   const group = new THREE.Group();
   group.add(buildGround(sx, D));
-  const cull = D.water ? buildLagoon(group, sx, D) : buildTrees(group, sx, D);
+  const open = (lx, lz) => openness(lx, lz, D).open;
+  const cull = D.water ? buildLagoon(group, sx, D) : D.rock ? buildRocks(group, sx, D, open) : buildTrees(group, sx, D);
+  if (D.rock) buildCaveDecor(group, sx, D, open);
+  const traps = createTraps(group, sx, D);
   if (D.key === 'aegom') buildDecor(group, sx, (lx, lz) => openness(lx, lz, D));
   if (D.key === 'eomgom') buildForestDecor(group, sx, D, { cap: [0x7fe3e0, 0x7fe3e0, 0xa6f0c8, 0x7fe3e0, 0x9ad0ff], back: 'cave', glow: true });
   const clues = D.links.filter((L) => D.ways.includes(L.b)).map((L) => buildClue(L, sx));
   for (const c of clues) group.add(c.group);
-  for (const b of D.blocks ?? []) group.add(buildStump(sx + b.dx, DG.z + b.dz, b.r));
+  for (const b of D.blocks ?? []) if (b.look !== 'glass') group.add((b.look === 'rock' ? buildRockBlock : buildStump)(sx + b.dx, DG.z + b.dz, b.r)); // 큰 모래시계(glass)는 dungeon-traps.js 가
   const gates = D.links.map((L) => {
     if (!L.need && !L.way) return null; // 문이 없는 길
-    const m = D.water ? buildBridge(L, sx, L.b === D.bossZone, group) : L.way ? buildLog(L, sx) : buildGate(L, sx);
+    const m = D.water ? buildBridge(L, sx, L.b === D.bossZone, group) : L.way ? buildLog(L, sx) : D.rock ? buildStoneGate(L, sx) : buildGate(L, sx);
     group.add(m);
     return { m, open: false, t: 0, rise: !!D.water }; // 0번 문(입구 → 1구역)도 출발 전에는 닫혀 있다
   });
@@ -454,7 +471,7 @@ function buildSlot(scene, k, kind) {
   group.add(clear.group, clear.label);
   group.visible = false;
   scene.add(group);
-  return { kind, group, gates, clues, cull, exit, clear, clearT: 0, labels: [exit.label, clear.label], fresh: true };
+  return { kind, group, gates, clues, cull, traps, exit, clear, clearT: 0, labels: [exit.label, clear.label], fresh: true };
 }
 
 // onPick(난이도, 던전 번호) · onGo() 출발 · onJoin(파티원 sid) 함께 가기 · onLeave() 던전 나가기
@@ -474,16 +491,17 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
     shown = slots.get(key);
     shown.fresh = true; // 판이 바뀌었을 수 있다: 받는 판 상태대로 문을 바로 맞춘다
     shown.group.visible = true;
+    shown.traps?.reset();
   }
   // 던전마다 들어가는 포탈 (그 맵 그림에 붙임)
-  const entries = DUNGEONS.map((D, kind) => {
-    const map = maps[D.gate.map];
-    if (!map) return null;
+  const entries = [];
+  const addEntry = (kind, map) => {
     const g = buildPortal(dgGateOf(kind));
     map.group.add(g.group, g.label);
     map.labels.push(g.label);
-    return g;
-  });
+    entries.push(g);
+  };
+  DUNGEONS.forEach((D, kind) => { if (maps[D.gate.map]) addEntry(kind, maps[D.gate.map]); });
 
   const hud = makeHud();
   const picker = makePicker((d, kind) => { picker.close(); onPick(d, kind); }, () => picker.close());
@@ -512,7 +530,7 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
   // 지금 할 일: 닿는 구역 가운데 아직 비우지 않은 곳. 문을 여는 데 안 드는 곳(샛길·둔덕)은 빼고, 보스는 따로
   function todo(DN, open, dead) {
     const near = dgReach(DN, open);
-    const list = DN.zones.flatMap((zn, g) => (near.has(g) && DN.links.some((L) => L.need?.includes(g)) && zoneLeft(DN, g, dead) ? [g] : []));
+    const list = DN.zones.flatMap((zn, g) => (near.has(g) && DN.links.some((L) => L.need?.includes(g) && !(DN.rock && near.has(L.b))) && zoneLeft(DN, g, dead) ? [g] : []));
     if (!list.length) return `${DN.zones.at(-1).name} · 보스 <b>${DN.bossName}</b> Lv ${dgMobLv(DN, DN.boss, state[3])}`;
     const way = wayOf(DN, open);
     if (DN.ways.includes(zone) && zone !== way) return `길을 잃었어요 · ${ro(DN.zones[DN.links.find((L) => L.b === zone).a].name)} 돌아가요`;
@@ -545,6 +563,9 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
 
   const api = {
     get slot() { return slot; },
+    // 나중에 만든 맵(사막)에도 그 맵의 던전 포탈을 붙인다
+    attach(name, map) { DUNGEONS.forEach((D, kind) => { if (D.gate.map === name) addEntry(kind, map); }); },
+    get cave() { return slot >= 0 && !!dgOf(slot).rock; }, // 굴 속: 비·눈이 안 온다
     get labels() { return cur()?.labels ?? []; },
     get diff() { return mine()?.[3] ?? -1; },
     get crowd() { return mine()?.[4] ?? 1; }, // 함께 들어간 사람 수
@@ -559,7 +580,7 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
       const g = to[0];
       if (!to.length) return '';
       if (g === 1) return `출발! ${D.linear ? '1구역 ' : ''}${ro(D.zones[1].name)} 가요`;
-      const head = D.water ? '다리가 떠올랐어요!' : '가시덤불이 걷혔어요!';
+      const head = D.door ?? (D.water ? '다리가 떠올랐어요!' : '가시덤불이 걷혔어요!');
       if (to.length > 1) return `${head} ${to.map((i) => D.zones[i].name).join(' · ')}, 어느 쪽부터 갈까요?`;
       if (g === D.bossZone && D.water) return `연잎 다리가 떠올랐어요! ${D.zones[g].name}에서 ${iga(D.bossName)} 솟아올랐어요`;
       if (g === D.bossZone) return `${head} ${ro(D.zones[g].name)} 가는 길이 열렸어요`;
@@ -627,8 +648,9 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
     // 탈출 포탈 (보스를 쓰러뜨린 판에서만, 아니면 null)
     get clearPortal() { const st = mine(); return st && st[2].has(DUNGEONS[st[6]].boss) ? dgClearPortal(slot, st[6]) : null; },
     get menuOpen() { return !menu.classList.contains('hidden'); },
-    update(t, dt, me) {
-      for (const g of entries) g?.update(t);
+    // ctx: 방 기믹이 쓰는 것 (dungeon-traps.js update): 같은 칸 학생들 · 몬스터 · 내 캐릭터에게 하는 일
+    update(t, dt, me, ctx = null) {
+      for (const g of entries) g.update(t);
       if (ask && performance.now() > ask.until) { askBox.classList.add('hidden'); ask = null; }
       const s = cur();
       if (!s) return;
@@ -636,6 +658,10 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
       renderHud(); // 내가 있는 구역에 따라 할 일이 바뀐다
       for (const c of s.clues) c.flies.position.y = Math.sin(t * 1.3) * 0.18; // 반딧불이 둥실
       s.cull?.();
+      if (s.traps && ctx) {
+        const st = mine(), DN = DUNGEONS[s.kind], near = st && dgReach(DN, st[1]);
+        s.traps.update(dt, { ...ctx, me, here: me ? dgZoneAt(me.x, me.z) : -1, lv: dgLvRange(DN, Math.max(0, st?.[3] ?? 0))[0], live: (g) => !!st?.[5] && near.has(g) && zoneLeft(DN, g, st[2]) > 0 });
+      }
       s.exit.update(t);
       if (s.clear.group.visible) {
         s.clear.update(t);

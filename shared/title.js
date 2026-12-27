@@ -6,7 +6,7 @@ import { levelOf, FISH, BUGS, JOBS, JOB2, mainChDone, ELEMENTS, STONE_UP } from 
 import { ARMOR_BY_ID, ARMOR_TIERS } from './armor.js';
 import { enhOf, ENH_MAX } from './forge.js';
 import { clothList } from './clothes.js';
-import { DUNGEONS, DG_DIFFS, dgClearBit } from './dungeon.js';
+import { DUNGEONS, DG_DIFFS, dgClearBit, dgOpenKinds } from './dungeon.js';
 import { ro } from './josa.js';
 
 // p: 서버 Player 또는 화면이 받은 같은 칸들 (dex 는 MapSchema 나 보통 객체) · x: Player 에 없는 것 { hl: 집 Lv }
@@ -91,11 +91,12 @@ add('life', [
 ]);
 
 // ── 모험: 던전 (던전마다 매우 어려움 · 모두 · 파티 · 혼자) · 높은 방어구 세트 ──
-const DG_FX = [{ hp: 30, def: 2 }, { hp: 40, def: 3 }, { resist: { water: 0.06 }, elemAtk: { electric: 0.04 } }];
+const DG_FX = [{ hp: 30, def: 2 }, { hp: 40, def: 3 }, { resist: { water: 0.06 }, elemAtk: { electric: 0.04 } }, { resist: { ground: 0.06 }, hp: 30 }];
 const HARD = DG_DIFFS.length - 1;
 add('adv', [
-  ...DUNGEONS.map((d, i) => [`dg${i}hard`, `${d.name}의 악몽`, `${d.name} ${DG_DIFFS[HARD].name} 깨기`, DG_FX[i] ?? { def: 2 }, (p) => cleared(p, i, HARD)]),
-  ['dgAllHard', '던전 마스터', `모든 던전 ${DG_DIFFS[HARD].name} 깨기`, { hp: 60, def: 4, crit: 0.02 }, (p) => DUNGEONS.every((_, i) => cleared(p, i, HARD))],
+  ...dgOpenKinds().map((i) => [DUNGEONS[i], i]).map(([d, i]) => [ // 아직 닫힌 사막 던전은 빼고 (열리면 저절로 생김)
+    `dg${i}hard`, `${d.name}의 악몽`, `${d.name} ${DG_DIFFS[HARD].name} 깨기`, DG_FX[i] ?? { def: 2 }, (p) => cleared(p, i, HARD)]),
+  ['dgAllHard', '던전 마스터', `모든 던전 ${DG_DIFFS[HARD].name} 깨기`, { hp: 60, def: 4, crit: 0.02 }, (p) => dgOpenKinds().every((i) => cleared(p, i, HARD))],
   ['dgParty', '든든한 파티원', '4명 파티로 던전 보스 20번 쓰러뜨리기', { hp: 30, def: 2 }, st('dgParty', 20)],
   ['dgSolo', '고독한 영웅', `혼자서 ${DG_DIFFS[HARD].name} 던전 보스 쓰러뜨리기`, { crit: 0.03, avoid: 3 }, st('dgSolo', 1)],
 ]);

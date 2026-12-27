@@ -55,6 +55,7 @@ export const LOOT = [
   { id: 'loot_goathorn', mon: 'sanyang', name: '산양 뿔', mat: 'goathorn', icon: '📐', color: 0xf3c94e, use: '사막 재료' },
   { id: 'loot_needle', mon: 'sorage', name: '나침반 바늘', mat: 'needle', icon: '🧭', color: 0xe5484a, boss: true, use: '사막 필드보스 재료 · 높은 시설' },
   { id: 'loot_tapelink', mon: 'julja', name: '줄자 마디', mat: 'tapelink', icon: '📏', color: 0xffc928, boss: true, use: '사막 필드보스 재료 · 높은 시설' },
+  { id: 'loot_timesand', mon: 'gaemi', name: '시간의 모래', mat: 'timesand', icon: '⏳', color: 0xf2c25a, boss: true, use: '모래시계 굴 보스 재료 · 높은 시설' },
 ];
 export const LOOT_BY_ID = Object.fromEntries(LOOT.map((l) => [l.id, l]));
 export const LOOT_OF = Object.fromEntries(LOOT.filter((l) => l.mon).map((l) => [l.mon, l])); // 몬스터 종류 → 부산물
@@ -81,11 +82,12 @@ export function bossExtraLoot(kind, diff) {
 
 // ── 던전 보상 상자 ── 던전 보스를 쓰러뜨리면 함께 싸운 학생마다 하나씩 그 자리에 놓인다 (그 학생만 X로 열 수 있음)
 // 열면 경험치·돈과 무작위 물건 하나. 난이도가 높을수록 많이·좋게 (물건은 선물 상자 GIFT_REWARDS 의 등급 목록에서, tier: 난이도에 더하는 등급)
-// DG_BOXES 차례 = DUNGEONS 차례 (0 애기곰의 숲길 · 1 엄마곰의 굴 · 2 왕악어의 연꽃 늪)
+// DG_BOXES 차례 = DUNGEONS 차례 (0 애기곰의 숲길 · 1 엄마곰의 굴 · 2 왕악어의 연꽃 늪 · 3 모래시계 굴)
 export const DG_BOXES = [
   { name: '애기곰의 보상 상자', icon: '🎁', tier: 0, xp: [150, 300, 500, 800], money: [[200, 400], [400, 700], [700, 1200], [1200, 2000]] },
   { name: '엄마곰의 보상 상자', icon: '🎁', tier: 1, xp: [1000, 1500, 2200, 3200], money: [[1400, 2200], [2200, 3400], [3400, 5000], [5000, 7500]] },
   { name: '왕악어의 보상 상자', icon: '🎁', tier: 1, xp: [700, 1000, 1500, 2200], money: [[1000, 1600], [1600, 2500], [2500, 3800], [3800, 5600]] }, // 엄마곰의 굴보다 한 단계 낮은 띠 (입장 Lv20~35)
+  { name: '개미귀신의 보상 상자', icon: '🎁', tier: 1, xp: [1500, 2200, 3200, 4500], money: [[2000, 3200], [3100, 4700], [4600, 6800], [6500, 9500]] },
 ];
 export const DG_BOX = DG_BOXES[0];
 // 땅에 놓인 상자 이름: 애기곰은 저장된 것과 맞추려고 'dgbox난이도' 그대로, 숲 던전은 'dgbox던전_난이도'

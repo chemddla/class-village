@@ -11,7 +11,7 @@ import { ARENA, CAVE, mapCovers, SLOT_MAP, DUEL_SLOT_X, duelSlot } from '../../s
 import { FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestPathDist, forestDepth, FOREST_PATH_HALF, inForest, FOREST_BOSSES, onForestPath } from '../../shared/forest.js';
 import { DUNGEONS } from '../../shared/dungeon.js';
 import { SWAMP_MID, SWAMP_MAP, SWAMP_NEST, NEST_WATER, SWAMP_POND, POND_WATER, SWAMP_TOAD, swampEdge, swampPathDist, swampDepth, swampMudAt, inSwampRing, SWAMP_PATH_HALF, SWAMP_RINGS, inSwamp } from '../../shared/swamp.js';
-import { DESERT_BOSSES, DESERT_MID, DESERT_MAP, DESERT_PATHS, DESERT_TRAILS, SMALL_PYRAMIDS, SHIP, BONES, RIBS, CAMP, TENTS, TEMPLE, OASES, ARCHES, STATUE_PLAZA, PYRAMID, DRY_BED, bedDist, STATUES, desertEdge, desertZone, inDesert } from '../../shared/desert.js';
+import { DESERT_BOSSES, DESERT_MID, DESERT_MAP, DESERT_PATHS, DESERT_TRAILS, SMALL_PYRAMIDS, SHIP, BONES, RIBS, CAMP, TENTS, TEMPLE, OASES, ARCHES, STATUE_PLAZA, PYRAMID, bedDist, STATUES, desertEdge, desertZone, inDesert } from '../../shared/desert.js';
 import { onNewBridge, NEW_BRIDGES } from '../../shared/ages.js';
 import { PLOT_ICON, spreadMarks, placeNames } from './map-marks.js';
 import { ICO } from './icons.js';
@@ -278,6 +278,7 @@ const MARKS = {
     { x: SWAMP_TOAD.x, z: SWAMP_TOAD.z, icon: '👑', name: '왕두꺼비' },
   ],
   desert: [
+    ...gates('desert'),
     ...PORTALS.filter((p) => inDesert(p.x, p.z)).map((p) => ({ x: p.x, z: p.z, icon: '🌀', name: '들판 포탈' })),
     ...OASES.map((o) => ({ x: o.x, z: o.z, icon: '🌴', name: o.name })),
     ...DESERT_BOSSES.map((b) => ({ x: b.x, z: b.z, icon: '👑', name: MONSTERS[b.kind].name })),

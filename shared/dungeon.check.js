@@ -213,7 +213,7 @@ assert.deepEqual(bossExtraLoot('chul', 3), [], '철필통대장은 발톱 없음
 assert.ok(LOOT_BY_ID.loot_bearclaw && LOOT_BY_ID.loot_bearfur);
 assert.equal(new Set(LOOT.map((l) => l.id)).size, LOOT.length, '부산물 id 겹침');
 for (const k of Object.keys(MONSTERS)) assert.ok(LOOT_OF[k], `${k} 부산물 없음`); // 몬스터마다 부산물이 하나씩
-for (const k of ['mulgam', 'udu', 'daram', 'eomgom', 'manyeon', 'akeo']) assert.deepEqual(rollLoot(k), [LOOT_OF[k].id, 3], `${k} 보스 부산물`);
+for (const k of ['mulgam', 'udu', 'daram', 'eomgom', 'manyeon', 'akeo', 'gaemi']) assert.deepEqual(rollLoot(k), [LOOT_OF[k].id, 3], `${k} 보스 부산물`);
 assert.ok(DG_DIFFS.every((_, d) => bossExtraLoot('eomgom', d)[0]?.[0] === 'loot_goldacorn'), '엄마곰이 황금 도토리도 (도토리 굴 몫)');
 assert.equal(DG_BOXES.length, ALL_DG.length, '던전마다 보상 상자');
 assert.equal(dgBoxId(2), 'dgbox2', '애기곰 상자 이름은 저장된 것 그대로');
@@ -395,6 +395,26 @@ console.log('dungeon.check (던전마다): ok');
     DG_KIND[0] = 0;
     assert.ok(!dgMudAt(sx, DG.z), '애기곰의 숲길에는 진흙이 없음');
   }
+  // 모래시계 굴: 갈림길마다 한쪽만 비워도 다음 문이 열리고, 안 고른 쪽도 열려 있다
+  D = ALL_DG[3];
+  DG_KIND[0] = 3;
+  D.zones.forEach((p, i) => D.zones.forEach((q, j) => { if (j > i) assert.ok(Math.hypot(p.dx - q.dx, p.dz - q.dz) > p.r + q.r + 2, `${p.name}·${q.name} 떨어짐`); }));
+  for (const a of [2, 3]) for (const b of [5, 6]) {
+    const dead = new Set();
+    const at = (started = true) => { const m = dgOpenMask(D, dead, started); assert.deepEqual(walk(m), reach(m), '모래시계 굴: 걸어서 닿는 곳 = dgReach'); return reach(m); };
+    assert.deepEqual(at(false), [0], '출발 전에는 굴 입구에 갇힘');
+    [[0, 1], [0, 1, 2, 3], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 5, 6], [0, 1, 2, 3, 4, 5, 6, 7]].forEach((w, n) => {
+      if (n) for (const i of D.zoneMobs[[1, a, 4, b][n - 1]]) dead.add(i);
+      assert.deepEqual(at(), n === 2 ? [0, 1, 2, 3, 4] : w, `모래시계 굴 ${a}·${b} 가운데 ${n}곳 비움`);
+    });
+  }
+  DG_OPEN[0] = first(D.links.length);
+  for (const zn of D.zones) { // 방 기믹: 발판은 걸을 수 있는 빈터 안(가장자리에서 넉넉히), 몬스터 도는 길은 막히지 않음
+    const T = zn.trap;
+    for (const [x, z] of T?.pads ?? []) for (let i = 0; i < 8; i++) assert.ok(!dungeonBlocked(sx + x + Math.sin(i * Math.PI / 4) * 1.5, DG.z + z + Math.cos(i * Math.PI / 4) * 1.5) && Math.hypot(x - zn.dx, z - zn.dz) < zn.r - 1.8, `${zn.name} 모래시계 발판`);
+    if (T?.kind === 'wind') { const b = D.blocks[T.rock]; assert.ok(!dungeonBlocked(sx + b.dx + b.r + 0.8, DG.z + b.dz) && !dungeonBlocked(sx + b.dx + b.r + 1.8, DG.z + b.dz), '바위 뒤에 설 자리'); }
+  }
+  for (const m of D.mobs) if (!m.boss) for (let i = 0; i < 8; i++) assert.ok(!dungeonBlocked(sx + m.dx + Math.sin(i * Math.PI / 4) * m.r, DG.z + m.dz + Math.cos(i * Math.PI / 4) * m.r, 0.5), `모래시계 굴 ${m.kind} 도는 길`);
   [DG_KIND[0], DG_OPEN[0]] = keep;
 }
 console.log('dungeon.check (갈라지는 던전): ok');
@@ -405,3 +425,8 @@ assert.equal(DG_FEE.length, ALL_DG.length, '던전마다 입장료 줄');
 assert.equal(dgFee(0, 0), 0, '처음 가는 애기곰의 숲길 쉬움은 공짜');
 assert.ok(DG_FEE.every((row, k) => row.length === DG_DIFFS.length && row.every((c, d) => dgFee(k, d, 0) === 0 && (d === 0 || c > row[d - 1]))), '상점 전엔 공짜 · 어려울수록 비쌈');
 console.log('dungeon.check (입장료): ok');
+
+// 닫힌 던전(사막)은 '모든 던전' 칭호에 안 들어간다: 아직 못 들어가는 곳 때문에 칭호를 못 받는 일이 없게
+import { dgOpenKinds, DESERT_READY } from './dungeon.js';
+assert.deepEqual(dgOpenKinds(), DESERT_READY ? ALL_DG.map((_, i) => i) : [0, 1, 2]);
+console.log('dungeon.check (열린 던전): ok');

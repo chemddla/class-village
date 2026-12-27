@@ -43,6 +43,7 @@ import { createDomabaem, DOMABAEM_MOTIONS } from './monsters/domabaem.js';
 import { createSapo, SAPO_MOTIONS } from './monsters/sapo.js';
 import { createDoksuri, DOKSURI_MOTIONS } from './monsters/doksuri.js';
 import { createSanyang, SANYANG_MOTIONS } from './monsters/sanyang.js';
+import { createGaemi, GAEMI_MOTIONS } from './monsters/gaemi.js';
 import { createJulja, JULJA_MOTIONS } from './monsters/julja.js';
 import { createSorage, SORAGE_MOTIONS } from './monsters/sorage.js';
 import { createTapeFx } from './monsters/tapefx.js';
@@ -6247,6 +6248,7 @@ const SETS = {
   canyon: { list: canyon, title: '붉은 바위 골짜기 몬스터 시안', link: '?set=canyon', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 },
   desert: { list: desert, title: '사막 어귀 몬스터 시안', link: '?set=desert', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 },
   sorage: { list: forestRow(createSorage, SORAGE_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'splat', 'tide', 'howl', 'phase', 'shell', 'burst', 'down', 'hit', 'die']), title: '나침반 소라게 점검 시안', link: '?set=sorage', cols: 4, spacing: 1.0, rowGap: 1.0, dist: 3.8, onlyFront: true, onlySpacing: 0.9 }, // 사막 어귀 필드보스 Lv42
+  gaemi: { list: forestRow(createGaemi, GAEMI_MOTIONS, null, ['idle', 'sleep', 'wake', 'bite', 'splat', 'flip', 'howl', 'phase', 'down', 'hit', 'die']), title: '모래시계 개미귀신 점검 시안', link: '?set=gaemi', cols: 4, spacing: 0.9, rowGap: 0.9, dist: 3.6, onlyFront: true, onlySpacing: 0.9 }, // 모래시계 굴 보스
   swampBoss: { list: swampBoss, title: '늪 보스 시안', link: '?set=swampBoss', cols: 11, spacing: 0.6, rowGap: 1.0, dist: 5.2, onlyFront: true, onlySpacing: 0.7 }, // 늪지기 만년필 · 왕악어
   forestGlow: { list: forestGlow, title: '반딧불 숲속 몬스터 시안', link: '?set=forestGlow', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 반딧불이 · 큰 사슴벌레 · 숲 늑대
   tyrannoHead: { list: tyrannoHeadRow, title: '티라노 머리 형태 시안', link: '?set=tyrannoHead', real: 1 / (1.7 * 3), spacing: 0, dist: 9, lookY: 5.4, onlyFront: true }, // 머리를 화면 가운데에 (spacing 0) · 새 몸에서 머리 가운데 높이
@@ -6311,6 +6313,7 @@ const HUNTS = [
     ['골짜기 몬스터 묶음', ['canyon']],
     ['나침반 소라게 (필드보스)', ['sorage']],
     ['줄자 모래지렁이 (필드보스)', ['julja']],
+    ['모래시계 개미귀신 (모래시계 굴 보스)', ['gaemi']],
     ['사막 몬스터 묶음', ['desert']],
   ]],
   ['후보', [

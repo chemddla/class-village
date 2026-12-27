@@ -270,6 +270,11 @@ export function setupDungeon(room) {
       const m = mobOf(id);
       return m && runs[m.slot].diff >= 0 ? runs[m.slot].kind : -1;
     },
+    // 싸우는 중인 던전 보스이고 그 판 사람이 보냈는지 (졸개 부르기 bossSpill)
+    bossOf(id, sid) {
+      const m = mobOf(id);
+      return !!m && m.mob.boss && runs[m.slot].started && !runs[m.slot].dead.has(m.i) && runs[m.slot].members.has(sid);
+    },
     xpMul(id) {
       const m = mobOf(id);
       if (!m || runs[m.slot].diff < 0) return 1;

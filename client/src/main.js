@@ -404,7 +404,7 @@ function openDuty(kind) {
 }
 // 들판 던전 · 애기곰의 숲길 (들판 가운데 공터 곁 포탈, 난이도 고르기 · 출발 · 파티원 함께 가기 · ESC 메뉴 나가기, client/src/dungeon.js)
 const dungeon = createDungeon({
-  scene, maps: { field, forest, swamp }, // 던전마다 들어가는 포탈을 붙일 맵 (shared/dungeon.js DUNGEONS 의 gate.map)
+  scene, maps: { field, forest, swamp }, // (사막은 처음 들어갈 때 만들므로 showDesert 가 attach) · 던전마다 들어가는 포탈을 붙일 맵 (shared/dungeon.js DUNGEONS 의 gate.map)
   onPick: (d, kind) => room?.send('dgEnter', [d, kind]),
   onGo: () => room?.send('dgGo'),
   onJoin: (sid) => room?.send('dgJoin', sid),
@@ -3240,6 +3240,9 @@ function dgFill() {
 let dgCubWait = null;
 // 연꽃 늪의 왕악어: 출발할 때 만들어 숨겨 두었다가 연잎 다리가 떠오르면 목록에 넣는다 (물 건너에서 먼저 때리지 못하게)
 let dgBossWait = null;
+// 던전 방 기믹(client/src/dungeon-traps.js)이 내 캐릭터에게 하는 일 · 같은 던전의 학생들 (은신한 학생도 발판은 밟는다)
+const trapOps = { onAttack: monsterOpts.onAttack, onSlow: honeySlow, onPush: monsterOpts.onPush, onDrag: (x, z) => dragMe(x, z), onHint: monsterOpts.onHint, onQuake: monsterOpts.onQuake };
+const trapPeople = () => (monCtx.hidden.length ? [...monCtx.people, ...monCtx.hidden] : monCtx.people);
 function dgCallCub() {
   const c = dgCubWait;
   if (!c) return;
@@ -3276,7 +3279,23 @@ function dgMake(i) {
     const zn = D.zones[d.zone];
     const before = new Set(scene.children);
     const b = createForestBoss(scene, { ...monsterOpts, id: dgMobId(k, i), kind: d.kind, lv: dgMobLv(D, i, diff), x: at.x, z: at.z, arena: zn.r + 1, heading: 0, onSlow: honeySlow,
-      hpMul: dgMobMul(D, i, n) * dgBossHp(D, i, diff), onCall: dgCallCub });
+      hpMul: dgMobMul(D, i, n) * dgBossHp(D, i, diff), onCall: dgCallCub, diff, onDrag: dragMe,
+      onSpill(kinds) { // 졸개 부르기 (모래시계 개미귀신): 필드보스처럼 서버를 거쳐 모두 같이
+        if (!room) return false;
+        room.send('bossSpill', [dgMobId(k, i), ...kinds]);
+        return true;
+      },
+      summon(kind, x, z, lv, id) {
+        const m = createPlazaMonsters(scene, { ...monsterOpts, id, x, z, r: 0.6, kind, lv, temper: 'aggro', phase: id ? (Number(id.slice(1)) * 7.3) % 30 : Math.random() * 30, stay: true });
+        Object.assign(m, { dgI: -1, dgSlot: k, dgDiff: diff, dgN: n }); // 이 판 것으로 (dgFill 이 다른 판 것만 치운다)
+        m.root.visible = onDungeon;
+        dungeonMonsters.push(m);
+        return m;
+      },
+      unsummon(m) {
+        if (m.id) ownedMons.delete(m.id);
+        if (dungeonMonsters.includes(m)) dgRemove(m);
+      } });
     Object.assign(b, { dgI: i, dgSlot: k, dgDiff: diff, dgN: n });
     b.root.visible = onDungeon;
     if (dungeon.bossUp) dungeonMonsters.push(b); else dgBossWait = b;
@@ -3302,6 +3321,12 @@ function dgMake(i) {
 }
 // 애기곰의 꿀 웅덩이를 밟음: sec 초 동안 걸음이 느려진다 (처음 밟을 때만 알림)
 const HONEY_SLOW = 0.5;
+// 흐르는 모래에 끌림 (모래시계 굴 방 · 개미귀신 뒤집기): 장면마다 (dx, dz) m 만큼. 걷는 것과 따로 더해지므로 거슬러 걸으면 버틸 수 있다
+function dragMe(dx, dz) {
+  if (!me || local.push || isDown()) return;
+  const [nx, nz] = resolveMove(me.x, me.z, me.x + dx, me.z + dz, blockers(true, false));
+  me.setPose(nx, nz, me.targetRot);
+}
 // 애기곰이 깨어나며 낸 파동에 밀려남: (x, z) 에서 바깥쪽으로 dist m 만큼 미끄러짐 (아프지 않음)
 const PUSH_TIME = 0.45;
 function wavePush(x, z, dist) {
@@ -3737,10 +3762,10 @@ function showDesert(on) {
   onDesert = on;
   desertAt = 0; // 들어올 때는 어귀에서 시작 (다른 구역에서 다시 켜면 그 구역 이름이 뜬다)
   if (on) {
-    desert ??= buildDesert(scene, { low: LOW });
+    if (!desert) { desert = buildDesert(scene, { low: LOW }); dungeon.attach('desert', desert); } // 모래시계 굴 포탈도 함께
     weather.trees.snow = weather.trees.ground = 0; // 사막은 늘 맑음: 밖에서 쌓인 눈이 따라오지 않게
   } else desertClear();
-  inkBlind.classList.toggle('sand', on); // 사막에서 걸리는 시야 가림은 먹물이 아니라 모래
+  inkBlind.classList.toggle('sand', on || dungeon.cave); // 사막에서 걸리는 시야 가림은 먹물이 아니라 모래
   setTerrain(on);
   showMap(onField);
 }
@@ -3783,6 +3808,7 @@ function showDungeon(on) {
   onDungeon = on;
   markPlace();
   dungeon.enter(on && me ? dgSlot(me.x, me.z) : -1);
+  inkBlind.classList.toggle('sand', onDesert || dungeon.cave);
   showMap(onField);
   $id('minimap').classList.toggle('hidden', on || !!inRoom); // 던전 지도는 아직 없다
   if (on) { room?.send('dg'); tutFlags.dungeon = true; renderTut(); } // 튜토리얼: 던전에 들어갔다
@@ -8540,9 +8566,9 @@ function attach(r) {
     for (const [id, ...s] of list) monById(id)?.syncIn(s);
   });
   // 보스가 졸개를 쏟음 (누구 화면의 보스가 쏟으려 했든 서버가 정한 같은 종류·이름으로 모두 같이)
-  r.onMessage('bossSpill', ([id, kinds, ids]) => { if (id === 'b0') boss?.spill(kinds, ids); else if (onForest) forestMonsters.find((m) => m.id === id)?.spill(kinds, ids); else if (onSwamp) swampMonsters.find((m) => m.id === id)?.spill(kinds, ids); else if (onDesert) desertMonsters.find((m) => m.id === id)?.spill(kinds, ids); }); // 숲 보스(b1·b2)는 숲에 있을 때만 (나가면 치워져 없다)
+  r.onMessage('bossSpill', ([id, kinds, ids]) => { if (id === 'b0') boss?.spill(kinds, ids); else if (onForest) forestMonsters.find((m) => m.id === id)?.spill(kinds, ids); else if (onSwamp) swampMonsters.find((m) => m.id === id)?.spill(kinds, ids); else if (onDesert) desertMonsters.find((m) => m.id === id)?.spill(kinds, ids); else if (onDungeon) dungeonMonsters.find((m) => m.id === id)?.spill?.(kinds, ids); }); // 숲 보스(b1·b2)는 숲에 있을 때만 (나가면 치워져 없다)
   // 던전 판 상태: [칸, 열린 길목, 쓰러뜨린 몬스터 차례…] · 문이 막 열림
-  r.onMessage('dg', (st) => { if (Array.isArray(st)) { dgDead = dungeon.setState(st); dgFill(); } });
+  r.onMessage('dg', (st) => { if (Array.isArray(st)) { dgDead = dungeon.setState(st); inkBlind.classList.toggle('sand', onDesert || dungeon.cave); dgFill(); } });
   r.onMessage('dgNo', (text) => toast(text));
   r.onMessage('dgOpen', ([k, open]) => { const text = k === dungeon.slot && onDungeon && dungeon.openText(k, open); if (text) toast(text); });
   r.onMessage('dgAsk', ([sid, name, d, kind]) => dungeon.ask(sid, name, d, kind)); // 파티원이 숲길에 들어감: 함께 갈까요?
@@ -8906,7 +8932,7 @@ function attach(r) {
     store.set(localStorage, 'look', JSON.stringify(free));
   });
   // 포탈로 나온 자리: 그 포탈을 등지고 서고, 카메라도 등 뒤에서 앞을 본다 (들판 포탈과 같게)
-  const landAt = (x, z, rot) => { me.setPose(x, z, rot); camTarget.set(x, 0, z); cam.yaw = camGoal.yaw = rot + Math.PI; local.fpsPitch = 0; };
+  const landAt = (x, z, rot, yaw = rot + Math.PI) => { me.setPose(x, z, rot); camTarget.set(x, 0, z); cam.yaw = camGoal.yaw = yaw; local.fpsPitch = 0; };
   const gateRot = (x, z, fb) => [...PORTALS, PLAY_PORTAL, ...DUNGEONS.map((_, k) => dgGateOf(k))].find((p) => Math.hypot(x - p.x, z - p.z) < PORTAL.arrive + 1.5)?.rot ?? fb; // 나온 자리 바로 뒤의 포탈
   r.onMessage('fix', ([x, z]) => {
     if (!me) return;
@@ -8926,7 +8952,7 @@ function attach(r) {
       const into = inDungeon(nx, nz);
       const DN = dgOf(dgSlot(into ? nx : me.x, into ? nz : me.z)); // 들어간·나온 던전
       const woods = inForest(nx, nz); // 매우 어려움을 깨고 곰굴 탈출 포탈을 타면 깊은 숲으로
-      landAt(nx, nz, into ? dgExitPortal(dgSlot(nx, nz)).rot : woods ? FOREST_GATE.rot : gateRot(nx, nz, me.targetRot));
+      landAt(nx, nz, into ? dgExitPortal(dgSlot(nx, nz)).rot : woods ? FOREST_GATE.rot : gateRot(nx, nz, me.targetRot), !into && DN.gate.front ? 0 : undefined);
       if (local.revive) toast('던전 입구에서 다시 깨어났어요! (경험치가 조금 줄었어요)');
       else toast(into ? `${DN.name}에 들어왔어요! 구역의 몬스터를 모두 쓰러뜨리면 다음 길이 열려요` : woods && DN.key === 'aegom' ? '애기곰이 살던 굴 너머, 깊은 숲에 왔어요!' : `${ro(DN.out)} 나왔어요!`);
       local.revive = false;
@@ -10011,7 +10037,7 @@ let skyText = '';
 function showSky() {
   if (!room?.state) return;
   const ph = phaseOf((room.state.tod ?? 0) / 10000);
-  const w = WEATHER_BY_ID[onRace || onDesert ? 'clear' : room.state.wx] ?? WEATHER_BY_ID.clear;
+  const w = WEATHER_BY_ID[onRace || onDesert || dungeon.cave ? 'clear' : room.state.wx] ?? WEATHER_BY_ID.clear;
   const text = `${w.id === 'clear' && ph.id === 'night' ? ph.icon : w.icon} ${ph.name}`; // 맑은 밤에는 해 대신 달 · 날씨는 그림으로만, 이름은 올려 두면
   if (text !== skyText) { skyText = text; skyPill.innerHTML = emojiHtml(text); skyPill.title = `지금은 ${ph.name}, 날씨는 ${w.name} (새벽 → 낮 → 해질녘 → 밤 순서로 흘러요)`; }
 }
@@ -10047,7 +10073,7 @@ function frame() {
   for (let n = 0; n < 2 && swampQueue.length; n++) swampMake(swampQueue.shift());
   desertTick(now);
   fieldTick(now);
-  dungeon.update(now / 1000, realDt, me);
+  dungeon.update(now / 1000, realDt, me, onDungeon ? { ...trapOps, sid: monCtx.sid, people: trapPeople(), monsters: dungeonMonsters } : null);
   if (onDungeon) {
     for (let n = 0; n < 2 && dgQueue.length; n++) dgMake(dgQueue.shift());
     for (let i = dungeonMonsters.length; i--;) if (dungeonMonsters[i].gone) dgRemove(dungeonMonsters[i]); // 쓰러져 사라짐: 다시 나타나지 않는다 (뒤에서부터: 빼도 차례가 안 꼬인다)
@@ -10223,7 +10249,7 @@ function frame() {
   }
   museumView.tick(performance.now() / 1000); // 박물관: 물고기 헤엄 · 곤충 날기
   if (me) clothesView.update(me.x, me.z, !!clothOpen?.acc); // 옷가게 마네킹: 가까운 것만 이름표 (소품샵 창을 열면 숨긴다)
-  const wxNow = onRace || onDesert ? 'clear' : room?.state.wx;
+  const wxNow = onRace || onDesert || dungeon.cave ? 'clear' : room?.state.wx;
   Character.rainOut = inRoom === 0 && (wxNow === 'rain' || wxNow === 'snow'); // 우산: 비·눈 오는 바깥에서 편다
   if (me) me.umbrellaShow = !!(clothOpen?.acc || clothOpen?.wardrobe); // 소품샵·옷장에서는 써 볼 때 실내에서도 편다
   checkNetBonks(); // 다른 학생들도 움직인 뒤에
@@ -10312,7 +10338,7 @@ function frame() {
   clouds.update(now / 1000, camera, !inRoom); // 건물 안에는 하늘이 없다
   buildSites.setLights(weather.tod, weather.dark, realDt); // 밤에 건물 창 불 (영업시간이 끝나면 꺼짐)
   homes.setLights(weather.tod, weather.dark, realDt); // 집 창 불 (늦은 밤엔 꺼짐)
-  weather.update(realDt, now / 1000, (room?.state.tod ?? 3500) / 10000, (onRace || onDesert ? 'clear' : room?.state.wx) || 'clear', me, camera, inRoom !== 0, room?.state.day ?? 0); // 경주장·사막은 날씨 없이 늘 맑음
+  weather.update(realDt, now / 1000, (room?.state.tod ?? 3500) / 10000, (onRace || onDesert || dungeon.cave ? 'clear' : room?.state.wx) || 'clear', me, camera, inRoom !== 0, room?.state.day ?? 0); // 경주장·사막은 날씨 없이 늘 맑음
   showSky();
   SEASON.mode.value = weather.trees.mode; SEASON.k.value = weather.trees.k; SEASON.snow.value = weather.trees.snow; SEASON.ground.value = weather.trees.ground;
   setObjSnow(inRoom !== 0 ? 0 : weather.trees.ground); // 집 안 가구에는 눈이 안 쌓인다
