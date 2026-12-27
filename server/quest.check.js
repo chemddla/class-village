@@ -1,7 +1,7 @@
 // 강타 스킬 퀘스트 검사: node server/quest.check.js
 import assert from 'node:assert/strict';
-import { questKill, questHit, questRun, questMana, questDie, checkQuest, questClearAll, tutTo, mainTo, mainTold, setupShop } from './shop.js';
-import { levelOf, SKILL_QUESTS, PASSIVE_QUESTS, TUT_STEPS, TUT_REWARDS, MAIN_QUEST, MAIN_STEPS, mainFirst, skillOf, MQ_VER, MQ_INSERTS, mqMigrate, mainTalk, mainTalked, mainXp, toCm } from '../shared/world.js';
+import { questKill, questHit, questSlots, questStrike, questRun, questMana, questDie, checkQuest, questClearAll, tutTo, mainTo, mainTold, setupShop } from './shop.js';
+import { levelOf, SKILL_QUESTS, STRIKE_QK, strikeStep, trainQuests as openQuests, skillQuestXp as questXp, PASSIVE_QUESTS, TUT_STEPS, TUT_REWARDS, MAIN_QUEST, MAIN_STEPS, mainFirst, skillOf, MQ_VER, MQ_INSERTS, mqMigrate, mainTalk, mainTalked, mainXp, toCm } from '../shared/world.js';
 import { cannotMake, RECIPE_BY_ID } from '../shared/shop.js';
 
 const xpAt = (lv) => { let x = 0; while (levelOf(x).lv < lv) x += 10; return x; };
@@ -18,7 +18,29 @@ assert.equal(q.n, 50);
 for (let i = 0; i < q.n - 1; i++) questHit(p, 'club');
 assert.deepEqual([p.qk, p.sk], [q.n - 1, ''], '한 번 모자람');
 for (let i = 0; i < 4; i++) questHit(p, 'club');
-assert.deepEqual([p.qk, p.sk], [q.n, 'strike'], '50번째에 바로 배우고 더 세지 않음');
+assert.deepEqual([p.qk, p.sk], [STRIKE_QK.slot, 'strike'], '50번째에 바로 배우고 더 세지 않음');
+// 배운 뒤: 단축키에 넣기 → 한 번 쓰기까지 해야 끝난다 (경험치는 그때 한 번)
+{
+  const xp = p.xp, on = () => openQuests({ lv: 5, sk: ['strike'], qk: p.qk }).includes('strike');
+  assert.equal(xp, xpAt(5), '배울 때는 아직 경험치가 없음');
+  questStrike(p);
+  assert.equal(p.qk, STRIKE_QK.slot, '단축키에 넣기 전에는 써도 안 넘어감');
+  questSlots(p, [null, 'whirl', null]);
+  assert.equal(p.qk, STRIKE_QK.slot, '다른 스킬을 넣으면 안 넘어감');
+  assert.ok(on(), '남은 단계가 있으면 하는 중');
+  questSlots(p, [null, null, 'strike']);
+  assert.equal(p.qk, STRIKE_QK.use);
+  assert.ok(on());
+  questStrike(p); questStrike(p); questSlots(p, ['strike']);
+  assert.deepEqual([p.qk, p.xp - xp], [STRIKE_QK.done, questXp('strike')], '써 보면 끝나고 경험치는 한 번만');
+  assert.ok(!on());
+  const old = { xp: xpAt(8), sk: 'strike', qk: 20, job: '', own: 'club' };
+  questSlots(old, ['strike']); questStrike(old); checkQuest(old);
+  assert.deepEqual([old.qk, old.xp, strikeStep(old.qk, ['strike'])], [20, xpAt(8), 0], '단계가 생기기 전에 배운 학생은 이미 마친 것');
+  const fresh = { xp: xpAt(8), sk: '', qk: 3, job: '', own: 'club' };
+  questSlots(fresh, ['strike']); questStrike(fresh);
+  assert.equal(fresh.qk, 3, '배우기 전에는 넣거나 써도 그대로');
+}
 // 직업 패시브 퀘스트: 전직하고 Lv 15에 열리고, 직업마다 효과에 맞는 것을 쌓는다 (강타는 전직하면 안 셈)
 const w = { xp: xpAt(14), job: 'warrior', own: 'woodSword', sk: '', qk: 0, pk: 0 };
 questKill(w, 'haak', 15, { taken: 100 });
@@ -373,7 +395,7 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   assert.deepEqual([huntXp(1000, e), pacedXp(1000, e)], [400, 1000], '사냥은 줄고 서브 보상은 그대로');
   for (const id of Object.keys(SKILL_QUESTS)) assert.equal(skillQuestXp(id), Math.round(xpNeed(SKILLS[id].lv) / 2));
   const s = { xp: xpAt(6), qk: SKILL_QUESTS.strike.n, pk: 0, sk: '', job: '', own: 'club' };
-  checkQuest(s); checkQuest(s);
+  checkQuest(s); questSlots(s, ['strike']); questStrike(s); checkQuest(s); questStrike(s);
   assert.deepEqual([s.sk, s.xp - xpAt(6)], ['strike', skillQuestXp('strike')], '스킬 퀘스트 보상은 한 번만');
 }
 // 레벨업 경험치 (2026-12-20 Lv20~ 2배): Lv20 아래는 그대로, Lv24 부터 2배

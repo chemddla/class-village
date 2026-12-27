@@ -896,6 +896,10 @@ export const SKILL_QUESTS = {
   ...PASSIVE_QUESTS,
   whirl: { active: true }, volley: { active: true }, fireball: { active: true }, gale: { active: true }, bless: { active: true }, // ACTIVE_QUEST (있으면 knowsSkill 이 저절로 배우게 하지 않는다)
 };
+// 강타 퀘스트 단계 (서버 Player.qk): 1 몽둥이로 맞히기(qk = 맞힌 수, SKILL_QUESTS.strike.n 이 되면 강타를 배운다) → 2 단축키에 넣기 → 3 한 번 쓰기
+// 배운 뒤에는 qk 가 단계 표시다. 강타를 배웠는데 qk 가 slot·use 가 아니면 다 마친 것 (단계가 생긴 2026-12-27 전에 배운 학생도)
+export const STRIKE_QK = { slot: 251, use: 252, done: 253 };
+export const strikeStep = (qk, sk) => (!sk.includes('strike') ? 1 : qk === STRIKE_QK.slot ? 2 : qk === STRIKE_QK.use ? 3 : 0); // 0 = 다 마침 · sk: 배운 스킬 id 목록
 // 스킬 퀘스트 보상: 그 스킬 레벨 레벨업 경험치의 절반 (늘 같은 값. 2026-12-27 전에는 경험치가 없었다)
 export const skillQuestXp = (id) => Math.round(xpNeed(SKILLS[id].lv) * 0.5);
 // Lv 20 직업 액티브 (회전베기·연사·파이어볼·질풍베기·축복): 그 직업의 1차 액티브 스킬 id (모험가는 null · 직업 강타는 빼고)
@@ -1219,10 +1223,11 @@ export const job2Options = (job) => (job ? Object.keys(JOB2).filter((k) => JOB2[
 export const job2Open = (job, lv, j2 = '') => !j2 && lv >= JOB2_LEVEL && job2Options(job).length > 0;
 // ── 훈련소 퀘스트 ── 직업·스킬 퀘스트는 훈련소에서 받아야 쌓인다 (서버 Player.tq 에 받은 것을 쉼표로: 'strike,job,ironSkin')
 // 지금 할 수 있는 퀘스트 id: 'job' 전직 · 'job2' 2차 전직 · 나머지는 스킬 id (강타 · 다음 패시브 · Lv 20 액티브). sk: 배운 스킬 id 목록
-export function trainQuests({ lv, job = '', j2 = '', sk = [] }) {
+// qk: 강타 퀘스트 단계 (주면 배운 뒤 단축키·써 보기 단계가 남은 강타도 넣는다)
+export function trainQuests({ lv, job = '', j2 = '', sk = [], qk = 0 }) {
   const skill = (id) => id && lv >= SKILLS[id].lv && !sk.includes(id);
   return [
-    skill('strike') && 'strike',
+    (skill('strike') || strikeStep(qk, sk) > 1) && 'strike',
     !job && lv >= JOB_LEVEL && 'job',
     ...[passiveId(job, sk), jobActive(job)].filter(skill).sort((a, b) => SKILLS[a].lv - SKILLS[b].lv),
     job2Open(job, lv, j2) && 'job2',

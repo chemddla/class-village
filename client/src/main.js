@@ -5,7 +5,7 @@ import { Client, getStateCallbacks } from 'colyseus.js';
 import {
   ANIM, COLORS, TOOLS, STONE_UP, ZAP_UP, weaponAtk, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
   WEAPON_KIND, TOOL_KIND, ARROW, BOLTS, AMMO_OLD, DOG_NAME, dogCoat, dogOn, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, snapGrid, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, WILD_FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, mainGain, mainEndXp, MAIN_STEPS, statsOf, abilitiesOf, defCut, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, weaponStat, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, bowSpec, farMult, STATUS, BOSS_KINDS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
-  SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, passiveIds, skillOf, JOB_STRIKE, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, ACTIVE_QUEST, activeStep, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, MUSHROOMS, MUSH_BY_ID, flowerSpotItem, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind, inOrchard,
+  SKILLS, SKILL_TYPES, SKILL_QUESTS, strikeStep, PASSIVE_LV, passiveId, passiveIds, skillOf, JOB_STRIKE, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, ACTIVE_QUEST, activeStep, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, MUSHROOMS, MUSH_BY_ID, flowerSpotItem, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind, inOrchard,
   BUILT_HOOK, SIGNS_GONE, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, giftHall, PLOTS, PHARM_BENCH, FORGE_BENCH, HOUSE_LOT, inLot, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
   TELEPORT, canTeleport, PLAYER_STATUS, hitChance, monAvoid, dodgeChance, monAcc,
 } from '../../shared/world.js';
@@ -969,7 +969,7 @@ let myJs = 0;
 let myJn = 0;
 let job2QuitAsk = false; // 퀘스트 창에서 '포기하기'를 한 번 눌러 되묻는 중
 let mySkills = []; // 배운 스킬 id (서버 Player.sk: 스킬 퀘스트를 깨면 생기고, 모험가 스킬은 전직하면 사라짐)
-let myQuestHits = 0; // 강타 스킬 퀘스트: 몽둥이로 몬스터를 맞힌 수 (Player.qk)
+let myQuestHits = 0; // 강타 스킬 퀘스트: 몽둥이로 몬스터를 맞힌 수, 배운 뒤에는 단계 (Player.qk)
 let myActiveKills = 0; // Lv 20 직업 액티브 스킬 퀘스트: 1단계에 쓰러뜨린 수 (Player.aq, 다 차면 2단계 필드보스)
 let myTq = []; // 훈련소에서 받은 직업·스킬 퀘스트 id 들 (서버 Player.tq: 받아야 쌓인다)
 let myPassiveKills = 0; // 직업 패시브 스킬 퀘스트: 지금 퀘스트에 쌓은 양 (Player.pk · 받은 피해·치명타 횟수·준 피해·달린 거리·연달아 잡은 수·치명타 피해·쓴 마나·피한 횟수)
@@ -4748,7 +4748,7 @@ function renderShop() {
   else if (shopOpen === 'ranch') renderRanchPanel(shopPanel, { tab: inRoom === RANCH_LOT ? ranchTab : null, list: villageBuild?.ranch, lv: buildLevel(villageBuild, 'ranch'), bag, me: room?.state.players.get(room?.sessionId)?.name ?? '', send });
   else if (shopOpen === 'orchard') renderOrchardPanel(shopPanel, { trees: plants, me: room?.state.players.get(room?.sessionId)?.name ?? '', send });
   else if (shopOpen === 'gacha') renderGachaPanel(shopPanel, { lv: buildLevel(villageBuild, 'gacha'), money, dex });
-  else if (shopOpen === 'train') renderTrainPanel(shopPanel, { me: { lv: levelOf(myXp).lv, job: myJob, j2: myJ2, jq: myJq, sk: mySkills }, tq: myTq, ico: (id) => skillIco(id, mySkill(id)), send, onJob: pickMyJob, onJob2: pickMyJob2 });
+  else if (shopOpen === 'train') renderTrainPanel(shopPanel, { me: { lv: levelOf(myXp).lv, job: myJob, j2: myJ2, jq: myJq, sk: mySkills, qk: myQuestHits }, tq: myTq, ico: (id) => skillIco(id, mySkill(id)), send, onJob: pickMyJob, onJob2: pickMyJob2 });
   else if (shopOpen === 'merc') renderMercPanel(shopPanel, { lv: buildLevel(villageBuild, 'mercs'), team: mercs.team(), now: mercs.now(), me: room?.sessionId });
   else if (shopOpen === 'cafe') renderCafePanel(shopPanel, { lv: buildLevel(villageBuild, 'cafe'), money, cf: room?.state.players.get(room?.sessionId)?.cf ?? '', send });
   else if (shopOpen === 'pharm') renderPharmPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'pharmacy'), shop: buildLevel(villageBuild, 'shop'), money, send });
@@ -4897,11 +4897,13 @@ const knowsSkill = (id) => knowsSkillOf(id, mySkills, myJob, levelOf(myXp).lv, m
 // 내 직업에게 보이는 스킬 (2차 무기를 들면 그 모습: shared/world.js skillOf)
 const mySkill = (id) => skillOf(id, myJob, myJ2); // 기사 검을 들면 기사 강베기·회전베기
 // 스킬 칸: Q·W·E·R·A·S·D·F 여덟 키(화면 버튼도 여덟)에 액티브 스킬을 하나씩 넣는다. 스킬 창(K)에서 고르고, 캐릭터에 저장한다 (서버 학생 자리 ks, takeSlots)
-// 처음(고른 적 없음)에는 Q 강타 · W 회전베기. 패시브는 칸에 넣지 않아도 배우면 늘 켜진다
+// 처음(고른 적 없음)에는 Q 강타 · W 회전베기. 강타는 퀘스트에서 직접 넣어 보므로 그 퀘스트를 마치기 전에는 비워 둔다. 패시브는 칸에 넣지 않아도 배우면 늘 켜진다
 // (네 칸이던 때 기억해 둔 것은 앞 네 칸으로 그대로 읽힌다)
 const SLOT_KEYS = ['Q', 'W', 'E', 'R', 'A', 'S', 'D', 'F'];
 const slotBtns = SLOT_KEYS.map((k, i) => $id(`slot-btn-${i}`));
-const SLOTS_FIRST = () => SLOT_KEYS.map((k, i) => (i ? null : 'strike'));
+// 강타 퀘스트 단계 (shared/world.js strikeStep: 1 때리기 · 2 단축키에 넣기 · 3 써 보기 · 0 마침). 3단계에서 칸을 다시 비웠으면 2단계로 보여 준다
+const strikeNow = () => { const s = strikeStep(myQuestHits, mySkills); return s === 3 && !skillSlots.includes('strike') ? 2 : s; };
+const SLOTS_FIRST = () => SLOT_KEYS.map((k, i) => (!i && strikeStep(myQuestHits, mySkills) === 0 ? 'strike' : null));
 const skillSlots = SLOTS_FIRST();
 // 고른 적이 없으면 W 칸은 지금 직업의 액티브 스킬 (전사 회전베기 · 궁수 연사 …)
 let slotsChosen = false;
@@ -4926,7 +4928,7 @@ function takeSlots(ks, old) {
   if (old) { try { v = JSON.parse(store.get(localStorage, 'skillSlots') ?? 'null'); } catch { v = null; } }
   store.del(localStorage, 'skillSlots');
   // 옮겨 온 칸에서는 이 캐릭터가 배운 스킬만 남긴다 (같은 컴퓨터를 쓰던 다른 캐릭터의 칸일 수 있다)
-  const ok = (id) => (typeof id === 'string' && SKILLS[id]?.type === 'active' && (!old || id === 'strike' || knowsSkill(id)) ? id : null); // 강타는 처음 칸에도 있는 것이라 그대로
+  const ok = (id) => (typeof id === 'string' && SKILLS[id]?.type === 'active' && (id === 'strike' || old ? knowsSkill(id) : true) ? id : null); // 강타는 배우기 전부터 처음 칸에 들어 있던 때가 있어, 아직 안 배웠으면 뺀다 (퀘스트에서 직접 넣는다)
   const next = Array.isArray(v) ? SLOT_KEYS.map((k, i) => ok(v[i])) : SLOTS_FIRST();
   next.forEach((id, i) => { skillSlots[i] = id; });
   slotsChosen = Array.isArray(v);
@@ -4935,7 +4937,7 @@ function takeSlots(ks, old) {
   const js = JOB_STRIKE[myJob]; // 직업 강타는 어느 칸에도 없으면 빈 칸에 (job 소식이 먼저 와서 넣어 둔 것을 덮었을 수 있다)
   let put = false;
   if (js && !skillSlots.includes(js)) { const e = skillSlots.findIndex((id) => !id); if (e >= 0) { skillSlots[e] = js; put = true; } }
-  if (slotsChosen && (old || put)) saveSlots(); // 옮겨 온 칸 · 새로 넣은 직업 강타를 서버에 저장
+  if (slotsChosen && (old || put || strikeStep(myQuestHits, mySkills) === 2 || v.some((id, i) => (id ?? null) !== next[i]))) saveSlots(); // 옮겨 온 칸 · 새로 넣은 직업 강타를 서버에 저장
   showCombatBtns();
   renderSkills();
 }
@@ -4952,6 +4954,7 @@ function setSlot(i, id) {
   saveSlots();
   showCombatBtns();
   renderSkills();
+  renderQuests(); // 강타 퀘스트: 단축키에 넣기
 }
 // 키를 누름: 그 칸의 스킬을 쓴다. 누른 키를 기억해 둔다 (활·지팡이 강타는 그 키를 떼는 것을 본다)
 function useSlot(i) {
@@ -5162,7 +5165,7 @@ let skillDetail = false; // 세부정보 탭: 켜면 설명 전체와 수치(마
 function toggleSkillPanel() {
   skillPanel.classList.toggle('hidden');
   slotPick = '';
-  skillTab = myJ2 ? 'j2' : myJob ? 'j1' : 'adv'; // 열 때는 지금 단계 탭부터
+  skillTab = strikeNow() === 2 ? 'adv' : myJ2 ? 'j2' : myJob ? 'j1' : 'adv'; // 열 때는 지금 단계 탭부터 (강타를 단축키에 넣을 차례면 강타가 있는 모험가 탭)
   infoPanel.classList.add('hidden');
   questPanel.classList.add('hidden');
   equipPanel.classList.add('hidden');
@@ -5189,7 +5192,8 @@ function renderSkills() {
     const kills = s.type === 'passive' ? (id === myPassive() ? myPassiveKills : 0) : myQuestHits;
     const before = s.type === 'passive' && myJob === s.job && id !== myPassive() && SKILLS[myPassive()]; // 앞 패시브를 아직 못 배움
     // 아직 못 배운 스킬: 퀘스트 진행을 보여 준다 (모험가 스킬은 전직하면 사라진다, 직업 패시브는 전직한 뒤에 열린다)
-    const quest = on ? '' : s.j2 ? `<div class="skill-meta"><span>${s.lv > JOB2_LEVEL ? `${ro(JOB2[s.j2].name)} 2차 전직한 뒤 Lv ${iga(s.lv)} 되면` : `Lv ${s.lv}에 ${ro(JOB2[s.j2].name)} 2차 전직하면`} 저절로 배워요</span></div>`
+    const step = id === 'strike' && on ? strikeNow() : 0; // 강타 퀘스트: 단축키에 넣기 · 써 보기
+    const quest = on ? (step ? `<div class="skill-meta"><span>퀘스트: ${step === 2 ? (slotPick === id ? '넣을 키를 골라요' : "'단축키 정하기'를 눌러요") : `${slotKey(id)} 키로 한 번 써 봐요`}</span></div>` : '') : s.j2 ? `<div class="skill-meta"><span>${s.lv > JOB2_LEVEL ? `${ro(JOB2[s.j2].name)} 2차 전직한 뒤 Lv ${iga(s.lv)} 되면` : `Lv ${s.lv}에 ${ro(JOB2[s.j2].name)} 2차 전직하면`} 저절로 배워요</span></div>`
       : !q ? `<div class="skill-meta"><span>${myJob === s.job ? JOBS[s.job].name : `${ro(JOBS[s.job].name)} 전직한 뒤`} ${iga(`Lv ${s.lv}`)} 되면 저절로 배워요</span></div>`
       : s.job && myJob !== s.job ? `<div class="skill-meta"><span>${JOBS[s.job].name} 전직 뒤 Lv ${s.lv}에 스킬 퀘스트가 열려요</span></div>`
           : lv < s.lv ? `<div class="skill-meta"><span>Lv ${s.lv}에 스킬 퀘스트가 열려요</span></div>`
@@ -5333,7 +5337,7 @@ function subQuests() {
     if (q) out.push(['용병단 의뢰', q.h >= q.n ? '다 했어요, 용병에게 알려요' : mercText(q), pacedNow(q.xp)]);
     else if (left > 0 && i >= 0) out.push(['용병단 의뢰', `오늘 ${left}건 더 할 수 있어요`, pacedNow(mercQuest(i, lv, Date.now()).xp)]);
   }
-  for (const id of trainQuests({ lv, job: myJob, j2: myJ2, sk: mySkills })) {
+  for (const id of trainQuests({ lv, job: myJob, j2: myJ2, sk: mySkills, qk: myQuestHits })) {
     if (id === 'job') continue; // 전직은 메인 퀘스트가 따로 알려 준다
     const st = id === 'job2' ? JOB2[myJq]?.steps[(myJs || 1) - 1] : null;
     const xp = id === 'job2' ? (JOB2[myJq] ? st?.xp ?? 0 : 1500) : skillQuestXp(id);
@@ -5521,8 +5525,8 @@ function trackList() {
   const out = [];
   const add = (id, title, what, n = 0, of = 0, more = {}) => out.push({ id, title, what, n, of, ...more });
   const mobs = (mon) => `Lv ${mon[0]}~${mon[1]} 몬스터`;
-  for (const id of trainQuests({ lv: levelOf(myXp).lv, job: myJob, j2: myJ2, sk: mySkills })) {
-    if (!myTq.includes(id)) continue; // 아직 훈련소에서 안 받음
+  for (const id of trainQuests({ lv: levelOf(myXp).lv, job: myJob, j2: myJ2, sk: mySkills, qk: myQuestHits })) {
+    if (!myTq.includes(id) && !(id === 'strike' && strikeNow() > 1)) continue; // 아직 훈련소에서 안 받음
     if (id === 'job') { add(id, '전직', jobPick() ? `작업대에서 ${JOB_INFO[jobPick()].obj} 만들기` : '퀘스트 창에서 직업 고르기'); continue; }
     if (id === 'job2') {
       const j = JOB2[myJq], st = j?.steps[(myJs || 1) - 1];
@@ -5532,7 +5536,10 @@ function trackList() {
     }
     const q = SKILL_QUESTS[id], title = `${SKILLS[id].name} 스킬`;
     if (id === 'strike') {
-      if (!ownTools.includes(q.need)) add(id, title, `작업대에서 ${q.needName} 만들기`);
+      const step = strikeNow();
+      if (step === 2) add(id, title, '스킬 창(K)에서 단축키에 넣기');
+      else if (step === 3) add(id, title, `${slotKey('strike')} 키로 강타 써 보기`);
+      else if (!ownTools.includes(q.need)) add(id, title, `작업대에서 ${q.needName} 만들기`);
       else add(id, title, '몽둥이로 몬스터 때리기', myQuestHits, q.n, { unit: '번' });
     } else if (q.active) {
       const at = activeStep(myActiveKills), st = ACTIVE_QUEST.steps[at - 1];
@@ -5593,9 +5600,13 @@ function renderQuests() {
   const q = SKILL_QUESTS.strike;
   const ss = SKILLS.strike;
   const strikeOn = mySkills.includes('strike');
-  const skillHtml = !strikeOn && lv < SKILLS.strike.lv ? '' : !strikeOn && !myTq.includes('strike') ? goTake('strike', `${ss.name} 스킬 퀘스트`, 'strike') : card(strikeOn, `${ss.name} 스킬 퀘스트`, strikeOn ? '완료' : `Lv ${SKILLS.strike.lv}`,
-    strikeOn ? `<p>${eul(ss.name)} 배웠어요!${slotKey('strike') ? ` (${slotKey('strike')} 키)` : ''}${myJob ? '' : ' 몽둥이를 들었을 때 써요.'}</p>`
-        : `<div class="q-head"><span>${ro(q.needName)} 몬스터 때리기</span><b class="q-num">${Math.min(myQuestHits, q.n)} / ${q.n}번</b></div>${bar(myQuestHits, q.n)}<p>${ownTools.includes(q.need) ? '✔' : ei('✖')} ${q.needName} 가지기</p>`, 'strike');
+  const strikeAt = strikeNow();
+  const skillHtml = !strikeOn && lv < SKILLS.strike.lv ? '' : !strikeOn && !myTq.includes('strike') ? goTake('strike', `${ss.name} 스킬 퀘스트`, 'strike') : card(!strikeAt, `${ss.name} 스킬 퀘스트`, strikeAt ? `${strikeAt} / 3단계` : '완료',
+    !strikeAt ? `<p>${eul(ss.name)} 배웠어요!${slotKey('strike') ? ` (${slotKey('strike')} 키)` : ''}${myJob ? '' : ' 몽둥이를 들었을 때 써요.'}</p>`
+        : strikeAt === 1 ? `<div class="q-head"><span>${ro(q.needName)} 몬스터 때리기</span><b class="q-num">${Math.min(myQuestHits, q.n)} / ${q.n}번</b></div>${bar(myQuestHits, q.n)}<p>${ownTools.includes(q.need) ? '✔' : ei('✖')} ${q.needName} 가지기</p>`
+          : `<ul class="quest-steps"><li class="ok">✔ ${ro(q.needName)} 몬스터 ${q.n}번 때리기</li>${strikeAt === 2
+            ? `<li>▶ <b>단축키에 ${ss.name} 넣기</b><small>스킬 창에서 '단축키 정하기'를 누르고<br>쓰고 싶은 키를 골라요.</small></li></ul><button type="button" data-strike-slot>스킬 창 열기</button>`
+            : `<li class="ok">✔ 단축키에 ${ss.name} 넣기</li><li>▶ <b>${slotKey('strike')} 키로 ${ss.name} 써 보기</b><small>${eul(q.needName)} 가지고 있으면 어디서든 쓸 수 있어요.</small></li></ul>`}`, 'strike');
   // Lv 20 직업 액티브 스킬 퀘스트 (전직한 뒤 Lv 20: 1단계 몬스터 → 2단계 필드보스)
   const aid = jobActive(myJob);
   const as = aid && SKILLS[aid];
@@ -5692,6 +5703,8 @@ function renderQuests() {
   for (const b of questPanel.querySelectorAll('[data-quest-tab]')) b.onclick = () => { questTab = b.dataset.questTab; renderQuests(); };
   const again = questPanel.querySelector('[data-tut-again]');
   if (again) again.onclick = () => { tutSkipped = false; store.set(sessionStorage, 'tutSkip', '0'); renderTut(); renderQuests(); };
+  const sso = questPanel.querySelector('[data-strike-slot]'); // 강타 퀘스트: 스킬 창을 열고 키 고르기까지 펼친다
+  if (sso) sso.onclick = () => { if (skillPanel.classList.contains('hidden')) toggleSkillPanel(); slotPick = 'strike'; renderSkills(); };
   const j2o = questPanel.querySelector('[data-job2-open]');
   if (j2o) j2o.onclick = pickMyJob2;
   for (const b of questPanel.querySelectorAll('[data-job2-quit]')) {
@@ -8182,7 +8195,11 @@ function attach(r) {
         mySkills = String(v ?? '').split(',').filter((k) => SKILLS[k]);
         const got = prev === undefined ? null : mySkills.find((k) => !was.includes(k));
         if (got) tellTrain({ sk: was });
-        if (got) toast(SKILLS[got].type === 'passive' ? `스킬 퀘스트 완료!${SKILL_QUESTS[got] ? ` 경험치 +${skillQuestXp(got).toLocaleString()} ·` : ''} ${SKILLS[got].name} 스킬을 배웠어요 (${SKILLS[got].effect})` : `스킬 퀘스트 완료!${SKILL_QUESTS[got] ? ` 경험치 +${skillQuestXp(got).toLocaleString()} ·` : ''} ${eul(mySkill(got).name)} 배웠어요${slotKey(got) ? ` (${slotKey(got)} 키)` : ''}`);
+        myQuestHits = p.qk ?? 0; // 강타를 배우는 순간 단계(qk)도 함께 바뀐다
+        const strikeQ = got === 'strike' && strikeNow() === 2;
+        if (got === 'strike' && !strikeQ && !skillSlots.includes('strike')) { const e = skillSlots.findIndex((id) => !id); if (e >= 0) { skillSlots[e] = 'strike'; if (slotsChosen) saveSlots(); } } // 시험 명령으로 퀘스트를 한꺼번에 마침
+        if (strikeQ) toast(`${eul(SKILLS.strike.name)} 배웠어요! 이제 스킬 창(K)에서 단축키에 넣어 봐요`);
+        else if (got) toast(SKILLS[got].type === 'passive' ? `스킬 퀘스트 완료!${SKILL_QUESTS[got] ? ` 경험치 +${skillQuestXp(got).toLocaleString()} ·` : ''} ${SKILLS[got].name} 스킬을 배웠어요 (${SKILLS[got].effect})` : `스킬 퀘스트 완료!${SKILL_QUESTS[got] ? ` 경험치 +${skillQuestXp(got).toLocaleString()} ·` : ''} ${eul(mySkill(got).name)} 배웠어요${slotKey(got) ? ` (${slotKey(got)} 키)` : ''}`);
         calcAb();
         renderInfo();
         renderQuests();
@@ -8195,6 +8212,8 @@ function attach(r) {
         const q = SKILL_QUESTS.strike;
         const nm = SKILLS.strike.name;
         if (prev !== undefined && v < q.n && Math.floor(v / 10) > Math.floor(prev / 10)) toast(`${nm} 퀘스트 ${v}/${q.n}`); // 때릴 때마다 오르므로 열 번마다만 알린다
+        if (prev !== undefined && strikeStep(prev, mySkills) === 2 && strikeStep(v, mySkills) === 3) toast(`단축키에 넣었어요! ${slotKey('strike')} 키로 ${eul(nm)} 써 봐요`);
+        if (prev !== undefined && strikeStep(prev, mySkills) === 3 && strikeStep(v, mySkills) === 0) toast(`${nm} 스킬 퀘스트 완료! 경험치 +${skillQuestXp('strike').toLocaleString()}`);
         renderSkills();
         renderQuests();
       });

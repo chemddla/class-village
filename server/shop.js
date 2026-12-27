@@ -9,7 +9,7 @@
 import { titleOk } from '../shared/title.js';
 import { SMITHY_BENCH, SHOP_IN_COUNTER, FLOWER_COUNTER, FLOWER_LOT, TRAIN_LOT, roomAt } from '../shared/house.js';
 import { CATS } from '../shared/cats.js';
-import { skillQuestXp, trainQuests, questList, jobActive, SEED_BY_ID, fromCm, levelOf, xpAt, SKILLS, SKILL_QUESTS, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, MAIN_QUEST, mainOpen, mainTalk, mainLimit, mainGain, mainEndXp, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
+import { skillQuestXp, trainQuests, questList, jobActive, SEED_BY_ID, fromCm, levelOf, xpAt, SKILLS, SKILL_QUESTS, STRIKE_QK, strikeStep, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, MAIN_QUEST, mainOpen, mainTalk, mainLimit, mainGain, mainEndXp, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
 import { job2Complete, job2Finish } from './job2.js';
 import { SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, toolSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText, copyBagFree } from '../shared/shop.js';
 import { pickMat, takeMats, buildLevel } from '../shared/ages.js';
@@ -25,7 +25,7 @@ const SHOP_GAP = 200; // 너무 빠른 연속 사고팔기는 무시 (ms)
 // 배운 스킬: 서버 Player.sk 는 쉼표로 이은 스킬 id ('strike')
 export const skillList = (s) => String(s ?? '').split(',').filter((k) => Object.hasOwn(SKILLS, k));
 // 스킬 퀘스트: 레벨이 되고 아직 안 배웠고 훈련소에서 받았으면(Player.tq) 열려 있다
-//   강타 (Player.qk 가 몽둥이로 몬스터를 맞힌 수): 누구나, 나무 몽둥이로 때려야 센다 (직업 강타는 전직하면 저절로: shared/world.js JOB_STRIKE)
+//   강타 (Player.qk): 누구나, 나무 몽둥이로 때린 수를 다 채우면 배우고 → 단축키에 넣고 → 한 번 써야 끝난다 (경험치는 그때, strikeStep) (직업 강타는 전직하면 저절로: shared/world.js JOB_STRIKE)
 //   직업 패시브 (Player.pk 가 쌓은 양, PASSIVE_QUESTS): 전직한 뒤 그 패시브 레벨(15·25)부터, 지금 직업의 패시브를 Lv 차례대로 하나씩
 //     (하나를 배우면 pk 를 0으로 비우고 다음 패시브를 센다)
 //   직업 액티브 Lv 20 (Player.aq, ACTIVE_QUEST): 전직한 뒤 Lv 20 부터 1단계(몬스터 수) → 2단계(필드보스)
@@ -40,10 +40,17 @@ export function takeAllQuests(p) {
   if (ids.length) p.tq = [...questList(p.tq), ...ids].join(',');
 }
 const learn = (p, id) => { p.sk = [...skillList(p.sk), id].join(','); p.xp += skillQuestXp(id); }; // 스킬 퀘스트로 배울 때만 온다
+// 강타: 배우면 단축키에 넣는 단계로 (경험치는 써 볼 때 준다)
+function learnStrike(p) { p.sk = [...skillList(p.sk), 'strike'].join(','); p.qk = STRIKE_QK.slot; }
+function endStrike(p) { p.qk = STRIKE_QK.done; p.xp += skillQuestXp('strike'); }
+// 스킬 칸이 바뀜 (slots: 칸마다 스킬 id 또는 null) → 강타 퀘스트 2단계: 강타를 넣었으면 다음 단계로
+export function questSlots(p, slots) { if (p && strikeStep(p.qk, skillList(p.sk)) === 2 && slots.includes('strike')) p.qk = STRIKE_QK.use; }
+// 강타를 씀 → 3단계 끝
+export function questStrike(p) { if (p && strikeStep(p.qk, skillList(p.sk)) === 3) endStrike(p); }
 // 다 했고 필요한 도구도 가졌으면 배운다 (몬스터를 쓰러뜨릴 때와 도구를 만들 때, 경험치가 오를 때 본다)
 export function checkQuest(p) {
   const q = SKILL_QUESTS.strike;
-  if (questOpen(p, 'strike') && p.qk >= q.n && hasTool(p, q.need)) learn(p, 'strike');
+  if (questOpen(p, 'strike') && p.qk >= q.n && hasTool(p, q.need)) learnStrike(p);
   const id = nextPassive(p);
   if (questOpen(p, id) && p.pk >= SKILL_QUESTS[id].n) learnPassive(p, id);
 }
@@ -116,7 +123,8 @@ export function questClearAll(p, becomeJob, pickJob) {
   const mq0 = p.mq ?? 0;
   if (lv() < need) { p.xp = xpAt(need); done.push(`Lv ${need}`); } // levelOf 가 need 가 되는 첫 경험치 (/level 과 같게)
   if (tutTo(p, TUT_STEPS)) done.push('튜토리얼'); // 튜토리얼: 지금 레벨로 끝낼 수 있는 단계까지 (화면은 tut 을 듣고 안내를 넘긴다)
-  if (questReady(p, 'strike')) { p.qk = SKILL_QUESTS.strike.n; learn(p, 'strike'); done.push(`${SKILLS.strike.name} 스킬`); }
+  if (questReady(p, 'strike')) learnStrike(p);
+  if (strikeStep(p.qk, skillList(p.sk)) > 1) { endStrike(p); done.push(`${SKILLS.strike.name} 스킬`); }
   if (!p.job && lv() >= JOB_LEVEL && pickJob) { becomeJob(pickJob); done.push('전직'); }
   for (let id = nextPassive(p); questReady(p, id); id = nextPassive(p)) { learnPassive(p, id); done.push(`${SKILLS[id].name} 스킬`); } // 지금 레벨에 열린 패시브를 차례대로 모두
   const aid = jobActive(p.job);
