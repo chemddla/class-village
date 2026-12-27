@@ -6,7 +6,7 @@ import { levelOf, FISH, BUGS, JOBS, JOB2, mainChDone, ELEMENTS, STONE_UP } from 
 import { ARMOR_BY_ID, ARMOR_TIERS } from './armor.js';
 import { enhOf, ENH_MAX } from './forge.js';
 import { clothList } from './clothes.js';
-import { DUNGEONS, DG_DIFFS, dgClearBit, dgOpenKinds } from './dungeon.js';
+import { DUNGEONS, DG_DIFFS, dgClearBit, dgOpenKinds, DESERT_READY } from './dungeon.js';
 import { ro } from './josa.js';
 
 // p: 서버 Player 또는 화면이 받은 같은 칸들 (dex 는 MapSchema 나 보통 객체) · x: Player 에 없는 것 { hl: 집 Lv }
@@ -53,6 +53,7 @@ add('grow', [
   ['mq9', '숲과 늪의 기록자', '메인 퀘스트 9장 끝내기', { hp: 30, resist: { grass: 0.03, water: 0.03 } }, (p) => mainChDone(p.mq) >= 9],
   // id 는 예전 그대로 mqAll (저장된 칭호 유지) · 메인 퀘스트는 늪 다음 지역과 함께 장이 더 늘어나므로 '모두'가 아니라 13장으로 묶는다 (2026-12-21)
   ['mqAll', '숲과 늪의 영웅', '메인 퀘스트 13장 끝내기', { hp: 50, def: 3, crit: 0.02 }, (p) => mainChDone(p.mq) >= 13],
+  ...(DESERT_READY ? [['mq16', '지도를 뒤집은 탐험가', '메인 퀘스트 16장 끝내기', { hp: 60, def: 4, resist: { fire: 0.03, ground: 0.03 } }, (p) => mainChDone(p.mq) >= 16]] : []), // 사막이 열리면 저절로 생김
 ]);
 
 // ── 직업: 1차 직업으로 Lv 25 · 2차 직업으로 Lv 45 (그 직업 쪽 능력) ──

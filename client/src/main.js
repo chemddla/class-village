@@ -59,7 +59,7 @@ import { buildForest } from './forest.js';
 import { buildSwamp } from './swamp.js';
 import { buildRaid } from './raid.js';
 import { buildDesert } from './desert.js';
-import { inDesert, DESERT_ZONES, zoneDepth, DESERT_MOBS, DESERT_BOSSES } from '../../shared/desert.js';
+import { inDesert, DESERT_ZONES, zoneDepth, DESERT_MOBS, DESERT_BOSSES, DESERT_SPOTS, DESERT_MAP, FIND_NEAR } from '../../shared/desert.js';
 import { createRaidBoss } from './monsters/raidboss.js';
 import { inRaid, RAID_EXIT, RAID_CAM, RAID_PITCH, RAID_BOSSES, RAID_BOSS_NOW, RAID_PATTERN_KEYS, raidRage } from '../../shared/raid.js';
 import { inSwamp, swampMudAt, SWAMP_MUD_SLOW, SWAMP_MOBS, SWAMP_BOSSES } from '../../shared/swamp.js';
@@ -100,7 +100,7 @@ import { createTrade } from './trade.js';
 import { createRace } from './race.js';
 import { inRace, PLAY_PORTAL } from '../../shared/race.js';
 import { createDungeon } from './dungeon.js';
-import { dgBossHp, forestOpen, inDungeon, dgSlot, DG, DG_SLOTS, DG_CREEK, creekAt, creekHalf, dgMudAt, dgBridgeAt, DG_ELITE, dgMobId, dgMobLv, dgMobMul, dgWorld, dgExitPortal, DG_PORTAL, DUNGEONS, dgOf } from '../../shared/dungeon.js';
+import { dgBossHp, forestOpen, desertOpen, inDungeon, dgSlot, DG, DG_SLOTS, DG_CREEK, creekAt, creekHalf, dgMudAt, dgBridgeAt, DG_ELITE, dgMobId, dgMobLv, dgMobMul, dgWorld, dgExitPortal, DG_PORTAL, DUNGEONS, dgOf } from '../../shared/dungeon.js';
 import { createDuel, coverRay } from './duel.js';
 import { createBurger } from './burger.js';
 import { createFpsBow } from './fps-bow.js';
@@ -3678,6 +3678,7 @@ function desertTick(now) {
   if (!desertMonsters.some((m) => m.id === DESERT_BOSSES[0].id)) for (const b of DESERT_BOSSES) desertMonsters.push(forestBoss(b, desertMonsters, () => onDesert)); // 필드보스는 멀어도 늘 있다 (다시 나타나는 시각을 셈)
   if (now >= desertScanAt) {
     desertScanAt = now + 250;
+    desertSee();
     desertQueue = [];
     DESERT_MOBS.forEach((m, i) => {
       const d = Math.hypot(m.x - me.x, m.z - me.z), mon = desertMade.get(i);
@@ -3777,6 +3778,7 @@ function showSwamp(on) {
 // 사막에 들어가고 나옴: 사막만 보이고 들판은 숨긴다. 땅 높이 지도도 모래 언덕으로 갈아 끼운다
 function showDesert(on) {
   onDesert = on;
+  if (on) setTimeout(renderTut); // 메인 퀘스트 '모래바람 사막 들어가기'
   desertAt = 0; // 들어올 때는 어귀에서 시작 (다른 구역에서 다시 켜면 그 구역 이름이 뜬다)
   if (on) {
     if (!desert) { desert = buildDesert(scene, { low: LOW }); dungeon.attach('desert', desert); } // 모래시계 굴 포탈도 함께
@@ -3788,6 +3790,15 @@ function showDesert(on) {
 }
 // 사막 구역이 바뀌면 이름과 알맞은 레벨을 알린다. 경계에서 왔다 갔다 해도 자꾸 뜨지 않게 8m 넘게 들어가야 바뀐 것으로 친다
 let desertAt = 0;
+// 메인 퀘스트에서 찾아가는 곳에 왔나: 묻힌 배 · 유적 오아시스 · 숨은 볼거리 아무거나 (tutFlags sand_*)
+function desertSee() {
+  const near = (o, r) => Math.hypot(o.x - me.x, o.z - me.z) < r;
+  const at = Object.keys(DESERT_SPOTS).filter((k) => near(DESERT_SPOTS[k], DESERT_SPOTS[k].r));
+  if (!tutFlags.sand_find && DESERT_MAP.finds.some((o) => near(o, o.r + FIND_NEAR))) at.push('find');
+  const fresh = at.filter((k) => !tutFlags[`sand_${k}`]);
+  for (const k of fresh) tutFlags[`sand_${k}`] = true;
+  if (fresh.length) renderTut();
+}
 function desertPlace(c) {
   const d = zoneDepth(c.x, c.z), to = DESERT_ZONES[desertAt].to, from = desertAt ? DESERT_ZONES[desertAt - 1].to : -Infinity;
   if (d < to + 8 && d > from - 8) return;
@@ -4847,6 +4858,7 @@ const siteOpen = (id) => !!villageBuild?.open.includes(id) && canBuild(villageBu
 function tutCtx() {
   if (onForest) tutFlags.forest = true;
   if (onSwamp) tutFlags.swamp = true;
+  if (onDesert) tutFlags.desert = true;
   return { bag, money, bl: myBl, own: ownTools, up: myUp, dex, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, dc: myDc, mt: mtSaved, mercOk: mercs.today() > 0, worn: myWorn, skills: mySkills, toTrain: buildLevel(villageBuild, 'training') >= 1 && (notTaken('job') || notTaken('job2')), flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), forgeLv: buildLevel(villageBuild, 'forge'), en: myEn, storeLv: villageBuild?.store?.lv ?? 0, hasDoor: !!myHome()?.at, hasKit: !!myHome()?.kit, houseLv: myHome()?.lv ?? 0, debt: myHome()?.debt ?? 0, furnN: myHome()?.furn?.length ?? 0, yardN: myHome()?.yard?.length ?? 0,
     seedLv: buildLevel(villageBuild, 'seed'), cafeLv: buildLevel(villageBuild, 'cafe'), pharmLv: buildLevel(villageBuild, 'pharmacy'), forgeWait: siteOpen('forge') ? '' : builtAge(villageBuild, 'forge') >= BUILDINGS.forge.ages.length ? '제련소는 벌써 끝까지 다 지었어요.' : waitText(villageBuild, 'forge'), site: ['townhall', ...Object.keys(BUILDINGS).filter((id) => !BRIDGE_PLOTS.includes(id)), ...BRIDGE_PLOTS].find(siteOpen) ?? '' }; // site: 지금 재료를 낼 수 있는 공사 하나
 }
@@ -5763,7 +5775,7 @@ function nearest(list, ok = () => true) {
 }
 const ALL_MOBS = [...VILLAGE_MOBS, ...FIELD_MOBS];
 const FAR_MOBS = [...FOREST_MOBS, ...SWAMP_MOBS]; // 깊은 숲·안개 늪 (애기곰의 숲길 매우 어려움을 깨야 들어간다)
-const nearMob = (lo = 1, hi = 99) => nearest(forestOpen(myDc) ? [...ALL_MOBS, ...FAR_MOBS] : ALL_MOBS, (m) => m.lv >= lo && m.lv <= hi);
+const nearMob = (lo = 1, hi = 99) => nearest([...ALL_MOBS, ...(forestOpen(myDc) ? FAR_MOBS : []), ...(desertOpen(myDc) ? DESERT_MOBS : [])], (m) => m.lv >= lo && m.lv <= hi);
 function lotDoor() {
   const d = myHome() && doors(myLot, myHome())[0];
   return d && { x: d.out[0], z: d.out[1] };
@@ -5804,9 +5816,11 @@ function guidePlace(key) {
   if (key === 'hunt') { const lv = levelOf(myXp).lv; return nearMob(Math.max(1, lv - 2), Math.max(3, lv + 2)); } // 'Lv N 되기': 내 레벨 둘레 몬스터
   if (key === 'boss') return { x: FIELD_BOSS.x, z: FIELD_BOSS.z };
   if (key.startsWith('boss:')) { const b = [...FOREST_BOSSES, ...SWAMP_BOSSES, ...DESERT_BOSSES].find((x) => x.id === key.slice(5)); return b && { x: b.x, z: b.z }; } // 숲·늪 필드보스
-  if (key.startsWith('dgGate:')) { const k = Number(key.slice(7)); return k > 0 && !forestOpen(myDc) ? null : { x: dgGateOf(k).x, z: dgGateOf(k).z }; } // 던전 포탈 (숲·늪 던전은 숲이 열려야)
+  if (key.startsWith('dgGate:')) { const k = Number(key.slice(7)); return (k > 0 && !forestOpen(myDc)) || (DUNGEONS[k].gate.map === 'desert' && !desertOpen(myDc)) ? null : { x: dgGateOf(k).x, z: dgGateOf(k).z }; } // 던전 포탈 (숲·늪 던전은 숲이 열려야)
   if (key === 'forestGate') return { x: PORTALS[2].x, z: PORTALS[2].z }; // 들판 북동쪽 깊은 숲 포탈
   if (key === 'swampGate') return { x: PORTALS[4].x, z: PORTALS[4].z }; // 들판 서쪽 안개 늪 포탈
+  if (key === 'desertGate') return { x: PORTALS[DESERT_GATE.to].x, z: PORTALS[DESERT_GATE.to].z }; // 들판 남동쪽 사막 포탈
+  if (key.startsWith('sand:')) { const s = DESERT_SPOTS[key.slice(5)]; return { x: s.x, z: s.z }; } // 사막에서 찾아가는 곳
   if (key === 'friend') return nearest([...others.values()].map((o) => o.char).filter((c) => !inDungeon(c.x, c.z)));
   if (key === 'myDoor') return myLot ? lotDoor() : null;
   if (key === 'dgGate') return { x: FIELD_DG_GATE.x, z: FIELD_DG_GATE.z }; // 들판 던전 포탈
@@ -5861,9 +5875,11 @@ function guideTarget() {
   const ts = inSwamp(at.x, at.z);
   if (onForest && !tf) return { x: PORTALS[3].x, z: PORTALS[3].z };
   if (onSwamp && !ts) return { x: PORTALS[5].x, z: PORTALS[5].z };
-  if (onDesert) return { x: DESERT_GATE.x, z: DESERT_GATE.z }; // 아직 사막에서 할 퀘스트가 없다: 언제나 나가는 포탈
+  const td = inDesert(at.x, at.z);
+  if (onDesert && !td) return { x: DESERT_GATE.x, z: DESERT_GATE.z };
   if (tf && !onForest) at = { x: PORTALS[2].x, z: PORTALS[2].z };
   else if (ts && !onSwamp) at = { x: PORTALS[4].x, z: PORTALS[4].z };
+  else if (td && !onDesert) at = guidePlace('desertGate');
   if (sideOf(at.x, at.z) !== sideOf(me.x, me.z)) { const p = PORTALS[onField ? 1 : 0]; return { x: p.x, z: p.z }; } // 다른 곳이면 포탈로
   return at;
 }

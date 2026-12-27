@@ -11,16 +11,17 @@ import { MONEY, GOODS, RECIPES, sellPrice, sellAllSkip, itemName, cannotMake, ma
 import { MATS, countMat } from '../../shared/ages.js';
 import { CAFE_EAT_TIME } from '../../shared/cafe.js';
 import { LOOT } from '../../shared/loot.js';
-import { DG_DIFFS, dgEntryLv, dgCleared, DUNGEONS, forestOpen } from '../../shared/dungeon.js';
+import { DG_DIFFS, dgEntryLv, dgCleared, DUNGEONS, forestOpen, desertOpen, DESERT_READY } from '../../shared/dungeon.js';
 import { FOREST_BOSSES } from '../../shared/forest.js';
 import { SWAMP_BOSS } from '../../shared/swamp.js';
+import { DESERT_BOSSES } from '../../shared/desert.js';
 import { ARMORS, ARMOR_BY_ID, ARMOR_TIERS, ARMOR_SLOTS } from '../../shared/armor.js';
 import { LOANS, STAGE_NAMES, HOUSE_NEED_LV, houseItem } from '../../shared/house.js';
 import { ENH_MAX, ENH_DROP, enhCap, enhKind, enhCost, enhName, enhStep, enhOdds, cannotEnhance } from '../../shared/forge.js';
 import { WINGS, WING_KEYS, donatedCount, museumTotal, museumStage, toNextStage, MUSEUM_STAGES } from '../../shared/museum.js';
 import { ICO } from './icons.js';
 import { toolSvg, itemSvg, armorSvg } from './item-icons.js';
-import { eul, iga, ro } from '../../shared/josa.js';
+import { eul, eun, iga, ro } from '../../shared/josa.js';
 import { CATS } from '../../shared/cats.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -274,7 +275,7 @@ export function renderPharmPanel(el, { bag, lv = 0, shop = 0, money = 0, send })
 // ── 튜토리얼: 마을 생활의 기초 조작을 하나씩 (모두 Lv1). done(c): 이 단계를 했는지 (c = { bag, money, own, dex, lv, job, j2, dc: 던전 클리어 기록, skills: 배운 스킬 id, flags, shopLv, smithLv, hallLv: 상점·작업장·마을회관 건물 레벨, workLv: 가구 공방 레벨, storeLv: 마을 창고 레벨, hasDoor: 내 집(텐트)을 쳤다, hasKit: 텐트 키트를 들고 있다, houseLv: 내 집 단계 (0 텐트), debt: 집 빚, furnN: 집 안(1층)에 놓은 가구 수, yardN: 마당 꾸밈 수 }) ──
 const hasItem = (bag, test) => [...bag].some(([id, n]) => n > 0 && test(id));
 // 사냥할 곳: 들판은 포탈에서 멀어질수록 몬스터 레벨이 높다 (shared/world.js FIELD_MONSTERS) · Lv20 부터는 깊은 숲·안개 늪 (Lv20~40)
-export const huntAt = (lv, far = true) => (lv > 21 && !far ? '들판 던전 <b>애기곰의 숲길 매우 어려움</b>(깨면 깊은 숲·안개 늪이 열려요)이나 들판 <b>북쪽 끝</b>' : lv <= 3 ? '들판 포탈 가까운 <b>입구 풀밭</b>' : lv <= 7 ? '들판 <b>안쪽</b>(입구 풀밭 너머)' : lv <= 12 ? '들판 <b>가운데</b>' : lv <= 16 ? '들판 <b>북쪽</b>' : lv <= 21 ? '들판 <b>북쪽 끝</b>' : '<b>깊은 숲</b>이나 <b>안개 늪</b>(안쪽일수록 세요)');
+export const huntAt = (lv, far = true, sand = false) => (sand && lv >= 40 ? '<b>모래바람 사막</b>(안쪽일수록 세요)' : lv > 21 && !far ? '들판 던전 <b>애기곰의 숲길 매우 어려움</b>(깨면 깊은 숲·안개 늪이 열려요)이나 들판 <b>북쪽 끝</b>' : lv <= 3 ? '들판 포탈 가까운 <b>입구 풀밭</b>' : lv <= 7 ? '들판 <b>안쪽</b>(입구 풀밭 너머)' : lv <= 12 ? '들판 <b>가운데</b>' : lv <= 16 ? '들판 <b>북쪽</b>' : lv <= 21 ? '들판 <b>북쪽 끝</b>' : '<b>깊은 숲</b>이나 <b>안개 늪</b>(안쪽일수록 세요)');
 // blocked(c): 건물이 덜 지어져 지금은 할 수 없는 까닭 ('' = 할 수 있음). 저절로 넘기지 않고 카드에 까닭을 보여 주며 '나중에 할래요'로 넘길 수 있게 한다 (cardOf · mainAdvance)
 // 예전에는 done 이 바로 참이 되어, 건물이 늦은 반은 장이 통째로 경험치만 받고 지나갔다 (2장 텐트 치기 등)
 const needSmith = (id) => (c) => (smithOk(c, id) ? '' : `<b>작업장</b>이 <b>${lvGa(RECIPES.find((r) => r.id === id)?.lv)}</b> 되어야 만들 수 있어요.<br>${c.smithLv ? '작업장 작업대의 <b>건물 업그레이드</b> 탭에서' : '작업장 표지판에'} 재료를 내 함께 올려요.`);
@@ -366,7 +367,7 @@ const FOREST_BUG_IDS = new Set(BUGS.filter((b) => b.forest).map((b) => b.id));
 const dexHas = (c, ids) => [...c.dex].some(([id, n]) => n > 0 && ids.has(id));
 const toolGo = (tool, then) => (c) => (c.own.includes(tool) ? then : 'workbench'); // 도구가 없으면 작업대로, 있으면 쓸 곳으로
 const lifeStep = (tool, icon, title, text, done, then = null) => ({ icon, title, go: toolGo(tool, then), text, done, blocked: (c) => (c.own.includes(tool) ? '' : needSmith(tool)(c)) });
-export const MAIN = [
+const MAIN_CHAPTERS = [ // 14장부터는 사막이 열려야 나온다 (아래 MAIN)
   { icon: '👥', title: '온통 빈칸인 지도', intro: '코숏이 주운 지도에 우리 마을부터 그려 넣어요.', steps: [
     // 파티: 혼자 들판에 있으면 할 수 없으니 '나중에 할래요'로 넘길 수 있다
     { icon: '👥', title: '친구와 파티 맺기', go: 'friend',
@@ -526,9 +527,37 @@ export const MAIN = [
       done: (c) => c.flags.gaveAny, blocked: (c) => (c.site ? '' : '지금은 재료를 낼 수 있는 공사가 없어요.') },
     bossStep(FOREST_BOSSES[1], '<b>깊은 숲</b> 가장 깊은 북서쪽 공터', '숲에서 가장 센 필드보스예요. 화나면 여러 번 이어 달려드니 옆으로 피해요!'),
     bossStep(SWAMP_BOSS, '<b>안개 늪</b> 서쪽 끝 잉크 웅덩이', '늪에서 가장 센 필드보스예요. 돌진한 길에 먹물이 남으니 밟지 말아요!'),
-    dgStep(1, 3, '엄마곰의 굴 가장 어려운 단계예요. 해내면 숲과 늪을 모두 넘어선 거예요!', 'dgMomVeryAck'),
+    dgStep(1, 3, '엄마곰의 굴 가장 어려운 단계예요. 해내면 숲과 늪을 모두 넘어선 거예요!', DESERT_READY ? undefined : 'dgMomVeryAck'), // 사막이 열리면 넘기지 못한다: 깨야 사막에 들어간다 (8장 숲과 같다)
+  ] },
+  { title: '모래 위의 돛대', intro: '사바가 과수원에서 봤다는 배를 찾아가요.', steps: [
+    // 앞 장을 '나중에 할래요'로 넘긴 학생은 아직 못 들어간다: 까닭을 적고 길 안내는 엄마곰의 굴로
+    { title: '모래바람 사막 들어가기', go: (c) => (desertOpen(c.dc) ? 'desertGate' : 'dgGate:1'),
+      text: `들판 <b>오른쪽 아래(남동쪽)</b>, 마을 포탈 가까이의 <b>사막 포탈</b>로 들어가요.<br><b>${dgName(1, 3)}</b>을 깬 사람만 들어갈 수 있어요.`,
+      done: (c) => c.flags.desert },
+    { title: '모래에 묻힌 배 찾기', go: 'sand:ship',
+      text: '사막 입구에서 <b>북쪽 오솔길</b>로 가요. 빨간 깃대를 따라가면 돼요.<br>모래 위로 솟은 <b>돛대</b> 가까이 가면 찾은 거예요.',
+      done: (c) => c.flags.sand_ship },
+    bossStep(DESERT_BOSSES[0], '<b>묻힌 배</b> 남쪽 빈터', '등에 진 나침반의 <b>바늘이 가리키는 쪽</b>에서 때려야 껍데기에 금이 가요!'),
+    dgStep(3, 0, '<b>붉은 바위 골짜기</b> 남쪽 큰 바위산에 굴이 있어요. 모래가 흐르는 쪽을 잘 보고 걸어요.'),
+  ] },
+  { title: '아숏의 짧은 줄자', intro: '사막이 얼마나 먼지, 얼마나 걸리는지 재요.', steps: [
+    { title: '유적 오아시스까지 가기', go: 'sand:ruin',
+      text: '골짜기를 지나 사막 <b>북동쪽</b>의 <b>유적 오아시스</b>까지 걸어가요.<br>유적 몬스터는 Lv 47이 넘어요. 힘들면 친구와 함께 가요.',
+      done: (c) => c.flags.sand_ruin },
+    bossStep(DESERT_BOSSES[1], '<b>붉은 바위 골짜기</b> 북쪽의 마른 강바닥', '몸이 늘어난 만큼 <b>눈금</b>을 읽고, 물어보는 숫자가 적힌 자리에 서요!'),
+    dgStep(3, 3, '굴에서 가장 어려운 단계예요. 개미귀신은 땅 속성이라 전기 공격이 잘 안 들어요.', 'dgPitVeryAck'),
+  ] },
+  { title: '지도 뒷면', intro: '피라미드의 왕이 지도 주인인지 물어봐요.', steps: [
+    // 길에서 멀리 떨어진 열여덟 곳(shared/desert.js finds) 가운데 하나. 지도에 안 나오니 가리키지 않고, 못 찾으면 넘길 수 있다
+    { title: '지도에 없는 것 찾기', go: null,
+      text: '사막에는 지도에 안 나오는 것이 숨어 있어요. <b>마른 우물</b>, <b>보물 상자</b>, <b>커다란 알 둥지</b> 같은 거예요.<br>길에서 멀리 벗어나 하나만 찾아요.',
+      done: (c) => c.flags.sand_find, ack: 'sandFindAck', ackText: '나중에 할래요' },
+    bossStep(DESERT_BOSSES[2], '사막 <b>동쪽 끝</b> 석상 광장', '수수께끼를 내면 답이 적힌 발판에 올라서요. 틀려도 쓰러지지는 않아요!'),
+    dgStep(4, 1, '<b>잠든 유적</b> 남쪽의 가장 큰 피라미드예요. 해가 뜨면 <b>기둥 그림자</b>에 숨어요!'),
+    dgStep(4, 3, '사막에서 가장 어려운 던전이에요. 파라오가 거울을 도로 돌려놓으니 끝까지 살펴요!', 'dgParaoVeryAck'),
   ] },
 ];
+export const MAIN = MAIN_CHAPTERS.slice(0, MAIN_QUEST.length);
 export const MAIN_FLAT = MAIN.flatMap((ch, k) => ch.steps.map((st, i) => ({ ...st, ch: k, i, tale: QUEST_TALKS[k].steps[i] }))); // tale: 카드 맨 위 이야기 한 줄 (없으면 '')
 if (MAIN.length !== MAIN_QUEST.length || MAIN_FLAT.length !== MAIN_STEPS.length || MAIN.some((ch, k) => ch.steps.length !== MAIN_QUEST[k].xp.length)) console.warn('메인 퀘스트 장·단계 수가 shared/world.js 의 MAIN_QUEST 와 달라요');
 // 지금 단계가 왜 잠겼나: '' 열림 · 'lv' 레벨이 모자람 · 'job' 1차 전직이 먼저 · 'j2' 2차 전직이 먼저 · 'end' 다 마침
@@ -571,13 +600,14 @@ function mainLockText(step, c) {
   const s = MAIN_STEPS[step];
   const ch = MAIN[s.ch];
   const name = `${s.ch + 1}장 「${ch.title}」`;
+  const un = eun(ch.title).at(-1); // 장 이름에 맞는 은·는
   const lock = mainLock(step, c);
-  if (lock !== 'lv' && c.toTrain) return [`Lv ${lock === 'job' ? JOB_LEVEL : JOB2_LEVEL} ${lock === 'job' ? '' : '2차 '}전직을 먼저!`, `메인 퀘스트 <b>${name}</b>은 <b>${lock === 'job' ? '' : '2차 '}전직</b>을 마쳐야 열려요.<br><b>훈련소</b> 접수대에서 <b>${lock === 'job' ? '' : '2차 '}전직 퀘스트</b>를 받아요.`];
-  if (lock === 'job') return [`Lv ${JOB_LEVEL} 전직을 먼저!`, `메인 퀘스트 <b>${name}</b>은 <b>전직</b>을 마쳐야 열려요.<br>먼저 <b>J</b> 퀘스트 창의 <b>전직 퀘스트</b>에서 <b>직업</b>을 골라요. 그러면 작업대에 그 직업의 나무 무기(<b>한손검·활·지팡이·단검</b>)가 나와요. 만들면 그 직업이 돼요.<br>한 번 고르면 못 바꾸니 천천히 골라요!`]; // 직업을 고르기 전에는 작업대에 직업 무기가 안 보인다 (예전 글은 작업대부터 가라고 해서 헤맸다)
-  if (lock === 'j2') return [`Lv ${JOB2_LEVEL} 2차 전직을 먼저!`, `메인 퀘스트 <b>${name}</b>은 <b>2차 전직</b>을 마쳐야 열려요.<br><b>J</b> 퀘스트 창의 <b>2차 전직 퀘스트</b>에서 갈 길을 골라 단계를 하나씩 마쳐요.`];
-  return [`${name}은 Lv ${s.lv}에 열려요`, `<b>서브 퀘스트</b>를 하며 <b>Lv ${s.lv}</b>까지 올라가요.<br>오른쪽 <b>일일 퀘스트</b>, ${s.ch >= TALES[0].ch ? '고양이의 부탁, ' : ''}용병단 의뢰, 집 꾸미기, 스킬 퀘스트가 있어요. <b>J</b> 퀘스트 창에서 지금 할 수 있는 것을 봐요.<br>`
+  if (lock !== 'lv' && c.toTrain) return [`Lv ${lock === 'job' ? JOB_LEVEL : JOB2_LEVEL} ${lock === 'job' ? '' : '2차 '}전직을 먼저!`, `메인 퀘스트 <b>${name}</b>${un} <b>${lock === 'job' ? '' : '2차 '}전직</b>을 마쳐야 열려요.<br><b>훈련소</b> 접수대에서 <b>${lock === 'job' ? '' : '2차 '}전직 퀘스트</b>를 받아요.`];
+  if (lock === 'job') return [`Lv ${JOB_LEVEL} 전직을 먼저!`, `메인 퀘스트 <b>${name}</b>${un} <b>전직</b>을 마쳐야 열려요.<br>먼저 <b>J</b> 퀘스트 창의 <b>전직 퀘스트</b>에서 <b>직업</b>을 골라요. 그러면 작업대에 그 직업의 나무 무기(<b>한손검·활·지팡이·단검</b>)가 나와요. 만들면 그 직업이 돼요.<br>한 번 고르면 못 바꾸니 천천히 골라요!`]; // 직업을 고르기 전에는 작업대에 직업 무기가 안 보인다 (예전 글은 작업대부터 가라고 해서 헤맸다)
+  if (lock === 'j2') return [`Lv ${JOB2_LEVEL} 2차 전직을 먼저!`, `메인 퀘스트 <b>${name}</b>${un} <b>2차 전직</b>을 마쳐야 열려요.<br><b>J</b> 퀘스트 창의 <b>2차 전직 퀘스트</b>에서 갈 길을 골라 단계를 하나씩 마쳐요.`];
+  return [`${name}${un} Lv ${s.lv}에 열려요`, `<b>서브 퀘스트</b>를 하며 <b>Lv ${s.lv}</b>까지 올라가요.<br>오른쪽 <b>일일 퀘스트</b>, ${s.ch >= TALES[0].ch ? '고양이의 부탁, ' : ''}용병단 의뢰, 집 꾸미기, 스킬 퀘스트가 있어요. <b>J</b> 퀘스트 창에서 지금 할 수 있는 것을 봐요.<br>`
     + `${s.need === 'job' ? `이 장은 <b>Lv ${JOB_LEVEL} 전직</b>도 마쳐야 열려요.<br>` : s.need === 'j2' ? `이 장은 <b>Lv ${JOB2_LEVEL} 2차 전직</b>도 마쳐야 열려요.<br>` : ''}`
-    + `사냥은 ${huntAt(c.lv, forestOpen(c.dc))}에서 해요.`];
+    + `사냥은 ${huntAt(c.lv, forestOpen(c.dc), desertOpen(c.dc))}에서 해요.`];
 }
 // 지금 보여 줄 카드 내용 (튜토리얼이 끝났으면 메인 퀘스트) · 같은 key 면 다시 그리지 않는다
 function cardOf(tutStep, mq, c) {

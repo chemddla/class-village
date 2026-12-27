@@ -3,7 +3,7 @@
 import { inRace, raceBlocked, PLAY_PORTAL } from './race.js';
 import { PLAN_ROADS, PLAN_SQUARES, PLAN_PLOTS, PLAZA_PLAN, roadPath } from './town-plan.js';
 import { inArena, arenaBlocked } from './duel.js';
-import { inDungeon, dungeonBlocked, DG_GATE, DUNGEONS } from './dungeon.js';
+import { inDungeon, dungeonBlocked, DG_GATE, DUNGEONS, DESERT_READY } from './dungeon.js';
 import { inRaid, raidBlocked, RAID_EXIT, RAID_PILLARS } from './raid.js';
 import { inSwamp, swampBlocked, SWAMP_ENTRY, addSwampCollider, SWAMP, SWAMP_MAP, SWAMP_DG, SWAMP_MONSTERS, nearSwampBoss, swampEdge, swampPathDist, SWAMP_PATH_HALF, swampDepth, swampZone } from './swamp.js';
 import { inDesert, desertBlocked, desertHeight, DESERT, DESERT_ENTRY, addDesertCollider } from './desert.js';
@@ -231,7 +231,8 @@ export const tutXp = (from, to) => TUT_REWARDS.slice(from, to).reduce((a, [x]) =
 // 한 장의 경험치는 다음 장까지 드는 경험치의 15~27% 쯤: 나머지는 사냥·생활·일일 퀘스트·던전으로 (quest.check.js 가 30% 를 넘지 않게 본다)
 //   Lv30 장은 2차 전직 퀘스트(4000)도 함께 받아서 장 몫을 줄였다
 // cat: 그 장을 부탁하고 끝나면 알릴 고양이 (shared/cats.js CATS 의 coat · 번호는 고양이를 끼워 넣으면 바뀌므로 쓰지 않는다)
-export const MAIN_QUEST = [
+// 사막이 닫혀 있으면(shared/dungeon.js DESERT_READY) 14장부터는 없는 것으로 친다: 아래 MAIN_QUEST 가 잘라 낸다. 이야기·단계는 미리 다 넣어 두고, 점검은 MAIN_ALL 로 16장을 모두 본다
+export const MAIN_ALL = [
   { lv: 3, cat: 'korean', xp: [50, 20, 30, 30, 15, 15, 40] }, // 1장 온통 빈칸인 지도: 파티 · 꽃 꺾기 · 삽 화석 · 잠자리채 곤충 · 새총 · 물뿌리개 · 나무 방어구
   { lv: 5, cat: 'munchkin', xp: [40, 30, 60, 40, 30, 40, 30, 50] }, // 2장 남는 텐트 하나 (텐트에서 할 수 있는 것): 낚싯대 물고기 · 텐트 키트 받기 · 텐트 치기 · 집 들어가기 · 가구 공방에서 가구 만들기 · 텐트에 가구 3개 · 마당 꾸밈 · 가방 Lv3
   { lv: 7, cat: 'abyssinian', xp: [200, 150] }, // 3장 숲길에서 우는 소리: 쉬움 던전 · 가방 Lv4
@@ -246,7 +247,13 @@ export const MAIN_QUEST = [
   { lv: 30, need: 'j2', cat: 'blackcat', xp: [4300, 1700, 5000] }, // 11장 흐려진 물빛: 숲 필드보스(Lv30) · 숲 샘 낚시 · 엄마곰의 굴 보통
   { lv: 35, cat: 'savannah', xp: [1200, 3200, 3200, 2400] }, // 12장 사바가 흘린 조각: 꽃씨 심기 · 엄마곰의 굴 어려움 · 왕악어의 연꽃 늪 매우 어려움 · 늪 방어구 세트
   { lv: 40, cat: 'korean', xp: [1200, 3400, 3400, 4000] }, // 13장 지도 끄트머리: 마을 공사에 재료 내기 · 숲 우두머리 · 늪 필드보스 · 엄마곰의 굴 매우 어려움
+  // 14~16장 (2026-12-27): 모래바람 사막 (docs/사막_몬스터_설계.md). 장 몫은 다음 장까지의 35% 쯤 · 사냥 경험치가 이미 40% 로 줄어(grindRate) 레벨업 경험치 표는 올리지 않았다
+  { lv: 42, cat: 'savannah', xp: [1200, 1800, 4200, 5000] }, // 14장 모래 위의 돛대: 사막 들어가기 · 묻힌 배 찾기 · 나침반 소라게 · 모래시계 굴 쉬움
+  { lv: 46, cat: 'american', xp: [2000, 5000, 6500] }, // 15장 아숏의 짧은 줄자: 유적 오아시스 가기 · 줄자 모래지렁이 · 모래시계 굴 매우 어려움
+  { lv: 50, cat: 'korean', xp: [2000, 5000, 5000, 6000] }, // 16장 지도 뒷면: 지도에 없는 것 찾기 · 잠든 스핑크스 · 모래 피라미드 보통 · 매우 어려움
 ];
+export const DESERT_CH = 13; // 이 수만큼은 사막이 닫혀 있어도 나오는 장
+export const MAIN_QUEST = DESERT_READY ? MAIN_ALL : MAIN_ALL.slice(0, DESERT_CH);
 // 모든 장의 단계를 한 줄로: { ch: 장 번호(0~), xp, lv, need }
 // 메인 퀘스트 판(버전): 단계를 끼워 넣으면 올리고, 예전 판의 저장 mq 를 새 차례로 옮긴다 (server/index.js loadInto)
 // 판 1 (2026-12-13): 방어구 단계 다섯 개를 1·4·7·10·12장 끝에 넣음. MQ_INSERTS[판-1] = 예전 차례로 센, 새 단계가 들어간 자리

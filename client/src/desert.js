@@ -287,7 +287,9 @@ function shipParts() {
   for (let i = 1; i < N; i++) { const t = (i / N) * 2 - 1; if (i === 5 || i === 9) continue; add(new THREE.BoxGeometry(L * 2 / N * 0.94, 0.12, wide(t) * 1.75).translate(t * L, top(t) - 0.75, 0), WOODS[i % 3]); } // 갑판 (두 군데 뚫림)
   add(new THREE.CylinderGeometry(0.2, 0.27, 5.6, 8).translate(0.2, 4, 0), 0x8a5c38);
   add(new THREE.CylinderGeometry(0.1, 0.12, 5, 6).rotateX(Math.PI / 2).rotateY(1.05).translate(0.2, 5.9, 0), 0x9a6a42); // 활대와 돛은 비스듬히 돌아가 남쪽에서 넓게 보인다
-  for (const [z0, w, h] of [[-1.7, 1.2, 2.6], [-0.45, 1.1, 1.7], [0.75, 1.1, 2.9], [1.85, 0.9, 1.3]]) add(new THREE.BoxGeometry(0.07, h, w).rotateZ(0.12).translate(0.22, -0.1 - h / 2, z0).rotateY(1.05).translate(0.2, 5.9, 0), 0xf1e6cc); // 찢어진 돛 네 갈래
+  for (const [z0, w, h] of [[-1.7, 1.2, 2.6], [-0.45, 1.1, 1.7], [0.75, 1.1, 2.9], [1.85, 0.9, 1.3]]) add(new THREE.BoxGeometry(0.07, h, w).rotateZ(0.12).translate(0.22, -0.1 - h / 2, z0).rotateY(1.05).translate(0.2, 5.9, 0), 0xf1e6cc);
+  // 가장 긴 돛 자락에 고양이 발 그림: 코숏의 지도 구석에도 같은 것이 있다 (메인 퀘스트 14장). 앞뒤로 다 보이게 자락보다 조금 두껍다
+  for (const [y, z, r] of [[-1.75, 0.75, 0.3], [-1.32, 0.4, 0.13], [-1.12, 0.63, 0.14], [-1.12, 0.89, 0.14], [-1.32, 1.12, 0.13]]) add(new THREE.CylinderGeometry(r, r, 0.12, 12).rotateZ(Math.PI / 2).translate(0, y + 1.55, 0).rotateZ(0.12).translate(0.22, -1.55, z).rotateY(1.05).translate(0.2, 5.9, 0), 0xbd6248); // 찢어진 돛 네 갈래
   add(new THREE.CylinderGeometry(0.09, 0.2, 2.8, 6).rotateZ(-1.15).translate(L + 0.7, top(1) + 0.35, 0), 0xb07d4f);
   add(new THREE.SphereGeometry(0.34, 8, 6).translate(L + 1.95, top(1) + 0.95, 0), 0xf0c14b);
   add(new THREE.TorusGeometry(0.75, 0.1, 5, 12).translate(-L * 0.72, 3.9, 0).rotateY(0), 0x7a4f30); // 키

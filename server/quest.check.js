@@ -1,8 +1,9 @@
 // 강타 스킬 퀘스트 검사: node server/quest.check.js
 import assert from 'node:assert/strict';
 import { questKill, questRun, questMana, questDie, checkQuest, questClearAll, tutTo, mainTo, mainTold, setupShop } from './shop.js';
-import { levelOf, SKILL_QUESTS, PASSIVE_QUESTS, TUT_STEPS, TUT_REWARDS, MAIN_QUEST, MAIN_STEPS, mainFirst, skillOf, MQ_VER, MQ_INSERTS, mqMigrate, mainTalk, mainTalked, mainXp, toCm } from '../shared/world.js';
+import { levelOf, SKILL_QUESTS, PASSIVE_QUESTS, TUT_STEPS, TUT_REWARDS, MAIN_QUEST, MAIN_ALL, DESERT_CH, MAIN_STEPS, mainFirst, skillOf, MQ_VER, MQ_INSERTS, mqMigrate, mainTalk, mainTalked, mainXp, toCm } from '../shared/world.js';
 import { cannotMake, RECIPE_BY_ID } from '../shared/shop.js';
+import { DESERT_READY } from '../shared/dungeon.js';
 
 const xpAt = (lv) => { let x = 0; while (levelOf(x).lv < lv) x += 10; return x; };
 const q = SKILL_QUESTS.strike;
@@ -162,7 +163,8 @@ assert.ok(TUT_REWARDS.every(([, lv]) => lv === 1));
 assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 넘지 않음');
 // 메인 퀘스트: 장마다 열리는 레벨이 있고, Lv10 장은 전직 · Lv30 장은 2차 전직을 마쳐야 열린다
 {
-  assert.ok(MAIN_QUEST.every((c, k) => !k || c.lv >= MAIN_QUEST[k - 1].lv), '장 레벨은 차례대로 높아짐');
+  assert.ok(MAIN_ALL.every((c, k) => !k || c.lv >= MAIN_ALL[k - 1].lv), '장 레벨은 차례대로 높아짐');
+  assert.equal(MAIN_QUEST.length, DESERT_READY ? MAIN_ALL.length : DESERT_CH, '사막이 닫혀 있으면 14장부터는 안 나온다');
   const ch10 = MAIN_QUEST.findIndex((c) => c.lv === 10);
   const ch30 = MAIN_QUEST.findIndex((c) => c.lv === 30);
   assert.equal(MAIN_QUEST[ch10].need, 'job');
@@ -190,28 +192,29 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   assert.equal(m.xp, before);
   // 장 경험치는 다음 장 레벨까지 사냥 없이 닿을 만큼 크지 않음 (장 사이에 사냥이 든다)
   let x = 0;
-  for (const [k, c] of MAIN_QUEST.entries()) {
+  for (const [k, c] of MAIN_ALL.entries()) {
     x = Math.max(x, xpAt(c.lv)) + c.xp.reduce((a, b) => a + b, 0);
-    const nx = MAIN_QUEST[k + 1];
+    const nx = MAIN_ALL[k + 1];
     if (nx) assert.ok(levelOf(x).lv < nx.lv, `${k + 1}장 경험치만으로 ${k + 2}장(Lv ${nx.lv})에 닿으면 안 됨`);
   }
   // 퀘스트로만 레벨이 오르지 않게: 한 장의 경험치는 다음 장까지 드는 경험치의 30% (사냥 경험치가 줄어든 9장부터는 40%) 를 넘지 않는다 (나머지는 사냥·생활·일일 퀘스트)
   const cum = (L) => { let t = 0; while (levelOf(t).lv < L) t += 10; return t; };
-  for (const [k, c] of MAIN_QUEST.entries()) {
-    const nx = MAIN_QUEST[k + 1];
+  // 13장만 다르다: 마지막 장일 때 정한 몫이 14장(Lv42)까지의 74% 다. 이미 받은 학생이 있어 줄이지 않았고, 사막은 열리자마자 가 볼 만해 사이가 짧아도 된다
+  for (const [k, c] of MAIN_ALL.entries()) {
+    const nx = MAIN_ALL[k + 1];
     if (!nx) continue;
     const share = c.xp.reduce((a, b) => a + b, 0) / (cum(nx.lv) - cum(c.lv));
-    assert.ok(share <= (c.lv >= 22 ? 0.4 : 0.3), `${k + 1}장 경험치가 다음 장까지의 ${Math.round(share * 100)}%`);
+    assert.ok(share <= (k === DESERT_CH - 1 ? 0.75 : c.lv >= 22 ? 0.4 : 0.3), `${k + 1}장 경험치가 다음 장까지의 ${Math.round(share * 100)}%`);
   }
   console.log(`메인 퀘스트 ${MAIN_QUEST.length}장 ${MAIN_STEPS.length}단계`);
 }
 // 고양이에게 받아야 넘어가고, 장의 마지막 단계 경험치는 알릴 때 받는다 (합계는 그대로 · 두 번 못 받음)
 {
   const { CATS } = await import('../shared/cats.js');
-  assert.ok(MAIN_QUEST.every((c) => CATS.some((k) => k.coat === c.cat)), '부탁하는 고양이가 모두 있음');
+  assert.ok(MAIN_ALL.every((c) => CATS.some((k) => k.coat === c.cat)), '부탁하는 고양이가 모두 있음');
   // 이야기 (client/src/talks.js): 장·단계 수가 같고, 고양이 말은 40자 안
   const { QUEST_TALKS } = await import('../client/src/talks.js');
-  assert.deepEqual(QUEST_TALKS.map((t) => t.steps.length), MAIN_QUEST.map((c) => c.xp.length), '단계 수만큼 (할 말이 없으면 빈 줄)');
+  assert.deepEqual(QUEST_TALKS.map((t) => t.steps.length), MAIN_ALL.map((c) => c.xp.length), '단계 수만큼 (할 말이 없으면 빈 줄)');
   for (const t of QUEST_TALKS) for (const l of [t.take, t.wait, t.done]) assert.ok(l.length && l.every((s) => s.length <= 40), l.join(' / '));
   const end = mainFirst(1);
   const p = { xp: xpAt(1), job: '', j2: '', sk: '', qk: 0, mq: 0, mt: 0, tut: TUT_STEPS };
@@ -246,11 +249,12 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   assert.equal(p.mt, 2);
   assert.equal(p.xp - xp0, mainXp(0, end), '알리면 합계가 같고 한 번만');
   // 끝까지 가도 합계는 그대로
-  const all = { xp: xpAt(40), job: 'warrior', j2: 'knight', mq: 0, mt: 0 };
+  const top = MAIN_QUEST.at(-1).lv;
+  const all = { xp: xpAt(top), job: 'warrior', j2: 'knight', mq: 0, mt: 0 };
   const x0 = all.xp;
   while (mainTo(all, MAIN_STEPS.length) || mainTold(all));
   assert.deepEqual([all.mq, all.mt, all.xp - x0], [MAIN_STEPS.length, MAIN_QUEST.length * 2, mainXp(0, MAIN_STEPS.length)]);
-  assert.equal(mainTalk(all.mq, all.mt, 40, 'warrior', 'knight').say, '');
+  assert.equal(mainTalk(all.mq, all.mt, top, 'warrior', 'knight').say, '');
   // mt 가 없던 저장
   assert.deepEqual([0, 1, end, end + 1, MAIN_STEPS.length, 200].map(mainTalked), [0, 1, 2, 3, MAIN_QUEST.length * 2, MAIN_QUEST.length * 2]);
   // 알린 장에 나중에 끼워 넣은 단계: 그 단계부터 하고, 경험치는 바로 다 받는다
@@ -282,45 +286,46 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   assert.equal(mqMigrate(0), 0);
   assert.equal(mqMigrate(2), 6, '1장을 막 끝냈으면 새로 넣은 1장 방어구 단계가 다음 차례');
   assert.equal(mqMigrate(3), 10, '2장에 들어갔으면 1장 방어구 단계는 지나간 것으로');
-  assert.equal(mqMigrate(27), MAIN_STEPS.length, '다 마쳤으면 새 판에서도 다 마침');
+  const end13 = mainFirst(DESERT_CH); // 끼워 넣기는 모두 13장까지일 때 한 일이라, 그때 다 마친 저장은 13장 끝으로 온다 (사막이 열리면 14장이 다음 차례)
+  assert.equal(mqMigrate(27), end13, '다 마쳤으면 새 판에서도 13장까지 다 마침');
   assert.equal(mqMigrate(10, MQ_VER), 10, '이미 새 판이면 그대로');
-  for (let m = 0; m <= 27; m++) assert.ok(mqMigrate(m) >= m && mqMigrate(m) <= MAIN_STEPS.length);
+  for (let m = 0; m <= 27; m++) assert.ok(mqMigrate(m) >= m && mqMigrate(m) <= end13);
   // 판 1 → 2: 8장 맨 앞(17)에 돌 무기 단계
   // (판 3 에서 4장에 한 단계가 더 들어가 그 앞을 지난 값은 1 씩 더 밀린다 · 판 4 에서 1·2장에 다섯 단계가 더 들어가 5 씩 더 밀린다)
   assert.equal(mqMigrate(17, 1), 31, '7장을 막 끝냈으면 돌 무기 단계가 다음 차례');
   assert.equal(mqMigrate(18, 1), 34, '필드보스를 깼으면 돌 무기 단계는 지나간 것으로');
-  assert.equal(mqMigrate(32, 1), MAIN_STEPS.length);
+  assert.equal(mqMigrate(32, 1), end13);
   // 판 2 → 3: 4장 돌 생활 도구 다음(9)에 제련소 강화 단계
   assert.equal(mqMigrate(9, 2), 19, '돌 생활 도구를 막 했으면 강화 단계가 다음 차례');
   assert.equal(mqMigrate(10, 2), 21, '가방 Lv5 로 넘어갔으면 강화 단계는 지나간 것으로');
-  assert.equal(mqMigrate(33, 2), MAIN_STEPS.length);
+  assert.equal(mqMigrate(33, 2), end13);
   // 판 3 → 4: 생활 세분화 (1장 네 단계 · 2장 낚싯대 · 9장 숲 버섯·안개 늪)
   assert.equal(mqMigrate(1, 3), 1, "'다른 생활'을 하던 중이면 꽃 꺾기부터");
   assert.equal(mqMigrate(2, 3), 6, "'다른 생활'을 했으면 새 생활 단계는 지나간 것으로, 방어구 차례");
   assert.equal(mqMigrate(3, 3), 7, '1장을 막 끝냈으면 2장 낚싯대가 다음 차례');
   assert.equal(mqMigrate(22, 3), 36, '깊은 숲에 들어갔으면 숲 버섯이 다음 차례');
   assert.equal(mqMigrate(23, 3), 40, '9장을 마쳤으면 새 9장 단계는 지나간 것으로');
-  assert.equal(mqMigrate(34, 3), MAIN_STEPS.length);
+  assert.equal(mqMigrate(34, 3), end13);
   // 판 4 → 5: 2장 오두막 짓기 앞(8)에 텐트 키트 받기 (판 5 에서 그 뒤를 지난 값은 1 씩 더 밀린다 · 위 숫자들도 그만큼)
   assert.equal(mqMigrate(8, 4), 8, '오두막 짓기 차례였으면 텐트 키트 받기부터 (이미 집이 있으면 바로 넘어간다)');
   assert.equal(mqMigrate(9, 4), 10, '오두막을 지었으면 키트 단계는 지나간 것으로');
-  assert.equal(mqMigrate(41, 4), MAIN_STEPS.length);
+  assert.equal(mqMigrate(41, 4), end13);
   // 판 5 → 6: 2장 가방 Lv3 앞(11)에 일반 집으로 넓히기 · 5장 끝(20)에 빚 갚고 집 넓히기 (위 숫자들도 지나간 만큼 밀린다)
   assert.equal(mqMigrate(11, 5), 11, '가방 Lv3 차례였으면 일반 집으로 넓히기부터 (이미 넓혔으면 바로 넘어간다)');
   assert.equal(mqMigrate(12, 5), 15, '2장을 마쳤으면 넓히기 단계는 지나간 것으로 (판 7 에서 넓히기는 4장으로 옮겨 하나 당겨진다)');
   assert.equal(mqMigrate(20, 5), 24, '5장을 막 끝냈으면 빚 갚고 집 넓히기가 다음 차례');
   assert.equal(mqMigrate(21, 5), 26, '6장에 들어갔으면 5장 집 단계는 지나간 것으로');
-  assert.equal(mqMigrate(42, 5), MAIN_STEPS.length);
+  assert.equal(mqMigrate(42, 5), end13);
   // 판 6 → 7: 2장 일반 집으로 넓히기(11)를 4장 맨 앞(14)으로
   assert.equal(mqMigrate(11, 6), 11, '넓히기 차례였으면 2장 가방 Lv3 가 다음 차례 (넓히기는 4장에서)');
   assert.equal(mqMigrate(12, 6), 11, '넓히고 가방 차례였으면 가방 Lv3 그대로');
   assert.equal(mqMigrate(14, 6), 16, '3장 가방 Lv4 차례였으면 그대로');
   assert.equal(mqMigrate(15, 6), 18, '4장에 들어갔으면 넓히기는 지나간 것으로');
-  assert.equal(mqMigrate(44, 6), MAIN_STEPS.length);
+  assert.equal(mqMigrate(44, 6), end13);
   // 판 7 → 8: 2장 가방 Lv3 앞(11)에 텐트 꾸미기 세 단계
   assert.equal(mqMigrate(11, 7), 11, '가방 Lv3 차례였으면 가구 만들기부터 (이미 했으면 바로 넘어간다)');
   assert.equal(mqMigrate(12, 7), 15, '2장을 마쳤으면 꾸미기 단계는 지나간 것으로');
-  assert.equal(mqMigrate(44, 7), MAIN_STEPS.length);
+  assert.equal(mqMigrate(44, 7), end13);
   // 판 8 → 9: 6·8·10·11·13장 가운데에 생활·마을 단계 다섯
   assert.equal(mqMigrate(26, 8), 26, '6장 어려움 던전 차례였으면 카페부터');
   assert.equal(mqMigrate(27, 8), 28, '6장을 마쳤으면 카페는 지나간 것으로');
@@ -328,17 +333,17 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   assert.equal(mqMigrate(38, 8), 42, '10장 숲 방어구 차례였으면 물약부터');
   assert.equal(mqMigrate(40, 8), 45, '11장 엄마곰 차례였으면 숲 샘 낚시부터');
   assert.equal(mqMigrate(44, 8), 51, '12장을 막 끝냈으면 13장 마을 공사가 다음 차례');
-  assert.equal(mqMigrate(47, 8), MAIN_STEPS.length);
+  assert.equal(mqMigrate(47, 8), end13);
   // 판 9 → 10: 12장 맨 앞에 꽃씨 심기
   assert.equal(mqMigrate(45, 9), 47, '11장을 막 끝냈으면 꽃씨 심기부터');
   assert.equal(mqMigrate(46, 9), 49, '12장 던전을 깼으면 꽃씨 심기는 지나간 것으로');
-  assert.equal(mqMigrate(52, 9), MAIN_STEPS.length);
+  assert.equal(mqMigrate(52, 9), end13);
   // 판 10 → 11: 7장 용병단 의뢰 · 9장 숲 곤충
   assert.equal(mqMigrate(29, 10), 29, '7장 배낭을 막 만들었으면 용병단 의뢰부터');
   assert.equal(mqMigrate(30, 10), 31, '7장을 마쳤으면 의뢰는 지나간 것으로');
   assert.equal(mqMigrate(36, 10), 37, '숲 버섯을 땄으면 숲 곤충이 다음 차례');
   assert.equal(mqMigrate(37, 10), 39, '안개 늪에 들어갔으면 숲 곤충은 지나간 것으로');
-  assert.equal(mqMigrate(53, 10), MAIN_STEPS.length);
+  assert.equal(mqMigrate(53, 10), end13);
   // 장의 첫 자리는 새 판에서도 같은 장의 첫 자리 (알린 장·받은 장 mt 와 어긋나지 않게)
   { const old = [0, 7, 15, 17, 22, 25, 27, 29, 32, 36, 39, 41, 44, 47];
     for (const [k, at] of old.entries()) assert.equal(mqMigrate(at, 8), mainFirst(k), `${k + 1}장 첫 자리`); }

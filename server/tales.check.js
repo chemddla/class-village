@@ -4,7 +4,7 @@ import { TALES, TALE_BY_ID, taleXp, taleOf, taleSay, cleanTales, taleNew } from 
 import { CATS } from '../shared/cats.js';
 import { DAILY } from '../shared/daily.js';
 import { LOOT_BY_ID } from '../shared/loot.js';
-import { MAIN_QUEST, MONSTERS, FIELD_MOBS, FRUITS, TUT_STEPS, WORLD, isBlocked, mainFirst, xpAt, xpNeed, toCm } from '../shared/world.js';
+import { MAIN_QUEST, MAIN_ALL, MONSTERS, FIELD_MOBS, FRUITS, TUT_STEPS, WORLD, isBlocked, mainFirst, xpAt, xpNeed, toCm } from '../shared/world.js';
 import { FOREST_MOBS, inForest } from '../shared/forest.js';
 import { SWAMP_MOBS, inSwamp } from '../shared/swamp.js';
 import { MERC_ACTS } from '../shared/mercs.js';
@@ -14,7 +14,7 @@ import { setupDaily } from './daily.js';
 
 // 자료: 메인에 안 나오는 고양이가 부탁하고, 열리는 레벨은 앞 장과 다음 장 사이, 할 일은 그 레벨이 갈 수 있는 곳에
 const mobs = [...FIELD_MOBS, ...FOREST_MOBS, ...SWAMP_MOBS];
-const main = new Set(MAIN_QUEST.map((c) => c.cat));
+const main = new Set(MAIN_ALL.map((c) => c.cat)); // 아직 안 열린 사막 장까지
 assert.equal(new Set(TALES.map((t) => t.id)).size, TALES.length);
 assert.deepEqual(Object.keys(TALE_TALKS), TALES.map((t) => t.id), '대사가 모두 있음');
 for (const t of TALES) {

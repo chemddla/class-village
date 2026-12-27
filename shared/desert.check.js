@@ -126,3 +126,11 @@ for (const b of DESERT_BOSSES) {
   assert.ok(LOOT.some((l) => l.mon === b.kind && l.boss), `${b.kind} 부산물`);
 }
 console.log(`desert.check (몬스터): ok — 무리 ${DESERT_MONSTERS.length} · ${DESERT_MOBS.length}마리 · 레벨 ${[40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50].map((l) => `Lv${l} ${DESERT_MOBS.filter((m) => m.lv === l).length}`).join(' · ')}`);
+// 메인 퀘스트에서 찾아가는 곳 (DESERT_SPOTS · 숨은 볼거리): 찾은 것으로 치는 둘레 안에 설 자리가 넉넉하고, 배 앞에 서도 소라게가 깨지 않는다
+{
+  const { DESERT_SPOTS, DESERT_MAP, FIND_NEAR, DESERT_CRAB } = await import('./desert.js');
+  const room = (o, r) => { let n = 0; for (let a = 0; a < 24; a++) n += !isBlocked(o.x + Math.cos(a * 0.262) * r, o.z + Math.sin(a * 0.262) * r, 0.4); return n; };
+  for (const [k, s] of Object.entries(DESERT_SPOTS)) assert.ok(room(s, s.r - 0.8) >= 12, `${k} 둘레에 설 자리`);
+  for (const o of DESERT_MAP.finds) assert.ok(room(o, o.r + FIND_NEAR - 1) >= 12, `${o.kind} 둘레에 설 자리`);
+  assert.ok(Math.hypot(DESERT_SPOTS.ship.x - DESERT_CRAB.x, DESERT_SPOTS.ship.z - DESERT_CRAB.z) + DESERT_SPOTS.ship.r > DESERT_CRAB.arena + 4, '소라게 싸움터에 안 들어가도 배를 찾는다');
+}

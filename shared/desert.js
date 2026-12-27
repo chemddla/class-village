@@ -421,6 +421,9 @@ export const DESERT_CRAB = { id: 'b5', kind: 'sorage', lv: 42, x: 687, z: 248, a
 export const DESERT_WORM = { id: 'b6', kind: 'julja', lv: 45, x: DRY_BED.x, z: DRY_BED.z, arena: 24, rot: Math.atan2(DESERT_ENTRY.x - DRY_BED.x, DESERT_ENTRY.z - DRY_BED.z) }; // 마른 강바닥
 export const DESERT_SPHINX = { id: 'b7', kind: 'sphinx', lv: 50, x: STATUE_PLAZA.x, z: STATUE_PLAZA.z, arena: STATUE_PLAZA.r, rot: Math.atan2(DESERT_ENTRY.x - STATUE_PLAZA.x, DESERT_ENTRY.z - STATUE_PLAZA.z) }; // 석상 광장
 export const DESERT_BOSSES = [DESERT_CRAB, DESERT_WORM, DESERT_SPHINX];
+// 메인 퀘스트에서 찾아가는 곳: r 안에 들어서면 찾은 것 (client/src/main.js desertSee · shop.js MAIN 14·15장)
+export const DESERT_SPOTS = { ship: { x: SHIP.x, z: SHIP.z, r: SHIP.r + 4 }, ruin: { x: OASES[2].x, z: OASES[2].z, r: OASES[2].r } };
+export const FIND_NEAR = 4; // 숨은 볼거리(DESERT_MAP.finds) 가장자리에서 이만큼 안이면 찾은 것 (16장)
 // 무리가 비켜 갈 자리: 필드보스 싸움터 · 모래시계 굴 입구
 export const DESERT_CAVE = { x: 806, z: 476, r: 8, rot: 0 }; // 바위산 남쪽 굴 입구, 남쪽(화면 앞)을 바라봄 (shared/dungeon.js DUNGEONS[3])
 const LAIRS = [...DESERT_BOSSES, { ...DESERT_CAVE, arena: 0 }, { ...PYRAMID_DOOR, arena: 0 }]; // 피라미드 문
