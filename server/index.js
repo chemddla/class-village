@@ -5,7 +5,7 @@ import { WINGS, WING_KEYS } from '../shared/museum.js';
 import http from 'node:http';
 import { Server, Room, ServerError } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
-import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
+import { schema, MapSchema, ArraySchema, StateView, Encoder } from '@colyseus/schema';
 import {
   ANIM, ANIM_MAX, TOOLS, ARROW, BOLTS, AMMO_OLD, TOOL_DURABILITY, STONE_UP, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
   WORLD, WOODS, OLD_WOOD, STONES, FRUITS, WILD_FRUITS, FOREST_FRUIT, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind, zoneAt,
@@ -71,6 +71,11 @@ import { titleOk, grantTitle, TITLES, stBump } from '../shared/title.js';
 import { verifyGoogle, FIREBASE_PROJECT } from './google-auth.js';
 
 const PORT = Number(process.env.GAME_PORT || 2567);
+// 한 번(0.1초)에 모든 학생에게 보낼 것을 함께 담는 자리 (바이트). 기본값 8KB 는 여럿이 몰려 들어오면 넘쳤고, 넘친 뒤쪽은 잘린 채 다시 보내지 않아
+// 먼저 온 학생에게 나중에 온 친구가 계속 안 보였다 (2026-12-27: 26명이 잇달아 들어오면 첫 학생은 자기만 보임).
+// 라이브러리(@colyseus/schema 3.0.76)는 넘쳐도 스스로 늘리지 못하니 넉넉히 잡는다 (server/view.check.js).
+// 잰 값: 40명이 몰려 들어오면 98KB · 가방이 가득한 40명이 한꺼번에 움직이면 3.3MB. 방마다 둘씩 쓰지만 실제로 쓴 만큼만 메모리를 차지한다
+Encoder.BUFFER_SIZE = 8 * 1024 * 1024;
 const MAX_CLIENTS = Number(process.env.MAX_CLIENTS || 40);
 // 몬스터 피해 나누기 (monHit·monHurt): 한 번에 믿어 주는 가장 큰 피해 · 이만큼(ms) 안 맞으면 기여도를 잊음 (몬스터 체력도 10초면 다시 참) · 같은 몬스터 두 번 나누기 막는 시간
 // 그래픽 장치 긴 이름에서 알맹이만: 'ANGLE (Samsung …, ANGLE ((Samsung Xclipse 540) on Vulkan 1.3.279), OpenGL ES 3.2)' → 'Samsung Xclipse 540'
