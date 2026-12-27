@@ -1080,6 +1080,42 @@ body:has(:is(#shop-panel, #build-panel):not(.hidden, [style*="left"])) #actions,
   #party-hud .pm { width: 64px; box-sizing: border-box; }
   body:has(#cafe-bar:not(.hidden)) #party-hud { visibility: hidden; }
 }
+/* 진행 중인 퀘스트 (client/src/quest-track.js): 오른쪽 메뉴·일일·레이드 단추 아래. top 은 아래 단추들을 재서 화면이 정한다 · z-index 없음: 같은 자리 창(가방·꾸미기)이 열리면 그 아래로 */
+#quest-track { position: fixed; top: max(188px, calc(env(safe-area-inset-top) + 176px)); right: 12px; width: 196px; box-sizing: border-box; padding: 7px 10px 8px; color: var(--line); }
+#quest-track h3 { display: flex; align-items: center; justify-content: space-between; width: auto; max-width: none; margin: 0; padding: 0; border: 0; border-image: none; background: none; font-size: 13px; cursor: move; user-select: none; touch-action: none; }
+#quest-track h3 small { color: var(--muted); }
+#quest-track button { font: inherit; color: inherit; background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; cursor: pointer; }
+#quest-track .qt-fold { display: grid; place-items: center; width: 28px; height: 24px; margin: -2px -5px -2px 0; }
+#quest-track .qt-fold .ico { width: 16px; height: 16px; }
+#quest-track .qt-row { display: block; width: 100%; margin-top: 5px; padding: 5px 0 1px; border-top: 2px dashed #dccdb1; text-align: left; font-size: 12px; line-height: 1.35; }
+#quest-track .qt-row.hidden, #quest-track .qt-more.hidden { display: none; }
+#quest-track .qt-row > b { display: block; font-size: 13px; }
+#quest-track .qt-line { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-weight: 700; word-break: keep-all; }
+#quest-track .qt-line em { flex: none; font-style: normal; font-size: 13px; font-weight: 900; font-variant-numeric: tabular-nums; }
+#quest-track .bar { display: block; height: 9px; margin: 3px 0 1px; }
+#quest-track .bar i { display: block; height: 100%; background: var(--go) var(--hatch); transition: width 0.3s ease-out; }
+#quest-track .qt-row.ok .qt-line { color: #3f7d3a; }
+#quest-track .qt-more { margin: 4px 0 0; color: var(--muted); font-size: 11px; font-weight: 700; text-align: center; }
+#quest-track.fold { width: auto; padding: 4px 10px; }
+#quest-track.fold h3 { gap: 6px; }
+#quest-track .qt-row.new { animation: qt-new 0.5s ease-out 2; }
+#quest-track .qt-row.up em { animation: qt-up 0.45s ease-out; }
+@keyframes qt-new { 40% { background: #ffefbd; transform: scale(1.04); } }
+@keyframes qt-up { 40% { transform: scale(1.35); color: #d9772b; } }
+@media (prefers-reduced-motion: reduce) { #quest-track .qt-row.new, #quest-track .qt-row.up em { animation-duration: 0.01s; } #quest-track .bar i { transition: none; } }
+#quest-track.side { right: 124px; top: max(56px, calc(env(safe-area-inset-top) + 44px)); } /* 스킬 단추가 메뉴 단추 바로 아래까지 올라온 낮은 화면: 메뉴 왼쪽으로 */
+/* 휴대폰: 캐릭터·지도·행동 단추를 덮지 않게 좁은 기둥으로, 숫자가 있으면 할 일 글은 뺀다 (누르면 퀘스트 창에서 본다) */
+@media (max-width: 600px), (max-height: 500px) {
+  #quest-track, #quest-track.fold { width: 94px; padding: 5px 8px 6px; }
+  #quest-track .qt-row { margin-top: 3px; padding-top: 3px; font-size: 11px; line-height: 1.25; }
+  #quest-track .qt-row > b { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #quest-track .qt-line em { font-size: 12px; }
+  #quest-track .qt-line span:not(:last-child) { display: none; }
+  #quest-track .bar { height: 7px; margin: 1px 0 0; }
+  #quest-track .qt-more { margin-top: 2px; }
+}
+@media (max-height: 500px) { #quest-track .qt-more { display: none; } } /* 눕힌 휴대폰: 지도에 닿지 않게 (몇 개인지는 제목에 있다) */
+body.no-track #quest-track { display: none; }
 #party-ask {
   position: fixed; right: 12px; top: 45%; transform: translateY(-50%); z-index: 8;
   width: min(260px, calc(100% - 24px)); padding: 11px 13px; }
@@ -1789,6 +1825,6 @@ body:has(#claw-game:not(.hidden)) #toast { z-index: 60; }
 .talk-menu button.on, .talk-menu button:hover { background: var(--pick) var(--hatch); }
 @media (max-width: 600px) { .talk-box { padding: 22px 18px 14px; } .talk-box p { font-size: 17px; } .talk-menu button { flex-basis: 100%; } }
 @media (prefers-reduced-motion: reduce) { .talk-next { animation: none; } }
-body.talking :is(#actions, #quick, #buffs, #minimap, #map-size, #chat, #menu, #tutorial, #party-hud, #joy-base, #inv-panel, #dex-panel, #build-panel, #shop-panel, #info-panel,
+body.talking :is(#actions, #quick, #buffs, #minimap, #map-size, #chat, #menu, #tutorial, #party-hud, #quest-track, #joy-base, #inv-panel, #dex-panel, #build-panel, #shop-panel, #info-panel,
   #skill-panel, #quest-panel, #daily-panel, #mail-panel, #title-panel, #equip-panel, #party-panel, #look-panel, #keyset-panel, #raid-pop,
   #daily-pop, #play-panel, #salon-panel, #cloth-panel, #peek-panel, #peek-menu, #fps-menu, #toss-box, #bigmap) { display: none !important; }

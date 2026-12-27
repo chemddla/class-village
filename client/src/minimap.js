@@ -14,6 +14,7 @@ import { SWAMP_MID, SWAMP_MAP, SWAMP_NEST, NEST_WATER, SWAMP_POND, POND_WATER, S
 import { DESERT_MID, DESERT_MAP, DESERT_PATHS, DESERT_TRAILS, SMALL_PYRAMIDS, SHIP, BONES, RIBS, CAMP, TENTS, TEMPLE, OASES, ARCHES, STATUE_PLAZA, PYRAMID, DRY_BED, bedDist, STATUES, desertEdge, desertZone, inDesert } from '../../shared/desert.js';
 import { onNewBridge, NEW_BRIDGES } from '../../shared/ages.js';
 import { PLOT_ICON, spreadMarks, placeNames } from './map-marks.js';
+import { drawQuestMark } from './quest-mark.js';
 import { ICO } from './icons.js';
 import { fillTextEmoji } from './emoji-icons.js';
 
@@ -462,24 +463,11 @@ export function createMinimap(canvas) {
       g.stroke();
     }
     g.restore();
-    if (quest && slot < 0 && mapOf(quest.x, quest.z) === map) { // 내 메인 퀘스트 고양이: 노란 동그라미에 ! ? … (글자는 똑바로)
+    if (quest && slot < 0 && mapOf(quest.x, quest.z) === map) { // 내 메인 퀘스트 고양이: 머리 위와 같은 말풍선 (꼬리 끝이 그 자리, 그림은 똑바로)
       const u = (quest.x - cx) * s, v = (quest.z - cz) * s;
-      const r = o.px * 0.55;
-      const [text, bg, fg] = quest.mark;
       g.save();
       g.translate(half + u * Math.cos(yaw) - v * Math.sin(yaw), half + u * Math.sin(yaw) + v * Math.cos(yaw));
-      g.fillStyle = bg;
-      g.strokeStyle = fg;
-      g.lineWidth = r * 0.16;
-      g.beginPath();
-      g.arc(0, 0, r, 0, Math.PI * 2);
-      g.fill();
-      g.stroke();
-      g.fillStyle = fg;
-      g.font = `bold ${Math.round(r * 1.5)}px sans-serif`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText(text, 0, r * 0.08);
+      drawQuestMark(g, quest.mark, o.px * 1.5);
       g.restore();
     }
   }
@@ -541,7 +529,7 @@ export function createMinimap(canvas) {
 
   // me: 내 캐릭터, others: 다른 학생 캐릭터 목록, yaw: 카메라 방향, home: 내 집 자리 [x, z, 문] (null 이면 없음)
   // party: 같은 파티 친구 [{ x, z, colorIndex }] (멀리 있어도 서버가 알려 준 자리. 같은 맵에 있을 때만 금테 두른 큰 점으로)
-  // quest: 내 메인 퀘스트 고양이 { x, z, mark: [글자, 바탕, 글자 색] } (없으면 null)
+  // quest: 내 메인 퀘스트 고양이 { x, z, mark: 'take' | 'do' | 'done' } (없으면 null)
   function draw(me, others, yaw, party = [], home = null, quest = null) {
     last = [me, others, yaw, party, home, quest];
     const size = canvas.clientWidth;

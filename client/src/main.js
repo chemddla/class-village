@@ -88,6 +88,8 @@ import { renderJobChangePanel } from './job-change.js';
 import { JOB_CHANGE_PRICE } from '../../shared/jobchange.js';
 import { openJobPick, openJob2Pick, getJobPick, JOB_INFO } from './job-pick.js';
 import { createMinimap } from './minimap.js';
+import { createQuestTrack } from './quest-track.js';
+import { makeQuestMark, setQuestMark, floatQuestMark, MARK_LIFT } from './quest-mark.js';
 import { makeLabel } from './label.js';
 import { QUEST_TALKS } from './talks.js';
 import { TALE_TALKS, taleStepText, taleTitle } from './cat-tales.js';
@@ -511,7 +513,7 @@ function jumpLift() {
   return JUMP_LIFT * 4 * s * (1 - s);
 }
 // 던전·경주장·대결장 안에서는 레이드에 들어갈 수 없으니 레이드 단추를 숨긴다 (style.css body.no-raid)
-const markPlace = () => document.body.classList.toggle('no-raid', onDungeon || onRace || onArena);
+const markPlace = () => { document.body.classList.toggle('no-raid', onDungeon || onRace || onArena); document.body.classList.toggle('no-track', onRace || onArena); }; // no-track: 경주·대결 중에는 진행 중인 퀘스트 창도 숨긴다
 let onRace = false;
 function showRace(on) {
   onRace = on;
@@ -963,7 +965,7 @@ let myJs = 0;
 let myJn = 0;
 let job2QuitAsk = false; // 퀘스트 창에서 '포기하기'를 한 번 눌러 되묻는 중
 let mySkills = []; // 배운 스킬 id (서버 Player.sk: 스킬 퀘스트를 깨면 생기고, 모험가 스킬은 전직하면 사라짐)
-let myQuestKills = 0; // 강타 스킬 퀘스트: 쓰러뜨린 수 (Player.qk)
+let myQuestHits = 0; // 강타 스킬 퀘스트: 몽둥이로 몬스터를 맞힌 수 (Player.qk)
 let myActiveKills = 0; // Lv 20 직업 액티브 스킬 퀘스트: 1단계에 쓰러뜨린 수 (Player.aq, 다 차면 2단계 필드보스)
 let myTq = []; // 훈련소에서 받은 직업·스킬 퀘스트 id 들 (서버 Player.tq: 받아야 쌓인다)
 let myPassiveKills = 0; // 직업 패시브 스킬 퀘스트: 지금 퀘스트에 쌓은 양 (Player.pk · 받은 피해·치명타 횟수·준 피해·달린 거리·연달아 잡은 수·치명타 피해·쓴 마나·피한 횟수)
@@ -2852,8 +2854,8 @@ const TOOL_ICON = { none: '✋', axe: '🪓', rod: '🎣', club: '🏏', woodSwo
 TOOL_ICON.shuriken = STAR_ICON; // 닌자 나무 표창은 직업 그림(🥷) 대신 표창 그림
 for (const j of Object.values(JOB2)) if (j.tool) TOOL_ICON[j.tool] ??= j.icon; // 2차 전직 무기는 그 2차 직업 그림
 for (const t of TOOLS) TOOL_ICON[t] = toolSvg(t) ?? TOOL_ICON[t]; // 도구·무기마다 다른 색연필 그림 (item-icons.js)
-const LIFE_ICON = { none: ICO.gather, axe: ICO.axe, rod: ICO.fish, net: ICO.net, shovel: ICO.shovel, pickaxe: ICO.pickaxe, can: ICO.can, slingshot: ICO.balloon };
-const LIFE_LABEL = { none: '채집', axe: '벌목', rod: '낚시', net: '곤충', shovel: '삽질', pickaxe: '채광', can: '물주기', slingshot: '풍선' };
+const LIFE_ICON = { none: ICO.gather, axe: ICO.axe, rod: ICO.fish, net: ICO.net, shovel: ICO.shovel, pickaxe: ICO.pickaxe, can: ICO.can, slingshot: ICO.shoot };
+const LIFE_LABEL = { none: '채집', axe: '벌목', rod: '낚시', net: '곤충', shovel: '삽질', pickaxe: '채광', can: '물주기', slingshot: '조준' };
 const QUICK_SLOTS = 1; // 장비 창 무기 칸 (2026-12-15 4칸 → 1칸)
 // 과일 먹기·물약 마시기: 가방에서 하나 빼고(서버) 체력·마나를 채운다(화면). 알림 글을 돌려준다. 물약(cd)은 한 병 마시면 POTION_CD 동안 쉰다
 let drinkAt = 0;
@@ -5163,7 +5165,7 @@ function renderSkills() {
     const on = knowsSkill(id);
     const q = SKILL_QUESTS[id];
     const lv = levelOf(myXp).lv;
-    const kills = s.type === 'passive' ? (id === myPassive() ? myPassiveKills : 0) : myQuestKills;
+    const kills = s.type === 'passive' ? (id === myPassive() ? myPassiveKills : 0) : myQuestHits;
     const before = s.type === 'passive' && myJob === s.job && id !== myPassive() && SKILLS[myPassive()]; // 앞 패시브를 아직 못 배움
     // 아직 못 배운 스킬: 퀘스트 진행을 보여 준다 (모험가 스킬은 전직하면 사라진다, 직업 패시브는 전직한 뒤에 열린다)
     const quest = on ? '' : s.j2 ? `<div class="skill-meta"><span>${s.lv > JOB2_LEVEL ? `${ro(JOB2[s.j2].name)} 2차 전직한 뒤 Lv ${iga(s.lv)} 되면` : `Lv ${s.lv}에 ${ro(JOB2[s.j2].name)} 2차 전직하면`} 저절로 배워요</span></div>`
@@ -5174,7 +5176,7 @@ function renderSkills() {
             : !myTq.includes(id) ? '<div class="skill-meta"><span>훈련소에서 스킬 퀘스트를 받아요</span></div>'
             : s.type === 'passive' ? `<div class="skill-meta"><span>퀘스트: ${passiveTask(q, kills)}</span></div>`
               : q.active ? `<div class="skill-meta"><span>퀘스트 ${activeStep(myActiveKills)} / ${ACTIVE_QUEST.steps.length}단계: ${activeTask()}</span></div>`
-              : `<div class="skill-meta"><span>퀘스트: Lv ${q.mon[0]}~${q.mon[1]} 몬스터 ${Math.min(kills, q.n)} / ${q.n}</span>${q.need ? `<span>${ownTools.includes(q.need) ? '✔' : ei('✖')} ${q.needName} 가지기</span>` : ''}</div>`;
+              : `<div class="skill-meta"><span>퀘스트: ${ro(q.needName)} 몬스터 때리기 ${Math.min(kills, q.n)} / ${q.n}</span>${q.need ? `<span>${ownTools.includes(q.need) ? '✔' : ei('✖')} ${q.needName} 가지기</span>` : ''}</div>`;
     const meta = s.type === 'active'
       // 피해가 없는 스킬(은신처럼 몸에 거는 것)은 지속 시간을 보이고 피해·속성은 뺀다
       ? s.heal || s.buff || s.barrier ? healerMeta(s) : s.power == null && (s.dur || !s.meditate) ? `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span>${s.dur ? `<span>${s.dur}초 동안</span>` : ''}<span>${weaponList(s)}</span>`
@@ -5491,7 +5493,47 @@ function toggleQuestPanel() {
   if (!questPanel.classList.contains('hidden')) { tutFlags.questWin = true; renderTut(); } // 튜토리얼 '퀘스트 창 열어 보기'
   renderQuests();
 }
+// 화면 오른쪽에 늘 떠 있는 진행 중인 퀘스트 창 (client/src/quest-track.js): 받아서 하는 중인 것만
+// 튜토리얼·메인 퀘스트는 위쪽 안내 카드에, 일일 퀘스트는 일일 단추에 따로 있다
+const questTrack = createQuestTrack({ store, onOpen: () => { if (questPanel.classList.contains('hidden')) toggleQuestPanel(); } });
+function trackList() {
+  const out = [];
+  const add = (id, title, what, n = 0, of = 0, more = {}) => out.push({ id, title, what, n, of, ...more });
+  const mobs = (mon) => `Lv ${mon[0]}~${mon[1]} 몬스터`;
+  for (const id of trainQuests({ lv: levelOf(myXp).lv, job: myJob, j2: myJ2, sk: mySkills })) {
+    if (!myTq.includes(id)) continue; // 아직 훈련소에서 안 받음
+    if (id === 'job') { add(id, '전직', jobPick() ? `작업대에서 ${JOB_INFO[jobPick()].obj} 만들기` : '퀘스트 창에서 직업 고르기'); continue; }
+    if (id === 'job2') {
+      const j = JOB2[myJq], st = j?.steps[(myJs || 1) - 1];
+      if (!st) add(id, '2차 전직', '퀘스트 창에서 2차 직업 고르기');
+      else add(id, `2차 전직 · ${j.name}`, st.what.split(': ').pop(), myJn, st.by === 'make' ? 0 : st.n);
+      continue;
+    }
+    const q = SKILL_QUESTS[id], title = `${SKILLS[id].name} 스킬`;
+    if (id === 'strike') {
+      if (!ownTools.includes(q.need)) add(id, title, `작업대에서 ${q.needName} 만들기`);
+      else add(id, title, '몽둥이로 몬스터 때리기', myQuestHits, q.n, { unit: '번' });
+    } else if (q.active) {
+      const at = activeStep(myActiveKills), st = ACTIVE_QUEST.steps[at - 1];
+      if (st.mon) add(id, title, mobs(st.mon), myActiveKills, st.n);
+      else add(id, title, st.what, 0, st.n);
+    } else add(id, title, q.what, myPassiveKills, q.n, { unit: q.unit });
+  }
+  for (const t of TALES) { // 고양이 이야기
+    const s = taleNow(t);
+    if (s === 'done') add(`tale-${t.id}`, taleTitle(t.id), `${catName(t)}에게 알려 주기`, 0, 0, { ok: true });
+    if (s !== 'do') continue;
+    const [at, h] = myTales.q[t.id], st = t.steps[at];
+    const give = st.give && Object.entries(st.give);
+    if (give) add(`tale-${t.id}`, taleTitle(t.id), give.map(([id]) => itemName(id)).join(' · '), give.reduce((a, [id, n]) => a + Math.min(bag.get(id) ?? 0, n), 0), give.reduce((a, [, n]) => a + n, 0));
+    else add(`tale-${t.id}`, taleTitle(t.id), taleStepText(st), h, st.n ?? 0);
+  }
+  const m = mercs.quest();
+  if (m) { if (m.h >= m.n) add('merc', '용병단 의뢰', '용병단 고양이에게 알려 주기', 0, 0, { ok: true }); else add('merc', '용병단 의뢰', mercText(m), m.h, m.n); }
+  return out;
+}
 function renderQuests() {
+  questTrack.show(trackList());
   if (questPanel.classList.contains('hidden')) return;
   const lv = levelOf(myXp).lv;
   const bar = (n, of) => `<div class="bar"><i style="width:${Math.min(100, (n / of) * 100)}%"></i></div>`;
@@ -5532,7 +5574,7 @@ function renderQuests() {
   const strikeOn = mySkills.includes('strike');
   const skillHtml = !strikeOn && lv < SKILLS.strike.lv ? '' : !strikeOn && !myTq.includes('strike') ? goTake('strike', `${ss.name} 스킬 퀘스트`, 'strike') : card(strikeOn, `${ss.name} 스킬 퀘스트`, strikeOn ? '완료' : `Lv ${SKILLS.strike.lv}`,
     strikeOn ? `<p>${eul(ss.name)} 배웠어요!${slotKey('strike') ? ` (${slotKey('strike')} 키)` : ''}${myJob ? '' : ' 몽둥이를 들었을 때 써요.'}</p>`
-        : `<div class="q-head"><span>Lv ${q.mon[0]}~${q.mon[1]} 몬스터 쓰러뜨리기</span><b class="q-num">${Math.min(myQuestKills, q.n)} / ${q.n}</b></div>${bar(myQuestKills, q.n)}<p>${ownTools.includes(q.need) ? '✔' : ei('✖')} ${q.needName} 가지기</p>`, 'strike');
+        : `<div class="q-head"><span>${ro(q.needName)} 몬스터 때리기</span><b class="q-num">${Math.min(myQuestHits, q.n)} / ${q.n}번</b></div>${bar(myQuestHits, q.n)}<p>${ownTools.includes(q.need) ? '✔' : ei('✖')} ${q.needName} 가지기</p>`, 'strike');
   // Lv 20 직업 액티브 스킬 퀘스트 (전직한 뒤 Lv 20: 1단계 몬스터 → 2단계 필드보스)
   const aid = jobActive(myJob);
   const as = aid && SKILLS[aid];
@@ -5748,7 +5790,7 @@ function guidePlace(key) {
   if (key === 'dgGate') return { x: FIELD_DG_GATE.x, z: FIELD_DG_GATE.z }; // 들판 던전 포탈
   if (key === 'homeDesk') return inRoom === HALL_LOT ? { x: HOME_DESK[0], z: HOME_DESK[1] } : insidePlace('townhall'); // 마을회관 창구
   if (key === 'cabin') return myHome()?.at ? lotDoor() : myHome()?.kit ? { x: -44, z: 7 } : guidePlace('homeDesk'); // 키트가 있으면 주택 마을로, 없으면 창구로
-  if (key === 'strike') { const q = SKILL_QUESTS.strike; return ownTools.includes(q.need) ? nearMob(q.mon[0], q.mon[1]) : guidePlace('workbench'); }
+  if (key === 'strike') { const q = SKILL_QUESTS.strike; return ownTools.includes(q.need) ? nearMob(1, levelOf(myXp).lv) : guidePlace('workbench'); }
   return null;
 }
 // 고양이 이야기에서 지금 가야 할 곳: 부탁을 듣거나 알릴 차례면 그 고양이, 아니면 할 일이 있는 곳
@@ -5813,22 +5855,19 @@ function questCatAt(who = questNow.who) {
   return v ? { x: v.out[0], z: v.out[1] } : { x, z };
 }
 // 그 고양이 머리 위 표시 (내 화면에만): ! 받을 부탁이 있다 · … 하는 중 · ? 다 했으니 알려 주기. 자고 있으면 깨어날 때까지 5초마다 깨운다 (마을에 있을 때만)
-const QUEST_MARK = { take: ['!', '#ffd23e', '#5a3a00'], do: ['…', '#e4e0d6', '#5d574c'], done: ['?', '#ffd23e', '#5a3a00'] };
-const questMark = makeLabel('!', { size: 1.5 });
+const questMark = makeQuestMark();
 let questMarkOn = null; // 표시를 단 고양이 캐릭터
 let wakeT = 0;
 function questMarkTick(dt) {
-  const m = QUEST_MARK[questNow.say];
-  const char = m && me && !local.talk ? catNpcs.cats[questNow.who]?.char : null;
+  const char = questNow.say && me && !local.talk ? catNpcs.cats[questNow.who]?.char : null;
   if (questMarkOn !== char) {
     if (questMarkOn) { questMarkOn.titleLift = 0; questMark.removeFromParent(); }
     questMarkOn = char;
-    if (char) { char.titleLift = 0.75; char.root.add(questMark); } // 말풍선은 표시 위로
+    if (char) { char.titleLift = MARK_LIFT; char.root.add(questMark); } // 말풍선은 표시 위로
   }
   if (!char) return;
-  questMark.userData.setText(m[0]);
-  questMark.userData.setColors(m[1], m[2]);
-  questMark.position.y = char.label.position.y + 0.56 + Math.sin(performance.now() / 300) * 0.04;
+  setQuestMark(questMark, questNow.say);
+  floatQuestMark(questMark, char.label);
   if ((wakeT -= dt) <= 0 && questNow.say !== 'do' && !onField && catNpcs.asleep(questNow.who)) { wakeT = 5; room?.send('catGreet', [questNow.who, 'wake']); }
 }
 // 고양이 이야기로 말할 차례인 고양이들의 머리 위 표시 (메인 퀘스트 고양이는 위의 것이 맡는다) · 가 볼 곳에 왔는지도 여기서 본다
@@ -5861,11 +5900,11 @@ function taleTick(dt) {
       const on = !!say && !!char && i !== questNow.who && local.talk?.cat !== i;
       let m = taleMarks.get(i);
       if (!on) { if (m) { if (questMarkOn !== m.char) m.char.titleLift = 0; m.label.removeFromParent(); taleMarks.delete(i); } continue; }
-      if (!m) { m = { label: makeLabel('!', { size: 1.5 }), char, say: '' }; taleMarks.set(i, m); char.titleLift = 0.75; char.root.add(m.label); }
-      if (m.say !== say) { m.say = say; const k = QUEST_MARK[say]; m.label.userData.setText(k[0]); m.label.userData.setColors(k[1], k[2]); }
+      if (!m) { m = { label: makeQuestMark(), char, say: '' }; taleMarks.set(i, m); char.titleLift = MARK_LIFT; char.root.add(m.label); }
+      if (m.say !== say) { m.say = say; setQuestMark(m.label, say); }
     }
   }
-  for (const m of taleMarks.values()) m.label.position.y = m.char.label.position.y + 0.56 + Math.sin(performance.now() / 300) * 0.04;
+  for (const m of taleMarks.values()) floatQuestMark(m.label, m.char.label);
 }
 let taleWakeAt = 0;
 function guideTick(dt) {
@@ -6501,7 +6540,7 @@ function drawBow() {
 }
 
 // ── 새총: G를 누르고 있는 동안 겨누고(SLING_AIM), 떼면 쏜다(SLING_SHOT). 활처럼 화면 가운데 조준점에 풍선을 맞춰 쏴야 터진다 ──
-// 누르는 순간 카메라가 어깨 뒤로 와서 가장 가까운 풍선 쪽을 올려다본다. 그 뒤로는 방향키·마우스 끌기로 겨누는 곳을 옮긴다
+// 누르는 순간 카메라가 어깨 뒤로 와서 화면이 보던 쪽 하늘을 조금 올려다본다. 풍선 쪽으로 저절로 돌려 주지 않으니 방향키·화면 끌기로 직접 겨눈다
 // minDraw: 이만큼(초)은 당겨야 쏜다 · turn: 방향키로 돌리는 빠르기(라디안/초) · drag: 마우스 1px 에 돌아가는 양
 // back·side·lift: 카메라가 눈에서 뒤·오른쪽·위로 떨어진 거리(m) · speed: 돌멩이 빠르기(m/초) · reach: 돌멩이가 날아가는 거리(m)
 // hitR: 풍선 다발 가운데에서 이만큼(m) 안을 지나면 맞음 · camIn/camOut: 카메라가 들어오고 돌아가는 시간(초) · holdCam: 쏜 뒤 조준 시점을 더 두는 시간(초)
@@ -6533,41 +6572,16 @@ function startSlingAim() {
   if (local.actLeft > 0 || local.hurt > 0) return;
   if (local.fishing) stopFishing();
   holdTool(SLING_TOOL);
-  // 가장 가까운 풍선(새총이 닿는 거리 안) 쪽으로 시점을 돌린다. 없으면 바라보던 쪽 하늘을 조금 올려다본다
-  const a = { yaw: me.targetRot, pitch: 0.35, goal: null, t: 0 };
-  let best = BALLOON.range;
-  let near = null;
-  for (const p of balloonSpots.values()) {
-    const d = Math.hypot(p.x - me.x, p.z - me.z);
-    if (d < best) { best = d; near = p; }
-  }
-  if (near) {
-    const v = balloonVis(near);
-    const g = { yaw: Math.atan2(v.x - me.x, v.z - me.z), pitch: 0 };
-    for (let i = 0; i < 3; i++) { // 어깨 위 점이 방향에 따라 조금 옮겨 가므로 두세 번 맞춘다
-      const o = slingPivot(g);
-      g.yaw = Math.atan2(v.x - o.x, v.z - o.z);
-      g.pitch = Math.atan2(v.y - o.y, Math.hypot(v.x - o.x, v.z - o.z));
-    }
-    g.pitch = THREE.MathUtils.clamp(g.pitch, SLING.pitchMin, SLING.pitchMax);
-    a.goal = g;
-  }
-  local.slingAim = a;
+  // 캐릭터가 아니라 화면이 보던 쪽에서 시작한다: 둘러보다 찾은 풍선이 겨누는 순간 화면 밖으로 사라지지 않게
+  local.slingAim = { yaw: wrapAng(cam.yaw + Math.PI), pitch: 0.35 };
   local.slingRay = null;
   local.act = ANIM.SLING_AIM;
   local.actLeft = actTime(ANIM.SLING_AIM);
 }
-// 겨누는 동안: 처음엔 풍선 쪽으로 스르르 돌아가고, 방향키를 누르면 좌우·위아래로 천천히 옮긴다. 캐릭터도 그쪽으로 돌아선다
+// 겨누는 동안: 방향키를 누르면 좌우·위아래로 천천히 옮긴다. 캐릭터도 그쪽으로 돌아선다
 function slingAimTurn(inp, dt) {
   const a = local.slingAim;
   if (!a) return;
-  a.t += dt;
-  if (a.goal && (inp.mag > 0 || a.t > 1)) a.goal = null;
-  if (a.goal) {
-    const k = 1 - Math.exp(-dt * 9);
-    a.yaw += wrapAng(a.goal.yaw - a.yaw) * k;
-    a.pitch += (a.goal.pitch - a.pitch) * k;
-  }
   if (inp.mag > 0 && local.hurt <= 0) {
     a.yaw -= inp.x * SLING.turn * dt;
     a.pitch -= inp.z * SLING.turn * 0.8 * dt;
@@ -7180,7 +7194,7 @@ function makeDraggable(panel, { fixed = false } = {}) {
   addEventListener('pointerup', end);
   addEventListener('pointercancel', end);
 }
-for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, dailyPanel, mailPanel, titlePanel, equipPanel, $id('look-panel'), $id('salon-panel'), $id('cloth-panel'), $id('build-panel'), $id('party-panel'), $id('party-hud'), $id('keyset-panel'), peekPanel]) makeDraggable(panel);
+for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, dailyPanel, mailPanel, titlePanel, equipPanel, $id('look-panel'), $id('salon-panel'), $id('cloth-panel'), $id('build-panel'), $id('party-panel'), $id('party-hud'), $id('quest-track'), $id('keyset-panel'), peekPanel]) makeDraggable(panel);
 for (const panel of [$id('progress-list')]) makeDraggable(panel, { fixed: true });
 addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing || document.activeElement === chatInput) return;
@@ -7417,7 +7431,6 @@ const input = createInput({
       if (!t) { toast(waterNear(me.x, me.z) ? '물에 조금 더 다가가서 G를 눌러요' : '곤충·나무·바위·물가·꽃 가까이에서 G를 눌러 보세요'); return; }
       if (toolBroken(t.tool)) { toast(`${iga(TOOL_KIND[t.tool] ?? EQUIPMENT[t.tool].label)} 부서졌어요. 작업장 작업대에서 새로 만들어 봐요`); return; }
       if (t.tool === 'net') { swingNet(t); return; }
-      if (t.tool === 'slingshot') { startSlingAim(); return; } // 하늘에 풍선: 새총을 꺼내 그쪽으로 겨눈다 (G를 떼면 쏜다)
       me.setPose(me.x, me.z, Math.atan2(t.x - me.x, t.z - me.z)); // 대상 쪽으로 돌아섬 (낚시도 물 쪽을 보고 던짐)
       if (t.tool === 'rod') { startFishing(); return; }
       if (t.tool === 'can') {
@@ -7433,7 +7446,7 @@ const input = createInput({
     if (local.sitting?.chair !== undefined || clothOpen?.acc) { local.salonYaw = THREE.MathUtils.clamp((local.salonYaw ?? 0) - dx * 0.006, -1.4, 1.4); local.salonPitch = THREE.MathUtils.clamp((local.salonPitch ?? 0.12) + dy * 0.004, -0.2, 0.8); return; } // 미용실 의자: 머리 둘레를 돌려 본다 (뒤로는 거울·벽이라 옆까지만)
     if (fpsOn()) { if (performance.now() - fpsMouseAt > 500) fpsTurn(dx, dy); return; } // 1인칭: 마우스는 움직임으로 (위 mousemove), 터치는 끌어서
     const sa = local.act === ANIM.SLING_AIM && local.actLeft > 0 && local.slingAim;
-    if (sa) { sa.goal = null; sa.yaw -= dx * SLING.drag; sa.pitch = THREE.MathUtils.clamp(sa.pitch - dy * SLING.drag, SLING.pitchMin, SLING.pitchMax); return; }
+    if (sa) { sa.yaw -= dx * SLING.drag; sa.pitch = THREE.MathUtils.clamp(sa.pitch - dy * SLING.drag, SLING.pitchMin, SLING.pitchMax); return; }
     local.recenter = null; // 손으로 돌리면 V 로 돌아가던 것은 그만
     local.yawVel = 0; // V 의 남은 회전이 매 장면 목표를 덮어써 끌기가 안 먹던 것
     camGoal.yaw -= dx * 0.006;
@@ -8157,10 +8170,10 @@ function attach(r) {
         renderTut();
       });
       $(p).listen('qk', (v, prev) => {
-        myQuestKills = v ?? 0;
+        myQuestHits = v ?? 0;
         const q = SKILL_QUESTS.strike;
         const nm = SKILLS.strike.name;
-        if (prev !== undefined && v > prev) toast(v >= q.n && !ownTools.includes(q.need) ? `${nm} 퀘스트 ${v}/${q.n}: 이제 ${q.needName}만 만들면 돼요` : `${nm} 퀘스트 ${v}/${q.n}`);
+        if (prev !== undefined && v < q.n && Math.floor(v / 10) > Math.floor(prev / 10)) toast(`${nm} 퀘스트 ${v}/${q.n}`); // 때릴 때마다 오르므로 열 번마다만 알린다
         renderSkills();
         renderQuests();
       });
@@ -8536,8 +8549,8 @@ function attach(r) {
     const path = { x0: fromCm(b.x0), z0: fromCm(b.z0), x1: fromCm(b.x1), z1: fromCm(b.z1) };
     village.balloons.add(id, path, b.u / 10000, b.g ?? 0);
     $(b).listen('u', (u) => village.balloons.sync(id, u / 10000));
-    if (dropsReady) toast(b.g === 3 ? '황금 상자 풍선이 떴어요! 아주 드문 기회예요. 새총을 들고 G를 꾹 눌렀다 떼면 쏴요'
-      : `하늘에 ${GIFT_TIERS[b.g ?? 0].name}를 매단 선물 풍선이 떴어요! 새총을 들고 G를 꾹 눌렀다 떼면 쏴요`);
+    if (dropsReady) toast(b.g === 3 ? '황금 상자 풍선이 떴어요! 아주 드문 기회예요. 하늘에서 찾아 새총으로 맞혀 봐요'
+      : `하늘에 ${GIFT_TIERS[b.g ?? 0].name}를 매단 선물 풍선이 떴어요! 하늘에서 찾아 새총으로 맞혀 봐요`);
   });
   $(r.state).balloons.onRemove((_, id) => { village.balloons.remove(id, popped.has(id)); balloonSpots.delete(id); });
   r.onMessage('ate', ([sid, item]) => { const o = others.get(sid); if (o) o.char.eatIcon = itemIcon(item).icon; }); // 친구가 먹는 것 (손에 든 그림)
@@ -9783,7 +9796,7 @@ function updateMe(dt) {
   local.lifeTimer -= dt;
   if (local.lifeTimer <= 0) {
     local.lifeTimer = 0.2;
-    showLife(onRace ? null : TOOLS[local.equip] === 'net' || TOOLS[local.equip] === 'shovel' ? TOOLS[local.equip] : findLife(me.x, me.z, lifeSpots, hasLifeTool)?.tool ?? null); // 잠자리채를 들면 G = 휘두르기
+    showLife(onRace ? null : ['net', 'shovel', 'slingshot'].includes(TOOLS[local.equip]) ? TOOLS[local.equip] : findLife(me.x, me.z, lifeSpots, hasLifeTool)?.tool ?? null); // 잠자리채를 들면 G = 휘두르기, 새총을 들면 G = 조준
     const dodgeName = canTeleport(myJob, myJ2) ? '텔레포트' : '구르기';
     if (dodgeLabel.textContent !== dodgeName) dodgeLabel.textContent = dodgeName;
     const grab = nearDrop(me.x, me.z);
@@ -10464,7 +10477,7 @@ function frame() {
     if (!$id('minimap').classList.contains('hidden')) { // 숨긴 미니맵(던전·집 안)은 그리지 않는다
       mapChars.length = 0;
       for (const [sid, o] of others) if (!onArena || duel.ally(sid)) mapChars.push(o.char); // 대결장: 상대 팀은 미니맵에 안 보인다
-      minimap.draw(me, mapChars, cam.yaw, dots, myHome()?.at ?? null, questMarkOn && { ...questCatAt(), mark: QUEST_MARK[questNow.say] });
+      minimap.draw(me, mapChars, cam.yaw, dots, myHome()?.at ?? null, questMarkOn && { ...questCatAt(), mark: questNow.say });
     }
   }
 

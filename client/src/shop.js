@@ -166,8 +166,10 @@ export function renderMakePanel(el, { tab = null, sub = null, setSub = null, bag
   // 나무 직업 무기는 전직 퀘스트가 열려 직업을 골라야(Lv JOB_LEVEL, pick) 그 직업 것만 보이고, 전직한 뒤에는 제 직업 것만 보인다. 돌 무기도 그 직업으로 전직해야 제 직업 것만 보인다
   // 화살처럼 다른 도구가 있어야 하는 것(needs)은 그 도구(나무 활)를 가져야 보인다
   // 가방은 지금 가진 Lv 와 바로 다음 Lv 만 (앞 Lv 를 만들어야 다음 Lv 가 보인다)
+  // 장어 가죽 전기 손잡이(zap)는 작업장 레벨과 내 레벨이 모두 되어야 보인다 (한참 뒤에 쓰는 것이라 잠금으로도 미리 보여 주지 않는다). 이미 달았으면 그대로 보인다
+  const zapShown = (x) => x.up !== 'zap' || up.includes('zap') || (smith >= x.lv && lv >= x.minLv);
   const shown = (x) => (!x.bag || (x.bag >= bl && x.bag <= bl + 1)) && (!x.job || (job ? x.job === job : lv >= JOB_LEVEL && x.job === pick))
-    && (!x.forJob || (job && x.forJob === job)) && (!x.needs || own.includes(x.needs)) && (!x.j2 || j2Shown(x)) && armorShown(x);
+    && (!x.forJob || (job && x.forJob === job)) && (!x.needs || own.includes(x.needs)) && (!x.j2 || j2Shown(x)) && armorShown(x) && zapShown(x);
   // 종류별로 묶어 보인다: 무기 → 화살·볼트 → 생활 도구 → 방어구 → 가방
   // 묶음 안에서는 제작법 목록 순서, 돌·곰발톱으로 바꾸는 것(up)은 바꾸기 전 도구 바로 뒤에 (나무 도끼 → 돌 도끼)
   const kindOf = (x) => (x.armor ? 3 : x.bag ? 4 : x.item ? 1 : (x.id === 'club' || x.job || x.forJob || x.j2 || x.up === 'zap') ? 0 : 2);
@@ -384,7 +386,7 @@ export const MAIN = [
       '작업대에서 <b>나무 잠자리채</b>(작업장 Lv3부터)를 만들어요. 재료 <b>날개콩 솜털</b>은 들판 몬스터에게서 나와요.<br>꽃밭·나무 둘레를 나는 곤충 가까이에서 <b>G</b>로 휘둘러 잡아요.',
       (c) => dexHas(c, BUG_IDS), 'flower'),
     lifeStep('slingshot', '🎯', '새총 만들기',
-      '작업대에서 <b>나무 새총</b>을 만들어요.<br>가끔 하늘에 <b>선물 풍선</b>이 지나가요. <b>G</b>를 꾹 눌러 겨누고 떼면 쏴서 선물 상자를 떨어뜨려요!',
+      '작업대에서 <b>나무 새총</b>을 만들어요.<br>가끔 하늘에 <b>선물 풍선</b>이 지나가요. 풍선을 찾으면 <b>T</b>로 새총을 들고, <b>G</b>를 꾹 눌러 조준점을 풍선에 맞춘 다음 떼면 쏴요!',
       (c) => c.own.includes('slingshot')),
     lifeStep('can', '🚿', '물뿌리개 만들기',
       '작업대에서 <b>나무 물뿌리개</b>를 만들어요.<br>심은 꽃 앞에서 <b>G</b>를 누르면 물을 줘요. 하루에 한 번 물을 주면 꽃이 한 단계씩 자라요.',
