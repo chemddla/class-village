@@ -89,6 +89,7 @@ import { JOB_CHANGE_PRICE } from '../../shared/jobchange.js';
 import { openJobPick, openJob2Pick, getJobPick, JOB_INFO } from './job-pick.js';
 import { createMinimap } from './minimap.js';
 import { createQuestTrack } from './quest-track.js';
+import { makeQuestMark, setQuestMark, floatQuestMark, MARK_LIFT } from './quest-mark.js';
 import { makeLabel } from './label.js';
 import { QUEST_TALKS } from './talks.js';
 import { TALE_TALKS, taleStepText, taleTitle } from './cat-tales.js';
@@ -5854,22 +5855,19 @@ function questCatAt(who = questNow.who) {
   return v ? { x: v.out[0], z: v.out[1] } : { x, z };
 }
 // 그 고양이 머리 위 표시 (내 화면에만): ! 받을 부탁이 있다 · … 하는 중 · ? 다 했으니 알려 주기. 자고 있으면 깨어날 때까지 5초마다 깨운다 (마을에 있을 때만)
-const QUEST_MARK = { take: ['!', '#ffd23e', '#5a3a00'], do: ['…', '#e4e0d6', '#5d574c'], done: ['?', '#ffd23e', '#5a3a00'] };
-const questMark = makeLabel('!', { size: 1.5 });
+const questMark = makeQuestMark();
 let questMarkOn = null; // 표시를 단 고양이 캐릭터
 let wakeT = 0;
 function questMarkTick(dt) {
-  const m = QUEST_MARK[questNow.say];
-  const char = m && me && !local.talk ? catNpcs.cats[questNow.who]?.char : null;
+  const char = questNow.say && me && !local.talk ? catNpcs.cats[questNow.who]?.char : null;
   if (questMarkOn !== char) {
     if (questMarkOn) { questMarkOn.titleLift = 0; questMark.removeFromParent(); }
     questMarkOn = char;
-    if (char) { char.titleLift = 0.75; char.root.add(questMark); } // 말풍선은 표시 위로
+    if (char) { char.titleLift = MARK_LIFT; char.root.add(questMark); } // 말풍선은 표시 위로
   }
   if (!char) return;
-  questMark.userData.setText(m[0]);
-  questMark.userData.setColors(m[1], m[2]);
-  questMark.position.y = char.label.position.y + 0.56 + Math.sin(performance.now() / 300) * 0.04;
+  setQuestMark(questMark, questNow.say);
+  floatQuestMark(questMark, char.label);
   if ((wakeT -= dt) <= 0 && questNow.say !== 'do' && !onField && catNpcs.asleep(questNow.who)) { wakeT = 5; room?.send('catGreet', [questNow.who, 'wake']); }
 }
 // 고양이 이야기로 말할 차례인 고양이들의 머리 위 표시 (메인 퀘스트 고양이는 위의 것이 맡는다) · 가 볼 곳에 왔는지도 여기서 본다
@@ -5902,11 +5900,11 @@ function taleTick(dt) {
       const on = !!say && !!char && i !== questNow.who && local.talk?.cat !== i;
       let m = taleMarks.get(i);
       if (!on) { if (m) { if (questMarkOn !== m.char) m.char.titleLift = 0; m.label.removeFromParent(); taleMarks.delete(i); } continue; }
-      if (!m) { m = { label: makeLabel('!', { size: 1.5 }), char, say: '' }; taleMarks.set(i, m); char.titleLift = 0.75; char.root.add(m.label); }
-      if (m.say !== say) { m.say = say; const k = QUEST_MARK[say]; m.label.userData.setText(k[0]); m.label.userData.setColors(k[1], k[2]); }
+      if (!m) { m = { label: makeQuestMark(), char, say: '' }; taleMarks.set(i, m); char.titleLift = MARK_LIFT; char.root.add(m.label); }
+      if (m.say !== say) { m.say = say; setQuestMark(m.label, say); }
     }
   }
-  for (const m of taleMarks.values()) m.label.position.y = m.char.label.position.y + 0.56 + Math.sin(performance.now() / 300) * 0.04;
+  for (const m of taleMarks.values()) floatQuestMark(m.label, m.char.label);
 }
 let taleWakeAt = 0;
 function guideTick(dt) {
@@ -10478,7 +10476,7 @@ function frame() {
     if (!$id('minimap').classList.contains('hidden')) { // 숨긴 미니맵(던전·집 안)은 그리지 않는다
       mapChars.length = 0;
       for (const [sid, o] of others) if (!onArena || duel.ally(sid)) mapChars.push(o.char); // 대결장: 상대 팀은 미니맵에 안 보인다
-      minimap.draw(me, mapChars, cam.yaw, dots, myHome()?.at ?? null, questMarkOn && { ...questCatAt(), mark: QUEST_MARK[questNow.say] });
+      minimap.draw(me, mapChars, cam.yaw, dots, myHome()?.at ?? null, questMarkOn && { ...questCatAt(), mark: questNow.say });
     }
   }
 
