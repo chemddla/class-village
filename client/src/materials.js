@@ -1,6 +1,7 @@
 // 만화풍 재질과 "둥근 지평선" 효과
 import * as THREE from 'three';
 import { weld } from './weld.js';
+import { WIND } from './clouds.js';
 import { TERRAIN, terrainData, terrainH, DESERT_TERRAIN, desertTerrainData } from '../../shared/world.js';
 
 // 땅 높이(언덕): 1m 격자를 텍스처로 올려 셰이더가 정점마다 읽는다 (반정밀도 + 선형 보간이라 한 번만 읽음)
@@ -29,6 +30,8 @@ export const HOLE = { center: new THREE.Vector3(0, 0, 0), depth: { value: 0 } };
 export const OUTLINE_MIN = { value: 0 };
 // 눈 오는 날 위를 보는 면(지붕·바위·소품 윗면)에 쌓인 눈 · 풀·들꽃은 묻힌다 0~1 (main.js 가 땅의 눈과 함께 채운다, 집 안은 0)
 export const OBJ_SNOW = { value: 0 };
+// 땅에 드리운 구름 그림자 진하기 0~1 (weather.js 가 채운다: 흐린 날·밤에는 옅게, 건물 안은 0)
+export const CLOUD_SHADE = { value: 1 };
 const buryMats = new Set(); // 눈에 묻히는 풀·꽃·덤불 재질: 다 묻히면 아예 안 그린다 (오그라든 삼각형도 꼭짓점 계산은 든다)
 export function setObjSnow(k) {
   OBJ_SNOW.value = k;
@@ -43,6 +46,7 @@ const uniforms = {
   uCurveYaw: { value: CURVE.yaw },
   uTime: TIME,
   uObjSnow: OBJ_SNOW,
+  uCloudShade: CLOUD_SHADE,
   uTerrain: { value: terrainTex },
   uTerrainInfo: { value: new THREE.Vector3(TERRAIN.x0, TERRAIN.z0, TERRAIN.step * TERRAIN.n) },
 };
@@ -144,15 +148,16 @@ const gradient = (() => {
   return tex;
 })();
 
-// 흘러가는 구름 그림자: 땅 위 좌표에 따라 천천히 움직이는 부드러운 얼룩 (0 맑음 ~ 1 그늘)
+// 흘러가는 구름 그림자: 하늘 구름과 같은 바람(WIND)을 따라 흐르며 모양이 천천히 바뀌는 부드러운 얼룩 (0 맑음 ~ 1 그늘)
 const CLOUD_GLSL = `
 uniform float uTime;
+uniform float uCloudShade;
 varying vec2 vCvWorld;
 float cloudShade(vec2 p) {
-  vec2 q = p * 0.055 + vec2(uTime * 0.03, uTime * 0.012);
-  float n = sin(q.x * 2.1 + sin(q.y * 1.3)) * sin(q.y * 1.7 + sin(q.x * 0.9 + 1.3));
+  vec2 q = (p - vec2(${(WIND.x * WIND.shadow).toFixed(3)}, ${(WIND.z * WIND.shadow).toFixed(3)}) * uTime) * 0.055;
+  float n = sin(q.x * 2.1 + sin(q.y * 1.3 + uTime * 0.021)) * sin(q.y * 1.7 + sin(q.x * 0.9 + 1.3 - uTime * 0.017));
   n += 0.45 * sin(q.x * 4.3 - q.y * 3.1 + 2.0);
-  return smoothstep(0.32, 0.9, n);
+  return smoothstep(0.32, 0.9, n) * uCloudShade;
 }`;
 
 // 눈이 쌓이는 얼룩 (village.js snowGround 와 같은 무늬라 땅·지붕·풀이 같은 자리부터 하얘진다)

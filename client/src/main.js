@@ -53,7 +53,7 @@ import { armorList, wornList, armorBonus, wornBySlot, betterArmor, ARMOR_BY_ID, 
 import { enhOf, enhAtk } from '../../shared/forge.js';
 import { ownList, SHOP_REACH, GOOD_BY_ID, RECIPE_BY_ID, RECIPES, costText, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF, BAG_TIP, POTIONS, POTION_CD, setBagFree, sellPrice } from '../../shared/shop.js';
 import { LOOT, LOOT_BY_ID, dgBoxDiff, dgBoxOf, DG_BOX, DG_BOXES } from '../../shared/loot.js';
-import { buildVillage, fishModel, bugModel, treePerch, SEASON, CLOUD_MAT, setTownHall } from './village.js';
+import { buildVillage, fishModel, bugModel, treePerch, SEASON, setTownHall } from './village.js';
 import { buildField } from './field.js';
 import { buildForest } from './forest.js';
 import { buildSwamp } from './swamp.js';
@@ -251,7 +251,7 @@ const sun = new THREE.DirectionalLight(0xfff3dc, 2.0); // 살짝 따뜻한 햇�
 sun.position.set(8, 15, 6);
 scene.add(sun);
 // 하루 시간(새벽·낮·해질녘·밤)과 날씨(비·눈·벚꽃잎·낙엽): 하늘·빛·안개·구름 색을 바꾸고 흩날리는 것을 그린다 (client/src/weather.js)
-const weather = createWeather(scene, { hemi, sun, cloudMats: [clouds.material, CLOUD_MAT] });
+const weather = createWeather(scene, { hemi, sun, clouds });
 const snowView = createSnow(scene); // 눈사람 · 굴리는 눈덩이 (client/src/snow.js)
 const snowBalls = new Map(); // 땅에 놓인 눈덩이: 번호 → 서버 Snowball (G로 잡는다)
 const snowBallNear = (x, z) => [...snowBalls.values()].some((b) => Math.hypot(b.x / 100 - x, b.z / 100 - z) - b.d / 200 < SNOW.grab); // 서버는 0.3m 더 봐준다
