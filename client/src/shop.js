@@ -504,6 +504,9 @@ export const MAIN = [
     dgStep(1, 1, '엄마곰은 애기곰을 불러내요. 파티로 가요!'),
   ] },
   { icon: '🌙', title: '사바가 흘린 조각', intro: '숲과 늪 깊은 곳에서 지도 조각을 찾아요.', steps: [
+    { title: '꽃씨 심기', go: (c) => (c.own.includes('shovel') && ![...c.bag].some(([id, n]) => n > 0 && SEED_BY_ID[id]) ? 'flowerShop' : c.own.includes('shovel') ? null : 'workbench'),
+      text: '<b>꽃집</b> 계산대에서 <b>꽃씨</b>를 하나 사요.<br>삽을 들고 <b>G</b>로 빈 땅에 구덩이를 파요. 그 옆에서 <b>I</b> 가방을 열고 꽃씨를 누르면 심어요.<br>날마다 물을 주면 꽃이 펴요.',
+      done: (c) => c.flags.seeded, blocked: (c) => (c.own.includes('shovel') ? '' : needSmith('shovel')(c)) || needBuilt('seedLv', '꽃집', '남쪽 큰길')(c) },
     dgStep(1, 2, '엄마곰이 훨씬 세졌어요. 파티 친구와 함께 가요!', 'dgMomHardAck'),
     dgStep(2, 3, '왕악어의 가장 어려운 늪이에요. 물 속성에는 전기 공격이 잘 들어요!', 'dgAkeoVeryAck'),
     armorStep('swamp', '🐢', true, '재료는 늪 가장 깊은 <b>안개 수렁</b>의 바위 거북·찌릿 장어·테이프 거미에게서 나와요. 물·전기 내성이 올라요!'),

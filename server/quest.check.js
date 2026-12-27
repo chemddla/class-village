@@ -327,8 +327,12 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   assert.equal(mqMigrate(30, 8), 31, '8장 필드보스 차례였으면 제련소 공사부터');
   assert.equal(mqMigrate(38, 8), 40, '10장 숲 방어구 차례였으면 물약부터');
   assert.equal(mqMigrate(40, 8), 43, '11장 엄마곰 차례였으면 숲 샘 낚시부터');
-  assert.equal(mqMigrate(44, 8), 48, '12장을 막 끝냈으면 13장 마을 공사가 다음 차례');
+  assert.equal(mqMigrate(44, 8), 49, '12장을 막 끝냈으면 13장 마을 공사가 다음 차례');
   assert.equal(mqMigrate(47, 8), MAIN_STEPS.length);
+  // 판 9 → 10: 12장 맨 앞에 꽃씨 심기
+  assert.equal(mqMigrate(45, 9), 45, '11장을 막 끝냈으면 꽃씨 심기부터');
+  assert.equal(mqMigrate(46, 9), 47, '12장 던전을 깼으면 꽃씨 심기는 지나간 것으로');
+  assert.equal(mqMigrate(52, 9), MAIN_STEPS.length);
   // 장의 첫 자리는 새 판에서도 같은 장의 첫 자리 (알린 장·받은 장 mt 와 어긋나지 않게)
   { const old = [0, 7, 15, 17, 22, 25, 27, 29, 32, 36, 39, 41, 44, 47];
     for (const [k, at] of old.entries()) assert.equal(mqMigrate(at, 8), mainFirst(k), `${k + 1}장 첫 자리`); }

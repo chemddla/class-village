@@ -332,7 +332,7 @@ const mercs = createMercs({
   send: (type, msg) => room?.send(type, msg),
   here: () => (onDungeon || onRaid || onDesert || onRace || onArena ? null : inRoom ? (inRoom === MERC_LOT ? 'office' : null) : onForest ? 'forest' : onSwamp ? 'swamp' : onField ? 'field' : 'village'),
   monsters: () => hereMonsters(), alive: (m) => monAlive(m), owns: (id) => ownedMons.has(id),
-  me: () => me, lv: () => levelOf(myXp).lv, ready: () => dailyOpen(),
+  me: () => me, lv: () => levelOf(myXp).lv, own: () => ownTools, ready: () => dailyOpen(),
   puff: (x, z) => FX.burst('cloud', 8, x, 0.3, z, { floor: 0, spread: Math.PI, power: 0.5 }),
 });
 const CAT_LISTS = [catNpcs.cats, mercs.cats]; // 막힘·그리기를 함께 챙길 고양이들
@@ -4765,7 +4765,7 @@ function tutCtx() {
   if (onForest) tutFlags.forest = true;
   if (onSwamp) tutFlags.swamp = true;
   return { bag, money, bl: myBl, own: ownTools, up: myUp, dex, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, dc: myDc, mt: mtSaved, worn: myWorn, skills: mySkills, toTrain: buildLevel(villageBuild, 'training') >= 1 && (notTaken('job') || notTaken('job2')), flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), forgeLv: buildLevel(villageBuild, 'forge'), en: myEn, storeLv: villageBuild?.store?.lv ?? 0, hasDoor: !!myHome()?.at, hasKit: !!myHome()?.kit, houseLv: myHome()?.lv ?? 0, debt: myHome()?.debt ?? 0, furnN: myHome()?.furn?.length ?? 0, yardN: myHome()?.yard?.length ?? 0,
-    cafeLv: buildLevel(villageBuild, 'cafe'), pharmLv: buildLevel(villageBuild, 'pharmacy'), forgeWait: siteOpen('forge') ? '' : builtAge(villageBuild, 'forge') >= BUILDINGS.forge.ages.length ? '제련소는 벌써 끝까지 다 지었어요.' : waitText(villageBuild, 'forge'), site: ['townhall', ...Object.keys(BUILDINGS).filter((id) => !BRIDGE_PLOTS.includes(id)), ...BRIDGE_PLOTS].find(siteOpen) ?? '' }; // site: 지금 재료를 낼 수 있는 공사 하나
+    seedLv: buildLevel(villageBuild, 'seed'), cafeLv: buildLevel(villageBuild, 'cafe'), pharmLv: buildLevel(villageBuild, 'pharmacy'), forgeWait: siteOpen('forge') ? '' : builtAge(villageBuild, 'forge') >= BUILDINGS.forge.ages.length ? '제련소는 벌써 끝까지 다 지었어요.' : waitText(villageBuild, 'forge'), site: ['townhall', ...Object.keys(BUILDINGS).filter((id) => !BRIDGE_PLOTS.includes(id)), ...BRIDGE_PLOTS].find(siteOpen) ?? '' }; // site: 지금 재료를 낼 수 있는 공사 하나
 }
 function renderTut() {
   if (!me || tutSaved < 0 || mqSaved < 0 || mtSaved < 0 || !villageBuild) return; // 마을 건물 상태가 오기 전에는 따지지 않는다: 건물 레벨이 0 으로 읽혀 '건물이 없으면 넘어간다' 단계가 새로 고칠 때마다 건너뛰어졌다
@@ -5651,6 +5651,7 @@ function guidePlace(key) {
   if (key === 'workbench') return buildLevel(villageBuild, 'smithy') >= 1 ? insidePlace('smithy') : guidePlace('sign:smithy');
   if (key === 'forge') return buildLevel(villageBuild, 'forge') >= 1 ? insidePlace('forge') : guidePlace('sign:forge');
   if (key === 'cafe') return buildLevel(villageBuild, 'cafe') >= 1 ? insidePlace('cafe') : guidePlace('sign:cafe');
+  if (key === 'flowerShop') return buildLevel(villageBuild, 'seed') >= 1 ? insidePlace('seed') : guidePlace('sign:seed');
   if (key === 'pharm') return buildLevel(villageBuild, 'pharmacy') >= 1 ? insidePlace('pharmacy') : guidePlace('sign:pharmacy');
   if (key === 'spring') return { x: FOREST_SPRINGS[0].x, z: FOREST_SPRINGS[0].z }; // 깊은 숲 이끼 샘
   if (key === 'training') return buildLevel(villageBuild, 'training') >= 1 ? insidePlace('training') : guidePlace('sign:training');
@@ -8678,6 +8679,7 @@ function attach(r) {
   r.onMessage('clawGo', ([m, lay]) => { closeShop(); clawGame.start(m, lay); }); // 가차샵 인형뽑기: 판이 열림 → 게임 창
   r.onMessage('clawRes', (res) => clawGame.result(res)); // 집게를 내린 결과 (뽑힘 · 놓침)
   r.onMessage('cafeServed', ([id]) => { local.cafeLeft = CAFE_EAT_TIME; toast(`${CAFE_BY_ID[id]?.name ?? id} 나왔어요! 빈 자리에 X로 앉아 천천히 먹어요 (테라스 자리도 좋아요)`); closeShop(); });
+  r.onMessage('planted', (kind) => { if (kind === 'flower') { tutFlags.seeded = true; renderTut(); } }); // 메인 퀘스트: 꽃씨를 심었다
   r.onMessage('gave', (id) => { tutFlags.gaveAny = true; tutFlags[`gave_${id}`] = true; renderTut(); }); // 메인 퀘스트: 공사에 재료를 냈다
   r.onMessage('cafeAte', (id) => { tutFlags.cafe = true; renderTut(); toast(`${CAFE_BY_ID[id]?.name ?? id} 맛있게 다 먹었어요! 여유로운 시간이었어요`); local.cafeLeft = null; renderShop(); });
   r.onMessage('sold', ([id, n, gain]) => toast(`${itemName(id)} ${n}개를 팔아 ${fmtC(gain)}을 받았어요`));

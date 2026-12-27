@@ -860,6 +860,7 @@ class VillageRoom extends Room {
       const meta = kind === 'fruit' ? { planted: now, from, at: fruitAt(from, 0).next == null ? 0 : now + fruitAt(from, 0).next * 1000 } : {};
       addPlant(h.x, h.z, item, from, 0, meta, PLANT.fruits, orchard ? String(p.name).slice(0, 20) : '');
       saveGarden();
+      client.send('planted', kind); // 메인 퀘스트의 꽃씨 심기 단계
     });
     // 과일나무 흔들기: [심은 것 번호]. 다 자란 과일나무는 누구나 흔들어 열매를 떨어뜨린다 (떨어진 것은 PLANT.regrow 초마다 하나씩 다시 열림)
     this.onMessage('shakePlant', (client, id) => {
