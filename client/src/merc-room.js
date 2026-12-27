@@ -104,13 +104,14 @@ function roomGeometry() {
       if (q < 1) for (const g of parts.slice(at)) g.translate(-X, -Y, 0).scale(q, q, 1).translate(X, Y, 0);
     });
   }
-  // ── 왼쪽 벽 무기 걸이: 큰 검 · 기사 검 · 쌍검 · 방망이 · 둥근 방패 ──
+  // ── 왼쪽 벽 무기 걸이: 큰 검 · 기사 검 · 쌍검 · 불꽃 스태프 · 둥근 방패 ──
   { const x = L + 0.38, z0 = oz - 0.6, len = 2.4;
     parts.push(box(0.5, 0.14, len, x, FLOOR + 0.07, z0, WOOD), box(0.09, 0.1, len, x - 0.12, FLOOR + 0.98, z0, WOOD_D));
     for (const s of [-1, 1]) parts.push(box(0.12, 1.15, 0.1, x - 0.12, FLOOR + 0.57, z0 + s * (len / 2 - 0.05), WOOD_D), ball(0.07, x - 0.12, FLOOR + 1.18, z0 + s * (len / 2 - 0.05), GOLD));
     const y = FLOOR + 0.14;
     sword(parts, x, y, z0 - 0.86, 1.65, 0.2, NAVY); sword(parts, x, y, z0 - 0.36, 1.25, 0.12); sword(parts, x, y, z0 + 0.02, 1.0, 0.09, 0x4a7a5a); sword(parts, x, y, z0 + 0.3, 1.0, 0.09, 0x4a7a5a);
-    parts.push(cyl(0.06, 1.0, x, y + 0.5, z0 + 0.66, WOOD_D, 0.12)); // 방망이
+    parts.push(cyl(0.03, 1.35, x, y + 0.68, z0 + 0.64, WOOD_D, 0.025), ball(0.06, x, y + 1.42, z0 + 0.64, 0xff8a2e, 1, 1.3, 1)); // 불꽃 스태프: 세 갈래 가지가 불씨를 감싼다
+    for (const a of [0.4, 2.5, 4.6]) parts.push(paint(new THREE.CylinderGeometry(0.012, 0.018, 0.2, 6).translate(x + Math.cos(a) * 0.07, y + 1.42, z0 + 0.64 + Math.sin(a) * 0.07), WOOD_D));
     for (const [r, c, k] of [[0.3, WOOD_D, 0], [0.26, RED, 1], [0.1, GOLD, 2]]) parts.push(rod(r, 0.06, 'x', x + 0.02 + k * 0.02, y + 0.32, z0 + 0.96, c, 22));
   }
   // ── 사냥터 지도 탁자: 양피지 지도 (들판·숲·늪, 열리면 사막) · 깃발 핀 · 나침반 · 두루마리 ──

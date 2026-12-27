@@ -1313,9 +1313,10 @@ function monHitFrom(sid, id, ax, az, dmg, k, st = 0, burn = 0, el = 'neutral', f
   if (h && bd > 0 && !h.dead) mon.bind?.(bd); // 사냥꾼 덫: 맡은 화면에서 그 자리에 묶인다
   if (!h || !mon.root.visible) return; // 다른 맵에 있는 몬스터는 체력만 맞추고 보이지 않는다
   const gy = (others.get(sid)?.char ?? me)?.groundY ?? 0; // 때린 학생이 선 땅 높이
-  if (k && TOOLS[charOf(sid)?.tool] === 'flameStaff') hitEmbers(h.x, gy + h.y, h.z, h.x - ax, h.z - az, k > 1);
-  else if (k && TOOLS[charOf(sid)?.tool] === 'frostBook') hitFrost(h.x, gy + h.y, h.z, h.x - ax, h.z - az, k > 1);
-  else if (k && TOOLS[charOf(sid)?.tool] === 'stormBand') { zaps.sparks(h.x, gy + h.y, h.z, { floor: gy, crit: k > 1 }); if (charOf(sid).anim === ANIM.DISCHARGE) riseAt(mon); }
+  const tool = sid ? TOOLS[charOf(sid)?.tool] : mercs.toolOn(id); // 보낸 학생이 없으면 고양이가 친 것
+  if (k && tool === 'flameStaff') hitEmbers(h.x, gy + h.y, h.z, h.x - ax, h.z - az, k > 1);
+  else if (k && tool === 'frostBook') hitFrost(h.x, gy + h.y, h.z, h.x - ax, h.z - az, k > 1);
+  else if (k && tool === 'stormBand') { zaps.sparks(h.x, gy + h.y, h.z, { floor: gy, crit: k > 1 }); if (charOf(sid)?.anim === ANIM.DISCHARGE) riseAt(mon); }
   else if (k) FX.hitStars(h.x, gy + h.y, h.z, { floor: gy, crit: k > 1 });
   showDamage(h.dmg, k, h.x, gy + h.y + 0.5, h.z, elemOn(mon, el), el); // 때린 학생 화면과 같은 속성 색·약점 크기
 }
@@ -2766,7 +2767,7 @@ function dischargeStep(now) {
 // 매 장면: 전격을 내뿜는 캐릭터마다 손끝 → 몬스터들로 번개 줄기 (없으면 앞으로 2.5m 허공에 지글) + 감전 번개
 const zapV = new THREE.Vector3();
 function zapStep(t, now) {
-  for (const [key, char] of [['me', me], ...[...others].map(([sid, o]) => [sid, o.char])]) {
+  for (const [key, char] of [['me', me], ...[...others].map(([sid, o]) => [sid, o.char]), ...mercs.cats.map((c) => [`merc${c.i}`, c.char])]) { // 용병 번개도 전격술사
     if (!char || char.anim !== ANIM.STORM_ZAP || !char.root.visible) continue;
     if (char === me && !(local.act === ANIM.STORM_ZAP && local.actLeft > 0)) continue;
     if (char.current !== 'bandZap' || char.actSec < ZAP_OUT) continue; // 손을 당겼다가 다 뻗은 순간부터 나간다

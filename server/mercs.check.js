@@ -1,7 +1,7 @@
 // 고양이 용병단 검사: node server/mercs.check.js
 import assert from 'node:assert/strict';
 import { MERC_ALL, MERCS, GROUNDS, MERC_ACTS, MERC_DAY, MERC_LEASH, VICE_STAY, VISIT_SLOT, VISIT_STAY, mercAt, mercGround, mercDay, mercWhy, mercQuest, mercCounts, mercActs, mercNext, mercSees, mercLv, cleanMerc, mercNo } from '../shared/mercs.js';
-import { isBlocked, inField, PORTALS, FIELD_MOBS, FIELD_BOSS, MONSTERS, TOOLS, TUT_STEPS, xpAt, toCm, xpNeed, WORLD } from '../shared/world.js';
+import { isBlocked, inField, PORTALS, FIELD_MOBS, FIELD_BOSS, MONSTERS, TOOLS, JOB2, TUT_STEPS, xpAt, toCm, xpNeed, WORLD } from '../shared/world.js';
 import { FOREST_MOBS, FOREST_BOSSES, inForest } from '../shared/forest.js';
 import { SWAMP_MOBS, SWAMP_BOSSES, inSwamp } from '../shared/swamp.js';
 import { inDesert, desertBlocked, DESERT_MOBS, DESERT_BOSSES } from '../shared/desert.js';
@@ -14,7 +14,9 @@ import { DAILY } from '../shared/daily.js';
 // 인원: 사냥터마다 둘 · 부단장 · 단장
 for (const g of Object.keys(GROUNDS)) assert.equal(MERCS.filter((m) => m.rank === '용병' && m.at[g]).length, 2, `${g} 용병 둘`);
 assert.equal(MERCS.length, Object.keys(GROUNDS).length * 2 + 2);
-assert.ok(MERCS.every((m) => TOOLS.includes(m.tool)));
+assert.ok(MERC_ALL.every((m) => TOOLS.includes(m.tool)));
+assert.equal(new Set(MERC_ALL.map((m) => m.job)).size, MERC_ALL.length, '직업이 겹치지 않는다');
+assert.equal(new Set(MERCS.map((m) => JOB2[m.job].base)).size, 5, '사막이 닫혀 있어도 다섯 갈래가 다 있다');
 
 // 사막은 열렸을 때만
 assert.equal(!!GROUNDS.desert, DESERT_READY); assert.equal(MERC_ALL.length, 10); assert.equal(MERCS.length, DESERT_READY ? 10 : 8);

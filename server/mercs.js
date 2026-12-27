@@ -4,13 +4,14 @@
 //   서버 → 학생  merc: [서버 시각, mc] · mercGot: [경험치, 돈]
 import { MERCS, MERC_LEASH, GROUNDS, mercAt, mercDay, mercWhy, mercQuest, mercCounts, mercActs, mercSees } from '../shared/mercs.js';
 import { catDmg } from '../shared/cats.js';
-import { levelOf, pacedXp, fromCm } from '../shared/world.js';
+import { levelOf, pacedXp, fromCm, ELEMENTS } from '../shared/world.js';
 import { MONEY_MAX, ownList } from '../shared/shop.js';
 import { dailyOpen } from './daily.js';
 import { checkQuest } from './shop.js';
 
 const TALK = 4.5; // 이만큼(m) 안에서 이야기 (server/shop.js questTalk 과 같게)
 const HIT_GAP = 1500; // 한 용병이 치는 사이 최소 간격 (ms)
+const ELEM_IDS = Object.keys(ELEMENTS); // monHit 의 속성 번호 (main.js 와 같은 차례)
 const BUSY = 8000; // 학생이 이만큼(ms) 안에 때린 몬스터는 용병이 건드리지 않는다 (학생 경험치를 빼앗지 않게)
 
 export function setupMercs(room) {
@@ -71,6 +72,6 @@ export function setupMercs(room) {
     if (!GROUNDS[at.g]?.id.test(id) || room.monOwner?.get(id)?.sid !== client.sessionId) return;
     if (now - (room.monFight?.get(id)?.at ?? 0) < BUSY) return;
     hitAt[i] = now;
-    room.broadcast('monHit', ['', id, Math.round(at.x * 100), Math.round(at.z * 100), catDmg(MERCS[i].lv) * 10, 1]); // 고양이 사냥(server/cats.js)처럼: 경험치·부산물은 없다
+    room.broadcast('monHit', ['', id, Math.round(at.x * 100), Math.round(at.z * 100), catDmg(MERCS[i].lv) * 10, 1, 0, 0, ELEM_IDS.indexOf(MERCS[i].el)]); // 고양이 사냥(server/cats.js)처럼: 경험치·부산물은 없다 · 속성은 숫자 색만 (화염술사는 불)
   });
 }
