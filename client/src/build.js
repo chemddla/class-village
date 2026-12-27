@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PLAN_BRIDGES } from '../../shared/town-plan.js';
-import { PLOTS, riverCenterZ, RIVER_HALF_WIDTH, BRIDGE, MONSTERS, XP, SIGNS_GONE, GATE_W, plotBody, CAFE_TERRACE, CAFE_TABLE_R, CAFE_PAIR } from '../../shared/world.js';
+import { PLOTS, riverCenterZ, RIVER_HALF_WIDTH, BRIDGE, MONSTERS, XP, SIGNS_GONE, GATE_W, plotBody, CAFE_TERRACE, CAFE_PAIR, CAFE_PAIR_X, CAFE_DECK } from '../../shared/world.js';
 import {
   ageOf, BUILDINGS, stepNames, buildLevel, MATS, CRAFTED, BUILD_REACH, siteStep, countMat, signOf, builtAge, canBuild, bridgeX, BRIDGE_PLOTS, waitText, GROW, ranchMax, ranchKinds, opensOf, WOOD_LEVELS,
 } from '../../shared/ages.js';
@@ -11,6 +11,7 @@ import { paint, litToon, addOutline, toon, basic, TIME } from './materials.js';
 import { HOURS, openAt } from '../../shared/weather.js';
 import { museumStage } from '../../shared/museum.js';
 import { rng } from './villager/textures.js';
+import { cafeChair, cafeTable } from './cafe-furniture.js';
 
 // ── 모양 ──
 const C = {
@@ -519,7 +520,7 @@ function logBench(parts, x, z, len = 1.4, along = 'x') {
     parts.push(cyl(0.12, 0.03, x + (along === 'x' ? e * len / 2 : 0), 0.4, z + (along === 'x' ? 0 : e * len / 2), C.logEnd, rot));
   }
 }
-// 카페 테라스 (shared/world.js CAFE_TERRACE · 실제 자리 좌표로 바로 그린다): 나무 데크 · 길을 보고 나란히 앉는 2인 테이블 + 의자 둘
+// 카페 테라스 (shared/world.js CAFE_TERRACE · 실제 자리 좌표로 바로 그린다): 나무 데크 · 길 쪽 테이블을 비스듬히 보고 나란히 앉는 2인 테이블 + 의자 둘 (모양은 cafe-furniture.js)
 // Lv2 줄무늬 파라솔 · Lv3 길가 낮은 난간 위 꽃상자 · 돌 시대는 흰 테이블·의자. 난간·테이블은 막고 의자는 앉는 자리 (shared/house.js CAFE_SEATS)
 function cafeTerrace(lv, stone) {
   const T = CAFE_TERRACE, parts = [];
@@ -535,13 +536,13 @@ function cafeTerrace(lv, stone) {
   }
   const top = stone ? 0xffffff : 0xe8c89a, leg = stone ? 0x9aa3ad : C.logDark;
   T.tables.forEach(([tx, tz], i) => {
-    parts.push(cyl(CAFE_TABLE_R + 0.05, 0.05, tx, 0.74, tz, top, { seg: 16 }), cyl(0.04, 0.7, tx, 0.37, tz, leg), cyl(0.2, 0.04, tx, 0.02, tz, leg, { seg: 12 }));
-    parts.push(cyl(0.05, 0.08, tx - 0.08, 0.8, tz + 0.12, 0xffffff, { seg: 8 }), ball(0.05, tx - 0.08, 0.87, tz + 0.12, FLOWERS[i % FLOWERS.length])); // 작은 꽃병
-    for (const dz of [-CAFE_PAIR, CAFE_PAIR]) for (const g of shopChair(!stone, i % 2 ? 0x9fd8c4 : 0xf6c1cf)) parts.push(g.rotateY(-Math.PI / 2).translate(tx + 0.66, 0, tz + dz)); // 길(-x)을 보고 앉는다
-    if (lv >= 2) { // 파라솔: 기둥 + 줄무늬 갓 (테이블 가운데 · 의자 위까지 그늘)
-      parts.push(cyl(0.03, 2.1, tx + 0.3, 1.05, tz, 0xf4f0e6));
-      for (let k = 0; k < 8; k++) parts.push(paint(new THREE.ConeGeometry(1.05, 0.42, 8, 1, true, (k * Math.PI) / 4, Math.PI / 4).translate(tx + 0.3, 2.2, tz), k % 2 ? 0xffffff : i % 2 ? 0x6cc4a4 : 0xf28aa0));
-      parts.push(ball(0.05, tx + 0.3, 2.43, tz, 0xf4f0e6));
+    const cloth = i % 2 ? 0x9fd8c4 : 0xf6c1cf, sit = [-CAFE_PAIR, CAFE_PAIR].map((dz) => Math.atan2(CAFE_PAIR_X, dz)); // 테이블에서 두 자리를 보는 방향
+    for (const g of cafeTable({ top, rim: stone ? 0xe9dcc4 : 0xb5773f, leg, seats: sit.map((a) => [a, cloth]), flower: FLOWERS[i % FLOWERS.length], vase: [-0.22, 0] })) parts.push(g.translate(tx, CAFE_DECK, tz));
+    sit.forEach((a, k) => { for (const g of cafeChair(stone ? { wood: 0xfaf3e6, dark: leg, cushion: cloth } : { dark: leg, cushion: cloth })) parts.push(g.rotateY(a + Math.PI).translate(tx + CAFE_PAIR_X, CAFE_DECK, tz + (k ? CAFE_PAIR : -CAFE_PAIR))); }); // 테이블을 비스듬히 마주 보고 앉는다
+    if (lv >= 2) { // 파라솔: 테이블 가운데 기둥 + 줄무늬 갓 (의자 위까지 그늘)
+      parts.push(cyl(0.03, 2.1, tx, 1.05, tz, 0xf4f0e6));
+      for (let k = 0; k < 8; k++) parts.push(paint(new THREE.ConeGeometry(1.05, 0.42, 8, 1, true, (k * Math.PI) / 4, Math.PI / 4).translate(tx, 2.2, tz), k % 2 ? 0xffffff : i % 2 ? 0x6cc4a4 : 0xf28aa0));
+      parts.push(ball(0.05, tx, 2.43, tz, 0xf4f0e6));
     }
   });
   for (const zz of [T.z0 + 0.3, T.z1 - 0.3]) { parts.push(cyl(0.16, 0.34, T.x1 - 0.3, 0.17, zz, 0xc97a4f, { r2: 0.2, seg: 10 }), ball(0.24, T.x1 - 0.3, 0.5, zz, 0x5f9a3e)); } // 건물 쪽 모서리 화분
@@ -1114,6 +1115,47 @@ function building(id, age, W, D, lv = 5) {
       parts.push(cyl(0.025, 0.9, x, y + 0.4, 0, C.logDark), box(0.42, 0.24, 0.02, x + 0.22, y + 0.7, 0, s < 0 ? GOLD : 0x3f6fb0), ball(0.04, x, y + 0.87, 0, GOLD));
     }
     wins = []; lamps = [-0.72];
+  } else if (id === 'mercs') { // 용병 사무소: 짙은 통나무 + 남색 박공지붕(박공이 앞을 봄) · 문 위 방패 발바닥 간판 · 양옆 붉은 깃발 · Lv2 무기 통 · Lv3 창·의뢰 게시판 · Lv4 지붕 깃발 · Lv5 훈련용 검과 짐 상자
+    //   돌 시대: 잿빛 돌벽 + 더 큰 깃발
+    const NAVY = 0x44598a, NAVY_D = 0x35476f, RED = 0xc8433c, GOLD = 0xe9b949, STEEL = 0xc7ced6;
+    const rise = Math.min(1.35, bw * 0.4), z = front + (stone ? 0.05 : 0.17);
+    if (stone) stoneWalls(parts, bw, bd, H, { color: 0xc9ccd4, dark: 0xa4a9b6 });
+    else { stoneBase(parts, bw + 0.5, bd + 0.5, 1.1); logWalls(parts, bw, bd, H, { a: 0x6f5440, b: 0x8a6a50 }); }
+    const roof = [];
+    gableRoof(roof, bd, bw, H, rise, NAVY, NAVY_D, stone ? 0xc9ccd4 : 0xe9d3a6, wood ? { lines: NAVY_D, alt: 0x4f659a, ridge: 0x2c3a5c, fillLine: 0xd0b27e, step: 0.36 } : {});
+    parts.push(...moved(roof, { ry: Math.PI / 2 }));
+    { // 방패 간판: 금테 · 붉은 방패 · 크림색 발바닥
+      const s = Math.min(1, bw / 4.1 + 0.12), y = H + 0.42 * s, sz = front + 0.42;
+      const shield = (k, dz, c) => { const p = new THREE.Shape(); p.moveTo(-0.42 * k, 0.42 * k); p.lineTo(0.42 * k, 0.42 * k); p.lineTo(0.42 * k, -0.05 * k); p.quadraticCurveTo(0.36 * k, -0.4 * k, 0, -0.56 * k); p.quadraticCurveTo(-0.36 * k, -0.4 * k, -0.42 * k, -0.05 * k); return paint(new THREE.ExtrudeGeometry(p, { depth: 0.06, bevelEnabled: false }).translate(0, y, sz + dz), c); };
+      parts.push(shield(1.14 * s, 0, GOLD), shield(s, 0.03, RED));
+      for (const [r, x, dy] of [[0.15, 0, -0.12], [0.065, -0.19, 0.06], [0.07, -0.07, 0.17], [0.07, 0.07, 0.17], [0.065, 0.19, 0.06]]) parts.push(paint(new THREE.IcosahedronGeometry(r * s, 1).scale(1, 0.9, 0.35).translate(x * s, y + dy * s, sz + 0.1), 0xfff3dc));
+    }
+    for (const s of [-1, 1]) { // 양쪽 깃대와 붉은 깃발 (돌 시대에는 더 길게)
+      const x = s * (bw / 2 + 0.12), fz = front + 0.35, h = stone ? 3.3 : H + 0.3, len = stone ? 1.3 : 0.8, w = 0.4;
+      parts.push(cyl(0.035, h, x, h / 2, fz, 0x5a4030), ball(0.07, x, h + 0.04, fz, GOLD), box(w + 0.1, 0.05, 0.05, x - s * 0.2, h - 0.18, fz, 0x5a4030));
+      parts.push(box(w, len, 0.03, x - s * 0.22, h - 0.2 - len / 2, fz, RED), box(w, 0.07, 0.04, x - s * 0.22, h - 0.2 - len, fz, GOLD));
+    }
+    if (f2) { // 문 오른쪽 무기 통: 꽂힌 검 셋
+      const x = Math.min(0.98, bw / 2 - 0.35), bz = z + 0.35;
+      barrel(parts, x, 0, bz, 0.2, 0.5);
+      for (const [dx, a, c] of [[-0.08, 0.16, STEEL], [0.02, -0.05, 0xb9a07a], [0.1, -0.22, STEEL]]) parts.push(paint(new THREE.BoxGeometry(0.05, 0.6, 0.02).rotateZ(a).translate(x + dx, 0.78, bz), c), paint(new THREE.BoxGeometry(0.16, 0.035, 0.05).rotateZ(a).translate(x + dx * 1.6, 0.98, bz), GOLD));
+    }
+    if (f3) { // 문 왼쪽 앞 의뢰 게시판: 말뚝 둘 · 판 · 종이 셋
+      const x = -bw / 2 - 0.1, bz = front + 1.0;
+      for (const s of [-1, 1]) parts.push(cyl(0.05, 1.25, x + s * 0.42, 0.62, bz, C.logDark));
+      parts.push(box(0.98, 0.62, 0.06, x, 0.88, bz, C.plank), box(1.08, 0.08, 0.14, x, 1.24, bz, NAVY));
+      for (const [dx, dy, w, h] of [[-0.28, 0.02, 0.24, 0.32], [0.03, 0.06, 0.22, 0.26], [0.31, -0.03, 0.22, 0.34]]) parts.push(box(w, h, 0.02, x + dx, 0.88 + dy, bz + 0.04, 0xfff8e6), ball(0.025, x + dx, 0.88 + dy + h / 2 - 0.05, bz + 0.055, RED));
+    }
+    if (lv >= 4 || stone) { // 지붕 앞 용마루 깃발
+      const y = H + rise, fz = bd / 2 - 0.1;
+      parts.push(cyl(0.03, 1.1, 0, y + 0.5, fz, C.logDark), box(0.6, 0.34, 0.02, 0.32, y + 0.84, fz, RED), box(0.16, 0.16, 0.03, 0.3, y + 0.84, fz, 0xfff3dc), ball(0.05, 0, y + 1.07, fz, GOLD));
+    }
+    if (lv >= 5) { // 오른쪽 옆 짐 상자 둘 + 기대 세운 둥근 방패
+      const x = bw / 2 + 0.5, bz = front - 0.7;
+      for (const [y, s, a] of [[0.25, 0.5, 0], [0.68, 0.36, 0.3]]) parts.push(paint(new THREE.BoxGeometry(s, s, s).rotateY(a).translate(x, y, bz), C.plank), paint(new THREE.BoxGeometry(s + 0.03, 0.06, s + 0.03).rotateY(a).translate(x, y + s / 2 - 0.05, bz), C.logDark));
+      parts.push(cyl(0.27, 0.05, x, 0.28, bz + 0.34, NAVY, { rx: Math.PI / 2 - 0.2, seg: 16 }), cyl(0.09, 0.07, x, 0.29, bz + 0.36, GOLD, { rx: Math.PI / 2 - 0.2, seg: 12 }));
+    }
+    wins = []; lamps = [-0.75];
   } else if (id === 'gallery') { // 미술관: 크림색 통나무 + 하늘빛 박공지붕 · 문 양옆 금테 큰 그림 둘 (해·언덕 / 꽃) · 문 위 팔레트 간판 · Lv2 문 옆 이젤 · Lv3 처마 색 깃발 줄 · 물감 통
     //   돌 시대: 흰 돌벽 + 잿빛 기와 (그림·간판은 그대로)
     const rise = Math.min(1.5, bd * 0.34);

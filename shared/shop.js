@@ -78,7 +78,7 @@ export const RECIPES = [
   { id: 'shovel', tool: 'shovel', name: '나무 삽', lv: 2, price: 30, cost: { oak: 4, redstone: 1 }, note: '땅을 팔 수 있어요' },
   { id: 'net', tool: 'net', name: '나무 잠자리채', lv: 3, price: 40, cost: { pine: 2, fluff: 3 }, note: '곤충을 잡는 채예요. 날개콩 솜털로 그물을 짜요' },
   { id: 'rod', tool: 'rod', name: '나무 낚싯대', lv: 4, price: 50, cost: { birch: 3, spring: 2 }, note: '물고기를 낚아요. 볼펜 용수철로 줄 감개를 달아요' },
-  // 직업 무기 = 전직 퀘스트 (Lv10): 만들면 그 직업으로 전직한다. 부산물은 Lv8~12 들판 몬스터 것으로 서른 마리쯤 잡아야 모인다 (부산물 확률 30%: 8개에 평균 27마리)
+  // 직업 무기 = 전직 퀘스트 (Lv10): 만들면 그 직업으로 전직한다. 부산물은 Lv8~12 들판 몬스터 것으로 스무 마리쯤 잡아야 모인다 (부산물 확률 40%: 8개에 평균 20마리)
 // 직업 무기마다 들판 전용 재료가 든다: 목검·단검은 부싯돌, 활·지팡이는 단풍나무 목재
   { id: 'woodSword', tool: 'woodSword', name: '나무 한손검', lv: 1, price: 150, cost: { oak: 12, hardwood: 4, flint: 8, eraser: 8 }, job: 'warrior', note: '만들면 전사가 돼요. 부싯돌은 들판 푸른 바위, 지우개 조각은 반쪽이에게서 나와요' },
   { id: 'bow', tool: 'bow', name: '나무 활', lv: 1, price: 150, cost: { maple: 10, branch: 12, feather: 8, whisker: 6 }, job: 'archer', note: '만들면 궁수가 돼요. 단풍나무는 들판, 깃털은 구구, 털뭉치는 하악냥에게서 나와요' },
@@ -98,7 +98,7 @@ export const RECIPES = [
   { id: 'stoneDagger', up: 'dagger', forJob: 'thief', name: '곰발톱 단검', lv: 3, price: 400, cost: { birch: 8, bearclaw: 2, bearfur: 4, lead: 10 }, note: '단검 날에 애기곰의 발톱을 박았어요. 공격력이 +12 올라요' },
   { id: 'stoneCross', up: 'woodCross', forJob: 'healer', name: '곰발톱 십자가', lv: 3, price: 400, cost: { peachwood: 8, bearclaw: 2, bearfur: 4, fluff: 10 }, note: '십자가의 세 끝에 애기곰의 발톱을 끼우고 곰털을 둘렀어요. 공격력이 +12 올라서 힐과 축복도 더 세져요' },
   // 2차 전직 무기 = 2차 전직 퀘스트 3단계 (j2: 그 갈래. JOB2[j2].tool 을 만든다): 그 갈래의 1·2단계를 마쳐야 만들고, 만들면 그 2차 직업이 정해진다 (server/shop.js make → job2Finish)
-  // 재료는 깊은 숲·안개 늪 것을 섞는다: 2단계에서 잡는 두 몬스터(숲 하나·늪 하나)의 부산물이 들고, 2단계를 하며 대부분 모인다 (부산물 30%: 23~27마리에 7~8개)
+  // 재료는 깊은 숲·안개 늪 것을 섞는다: 2단계에서 잡는 두 몬스터(숲 하나·늪 하나)의 부산물이 들고, 2단계를 하며 대부분 모인다 (부산물 40%: 23~27마리에 9~11개)
   // 작업장 레벨 조건은 두지 않는다 (lv 1: 반 공사가 늦어도 기다리지 않게). 2차 직업이 된 뒤 무기가 다 닳아 부서지면 같은 제작법으로 다시 만든다
   { id: 'knightSword', tool: 'knightSword', j2: 'knight', name: '나무 검방패', lv: 1, price: 1500, cost: { foak: 12, mossstone: 10, quill: 5, snailshell: 5, paint: 2 }, note: '만들면 기사가 돼요. 물감 덩어리는 물감통 대장이 떨어뜨려요' },
   { id: 'twinSword', tool: 'twinSword', j2: 'dual', name: '나무 쌍검', lv: 1, price: 1500, cost: { foak: 10, mudstone: 8, squirrel: 5, strider: 5 }, note: '만들면 쌍검사가 돼요. 가벼운 검 두 자루예요' },

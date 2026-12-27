@@ -5,7 +5,7 @@ import { WINGS, WING_KEYS } from '../shared/museum.js';
 import http from 'node:http';
 import { Server, Room, ServerError } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
-import { schema, MapSchema, ArraySchema, StateView } from '@colyseus/schema';
+import { schema, MapSchema, ArraySchema, StateView, Encoder } from '@colyseus/schema';
 import {
   ANIM, ANIM_MAX, TOOLS, ARROW, BOLTS, AMMO_OLD, TOOL_DURABILITY, STONE_UP, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
   WORLD, WOODS, OLD_WOOD, STONES, FRUITS, WILD_FRUITS, FOREST_FRUIT, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind, zoneAt,
@@ -28,6 +28,7 @@ import { setupHome } from './home.js';
 import { decorSolid, cleanDecor, DECOR, DECOR_SPOTS, spotOpen } from '../shared/decor.js'; // 마을 꾸밈도 막힌 곳 (처음 자리·끼임 탈출)
 import { setupDaily } from './daily.js';
 import { setupMercs } from './mercs.js';
+import { setupMercTeam } from './mercteam.js';
 import { setupTales } from './tales.js';
 import { cleanTales } from '../shared/tales.js';
 import { cleanMerc } from '../shared/mercs.js';
@@ -35,7 +36,7 @@ import { setupOasis, cleanOasis } from './oasis.js';
 import { cleanDaily } from '../shared/daily.js';
 import { cleanStore } from '../shared/store.js';
 import { feastXp } from '../shared/donate.js';
-import { setupShop, hasTool, TUT_MAX, MQ_MAX, questKill, questHit, questRun, questMana, questDie, questClearAll, skillList, takeAllQuests } from './shop.js';
+import { setupShop, hasTool, TUT_MAX, MQ_MAX, questKill, questHit, questSlots, questStrike, questRun, questMana, questDie, questClearAll, skillList, takeAllQuests } from './shop.js';
 import { setupParty } from './party.js';
 import { setupTrade } from './trade.js';
 import { setupJobChange } from './jobchange.js';
@@ -73,6 +74,11 @@ import { titleOk, grantTitle, TITLES, stBump } from '../shared/title.js';
 import { verifyGoogle, FIREBASE_PROJECT } from './google-auth.js';
 
 const PORT = Number(process.env.GAME_PORT || 2567);
+// 한 번(0.1초)에 모든 학생에게 보낼 것을 함께 담는 자리 (바이트). 기본값 8KB 는 여럿이 몰려 들어오면 넘쳤고, 넘친 뒤쪽은 잘린 채 다시 보내지 않아
+// 먼저 온 학생에게 나중에 온 친구가 계속 안 보였다 (2026-12-27: 26명이 잇달아 들어오면 첫 학생은 자기만 보임).
+// 라이브러리(@colyseus/schema 3.0.76)는 넘쳐도 스스로 늘리지 못하니 넉넉히 잡는다 (server/view.check.js).
+// 잰 값: 40명이 몰려 들어오면 98KB · 가방이 가득한 40명이 한꺼번에 움직이면 3.3MB. 방마다 둘씩 쓰지만 실제로 쓴 만큼만 메모리를 차지한다
+Encoder.BUFFER_SIZE = 8 * 1024 * 1024;
 const MAX_CLIENTS = Number(process.env.MAX_CLIENTS || 40);
 // 몬스터 피해 나누기 (monHit·monHurt): 한 번에 믿어 주는 가장 큰 피해 · 이만큼(ms) 안 맞으면 기여도를 잊음 (몬스터 체력도 10초면 다시 참) · 같은 몬스터 두 번 나누기 막는 시간
 // 그래픽 장치 긴 이름에서 알맹이만: 'ANGLE (Samsung …, ANGLE ((Samsung Xclipse 540) on Vulkan 1.3.279), OpenGL ES 3.2)' → 'Samsung Xclipse 540'
@@ -185,7 +191,7 @@ const Player = schema({
   ti: 'string', // 단 칭호 id (shared/title.js TITLES, 비어 있으면 없음). 머리 위 이름 위에 뜬다
   en: 'string', // 제련소에서 강화한 무기·방어구 'id:수치' 를 쉼표로 (shared/forge.js enhOf)
   bl: 'uint8', // 인벤토리 가방 Lv (0 = 처음 가방). 작업장에서 다음 Lv 가방을 만들면 오르고 가방 칸이 는다 (shared/shop.js bagSlots)
-  qk: 'uint8', // 강타 스킬 퀘스트: 나무 몽둥이로 몬스터를 맞힌 수 (SKILL_QUESTS)
+  qk: 'uint8', // 강타 스킬 퀘스트: 나무 몽둥이로 몬스터를 맞힌 수 (SKILL_QUESTS), 배운 뒤에는 단계 (STRIKE_QK)
   dog: 'string', // 사냥개 이름 (사냥꾼만)
   dg: 'uint8', // 사냥개 패시브: 털색+1 (0 = 아직 안 고름) · DOG_ON 비트면 켬 (shared/world.js dogCoat·dogOn)
   j2: 'string', // 2차 직업 (shared/world.js JOB2 열쇠, 비어 있으면 아직). 2차 전직 퀘스트 마지막 단계에 무기를 만들면 정해지고, 바꾸려면 마을회관에서 돈을 낸다 (server/job2.js · jobchange.js)
@@ -352,7 +358,7 @@ function cleanName(n) {
 }
 
 // 시험 명령 → 문 앞으로 데려갈 건물 (테스트 서버)
-const VISIT_CMD = { '/museum': 'museum', '/ranch': 'ranch', '/orchard': 'orchard', '/cafe': 'cafe', '/gacha': 'gacha', '/gallery': 'gallery', '/forge': 'forge', '/train': 'training', '/pharm': 'pharmacy', '/flower': 'seed' };
+const VISIT_CMD = { '/museum': 'museum', '/ranch': 'ranch', '/orchard': 'orchard', '/cafe': 'cafe', '/gacha': 'gacha', '/gallery': 'gallery', '/forge': 'forge', '/train': 'training', '/mercs': 'mercs', '/pharm': 'pharmacy', '/flower': 'seed' };
 
 class VillageRoom extends Room {
   maxClients = MAX_CLIENTS;
@@ -454,6 +460,7 @@ class VillageRoom extends Room {
     setupDaily(this); // 일일 퀘스트 (server/daily.js)
     setupMercs(this); // 고양이 용병단 의뢰 (server/mercs.js)
     this.oasis = setupOasis(this); // 사막 이정표와 낙타 (server/oasis.js)
+    this.mercTeam = setupMercTeam(this); // 용병이 동료로 들어가 함께 사냥하기 (server/mercteam.js)
     setupTales(this); // 고양이 이야기 (server/tales.js)
     setupJobChange(this); // 직업 바꾸기: 마을회관 창구 (server/jobchange.js)
     this.job2 = setupJob2(this); // 2차 전직 퀘스트: 갈래 고르기·포기 (server/job2.js)
@@ -1211,7 +1218,7 @@ class VillageRoom extends Room {
           for (const sid of got.keys()) questKill(this.state.players.get(sid), kind, lv, { dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, crit: f.crits.get(sid) ?? 0, critDmg: f.critDmg.get(sid) ?? 0, dodge: f.dodges.get(sid) ?? 0, blessed: this.healer.blessed(sid) ? 1 : 0 });
           // 2차 전직 퀘스트 (숲·늪 몬스터만, server/job2.js): 마지막 한 대를 친 학생만 거리(먼 과녁·물러서지 않기)를 잰다
           const top = Math.max(0, ...f.taken.values()), topDealt = Math.max(0, ...f.dealt.values());
-          for (const sid of got.keys()) this.job2Kill(sid, { id, dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, top, topDealt, killer: sid === client.sessionId, dist: sid === client.sessionId ? killDist : NaN, t0: f.t0, now });
+          for (const sid of got.keys()) this.job2Kill(sid, { id, dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, top, topDealt, killer: sid === client.sessionId && !msg?.m, dist: sid === client.sessionId ? killDist : NaN, t0: f.t0, now });
           if (got.size) { this.partyShare(kind, lv, got.keys(), dgMul); return; }
         }
       }
@@ -1241,6 +1248,7 @@ class VillageRoom extends Room {
       const f = fightOf(id, now);
       f.at = now;
       if (dmg > 0) f.dealt.set(client.sessionId, (f.dealt.get(client.sessionId) ?? 0) + dmg);
+      if (dmg > 0) this.mercTeam.hunt(client.sessionId, id); // 사냥하는 중: 용병이 함께 싸우자고 할 수 있다
       if (dmg > 0 && k === 2) { // 궁수 패시브 퀘스트 (매의 눈: 치명타 횟수 · 급소 저격: 치명타 피해)
         f.crits.set(client.sessionId, (f.crits.get(client.sessionId) ?? 0) + 1);
         f.critDmg.set(client.sessionId, (f.critDmg.get(client.sessionId) ?? 0) + dmg);
@@ -1731,7 +1739,7 @@ class VillageRoom extends Room {
     });
     this.onMessage('slots', (client, m) => {
       const w = this.who?.get(client.sessionId);
-      if (w && Array.isArray(m)) w.ks = cleanSlots(m);
+      if (w && Array.isArray(m)) { w.ks = cleanSlots(m); questSlots(this.state.players.get(client.sessionId), w.ks); } // 강타 퀘스트: 단축키에 넣기
     });
     this.onMessage('dura', (client, m) => {
       const w = this.who?.get(client.sessionId);
@@ -1773,6 +1781,7 @@ class VillageRoom extends Room {
       p.z = cz;
       p.r = r & 255;
       p.a = a >= 0 && a <= ANIM_MAX && (a !== ANIM.CAMEL || riding) ? a : 0;
+      if (p.a === ANIM.STRIKE_CLUB) questStrike(p); // 강타 퀘스트: 한 번 쓰기
       p.t = tool >= 0 && tool < TOOLS.length && (canWield(TOOLS[tool], p.job, p.j2) || (TOOLS[tool] === 'bow' && inArena(x, z))) ? tool : 0; // 활쏘기 대결장에서는 누구나 나무 활 // 전직 전에는 몽둥이만 (남의 화면에도)
       p.q = Math.max(0, Math.min(ARROW.test, arrows)); // 시험 명령으로 화살통보다 많이 받을 수 있다 (ARROW.test)
       p.s = stamp & 65535;
@@ -2375,6 +2384,8 @@ class VillageRoom extends Room {
         meter(back);
         watchClose(back);
         this.last.set(client.sessionId, { x: fromCm(p.x), z: fromCm(p.z), t: Date.now() });
+        this.cats.back(client.sessionId); // 다시 붙은 화면은 맡은 고양이·몬스터를 잊었다: 풀어 두면 곧 다시 맡긴다
+        this.freeMonsters?.(client.sessionId);
         console.log(`재접속: ${p.name} · ${why} · ${((Date.now() - gone) / 1000).toFixed(1)}초 만에`);
         return;
       } catch {
@@ -2388,6 +2399,7 @@ class VillageRoom extends Room {
     if (!replaced) this.homeLeave(this.who.get(client.sessionId), client.sessionId);
     this.who.delete(client.sessionId);
     this.stopFishing?.(client.sessionId);
+    this.mercTeam.gone(client.sessionId); // 함께 싸우던 용병은 돌아간다
     this.party.gone(client.sessionId);
     this.healer.gone(client.sessionId);
     this.oasis.gone(client.sessionId);

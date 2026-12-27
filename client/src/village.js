@@ -15,7 +15,6 @@ import { inDesert, OASES } from '../../shared/desert.js';
 import { CRAFT_BY_ID } from '../../shared/ages.js';
 import { VISITS } from '../../shared/house.js';
 import { buildPortal } from './portal.js';
-import { cumulusGeometry, WIND, windGust } from './clouds.js';
 import { drawFossil } from './fossil-art.js';
 import {
   toon, windToon, swayToon, hangToon, reedToon, buryToon, noSnow, basic, paint, vertexColorToon, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, gridGeometry, indexedNormals, curveDrop, TREE_TALL, CURVE, VIEW,
@@ -1442,65 +1441,6 @@ function buildProps(group) {
     const mesh = addOutline(new THREE.Mesh(mergeGeometries(list.flatMap(propParts)), vertexColorToon), 0.02);
     group.add(cullMesh(mesh, 3));
   }
-}
-
-// 하늘의 뭉게구름: 덩이를 겹겹이 뭉친 폭신한 구름(client/src/clouds.js cumulusGeometry)이 마을 둘레 높은 곳에서 천천히 흘러감
-// 위는 하얗고 밑은 푸른 그늘. 멀리 있어도 뿌옇게 묻히지 않게 안개는 받지 않는다
-export const CLOUD_MAT = basic(0xffffff, { vertexColors: true, fog: false }); // 하루 시간에 따라 weather.js 가 색을 바꾼다
-function buildClouds(group) {
-  const rand = seeded(77);
-  const shapes = [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1].map((tall) => cumulusGeometry(rand, { tall })); // 낮은 것부터 높이 솟은 것까지 8가지 (3가지면 같은 구름이 되풀이돼 보였다)
-  const SPAN = HALF + 55; // 이 범위를 벗어나면 반대편에서 다시 나타남
-  const clouds = [];
-  const N = 44;
-  // 모양마다 한 덩어리로: 구름은 화면 밖이어도 늘 그리므로(아래 frustumCulled) 하나씩 두면 장면마다 그리기 44번이 든다
-  const meshes = shapes.map((geo, k) => new THREE.InstancedMesh(geo, CLOUD_MAT, Math.ceil((N - k) / shapes.length)));
-  for (let i = 0; i < N; i++) {
-    const a = rand() * Math.PI * 2;
-    const r = HALF + 10 + rand() * 34; // 섬 바깥쪽 하늘
-    const m = new THREE.Object3D();
-    const s = 1.6 + rand() ** 1.5 * 3.4; // 작은 구름이 많고 큰 구름은 드물게
-    const flat = rand() < 0.3; // 셋 중 하나쯤은 길고 납작하게
-    m.scale.set(s * (flat ? 1.6 : 0.9 + rand() * 0.3), s * (flat ? 0.45 : 0.75 + rand() * 0.4), s * (flat ? 1.2 : 1));
-    m.rotation.y = rand() * Math.PI;
-    // 카메라가 가장 멀리·높이 빠졌을 때(약 28m)보다도 높게: 내려다볼 때는 화면을 가리지 않는다.
-    // 멀리 있는 구름은 둥근 지평선 효과로 내려앉아, 시점을 들면 나무 위 하늘에 보인다
-    m.position.set(Math.cos(a) * r, 30 + rand() * 24, Math.sin(a) * r); // 높이도 제각각: 낮게 깔린 구름부터 높이 뜬 구름까지
-    const mesh = meshes[i % shapes.length];
-    const bs = (mesh.geometry.boundingSphere ?? (mesh.geometry.computeBoundingSphere(), mesh.geometry.boundingSphere));
-    const big = Math.max(m.scale.x, m.scale.y, m.scale.z);
-    clouds.push({ m, pace: 0.4 + rand() * 0.25, mesh, r: (bs.radius + bs.center.length()) * big }); // r: 화면 안인지 볼 공의 반지름
-  }
-  for (const mesh of meshes) {
-    mesh.frustumCulled = false; // 둥근 지평선 효과로 실제 그려지는 자리가 달라서
-    group.add(mesh);
-  }
-  // 바람(client/src/clouds.js WIND)을 따라 하늘 구름과 같은 쪽으로 천천히 흘러간다. 가까워 빨라 보이므로 하늘 구름보다 느리게
-  const wrap = (v) => (v > SPAN ? v - SPAN * 2 : v < -SPAN ? v + SPAN * 2 : v);
-  let t = 0;
-  const ball = new THREE.Sphere();
-  // 화면 안에 든 구름만 앞에서부터 채워 그린다 (mesh.count): 평소 시점(내려다보기)에는 하늘이 안 보여 구름 44개(삼각형 약 7만)가 모두 화면 밖인데 늘 그렸다
-  return (dt, frustum) => {
-    t += dt;
-    const v = WIND.speed * windGust(t) * dt;
-    for (const mesh of meshes) mesh.count = 0;
-    for (const c of clouds) {
-      const p = c.m.position;
-      p.x = wrap(p.x + WIND.x * v * c.pace);
-      p.z = wrap(p.z + WIND.z * v * c.pace);
-      ball.center.set(p.x, p.y - curveDrop(p.x, p.z), p.z); // 셰이더가 둥근 지평선만큼 내려 그리는 자리
-      // 둥근 지평선은 멀수록 더 내려가서 구름의 먼 끝은 가운데보다 더 내려앉는다: 그만큼(가운데 거리 × 반지름) 공을 넉넉히
-      const d = Math.hypot(p.x - CURVE.center.x, p.z - CURVE.center.y);
-      ball.radius = c.r + (1.6 * d + 0.8 * c.r) * c.r * CURVE.strength;
-      if (frustum && !frustum.intersectsSphere(ball)) continue;
-      c.m.updateMatrix();
-      c.mesh.setMatrixAt(c.mesh.count++, c.m.matrix);
-    }
-    for (const mesh of meshes) {
-      mesh.visible = mesh.count > 0; // 하나도 없으면 그리기 자체를 건너뛴다
-      mesh.instanceMatrix.needsUpdate = true;
-    }
-  };
 }
 
 // ── 땅에 떨어진 과일: 나무에서 톡 떨어져 한 번 튀고, 주우면 쏙 작아지며 사라진다 ──
@@ -3871,7 +3811,6 @@ export function buildVillage(scene, { low = false } = {}) {
   if (PLAZA_PAVED) buildPlaza(group);
   buildLakes(group);
   buildProps(group);
-  const clouds = buildClouds(group);
   const sea = buildSea(group);
   const fishShadows = buildFishShadows(live);
   const lure = buildLure(live);
@@ -3944,9 +3883,8 @@ export function buildVillage(scene, { low = false } = {}) {
     update(dt, t, frustum) {
       TIME.value = t;
       cullCells();
-      if (group.visible) { // 마을 땅에 붙은 것(강·구름·바다·포탈)은 마을에 있을 때만 (들판·던전에서도 매 장면 돌았다)
+      if (group.visible) { // 마을 땅에 붙은 것(강·바다·포탈)은 마을에 있을 때만 (들판·던전에서도 매 장면 돌았다)
         river.update(t);
-        clouds(dt, frustum);
         sea(t);
         portal.update(t);
       }

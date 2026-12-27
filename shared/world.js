@@ -68,7 +68,7 @@ export const ANIM = {
   SIT: 68, // 나무 밑동에 걸터앉기 (방향키를 누르면 일어난다)
   CAMEL: 254, // 사막 낙타를 타고 있기 (서 있을 때도 달릴 때도 같은 번호: 걸음은 움직이는 빠르기로, client/src/camel.js)
   SIT_DOWN: 69, // 밑동에 털썩 앉는 순간 (이어서 SIT)
-  SIT_EAT: 157, SIT_DRINK: 158, // 카페 의자에 앉아 디저트 한 입씩 냠냠 · 음료 잔을 들어 홀짝 (앉은 자세 SIT 그대로, 냠냠 표정)
+  SIT_EAT: 157, SIT_DRINK: 158, SIT_STRAW: 159, SIT_READ: 160, // 카페 의자에 앉아 디저트 한 입씩 냠냠 · 잔을 두 손으로 들어 홀짝 · 빨대로 쪽 · 책 읽기 (다리는 앉은 자세 SIT 그대로)
   MINE: 70, MINE2: 71, MINE3: 72, // 곡괭이질: 머리 위로 들었다가 앞 바위에 내리찍기 · 박힌 곡괭이를 뽑아 이어 찍기 (같은 동작, 번갈아 재생)
   NET_THROW: 73, // 나무 그물 던지기: 오른손을 머리 뒤로 젖혔다가 한 발 내딛으며 앞으로 휙 (놓는 순간 그물이 날아간다)
   WATER: 74, // 물뿌리개로 꽃에 물 주기: 앞으로 내밀어 기울이면 물줄기가 쏟아진다
@@ -926,6 +926,10 @@ export const SKILL_QUESTS = {
   ...PASSIVE_QUESTS,
   whirl: { active: true }, volley: { active: true }, fireball: { active: true }, gale: { active: true }, bless: { active: true }, // ACTIVE_QUEST (있으면 knowsSkill 이 저절로 배우게 하지 않는다)
 };
+// 강타 퀘스트 단계 (서버 Player.qk): 1 몽둥이로 맞히기(qk = 맞힌 수, SKILL_QUESTS.strike.n 이 되면 강타를 배운다) → 2 단축키에 넣기 → 3 한 번 쓰기
+// 배운 뒤에는 qk 가 단계 표시다. 강타를 배웠는데 qk 가 slot·use 가 아니면 다 마친 것 (단계가 생긴 2026-12-27 전에 배운 학생도)
+export const STRIKE_QK = { slot: 251, use: 252, done: 253 };
+export const strikeStep = (qk, sk) => (!sk.includes('strike') ? 1 : qk === STRIKE_QK.slot ? 2 : qk === STRIKE_QK.use ? 3 : 0); // 0 = 다 마침 · sk: 배운 스킬 id 목록
 // 스킬 퀘스트 보상: 그 스킬 레벨 레벨업 경험치의 절반 (늘 같은 값. 2026-12-27 전에는 경험치가 없었다)
 export const skillQuestXp = (id) => Math.round(xpNeed(SKILLS[id].lv) * 0.5);
 // Lv 20 직업 액티브 (회전베기·연사·파이어볼·질풍베기·축복): 그 직업의 1차 액티브 스킬 id (모험가는 null · 직업 강타는 빼고)
@@ -1250,10 +1254,11 @@ export const job2Options = (job) => (job ? Object.keys(JOB2).filter((k) => JOB2[
 export const job2Open = (job, lv, j2 = '') => !j2 && lv >= JOB2_LEVEL && job2Options(job).length > 0;
 // ── 훈련소 퀘스트 ── 직업·스킬 퀘스트는 훈련소에서 받아야 쌓인다 (서버 Player.tq 에 받은 것을 쉼표로: 'strike,job,ironSkin')
 // 지금 할 수 있는 퀘스트 id: 'job' 전직 · 'job2' 2차 전직 · 나머지는 스킬 id (강타 · 다음 패시브 · Lv 20 액티브). sk: 배운 스킬 id 목록
-export function trainQuests({ lv, job = '', j2 = '', sk = [] }) {
+// qk: 강타 퀘스트 단계 (주면 배운 뒤 단축키·써 보기 단계가 남은 강타도 넣는다)
+export function trainQuests({ lv, job = '', j2 = '', sk = [], qk = 0 }) {
   const skill = (id) => id && lv >= SKILLS[id].lv && !sk.includes(id);
   return [
-    skill('strike') && 'strike',
+    (skill('strike') || strikeStep(qk, sk) > 1) && 'strike',
     !job && lv >= JOB_LEVEL && 'job',
     ...[passiveId(job, sk), jobActive(job)].filter(skill).sort((a, b) => SKILLS[a].lv - SKILLS[b].lv),
     job2Open(job, lv, j2) && 'job2',
@@ -1621,6 +1626,8 @@ export const PLOTS = [
   { id: 'gacha', name: '가차샵 터', x: -7.5, z: 30.2, w: 8, d: 6, door: 'e', signDx: 2.2, late: true, planLot: 'bakery' },
   // 훈련소 (2026-12-24): 제련소 바로 동쪽 강변 가게 줄 (도시계획 강변 가게 2 터) · 직업·스킬 퀘스트를 받는 곳 (trainQuests)
   { id: 'training', name: '훈련소 터', x: 35.55, z: -2.5, w: 6.5, d: 6, door: 's', late: true, planLot: 'river2' },
+  // 고양이 용병 사무소 (2026-12-24 세움 · 2026-12-27 부터 학생들이 짓고 키운다): 상점 서쪽 강변 가게 터 · 레벨마다 함께 싸울 용병이 하나씩 열린다 (shared/mercs.js MERC_JOIN)
+  { id: 'mercs', name: '용병 사무소 터', x: -25.3, z: -2.5, w: 5.5, d: 6, door: 's', signDx: 2, late: true, planLot: 'river1' },
 ];
 // 건물이 서는 네모: 터에서 deck(테라스) 몫을 문 쪽에서 뺀 것 (deck 이 없으면 터 그대로). 그리기·부딪히기·문 자리가 같이 쓴다
 export function plotBody(p) {
@@ -1628,11 +1635,12 @@ export function plotBody(p) {
   const [nx, nz] = { n: [0, -1], s: [0, 1], w: [-1, 0], e: [1, 0] }[p.door];
   return { ...p, x: p.x - nx * p.deck / 2, z: p.z - nz * p.deck / 2, w: p.w - Math.abs(nx) * p.deck, d: p.d - Math.abs(nz) * p.deck };
 }
-// 카페 테라스 (터 문 쪽 데크 4.4m · 카페가 Lv1 로 서면 생긴다): 길을 보고 나란히 앉는 2인 테이블 넷 (앞뒤 두 줄 · 문 가는 길 양옆 · 파라솔) · 길가 낮은 난간 (가운데는 문으로 가는 길)
+// 카페 테라스 (터 문 쪽 데크 4.4m · 카페가 Lv1 로 서면 생긴다): 테이블을 비스듬히 보고 나란히 앉는 2인 테이블 넷 (앞뒤 두 줄 · 문 가는 길 양옆 · 파라솔) · 길가 낮은 난간 (가운데는 문으로 가는 길)
 // tables: [x, z] 둥근 테이블 (막힘 TABLE_R) · 의자는 막지 않는다 (자리는 shared/house.js CAFE_SEATS) · rails: 막는 난간 [x0, z0, x1, z1]
 const CAFE_PLOT = PLOTS.find((p) => p.id === 'cafe');
 export const CAFE_TABLE_R = 0.3;
-export const CAFE_PAIR = 0.42; // 테라스 2인 테이블: 나란한 두 의자가 테이블 가운데에서 z 로 이만큼씩 (shared/house.js CAFE_SEATS)
+export const CAFE_PAIR = 0.42, CAFE_PAIR_X = 0.63; // 테라스 2인 테이블: 나란한 두 의자가 테이블 가운데에서 z 로 이만큼씩 · x 로 이만큼 (shared/house.js CAFE_SEATS)
+export const CAFE_DECK = 0.08; // 테라스 나무 데크 윗면 높이 (m)
 export const CAFE_TERRACE = (() => {
   const x0 = CAFE_PLOT.x - CAFE_PLOT.w / 2, z0 = CAFE_PLOT.z - CAFE_PLOT.d / 2, z1 = CAFE_PLOT.z + CAFE_PLOT.d / 2, xd = x0 + CAFE_PLOT.deck;
   return {
@@ -1676,8 +1684,8 @@ export const PHARM_BENCH = { x: 45, z: -311.9, name: '약제대' };
 export const FORGE_BENCH = { x: 77, z: -312.2, name: '제련대' };
 // 카페 주문 계산대: 카페 안 뒤 벽 가운데 (shared/house.js CAFE_COUNTER 와 같은 자리). 카페 Lv1 부터 메뉴를 주문한다 (shared/cafe.js)
 export const CAFE_BENCH = { x: -45, z: -312.3, name: '주문 계산대' };
-// 고양이 용병 사무소 (shared/mercs.js): 상점 서쪽 도시계획 강변 가게 터(river1). 학생이 짓지 않고 처음부터 서 있다 · 건물 네모 (문은 남쪽 · 안은 shared/house.js MERC_ROOM)
-export const MERC_OFFICE = { x: -25.5, z: -3.5, w: 4.2, d: 3.6, name: '용병 사무소' };
+// 용병 명부: 용병 사무소 안 단장 책상 (shared/house.js MERC_COUNTER 와 같은 자리). 함께 싸울 수 있는 용병 보기 · 건물 업그레이드
+export const MERC_BENCH = { x: -24, z: -297.3, name: '용병 명부' };
 // 가차샵 경품 카운터: 가차샵 안 뒤 벽 가운데 (shared/house.js GACHA_COUNTER 와 같은 자리). 인형 목록 · 건물 업그레이드
 export const GACHA_BENCH = { x: -14, z: -312.4, name: '경품 카운터' };
 // 훈련 접수대: 훈련소 안 뒤 벽 가운데 (shared/house.js TRAIN_COUNTER 와 같은 자리). 직업·스킬 퀘스트 받기 · 건물 업그레이드
@@ -2321,7 +2329,6 @@ export function isBlocked(x, z, radius = PLAYER_RADIUS) {
   const onBridge = Math.abs(x - BRIDGE.x) < BRIDGE.halfWidth - radius * 0.5 || !!BUILT_HOOK.bridge?.(x, z, radius);
   if (!onBridge && Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH + radius * 0.3) return true;
   if (BUILT_HOOK.solid?.(x, z, radius)) return true;
-  if (Math.abs(x - MERC_OFFICE.x) < MERC_OFFICE.w / 2 + 0.2 + radius && Math.abs(z - MERC_OFFICE.z) < MERC_OFFICE.d / 2 + 0.2 + radius) return true; // 용병 사무소 (통나무 끝 0.2m 까지)
   if (forestGatherBlocked(x, z, radius)) return true; // 마을 오렌지·배나무 (과일 전용 나무 FRUIT_GROVE)
   for (const c of (radius <= 1 ? villageCollidersNear(x, z) : WORLD.colliders)) {
     if (c.rock !== undefined && ROCKS_GONE.has(c.rock)) continue; // 곡괭이로 깨뜨린 바위는 지나갈 수 있다

@@ -86,9 +86,9 @@ assert.equal(Math.round(1000 * partyBonus(3).xp + 1000 * H.xpAdd('a')), 1800);
 const got = shareXp(() => 1000, new Map([['h', 50], ['a', 50]]), new Map());
 assert.equal(Math.round(got.get('a') / shareBonus(2)), 500);
 assert.ok(killXp('haak', 15, 20) > 0);
-// 부산물: 0.3 × (1 + 0.5) = 0.45 · 4명 파티면 0.3 × (1.9 + 0.5) = 0.72
+// 부산물: 0.4 × (1 + 0.5) = 0.6 · 4명 파티면 0.4 × (1.9 + 0.5) = 0.96
 const rate = (luck, N = 100000) => { let n = 0; for (let i = 0; i < N; i++) if (rollLoot('gugu', () => ((i + 0.5) / N) / luck)) n++; return n / N; };
-assert.ok(Math.abs(rate(1 + 0.5) - LOOT_CHANCE * 1.5) < 1e-3 && Math.abs(rate(partyBonus(3).loot + 0.5) - 0.72) < 1e-3);
+assert.ok(Math.abs(rate(1 + 0.5) - LOOT_CHANCE * 1.5) < 1e-3 && Math.abs(rate(partyBonus(3).loot + 0.5) - 0.96) < 1e-3);
 
 // ── 퀘스트 ──
 const q = P('배우는 힐러', 0, { job: 'healer', xp: xpAt(25) });

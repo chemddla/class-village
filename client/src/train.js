@@ -11,7 +11,7 @@ function questText(id, job) {
   const s = SKILLS[id], q = SKILL_QUESTS[id];
   if (q.active) return `${ACTIVE_QUEST.steps.map((st, i) => `${i + 1}. ${st.what}`).join('<br>')}<br>마치면 ${eul(s.name)} 배워요.`;
   if (s.type === 'passive') return `${q.mon ? `Lv ${q.mon[0]}~${q.mon[1]} ` : ''}${q.what} ${q.n.toLocaleString()}${q.unit ?? ''}<br>배우면 ${s.effect}`;
-  return `${ro(q.needName)} 몬스터를 ${q.n}번 때리면<br>${eul(s.name)} 배워요.`;
+  return `${ro(q.needName)} 몬스터를 ${q.n}번 때려 ${eul(s.name)} 배우고<br>단축키에 넣어 한 번 써 봐요.`;
 }
 
 // me: { lv, job, j2, jq, sk } · tq: 받은 퀘스트 id 목록 · ico: 스킬 그림 · onJob·onJob2: 직업 고르는 창 열기

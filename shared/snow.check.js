@@ -25,7 +25,9 @@ assert.ok(!snowGround(0, -200));
 // 눈덩이 자리: 늘 찾고, 광장에서 멀지 않다
 for (let i = 0; i < 300; i++) { const at = lyingSpot(); assert.ok(at && snowGround(...at) && Math.hypot(at[0], at[1] - 3) < SNOW.near + 12, String(at)); }
 // 두 번째 눈덩이는 첫 눈덩이 곁에
-for (let i = 0; i < 300; i++) { const a = lyingSpot(); const b = lyingSpot(Math.random, a); assert.ok(b && Math.hypot(b[0] - a[0], b[1] - a[1]) <= SNOW.pair[1] + 0.01, String(b)); }
+let beside = 0;
+for (let i = 0; i < 300; i++) { const a = lyingSpot(); const b = lyingSpot(Math.random, a); assert.ok(b && snowGround(...b), String(b)); if (Math.hypot(b[0] - a[0], b[1] - a[1]) <= SNOW.pair[1] + 0.01) beside++; }
+assert.ok(beside >= 290, `곁에 놓인 것 ${beside} / 300`); // 곁에 빈자리가 없으면 드물게 다른 곳에 놓는다 (lyingSpot)
 // 굿즈: 옷은 shared/clothes.js, 가구는 shared/house.js 에 있고, 가게·공방에서는 못 산다/못 만든다
 for (const c of SNOW_GOODS) {
   if (c.kind === 'cloth') { assert.ok(CLOTH_BY_ID[c.id]?.gift, c.id); assert.equal(JSON.parse(cleanLook(wearLook({}, 'top', CLOTH_BY_ID[c.id]))).print, 'snowman'); }

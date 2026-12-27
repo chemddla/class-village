@@ -386,10 +386,11 @@ export const ACTIONS = {
     P['head.rx'] = -0.05;
   } },
 
-  // 카페 의자에 앉아 먹고 마시기: 걸터앉은 자세(sit) 그대로 CAFE_SIP 초마다 오른손을 입으로 가져간다 · 냠냠 표정 (눈웃음 · 발그레)
-  // 디저트는 한 입 베어 물고(eat) · 음료는 잔을 들어 고개를 살짝 젖혀 홀짝(drink). 손에 든 잔·한 입은 client/src/cafe.js 가 cafeSipU 로 맞춰 옮긴다
-  sitEat: { equip: 'none', expression: 'yum', loop: (t, P, fx) => cafeSip(t, P, fx, eat) },
-  sitDrink: { equip: 'none', expression: 'yum', loop: (t, P, fx) => cafeSip(t, P, fx, drink) },
+  // 카페 의자에 앉아 (걸터앉은 다리 그대로 · 아래 cafeDrink·cafeEat·cafeRead): 잔을 두 손으로 들어 마시기 · 빨대로 마시기 · 디저트 한 입 · 책 읽기
+  sitEat: { equip: 'none', expression: 'yum', loop: (t, P, fx, sec) => cafeEat(t, P, sec) },
+  sitDrink: { equip: 'none', expression: 'yum', loop: (t, P, fx, sec) => cafeDrink(t, P, sec, SIP_CUP) },
+  sitStraw: { equip: 'none', expression: 'yum', loop: (t, P, fx, sec) => cafeDrink(t, P, sec, SIP_STRAW) },
+  sitRead: { equip: 'none', loop: (t, P, fx, sec) => cafeRead(t, P, sec) },
 
   // 털썩 앉기: 엉거주춤 엉덩이를 뒤로 빼며 밑동 쪽으로 물러섰다가(main.js 가 몸을 옮김) → 힘을 빼고 털썩 주저앉아
   // 엉덩이가 살짝 튕기고 팔이 붕 떴다 내려온다 → 걸터앉은 자세(sit)로 이어짐
@@ -1702,18 +1703,81 @@ function eat(u, P, fx) {
   P['spine.rx'] = 0.05 * bite;
   if (MOVE.legs) moveLegs(P);
 }
-// 카페에서 앉아 먹기·마시기 (sitEat · sitDrink): CAFE_SIP 초 가운데 앞 CAFE_BITE 만큼 한 입 동작, 나머지는 걸터앉아 쉰다
-export const CAFE_SIP = 3.6, CAFE_BITE = 0.45;
-export const cafeSipU = (t) => { const c = (((t % CAFE_SIP) + CAFE_SIP) % CAFE_SIP) / CAFE_SIP; return c < CAFE_BITE ? c / CAFE_BITE : -1; }; // 한 입 동작 진행도 0~1 (쉬는 동안 -1)
-const SIP_KEYS = ['shoulderR.rx', 'shoulderR.rz', 'elbowR.rx', 'handR.rx', 'head.rx'];
-function cafeSip(t, P, fx, act) {
-  ACTIONS.sit.loop(t, P); // 다리·왼팔은 걸터앉은 그대로
-  const u = cafeSipU(t);
-  if (u < 0) return;
-  const a = {};
-  act(u, a, fx);
-  const w = kf(u, [0, 0], [0.2, 1, 'out'], [0.78, 1], [1, 0]); // 앉은 자세의 오른팔에서 들어 올렸다가 그 자세로 내린다 (끊기지 않게)
-  for (const k of SIP_KEYS) P[k] = (P[k] ?? 0) * (1 - w) + (a[k] ?? 0) * w;
+// ── 카페에서 앉아 마시기 · 먹기 · 책 읽기 (sitDrink · sitStraw · sitEat · sitRead) ──
+// 자세마다 [어깨 rx, 벌림, 팔꿈치 rx, 아래팔 안쪽] · 허리 · 고개. 주먹이 잔(테이블 위 · 가슴 앞 · 입)과 책 모서리에 실제로 닿도록 계산해 둔 각도라,
+// 의자·테이블 높이(client/src/cafe-furniture.js)를 바꾸면 다시 맞춰야 한다. 잔·책은 두 주먹 자리를 따라다닌다 (client/src/cafe.js)
+const CAFE_LAP = { R: [-0.35, 0.15, -0.3, 0], L: [-0.35, 0.15, -0.3, 0], spine: -0.03, head: -0.02 }; // 손은 무릎 위
+const both = (arm, spine, head) => ({ R: arm, L: arm, spine, head });
+const CP = {
+  lap: CAFE_LAP,
+  table: both([-1.12, 0.21, -0.35, 0.38], 0.2, 0.12), // 테이블 위 잔을 두 손으로 감싼다
+  chest: both([-0.83, 0.47, -0.77, 0.81], 0.02, 0.02), // 가슴 앞에 들고 쉰다
+  sigh: both([-0.83, 0.47, -0.77, 0.81], -0.03, -0.1), // 한 모금 뒤 고개를 들고 후~
+  mouth: both([-1.48, 0.6, -1.01, 0.78], 0.08, 0.16), // 잔이 입술에
+  tip: both([-1.85, 0.18, -0.33, 0.26], 0.07, 0.07), // 기울여 마신다
+  straw: both([-0.97, 0.4, -1.1, 0.57], 0.1, 0.16), // 잔은 세운 채 빨대를 입에
+  plate: { R: [-1.1, 0.3, -0.71, 0.76], L: [-0.9, 0.89, -0.64, 1.05], spine: 0.18, head: 0.2 }, // 오른손은 접시 · 왼손은 테이블 가장자리
+  bite: { R: [-1.67, 0.22, -0.53, 0.56], L: [-0.95, 0.82, -0.4, 0.96], spine: 0.06, head: 0.1 }, // 한 입을 입으로
+  chew: { R: [-0.83, 0.47, -0.77, 0.81], L: [-1.01, 0.74, -0.11, 0.88], spine: 0.0, head: 0.0 }, // 오물오물
+  read: both([-1.09, 0.83, -0.54, 1.13], 0.04, 0.24), // 두 손으로 책 양옆을 잡고 내려다본다
+  flip: { R: [-1.48, 0.33, -0.09, 1.2], L: [-1.09, 0.83, -0.54, 1.13], spine: 0.04, head: 0.24 }, // 오른손이 책장을 왼쪽으로 넘긴다
+};
+// [[초, 자세], …] 사이를 부드럽게 이어 P 에 쓴다
+function cafePose(P, sec, keys) {
+  let i = 0;
+  while (i < keys.length - 2 && sec >= keys[i + 1][0]) i++;
+  const [t0, a] = keys[i], [t1, b] = keys[i + 1], A = CP[a], B = CP[b], w = sm(sec, t0, t1), mixW = (x, y) => x + (y - x) * w;
+  for (const [s, k] of [['R', -1], ['L', 1]]) {
+    const [rx, out, e, ein] = A[s].map((x, j) => mixW(x, B[s][j]));
+    P[`shoulder${s}.rx`] = rx;
+    P[`shoulder${s}.rz`] = k * out;
+    P[`elbow${s}.rx`] = e;
+    P[`elbow${s}.rz`] = -k * ein;
+  }
+  P['spine.rx'] = mixW(A.spine, B.spine);
+  P['head.rx'] = mixW(A.head, B.head);
+  P['head.rz'] = 0;
+}
+export const CAFE_SIP = 7; // 한 모금 · 한 입 한 바퀴 (초)
+const cyc = (sec) => ((sec % CAFE_SIP) + CAFE_SIP) % CAFE_SIP;
+// 마시기: 두 손을 뻗어 잔을 감싸고 → 들어 올려 → 두 모금 꿀꺽 → 가슴 앞에 들고 후~ → 내려놓고 손을 무릎에
+const SIP_KEYS = (m, tip) => [[0, 'lap'], [0.7, 'table'], [0.95, 'table'], [1.8, m], [2.1, tip], [3.2, tip], [3.45, m], [4.1, 'sigh'], [4.7, 'chest'], [5.3, 'chest'], [6.0, 'table'], [6.2, 'table'], [6.9, 'lap'], [7, 'lap']];
+const SIP_CUP = SIP_KEYS('mouth', 'tip'), SIP_STRAW = SIP_KEYS('straw', 'straw');
+export const cafeHold = (sec) => { const t = cyc(sec); return sm(t, 0.72, 0.92) * (1 - sm(t, 6.02, 6.2)); }; // 잔이 손에 있나 0(테이블)~1(두 손)
+export const cafeTip = (sec) => { const t = cyc(sec); return sm(t, 1.75, 2.1) * (1 - sm(t, 3.15, 3.45)); }; // 잔을 기울인 정도
+function cafeDrink(t, P, sec, keys) {
+  ACTIONS.sit.loop(t, P); // 다리는 걸터앉은 그대로
+  const c = cyc(sec);
+  cafePose(P, c, keys);
+  const gulp = c > 2.1 && c < 3.2 ? Math.sin(((c - 2.1) / 1.1) * 2 * PI) ** 2 : 0; // 꿀꺽꿀꺽
+  P['head.rx'] += gulp * 0.03;
+  P['spine.sy'] = gulp * 0.012 + (c > 3.7 && c < 5 ? Math.sin(((c - 3.7) / 1.3) * PI) * 0.02 : 0); // 후~ 숨
+  P['head.rz'] = c > 3.8 && c < 5.6 ? Math.sin(((c - 3.8) / 1.8) * 2 * PI) * 0.06 : 0; // 맛있다~ 고개 까딱
+}
+// 먹기: 접시에서 한 입 집어 → 입에 쏙 → 오물오물
+const EAT_KEYS = [[0, 'lap'], [0.8, 'plate'], [1.15, 'plate'], [2.0, 'bite'], [2.4, 'bite'], [3.1, 'chew'], [5.6, 'chew'], [6.7, 'lap'], [7, 'lap']];
+export const cafeBite = (sec) => { const t = cyc(sec); return t < 0.85 || t > 2.3 ? -1 : sm(t, 0.9, 1.1); }; // 한 입이 접시(0)·손(1)에, 없으면 -1
+function cafeEat(t, P, sec) {
+  ACTIONS.sit.loop(t, P);
+  const c = cyc(sec), chew = sm(c, 2.4, 2.7) * (1 - sm(c, 5.2, 5.6));
+  cafePose(P, c, EAT_KEYS);
+  P['head.rx'] += Math.max(0, Math.sin(c * 11)) * 0.045 * chew;
+  P['head.rz'] = Math.sin(c * 2.8) * 0.06 * chew;
+}
+// 책 읽기: 테이블의 책을 두 손으로 들어 올려 → 줄을 따라 왼쪽에서 오른쪽으로 읽어 내려가고 → 오른손으로 책장을 넘긴다
+export const CAFE_PAGE = 7, CAFE_BOOK_UP = 1.1; // 두 쪽 읽는 시간 · 책을 집어 드는 시간 (초)
+const READ_IN = [[0, 'lap'], [0.5, 'table'], [0.65, 'table'], [CAFE_BOOK_UP, 'read']];
+const FLIP_KEYS = [[5.4, 'read'], [5.75, 'read'], [6.35, 'flip'], [6.45, 'flip'], [7, 'read']];
+export const cafeFlip = (sec) => { const c = sec < CAFE_BOOK_UP ? 0 : (sec - CAFE_BOOK_UP) % CAFE_PAGE; return c < 5.7 ? -1 : c > 6.5 ? 1 : sm(c, 5.7, 6.45); }; // 넘어가는 책장 0(오른쪽)~1(왼쪽), 안 넘길 때 -1
+function cafeRead(t, P, sec) {
+  ACTIONS.sit.loop(t, P);
+  if (sec < CAFE_BOOK_UP) { cafePose(P, sec, READ_IN); return; }
+  const c = (sec - CAFE_BOOK_UP) % CAFE_PAGE, on = 1 - sm(c, 5.2, 5.6);
+  cafePose(P, Math.max(5.4, c), FLIP_KEYS);
+  const n = c / 1.3, line = Math.floor(n), p = n - line; // 한 줄 1.3초: 천천히 읽고 다음 줄 앞으로 휙
+  P['head.ry'] = kf(p, [0, 0.13], [0.82, -0.13], [1, 0.13]) * on;
+  P['head.rx'] += Math.min(3, line) * 0.022 * on;
+  P['spine.sy'] = Math.sin(t * 1.6) * 0.008;
 }
 // 마시기: 병을 입에 대고 고개를 살짝 젖혀 꿀꺽꿀꺽 → 내린다 (짧게)
 function drink(u, P, fx) {
@@ -2976,7 +3040,7 @@ export function createAnimator(rate = 18) {
       let ended = false;
       progress = -1;
       if (typeof def === 'function') def(t, target, fx);
-      else if (def.loop) def.loop(t, target, fx);
+      else if (def.loop) def.loop(t, target, fx, t - start); // 넷째: 이 동작을 시작한 뒤 흐른 초
       else {
         if (speed !== 1) warp += dt * (speed - 1);
         const sec = Math.max(off, t - start + warp); // 느리게 재생하면(메이스 0.85배) 첫 장면이 시작보다 앞선 시각이 된다

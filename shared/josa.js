@@ -7,4 +7,5 @@ const batchim = (name) => {
 export const iga = (name) => `${name}${batchim(name) ? '이' : '가'}`;
 export const eul = (name) => `${name}${batchim(name) ? '을' : '를'}`;
 export const eun = (name) => `${name}${batchim(name) ? '은' : '는'}`;
+export const wa = (name) => `${name}${batchim(name) ? '과' : '와'}`;
 export const ro = (name) => `${name}${![0, 8].includes(batchim(name)) ? '으로' : '로'}`; // 받침이 없거나 ㄹ 이면 '로'

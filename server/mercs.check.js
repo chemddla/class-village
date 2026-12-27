@@ -82,7 +82,7 @@ const p = { xp: xpAt(30), mq: 255, own: '', c: 0, bl: 0, bag: new Map(), sk: '',
 const who = {};
 let tick = null, hpNow = 100;
 const client = { sessionId: 's', send: (t, m) => sent.push([t, structuredClone(m)]) };
-const room = { who: new Map([['s', who]]), state: { players: new Map([['s', p]]) }, clients: [client], onMessage: (t, f) => { on[t] = f; }, broadcast: (t, m) => cast.push([t, m]), monOwner: new Map(), monFight: new Map(), clock: { setInterval: (f) => { tick = f; } }, party: { hp: () => hpNow } };
+const room = { village: { built: {}, work: { mercs: { s: 1, got: {} } } }, who: new Map([['s', who]]), state: { players: new Map([['s', p]]) }, clients: [client], onMessage: (t, f) => { on[t] = f; }, broadcast: (t, m) => cast.push([t, m]), monOwner: new Map(), monFight: new Map(), clock: { setInterval: (f) => { tick = f; } }, party: { hp: () => hpNow } };
 setupDaily(room);
 setupMercs(room);
 const go = (i) => { const a = mercAt(i, Date.now()); p.x = toCm(a.x); p.z = toCm(a.z); };
@@ -157,7 +157,8 @@ assert.equal(mercAt(f1, clock).g, 'office');
 who.mc = null;
 on.mercTake(client, f1);
 assert.equal(who.mc.q?.m, 'field1', '조금 전 자리에서 의뢰 받기');
-on.mercHit(client, [f1, 'f1']); assert.equal(cast.length, 1, '사무소에서 사냥터 몬스터를 침');
+on.mercHit(client, [f1, 'f1']); assert.equal(cast.length, 1, '사무소에서 사냥터 몬스터를 침'); // 사무소가 아직 없으면 들르지 않고 사냥터에 있는다
+assert.equal(mercAt(f1, clock, false).g, 'field');
 // 생활 의뢰: 모두 제 사냥터에서만 센다
 for (const [i, m] of MERCS.entries()) if (m.q.act) for (const g of Object.keys(m.at)) {
   const q2 = mercQuest(i, 40, 0), [x, z] = m.at[g];
@@ -217,7 +218,7 @@ assert.ok(MERC_SKILLS.priest.heal < healAmount(crossAtk(30), 'healAll'), '달래
 }
 // 달래의 회복: 다친 학생에게만 · 멀거나 쓰러졌으면 안 줌 · 한 차례에 한 번
 {
-  const i = mercNo('forest2'), aids = () => { cast.length = 0; tick(); return cast.filter(([t, m]) => t === 'mercAid' && m[0] === i).length; };
+  const i = mercNo('forest2'), aids = () => { cast.length = 0; tick(); return cast.filter(([t, m]) => t === 'mercCare' && m[0] === i).length; };
   const stand = () => { do clock += 1000; while (mercAt(i, clock).walk || mercAt(i, clock).g === 'office' || mercSkillNo(i, clock) === last); go(i); last = mercSkillNo(i, clock); };
   let last = -1;
   stand(); hpNow = 100; assert.equal(aids(), 0, '안 다쳤으면 쓰지 않는다');

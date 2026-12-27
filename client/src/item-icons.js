@@ -627,6 +627,7 @@ const YARD_PLOT = {
   cafe: () => [P(PATCH, { wash: '#f6eedd' }), P('M12 5l9 7-9 7-9-7z', { wash: '#7cc9b0' })], // 크림 타일 + 민트 마름모
   gacha: () => [P(PATCH, { wash: '#e3d6f4' }), C(12, 12, 5, { wash: '#fffdf8' }), P('M7 12a5 5 0 0 1 10 0z', { wash: '#f07a94' })], // 라벤더 타일 + 뽑기 캡슐
   training: () => [P(PATCH, { wash: '#e6cf9e' }), C(12, 12, 5.5, { wash: '#e2574c' }), C(12, 12, 2.4, { wash: '#fffdf8' })], // 모래 + 과녁
+  mercs: () => [P(PATCH, { wash: '#7d8bb0' }), E(12, 14.2, 3.6, 2.8, { line: 'none', wash: '#fff3dc' }), C(6.9, 10.6, 1.5, { line: 'none', wash: '#fff3dc' }), C(10.2, 8.6, 1.6, { line: 'none', wash: '#fff3dc' }), C(13.8, 8.6, 1.6, { line: 'none', wash: '#fff3dc' }), C(17.1, 10.6, 1.5, { line: 'none', wash: '#fff3dc' })], // 남색 돌 + 발바닥
 };
 const YARD_STEP_ID = ['yard_dirt', 'yard_pebble', 'yard_stone', 'yard_town'];
 const yardCache = new Map();
@@ -672,6 +673,31 @@ export function armorSvg(a) {
   if (!a) return undefined;
   if (!armorCache.has(a.id)) { const n = ARMOR[a.id]?.(tint(ARMOR_TIERS[a.tier]?.color ?? WOOD, .2)); armorCache.set(a.id, n ? svg(n, a.id, undefined) : undefined); }
   return armorCache.get(a.id);
+}
+
+// ── 고양이 용병 얼굴 (용병 명부, client/src/merc-panel.js): 털색·귀·머리에 쓴 것은 입체 모습(villager/merc-wear.js)과 같게 ──
+// 선은 바깥 윤곽과 모자 챙뿐이고 나머지는 면으로 (선이 많으면 까맣게 뭉친다). top: 왼쪽 볼(3.8, 13)에서 오른쪽 볼(20.2, 13)까지 머리 위 윤곽 · hat: 모자 [면, 색, 챙 선]
+const JAW = 'C20.2 18.6 17 21.8 12 21.8S3.8 18.6 3.8 13z';
+const A = { line: 'none' };
+const catFace = (fur, white, top, hat, more = []) => [
+  P(top + JAW, { wash: fur }), ...(hat ? [P(hat[0], { ...A, wash: hat[1] }), ...(hat[2] ? [P(hat[2], NO)] : [])] : []),
+  E(12, 17.6, 3.8, 2.5, { ...A, wash: white }), ...more, dot(8.4, 14.6), dot(15.6, 14.6), P('M10.8 16.3h2.4L12 17.9z', { ...A, wash: '#c9585c' })];
+const DOME = 'C3.8 6.6 7.6 4.4 12 4.4S20.2 6.6 20.2 13', BRIM = 'M3.6 11.2c5.2-1.7 11.6-1.7 16.8 0';
+const HOOD = 'M3.8 11.2C4.4 6.4 7.8 4.4 12 4.4s7.6 2 8.2 6.8c-5.2-1.7-11.2-1.7-16.4 0z';
+const FACE = {
+  captain: () => [C(5.4, 7.4, 2.7, { wash: '#77727e' }), C(18.6, 7.4, 2.7, { wash: '#77727e' }), ...catFace('#f3f1ec', W_, 'M3.8 13C3.8 8.4 7.6 5.8 12 5.8s8.2 2.6 8.2 7.2', null, [P('M9 7.6h6v1.3H9zM10 9.9h4v1.3h-4zM4.8 15.2l2.2-.3v1.3l-1.9.5zM19.2 15.2l-2.2-.3v1.3l1.9.5z', { ...A, wash: '#5a5560' })])], // 하얀 털 · 까만 줄 · 둥근 귀
+  vice: () => [...catFace('#c3cce0', '#fbfaf7', `M3.8 13${DOME}`, [HOOD, '#5f7fc4', BRIM]), P('M14.6 6.4C14.4 2.8 17.4 1 22 1.4c.2 4-2.6 6.4-6.4 6z', { wash: '#fff6e0' })], // 은빛 털 · 깃털 모자
+  field1: () => catFace('#f6dfb4', '#fffaf0', 'M3.8 13V4.4l5 2.9c2-.7 4-.8 6-.2 2.4-1.2 5-.6 5.4 1.6V13', ['M3.8 11.2V4.4l5 2.9c2-.7 4-.8 6-.2 2.4-1.2 5-.6 5.4 1.6v2.5c-5.2-1.7-11.2-1.7-16.4 0z', '#ffd23f', BRIM]), // 접힌 귀 · 노란 두건
+  field2: () => catFace('#f0be6a', '#fff8e8', 'M3.8 13 2.4 1.8l6.8 5c1.8-.5 3.8-.5 5.6 0l6.8-5L20.2 13', null, [P('M4 9.4c5.2-1.4 10.8-1.4 16 0v2.4c-5.2-1.4-10.8-1.4-16 0z', { ...A, wash: '#c8642c' }), C(8.8, 10, 2.1, { ...A, wash: '#8ed0f8' }), C(15.2, 10, 2.1, { ...A, wash: '#8ed0f8' })]), // 큰 귀 · 이마 위 고글
+  forest1: () => [...catFace('#d9a077', '#fdf1dc', `M3.8 13${DOME}`, [HOOD, '#8f5f33', BRIM]), P('M12 4.4c-.2-1.4.3-2.4 1.6-3', NO)], // 도토리 모자
+  forest2: () => [P('M12 4.6C11.6 2 9.2.8 5.6 1.2c.6 3 2.8 4.2 6.4 3.4zM12 4.6C12.4 2 14.8.8 18.4 1.2c-.6 3-2.8 4.2-6.4 3.4z', { ...A, wash: '#6fb04a' }), ...catFace('#f0c6a8', '#fff8ee', `M3.8 13${DOME}`, ['M3.8 13C3.8 6.6 7.6 4.4 12 4.4s8.2 2.2 8.2 8.6c-1.6-2.6-4.4-3.8-8.2-3.8S5.4 10.4 3.8 13z', '#a6d67c'])], // 새싹 두건
+  swamp1: () => catFace('#7fb0c0', '#eaf5f5', 'M3.8 13c0-1.2.6-2 1.6-2.6C5.8 5.4 8.2 3 12 3s6.2 2.4 6.6 7.4c1 .6 1.6 1.4 1.6 2.6', ['M5.4 10.6C5.8 5.4 8.2 3 12 3s6.2 2.4 6.6 7.6c-4.2-1-9-1-13.2 0z', '#ffd84f', 'M2 11.6c6-2 14-2 20 0']), // 노란 비 모자
+  swamp2: () => catFace('#868c9c', '#e4e7ec', 'M3.8 13 2.2 11 12 3l9.8 8-1.6 2', ['M12 3 2.2 11c6 1.4 13.6 1.4 19.6 0z', '#dcb96f', 'M2.2 11c6 1.4 13.6 1.4 19.6 0']), // 삿갓
+};
+const faceCache = new Map();
+export function mercSvg(id) {
+  if (!faceCache.has(id)) faceCache.set(id, FACE[id] ? svg(FACE[id](), `merc-${id}`) : '');
+  return faceCache.get(id);
 }
 
 // ── 음식 · 과일 (과일 8 · 버거 가게 재료, 하나하나) ──

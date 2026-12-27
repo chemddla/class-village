@@ -4,7 +4,7 @@ import {
   WORLD, HALF, COLORS, PLAZA, PLOTS, lakeDist, terrainH, HOUSE_ZONES, onRoad, planRoadIn, BRIDGE, RIVER_HALF_WIDTH, BEACH, islandN, shoreN, riverCenterZ,
   FIELD, FIELD_MAP, FIELD_POND, PORTALS, FIELD_DG_GATE, fieldEdge, inField,
   FOREST_GATHER,
-  MERC_OFFICE, MONSTERS,
+  MONSTERS,
 } from '../../shared/world.js';
 import { MERCS } from '../../shared/mercs.js';
 import { ARENA, CAVE, mapCovers, SLOT_MAP, DUEL_SLOT_X, duelSlot } from '../../shared/duel.js';
@@ -252,7 +252,6 @@ const gates = (where) => DG_ENTRY_GATES.map((g, i) => ({ x: g.x, z: g.z, icon: D
 const mercPosts = (g) => MERCS.filter((m) => m.at?.[g] && m.rank === '용병').map((m) => ({ x: m.at[g][0], z: m.at[g][1], icon: '🐾', name: `용병 ${m.name}` })); // 고양이 용병 근무 자리
 const MARKS = {
   village: [
-    { x: MERC_OFFICE.x, z: MERC_OFFICE.z, icon: '🐾', name: MERC_OFFICE.name },
     ...PLOTS.map((p) => ({ x: p.x, z: p.z, icon: PLOT_ICON[p.id] ?? '🏗️', name: p.name.replace(/ 터$/, '') })),
     { x: PORTALS[0].x, z: PORTALS[0].z, icon: '🌀', name: '들판 포탈' },
     { x: -61, z: 51, icon: '⛺', name: '집 구역' }, // 주택 마을 가운데 골목 × 4번 길 (구역 칸은 배경 그림에 주황으로)
