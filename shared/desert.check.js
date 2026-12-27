@@ -1,6 +1,6 @@
 // 사막 지도 점검: node shared/desert.check.js
 import assert from 'node:assert/strict';
-import { isBlocked, inField, PORTALS, portalArrive, FIELD, FIELD_BOSS, FIELD_MOBS, FIELD_MAP, fieldEdge, terrainH, TERRAIN, DESERT_TERRAIN } from './world.js';
+import { MONSTERS, isBlocked, inField, PORTALS, portalArrive, FIELD, FIELD_BOSS, FIELD_MOBS, FIELD_MAP, fieldEdge, terrainH, TERRAIN, DESERT_TERRAIN } from './world.js';
 import { inDungeon, dgClearBit, desertOpen, DESERT_READY } from './dungeon.js';
 import { inForest } from './forest.js';
 import { inSwamp } from './swamp.js';
@@ -9,7 +9,7 @@ import { inRace } from './race.js';
 import { mapKey } from './house.js';
 import {
   DESERT, DESERT_ENTRY, DESERT_EDGE, DESERT_MAP, DESERT_PATHS, DESERT_TRAILS, SHIP, BONES, SKULL, CAMP, TEMPLE, SMALL_PYRAMIDS, DESERT_ZONES, OASES, ARCHES, STATUES, DRY_BED, STATUE_PLAZA, PYRAMID, PYRAMID_DOOR,
-  inDesert, desertBlocked, desertEdge, desertZone, desertHeight, desertPathDist,
+  DESERT_ZONE_KINDS, DESERT_MONSTERS, DESERT_MOBS, DESERT_CRAB, inDesert, desertBlocked, desertEdge, desertZone, desertHeight, desertPathDist,
 } from './desert.js';
 
 // 다른 곳과 겹치지 않음
@@ -88,3 +88,22 @@ for (const p of [...OASES, ...ARCHES, ...STATUES, PYRAMID, STATUE_PLAZA]) assert
 assert.ok([[700, 250], [760, 500], [690, 460]].some(([x, z]) => terrainH(x, z) > 0.5) && terrainH(460, 230) === 0, 'terrainH 가 사막 언덕도 돌려줌');
 assert.ok(desertEdge(DESERT_ENTRY.x, DESERT_ENTRY.z) > 6);
 console.log(`desert.check (언덕): ok — 가장 높은 곳 ${top.toFixed(1)}m · 가장 가파른 곳 1m 에 ${steep.toFixed(2)}m`);
+
+// 몬스터 무리: 구역·레벨이 맞고, 종류마다 정한 마릿수를 다 놓고, 길·싸움터·막힌 곳을 비켜 가며 걸어서 닿는다
+for (const [zi, ZK] of DESERT_ZONE_KINDS.entries()) for (const [kind, base, n] of ZK.kinds) {
+  assert.equal(MONSTERS[kind].lv, base, `${kind} 기본 레벨`);
+  const mine = DESERT_MOBS.filter((m) => m.kind === kind && desertZone(m.x, m.z) === zi);
+  assert.equal(DESERT_MOBS.filter((m) => m.kind === kind).length, n, `${kind} ${n}마리`);
+  assert.ok(mine.length >= n * 0.9, `${kind} 는 제 구역에`);
+}
+for (const h of DESERT_MONSTERS) {
+  assert.ok(h.mobs.length >= 3 && h.mobs.length <= 5, '무리는 3~5마리');
+  assert.ok(Math.hypot(h.x - DESERT_CRAB.x, h.z - DESERT_CRAB.z) > DESERT_CRAB.arena + 10, '필드보스 싸움터 밖');
+  for (const m of h.mobs) {
+    const [lo, hi] = DESERT_ZONES[desertZone(h.x, h.z)].lv;
+    assert.ok(m.lv >= Math.max(lo, MONSTERS[m.kind].lv) && m.lv <= hi, `${m.kind} Lv${m.lv}`);
+    assert.ok(desertPathDist(m.x, m.z) - m.r > 3 && !desertBlocked(m.x, m.z, 0.6) && reach(m.x, m.z), `${m.kind} 자리 (${m.x}, ${m.z})`);
+  }
+}
+assert.ok(!desertBlocked(DESERT_CRAB.x, DESERT_CRAB.z, 3.5) && reach(DESERT_CRAB.x, DESERT_CRAB.z), '소라게 자리가 비어 있음');
+console.log(`desert.check (몬스터): ok — 무리 ${DESERT_MONSTERS.length} · ${DESERT_MOBS.length}마리 · 레벨 ${[40, 41, 42, 43].map((l) => `Lv${l} ${DESERT_MOBS.filter((m) => m.lv === l).length}`).join(' · ')}`);

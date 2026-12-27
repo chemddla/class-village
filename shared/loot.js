@@ -44,6 +44,11 @@ export const LOOT = [
   { id: 'loot_mane', mon: 'udu', name: '우두머리 갈기', mat: 'mane', icon: '🐺', color: 0x5d6676, boss: true, use: '깊은 숲 필드보스 재료 · 높은 시설' },
   { id: 'loot_goldacorn', mon: 'daram', name: '황금 도토리', mat: 'goldacorn', icon: '🌰', color: 0xe8b040, boss: true, use: '엄마곰의 굴 보스 재료 · 높은 시설' }, // 도토리 굴을 없앤 뒤로 엄마곰이 떨어뜨린다 (GOLD_ACORN)
   { id: 'loot_momfur', mon: 'eomgom', name: '엄마곰의 털', mat: 'momfur', icon: '🧸', color: 0x7a4a2b, boss: true, use: '엄마곰의 굴 보스 재료 · 높은 시설' },
+  // ── 모래바람 사막 (Lv40~50) ──
+  { id: 'loot_foxear', mon: 'yeou', name: '여우 귀털', mat: 'foxear', icon: '🦊', color: 0xe8bf84, use: '사막 재료' },
+  { id: 'loot_sting', mon: 'jeongal', name: '전갈 꼬리침', mat: 'sting', icon: '🦂', color: 0xc9702e, use: '사막 재료' },
+  { id: 'loot_cactus', mon: 'seonin', name: '선인장 가시', mat: 'cactus', icon: '🌵', color: 0x5fa653, use: '사막 재료' },
+  { id: 'loot_droplet', mon: 'ttat', name: '땃쥐 물방울', mat: 'droplet', icon: '💧', color: 0x59b7e8, use: '사막 재료 · 물 속성 무기 손질' },
 ];
 export const LOOT_BY_ID = Object.fromEntries(LOOT.map((l) => [l.id, l]));
 export const LOOT_OF = Object.fromEntries(LOOT.filter((l) => l.mon).map((l) => [l.mon, l])); // 몬스터 종류 → 부산물

@@ -198,6 +198,7 @@ export class Trail {
 // 파티클 종류: 색 목록과 움직임
 const KINDS = {
   dust: { colors: [0xfff8ea, 0xf3ead6, 0xffffff], puff: true, size: [0.09, 0.16], g: -0.6, drag: 4, life: [0.35, 0.6], speed: [0.6, 1.6], up: [0.2, 0.8] },
+  sand: { colors: [0xecd29a, 0xdcbb7c, 0xf6e4b8], size: [0.035, 0.07], g: 11, drag: 1.6, life: [0.45, 0.75], speed: [1.2, 2.8], up: [1.2, 2.8] }, // 사막 모래 알갱이
   wood: { colors: [0xc8925a, 0xa8743f, 0xe2b97f], size: [0.045, 0.08], g: 14, drag: 1, life: [0.6, 0.9], speed: [1.5, 3.2], up: [2.2, 4], flat: true },
   leaf: { colors: [0x7cc35a, 0x9bd66f, 0x5fae4a], size: [0.06, 0.09], g: 2.2, drag: 3.5, life: [0.9, 1.4], speed: [0.8, 2], up: [0.5, 1.8], flat: true },
   stone: { colors: [0xc9c4ba, 0xa9a398, 0xe4e0d8], size: [0.04, 0.08], g: 16, drag: 1, life: [0.5, 0.8], speed: [1.6, 3.4], up: [2, 3.8] },

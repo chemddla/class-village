@@ -415,3 +415,47 @@ export function desertBlocked(x, z, radius) {
   }
   return false;
 }
+
+// ── 필드보스 자리 ── 몬스터 무리가 싸움터를 비켜 가야 하므로 보스를 만들기 전에 자리부터 정해 둔다 (docs/사막_몬스터_설계.md 2장)
+export const DESERT_CRAB = { id: 'b5', kind: 'sorage', lv: 42, x: 687, z: 248, arena: 18, rot: Math.atan2(DESERT_ENTRY.x - 687, DESERT_ENTRY.z - 248) }; // 묻힌 배 남쪽 빈터, 입구 쪽을 봄
+const LAIRS = [DESERT_CRAB]; // 무리가 비켜 갈 싸움터들
+
+// ── 사막 몬스터 자리 ── 숲·늪과 달리 넓어서 3~5마리씩 무리로 둔다: 무리 하나가 같은 종류, 저마다 제 자리를 작게 빙 돈다
+// 구역마다 종류별 마릿수(n)를 정해 놓고, 입구에서 멀수록 높은 레벨. 레벨이 가장 높은 종류부터 놓는다 (그 레벨이 되는 바깥 띠가 좁아서)
+// 구역을 차례로 놓아 뒤에 붙이므로, 다음 구역을 더해도 앞 구역 번호(e0 …)는 그대로다
+export const DESERT_ZONE_KINDS = [
+  { seed: 20270101, kinds: [['yeou', 40, 24], ['jeongal', 41, 20], ['seonin', 42, 20], ['ttat', 43, 16]] }, // 모래 언덕 어귀 [종류, 기본 레벨, 마릿수]
+];
+function placeDesertMonsters() {
+  const herds = []; // { x, z, r, mobs: [{ kind, lv, x, z, r }] }
+  DESERT_ZONE_KINDS.forEach((ZK, zi) => {
+    const rand = seeded(ZK.seed), zone = DESERT_ZONES[zi];
+    const from = zi ? DESERT_ZONES[zi - 1].to + 4 : 26, to = Math.min(zone.to, 520) - 4; // 어귀는 포탈 앞을 비운다
+    const lvAt = (x, z) => Math.min(zone.lv[1], zone.lv[0] + Math.floor(Math.max(0, (zoneDepth(x, z) - from) / (to - from)) * (zone.lv[1] - zone.lv[0] + 1)));
+    const clearRing = (x, z, r) => { // 빙 도는 길과 그 안이 비었는지
+      if (desertBlocked(x, z, 0.6)) return false;
+      for (let a = 0; a < 12; a++) { const s = Math.sin(a * Math.PI / 6), c = Math.cos(a * Math.PI / 6); if (desertBlocked(x + s * r, z + c * r, 0.6) || desertBlocked(x + s * r / 2, z + c * r / 2, 0.6)) return false; }
+      return true;
+    };
+    for (const [kind, base, total] of [...ZK.kinds].sort((a, b) => b[1] - a[1])) for (let left = total, i = 0; left > 0 && i < 40000; i++) {
+      const x = DESERT.x0 + rand() * (DESERT.x1 - DESERT.x0), z = DESERT.z0 + rand() * (DESERT.z1 - DESERT.z0);
+      if (desertZone(x, z) !== zi || desertDepth(x, z) < 30) continue;
+      const lv = lvAt(x, z), path = desertPathDist(x, z), R = 6.2; // R: 무리가 차지하는 반지름
+      if (lv < base || lv > base + (zi ? 2 : 1) || path < DESERT_PATH_HALF + R || path > (rand() < 0.6 ? 24 : 60)) continue; // 열에 여섯은 길에서 보이는 곳에
+      if (desertEdge(x, z) < R + 3 || openDist(x, z) < 3 || LAIRS.some((b) => Math.hypot(x - b.x, z - b.z) < b.arena + 14) || herds.some((h) => Math.hypot(x - h.x, z - h.z) < 26)) continue;
+      let n = Math.min(left, 3 + Math.floor(rand() * 3));
+      if (left - n > 0 && left - n < 3) n = left <= 5 ? left : left - 3; // 한두 마리만 남지 않게
+      const mobs = [], a0 = rand() * Math.PI * 2;
+      for (let k = 0; k < n; k++) { // 가운데 하나와 둘레에 나머지 (셋이면 모두 둘레)
+        const mid = k === 0 && n > 3, a = a0 + (k / (n > 3 ? n - 1 : n)) * Math.PI * 2, d = mid ? 0 : 4 + rand() * 0.8, r = 1.1 + rand() * 0.5;
+        mobs.push({ kind, lv: Math.max(base, lv - (rand() < 0.3 ? 1 : 0)), x: Math.round((x + Math.cos(a) * d) * 10) / 10, z: Math.round((z + Math.sin(a) * d) * 10) / 10, r: Math.round(r * 10) / 10 });
+      }
+      if (!mobs.every((m) => clearRing(m.x, m.z, m.r))) continue;
+      herds.push({ x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, r: R, mobs });
+      left -= n;
+    }
+  });
+  return herds;
+}
+export const DESERT_MONSTERS = placeDesertMonsters();
+export const DESERT_MOBS = DESERT_MONSTERS.flatMap((h) => h.mobs); // 몬스터 한 마리씩 (번호는 'e' + 이 순서)

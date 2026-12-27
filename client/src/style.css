@@ -1708,6 +1708,13 @@ body:has(#claw-game:not(.hidden)) #toast { z-index: 60; }
     radial-gradient(circle at 70% 82%, rgba(24, 30, 48, 0.9) 0 10%, transparent 18%),
     radial-gradient(circle at 26% 76%, rgba(24, 30, 48, 0.88) 0 8%, transparent 15%),
     radial-gradient(ellipse at 50% 50%, transparent 0 24%, rgba(20, 26, 42, 0.82) 52%, rgba(16, 20, 34, 0.96) 75%); }
+#ink-blind.sand { /* 사막: 먹물 대신 모래 */
+  background:
+    radial-gradient(circle at 18% 22%, rgba(214, 178, 112, 0.92) 0 9%, transparent 16%),
+    radial-gradient(circle at 80% 30%, rgba(214, 178, 112, 0.9) 0 11%, transparent 19%),
+    radial-gradient(circle at 70% 82%, rgba(214, 178, 112, 0.9) 0 10%, transparent 18%),
+    radial-gradient(circle at 26% 76%, rgba(214, 178, 112, 0.88) 0 8%, transparent 15%),
+    radial-gradient(ellipse at 50% 50%, transparent 0 24%, rgba(206, 168, 102, 0.82) 52%, rgba(190, 150, 84, 0.96) 75%); }
 @keyframes fx-in { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
 /* 눕힌 휴대폰: 창은 화면 높이에 맞춰 위에서부터 (아래가 잘려 단추를 못 누르던 것) */
 @media (max-height: 500px) {

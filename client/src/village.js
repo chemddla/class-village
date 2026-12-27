@@ -2208,6 +2208,56 @@ const LOOT_MODEL = {
     pts.push(new THREE.Vector3(last.x + 0.05, 0.012, last.z + 0.03), new THREE.Vector3(last.x + 0.1, 0.02, last.z + 0.01), new THREE.Vector3(last.x + 0.14, 0.008, last.z + 0.04));
     return [tint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 220, 0.0075, 4), C, (c, X, Y) => c.lerp(new THREE.Color(0xffffff), Math.min(0.5, Y * 10)).multiplyScalar(0.72 + Math.min(0.28, Y * 7)))];
   },
+  // 여우 귀털: 사막여우 귀 하나만 한 모랫빛 털 뭉치, 가운데는 분홍빛 귀속 · 밑동은 크림빛 솜털
+  loot_foxear(C) {
+    const p = [], pink = new THREE.Color(0xf0a894), cream = new THREE.Color(0xfff2d8);
+    const g = new THREE.SphereGeometry(1, 20, 12), pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) { // 끝(+x)이 뾰족한 귀 모양 접시: 가운데가 오목
+      const X = pos.getX(i), Y = pos.getY(i), Z = pos.getZ(i), w = 0.085 * (X > -0.2 ? Math.sqrt(Math.max(0, 1 - ((X + 0.2) / 1.2) ** 1.7)) / Math.sqrt(Math.max(0.05, 1 - X * X)) : 1);
+      pos.setXYZ(i, X * 0.14, 0.022 + Y * 0.02 + (Y > 0 ? 0.03 * (Z * Z + 0.2 * X * X) - 0.012 : 0), Z * Math.min(w, 0.1));
+    }
+    g.computeVertexNormals();
+    p.push(tint(g, C, (c, X, Y, Z) => { const e = Math.hypot((X + 0.01) / 0.105, Z / 0.056); if (Y > 0.018 && e < 1) c.lerp(pink, 0.85); else if (X > 0.1) c.multiplyScalar(0.75); }));
+    for (let i = 0; i < 6; i++) p.push(spike(new THREE.Vector3(-0.1 + fhash(i, 1, 3) * 0.05, 0.022, (i - 2.5) * 0.02), new THREE.Vector3(1, 0.5 + fhash(i, 2, 3) * 0.6, (i - 2.5) * 0.18).normalize(), 0.021, 0.06 + fhash(i, 4, 3) * 0.03, 0xfff2d8, null, 7)); // 솜털
+    for (let i = 0; i < 5; i++) p.push(spike(new THREE.Vector3(-0.11, 0.02, (i - 2) * 0.028), new THREE.Vector3(-1, 0.25 + fhash(i, 5, 3) * 0.4, (i - 2) * 0.28).normalize(), 0.022, 0.045 + fhash(i, 6, 3) * 0.02, C, null, 7)); // 밑동 털
+    return p;
+  },
+  // 전갈 꼬리침: 마디 둘에 이어진 휜 침. 끝은 컴퍼스 바늘처럼 은빛
+  loot_sting(C) {
+    const p = [];
+    for (const [x, y, r] of [[-0.1, 0.034, 0.036], [-0.04, 0.045, 0.041]]) p.push(tint(new THREE.SphereGeometry(r, 16, 10).scale(1.1, 0.95, 1).translate(x, y, 0), C, (c, X, Y) => c.multiplyScalar(0.7 + Y * 6)));
+    p.push(tint(new THREE.TorusGeometry(0.027, 0.01, 8, 18).rotateY(Math.PI / 2).translate(-0.07, 0.042, 0), 0x8a4a22));
+    p.push(tint(new THREE.CylinderGeometry(0.03, 0.03, 0.026, 18).rotateX(Math.PI / 2).translate(0.018, 0.056, 0), 0xe0574a), tint(new THREE.SphereGeometry(0.033, 16, 10).scale(1, 1, 0.8).translate(0.018, 0.056, 0), 0xcfd5de)); // 이음쇠와 나사
+    const curve = new THREE.CatmullRomCurve3([[0.03, 0.062, 0], [0.075, 0.078, 0], [0.12, 0.068, 0], [0.155, 0.03, 0]].map((v) => new THREE.Vector3(...v)));
+    const g = new THREE.TubeGeometry(curve, 24, 0.02, 10), pos = g.attributes.position, q = new THREE.Vector3();
+    for (let i = 0; i <= 24; i++) { const ctr = curve.getPointAt(i / 24), k = Math.max(0.04, 1 - (i / 24) ** 1.3); for (let j = 0; j <= 10; j++) { const v = i * 11 + j; q.fromBufferAttribute(pos, v).sub(ctr).multiplyScalar(k).add(ctr); pos.setXYZ(v, q.x, q.y, q.z); } }
+    g.computeVertexNormals();
+    p.push(tint(g, 0xdde2ea, (c, X, Y) => c.multiplyScalar(0.8 + Y * 2.5)));
+    return p;
+  },
+  // 선인장 가시: 색연필 가시 셋이 박힌 초록 선인장 조각
+  loot_cactus(C) {
+    const p = [tint(new THREE.SphereGeometry(1, 28, 14).scale(0.085, 0.045, 0.062).translate(0, 0.035, 0), C, (c, X, Y, Z) => c.multiplyScalar(0.82 + 0.28 * Math.cos(Math.atan2(Z, X) * 8) * Math.min(1, Math.hypot(X, Z) * 20) * 0.5 + Y * 2.5))];
+    const pen = (dir, at, col) => {
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...dir).normalize());
+      for (const [g, c] of [[new THREE.CylinderGeometry(0.0135, 0.0135, 0.075, 6).translate(0, 0.037, 0), col], [new THREE.CylinderGeometry(0.005, 0.0135, 0.024, 6).translate(0, 0.087, 0), 0xf3d9a8], [new THREE.ConeGeometry(0.005, 0.013, 6).translate(0, 0.105, 0), col]]) p.push(tint(g.applyQuaternion(q).translate(...at), c));
+    };
+    pen([-0.75, 0.8, 0.25], [-0.03, 0.055, 0.008], 0xff6b5a);
+    pen([0.1, 1, -0.3], [0.004, 0.066, -0.012], 0xffb53a);
+    pen([0.85, 0.7, 0.3], [0.036, 0.055, 0.012], 0x4f9df0);
+    return p;
+  },
+  // 땃쥐 물방울: 통통하고 맑은 물방울 하나와 작은 방울 둘, 하얀 반짝임
+  loot_droplet(C) {
+    const drop = (x, z, k, a) => {
+      const pts = [];
+      for (let i = 0; i <= 14; i++) { const u = i / 14, r = 0.052 * Math.sin(Math.PI * Math.min(1, u * 1.02) ** 0.62) * (1 - 0.25 * u); pts.push(new THREE.Vector2(Math.max(0.0004, r * k), u * 0.135 * k)); }
+      const g = tint(new THREE.LatheGeometry(pts, 20), C, (c, X, Y) => c.lerp(new THREE.Color(0xe2f6ff), Math.min(0.6, (Y / (0.135 * k)) * 0.75)));
+      const s = tint(new THREE.SphereGeometry(0.011 * k, 8, 6).scale(0.7, 1.3, 0.5).translate(0.018 * k, 0.062 * k, 0.036 * k), 0xffffff);
+      return [g, s].map((q) => q.rotateZ(a).translate(x, 0, z));
+    };
+    return [...drop(0, 0, 1, 0.06), ...drop(0.078, 0.035, 0.5, -0.2), ...drop(-0.068, 0.045, 0.4, 0.25)];
+  },
   // 왕악어 이빨: 휘어진 크림빛 이빨 셋, 뿌리는 누렇게
   loot_crocfang() {
     const fang = (x, z, a, k) => {
@@ -2298,6 +2348,8 @@ const LOOT_LEN = {
   // 안개 늪
   loot_strider: 0.34, loot_snailshell: 0.3, loot_glue: 0.28, loot_snakescale: 0.28, loot_heron: 0.42, loot_ink: 0.24,
   loot_eelskin: 0.38, loot_turtleshell: 0.36, loot_tape: 0.3, loot_crocfang: 0.36, loot_wart: 0.38, loot_nib: 0.42,
+  // 모래바람 사막
+  loot_foxear: 0.34, loot_sting: 0.36, loot_cactus: 0.3, loot_droplet: 0.28,
 };
 // 애기곰 보상 상자: 나무 보물 상자 (둥근 뚜껑 · 금빛 띠 · 자물쇠), 난이도가 높을수록 띠·자물쇠 색이 화려함
 const DG_BOX_LOOK = [[0x9c6b3c, 0xd8d0c0], [0x9c6b3c, 0xffd35a], [0x7d4a2a, 0xffd35a], [0x5c2f6b, 0xffd35a]];

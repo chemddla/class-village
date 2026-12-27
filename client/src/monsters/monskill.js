@@ -1,4 +1,4 @@
-// 깊은 숲·안개 늪 몬스터 고유 스킬 실행 (수치는 shared/monskill.js · 설계는 docs/숲_사냥터_설계.md 10장 · docs/늪_사냥터_설계.md)
+// 깊은 숲·안개 늪·모래바람 사막 몬스터 고유 스킬 실행 (수치는 shared/monskill.js · 설계는 docs/숲_사냥터_설계.md 10장 · docs/늪_사냥터_설계.md · docs/사막_몬스터_설계.md)
 // plaza-monsters.js 가 몬스터마다 하나 만들고, 맡은 화면이 쓰기로 정하면(start) 겨눈 자리를 다른 화면에 보낸다. 모든 화면이 같은 순서로 틀고(step),
 // 닿았는지는 화면마다 제 캐릭터(me)로 본다 (보통 공격·숲 보스와 같음). 예고 판은 처음 쓸 때 만든다 (숲 몬스터 106마리가 미리 들고 있지 않게)
 // 동작은 몬스터마다 스킬 전용 동작(skill)을 튼다: 예고(warn) 동안은 닿는 순간(SKILL_HIT)이 예고 끝에 맞게 빠르기를 바꾸고, 닿은 뒤로는 제 빠르기. 부엉이는 날기(soar)
@@ -16,7 +16,9 @@ const STRIKE = 0.47; // 몬스터 attack 동작에서 닿는 순간 (plaza-monst
 // 몬스터 skill 동작에서 닿는 순간 (초, 빠르기 1 기준 · 각 몬스터 파일 MOTIONS.skill 의 설명과 같게)
 const SKILL_HIT = { dotori: 1.25, gosum: 2.6, beoseot: 1.0, ikki: 0.9, gaeguri: 0.9, bandi: 0.8, saseum: 0.8, neukdae: 0.8,
   // 늪 몬스터 (동작만 먼저 만듦 · shared/monskill.js 에 수치가 들어가면 쓰임)
-  ureong: 0.35, somgeum: 1.0, mulpul: 1.1, gamul: 1.4, waegari: 1.1, meok: 1.0, jangeo: 1.1, geobuk: 1.0, geomi: 1.0 };
+  ureong: 0.35, somgeum: 1.0, mulpul: 1.1, gamul: 1.4, waegari: 1.1, meok: 1.0, jangeo: 1.1, geobuk: 1.0, geomi: 1.0,
+  // 사막 몬스터
+  yeou: 1.0, jeongal: 1.2, seonin: 1.0, ttat: 1.0 };
 
 // M: 몬스터 쪽 손잡이 — x·z·heading(읽고 씀) · bodyR · stats · go(x, z) 막히면 미끄러지며 옮김 · play(동작) · setRate(동작 빠르기) · setAir(m)
 //   · hurt(배수, 치명 배수) 내 캐릭터가 맞음 · slow(초, 알림) · push(x, z, m) 그 자리에서 바깥으로 밀림(음수면 끌려옴) · gy(x, z) 땅 높이 · attackNow() 보통 공격 쿨다운 없앰
@@ -42,7 +44,8 @@ export function createSkill(scene, kind, M) {
   const DASH = kind === 'neukdae' || kind === 'somgeum' || kind === 'geobuk'; // 직선으로 달려듦·미끄러짐·굴러옴
   const LANE = kind === 'ikki' || kind === 'gaeguri' || kind === 'waegari'; // 제자리에서 앞으로 직선
   const SELF = kind === 'gosum' || kind === 'beoseot' || kind === 'jangeo'; // 제 둘레 원
-  const FAN = kind === 'saseum' || kind === 'geomi'; // 앞 부채꼴
+  const FAN = kind === 'saseum' || kind === 'geomi' || kind === 'yeou'; // 앞 부채꼴
+  const RING = kind === 'bandi' || kind === 'jeongal'; // 제 둘레 고리 (몸 가까이와 바깥은 안전)
   let tapeFx = null; // 테이프 거미 '칭칭 테이프': 날아가 땅에 붙는 테이프 줄 · 맞은 학생 몸에 감기는 띠 (처음 쓸 때 만듦)
   let dim = 0; // 반딧불이: 빛이 꺼져 회피 0 인 남은 시간
   // 반딧불이 번개 고리: 전격술사 번개 줄기(zap.js)로 땅 위에 지글거리는 고리 + 몸에서 고리로 뻗는 가지 (처음 쓸 때 만듦)
@@ -110,7 +113,8 @@ export function createSkill(scene, kind, M) {
       const px = Math.cos(a), pz = -Math.sin(a); // 겨눈 쪽에 수직 (가로로 늘어섬)
       cur.spots = [-1, 0, 1].slice(0, SK.n).map((k) => ({ x: tx + px * SK.gap * k, z: tz + pz * SK.gap * k }));
     }
-    if (LANE || DASH) { cur.x0 = M.x; cur.z0 = M.z; }
+    if (kind === 'ttat') cur.drops = [{ x: tx, z: tz }]; // 물방울 자리: 첫 방울은 지금, 다음은 every 초마다 그때 학생 자리 (step)
+    if (LANE || DASH || kind === 'seonin') { cur.x0 = M.x; cur.z0 = M.z; }
     if (kind === 'bueong') { cur.W = SK.follow + SK.warn; M.play('soar'); M.setRate(1); }
     else if (kind === 'ureong') { M.play('skill'); M.setRate(1); } // 숨기는 공격이 없어 제 빠르기 (숨어 있는 동안이 곧 예고 시간)
     else { M.play('skill'); M.setRate(SKILL_HIT[kind] / cur.W); } // 짝을 따라 늦게 달려드는 늑대는 그만큼 천천히 몸을 낮춤
@@ -174,6 +178,17 @@ export function createSkill(scene, kind, M) {
       if (d > SK.inner - 0.1 && d < SK.r + 0.2) hit(SK.mul);
       dim = SK.dim;
       M.stats.eva = 0;
+    } else if (kind === 'yeou') { // 뒷발에 차인 모래가 부채꼴로 (시야 가림)
+      M.setRate(1);
+      for (let i = 0; i < 9; i++) { const q = M.heading + SK.half * (((i % 3) - 1) * 0.7), r = SK.r * (0.35 + 0.28 * Math.floor(i / 3)); fxAt('sand', 3, M.x + Math.sin(q) * r, M.z + Math.cos(q) * r, { dir: [Math.sin(q), Math.cos(q)], spread: 0.5 }); }
+      const ang = Math.abs(wrap(toward(me?.x ?? 0, me?.z ?? 0) - M.heading));
+      if (me && ang < SK.half + 0.1 && d < SK.r + 0.3) hit(SK.mul);
+    } else if (kind === 'jeongal') { // 컴퍼스로 그은 동그라미: 띠 안만 맞음
+      ring('sand', 14, (SK.inner + SK.r) / 2);
+      if (d > SK.inner - 0.1 && d < SK.r + 0.2) hit(SK.mul);
+    } else if (kind === 'seonin') { // 색연필 가시 세 갈래 (날아가는 연필은 스킬 동작이)
+      for (const a of cur.ways) fxAt('sand', 3, cur.x0 + Math.sin(a) * SK.len, cur.z0 + Math.cos(a) * SK.len);
+      if (me && cur.ways.some((a) => inLane(me, cur.x0, cur.z0, a, SK.len, SK.halfW))) hit(SK.mul);
     } else if (kind === 'saseum') {
       M.setRate(1); // 집어서 휙 돌려 던지는 건 스킬 동작이 이어서
       const ang = Math.abs(wrap(toward(me?.x ?? 0, me?.z ?? 0) - M.heading));
@@ -276,7 +291,25 @@ export function createSkill(scene, kind, M) {
         if (c.hit && c.t >= W + 0.3 && !c.dizzy) { c.dizzy = true; M.play('idle'); }
         if (c.dizzy && Math.floor(c.t * 3) !== Math.floor((c.t - dt) * 3)) { const gy = M.gy(M.x, M.z); FX.burst('star', 3, M.x, gy + 0.9, M.z, { floor: gy, power: 0.4 }); }
         if (c.t >= W + SK.dizzy) end();
-      } else if (kind === 'bandi') {
+      } else if (kind === 'seonin') { // 세 갈래 직선: 사이로 피함
+        M.heading = c.a;
+        c.ways ??= Array.from({ length: SK.n }, (_, i) => c.a + (i - (SK.n - 1) / 2) * SK.gap);
+        if (c.t < W) c.ways.forEach((a, i) => mark(`l${i}`, 'lane').show(c.x0, c.z0, a, SK.halfW, SK.len, k));
+        if (c.t >= W && !c.hit) { c.hit = true; hideAll(); M.setRate(1); strike(me); }
+        if (c.t >= W + SK.stuck) end();
+      } else if (kind === 'ttat') { // 물방울 셋이 차례로: 자리마다 warn 초 뒤에 떨어짐 (걸음을 멈추지 않으면 피함)
+        if (c.drops.length < SK.n && c.t >= SK.every * c.drops.length) c.drops.push(foe ? { x: foe.x, z: foe.z } : { x: c.tx, z: c.tz });
+        c.drops.forEach((p, i) => {
+          const u = (c.t - SK.every * i) / SK.warn;
+          if (u < 1) { mark(`p${i}`, 'disc').show(p.x, p.z, 0, SK.r, SK.r, u); return; }
+          if (p.hit) return;
+          p.hit = true;
+          marks[`p${i}`]?.hide();
+          fxAt('splash', 8, p.x, p.z);
+          if (me && Math.hypot(me.x - p.x, me.z - p.z) < SK.r + 0.2) { hit(SK.mul); M.slow(SK.slow, '물방울에 흠뻑 젖었어요! 잠깐 느려져요'); }
+        });
+        if (c.t >= SK.every * (SK.n - 1) + W + 0.5) end();
+      } else if (RING) {
         if (c.t < W) mark('r', 'ring', { inner: SK.inner / SK.r }).show(M.x, M.z, 0, SK.r, SK.r, k);
         if (c.t >= W && !c.hit) { c.hit = true; hideAll(); M.setRate(1); strike(me); }
         if (c.t >= W + 0.3) end();

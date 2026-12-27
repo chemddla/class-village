@@ -510,6 +510,11 @@ export const MONSTERS = {
   geobuk: { name: '바위 거북', lv: 34, hp: 820, atk: 150, def: 26, eva: 0, crit: 0.08, xp: 320, el: 'ground', grow: DEEP_GROW }, // 안개 수렁: 가장 단단함, 바위인 척하다 기습
   geomi: { name: '테이프 거미', lv: 35, hp: 700, atk: 170, def: 18, eva: 0.1, crit: 0.15, xp: 320, el: 'neutral', grow: DEEP_GROW }, // 안개 수렁: 투명 테이프(학용품) 거미, 둘이 함께 다님
   mulpul: { name: '물풀이', lv: 22, hp: 440, atk: 100, def: 12, eva: 0.05, crit: 0.08, xp: 175, el: 'grass' }, // 갈대 어귀: 물풀 통이자 물풀, 끈적 풀을 찍 쏨
+  // 모래바람 사막 (Lv40~50, shared/desert.js DESERT_MOBS · docs/사막_몬스터_설계.md 1장)
+  yeou: { name: '사막여우', lv: 40, hp: 720, atk: 275, def: 16, eva: 0.15, crit: 0.1, xp: 480, el: 'neutral', grow: DESERT_GROW }, // 모래 언덕 어귀: 귀가 몸만 함, 모래를 뿌려 눈을 가림
+  jeongal: { name: '컴퍼스 전갈', lv: 41, hp: 1020, atk: 265, def: 28, eva: 0.02, crit: 0.1, xp: 520, el: 'ground', grow: DESERT_GROW }, // 어귀: 가장 단단함, 꼬리 컴퍼스(학용품)로 동그라미를 그음
+  seonin: { name: '선인장 연필꽂이', lv: 42, hp: 900, atk: 285, def: 20, eva: 0, crit: 0.08, xp: 520, el: 'grass', grow: DESERT_GROW }, // 어귀: 색연필 가시(학용품)를 세 갈래로 쏨
+  ttat: { name: '스포이트 땃쥐', lv: 43, hp: 790, atk: 305, def: 16, eva: 0.18, crit: 0.1, xp: 560, el: 'water', grow: DESERT_GROW }, // 어귀 끝: 코가 스포이트(과학실), 가장 잘 피하고 물방울을 똑똑똑
   mulgam: { name: '물감통 대장', lv: 30, hp: 2700, atk: 150, def: 20, eva: 0, crit: 0.1, xp: 1200, el: 'water' }, // 이끼 골짜기 끝 웅덩이: 물감을 뿌려 느리게 하고 웅덩이를 남김 (전기에 약함)
   udu: { name: '늑대 우두머리', lv: 40, hp: 3900, atk: 230, def: 24, eva: 0.05, crit: 0.15, xp: 2000, el: 'neutral' }, // 가장 깊은 공터: 숲에서 가장 센 필드보스, 일직선으로 달려들어 물고 늑대를 부름
   daram: { name: '대왕 다람쥐', lv: 25, hp: 3300, atk: 135, def: 16, eva: 0.05, crit: 0.12, xp: 950, el: 'grass' }, // 옛 깊은 숲 던전 '도토리 굴' 보스 (던전은 없앰 · 몸·싸움 코드와 황금 도토리 부산물 이름표로 남김): 볼이 빵빵한 큰 다람쥐, 도토리 더미에 숨는다

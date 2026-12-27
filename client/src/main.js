@@ -59,7 +59,7 @@ import { buildForest } from './forest.js';
 import { buildSwamp } from './swamp.js';
 import { buildRaid } from './raid.js';
 import { buildDesert } from './desert.js';
-import { inDesert, DESERT_ZONES, zoneDepth } from '../../shared/desert.js';
+import { inDesert, DESERT_ZONES, zoneDepth, DESERT_MOBS } from '../../shared/desert.js';
 import { createRaidBoss } from './monsters/raidboss.js';
 import { inRaid, RAID_EXIT, RAID_CAM, RAID_PITCH, RAID_BOSSES, RAID_BOSS_NOW, RAID_PATTERN_KEYS, raidRage } from '../../shared/raid.js';
 import { inSwamp, swampMudAt, SWAMP_MUD_SLOW, SWAMP_MOBS, SWAMP_BOSSES } from '../../shared/swamp.js';
@@ -1578,7 +1578,7 @@ function burnStep(now) {
     if (c.shockUntil > now) FX.burst('spark', 4, c.x, c.groundY + 1.1, c.z, { floor: c.groundY, spread: Math.PI, power: 0.6 }); // 감전: 몸 둘레에 노란 불꽃
     if (c.poisonUntil > now) FX.burst('poison', 3, c.x, c.groundY + 1.0, c.z, { floor: c.groundY, ring: true, power: 0.3 }); // 중독: 초록 방울이 보글보글
     if (c.dizzyUntil > now) FX.burst('sparkle', 3, c.x, c.groundY + 2.15, c.z, { floor: c.groundY, ring: true, power: 0.3 }); // 어질어질: 머리 위에 반짝이
-    if (c.blindUntil > now) FX.burst('ink', 2, c.x, c.groundY + 1.85, c.z, { floor: c.groundY, power: 0.3 }); // 시야 가림: 머리에서 먹물
+    if (c.blindUntil > now) FX.burst(onDesert ? 'sand' : 'ink', 2, c.x, c.groundY + 1.85, c.z, { floor: c.groundY, power: 0.3 }); // 시야 가림: 머리에서 먹물 (사막은 모래)
   }
   for (const [mon, top] of stunSeen) { // 기절한 몬스터: 머리 위에 별이 빙글
     if (!mon.stunned) { stunSeen.delete(mon); continue; }
@@ -3565,7 +3565,7 @@ function launchNet(char) {
 const MON_CLAIM = 30; // 이만큼(m) 안의 몬스터만 알림 (서버 MON_CLAIM 과 같게)
 const ownedMons = new Set(); // 서버가 이 화면에 맡긴 몬스터 id
 let monNearAt = 0;
-const monById = (id) => plazaMonsters.find((m) => m.id === id) ?? fieldMonsters.find((m) => m.id === id) ?? villageMonsters.find((m) => m.id === id) ?? dungeonMonsters.find((m) => m.id === id) ?? forestMonsters.find((m) => m.id === id) ?? swampMonsters.find((m) => m.id === id) ?? raidMonsters.find((m) => m.id === id);
+const monById = (id) => plazaMonsters.find((m) => m.id === id) ?? fieldMonsters.find((m) => m.id === id) ?? villageMonsters.find((m) => m.id === id) ?? dungeonMonsters.find((m) => m.id === id) ?? forestMonsters.find((m) => m.id === id) ?? swampMonsters.find((m) => m.id === id) ?? desertMonsters.find((m) => m.id === id) ?? raidMonsters.find((m) => m.id === id);
 // 몬스터가 상대할 수 있는 학생: 나와 같은 맵에 있는 학생들 (다른 학생은 화면에 그리는 자리로)
 const monCtx = { sid: null, people: [], hidden: [] }; // hidden: 은신한 학생 (몬스터가 알아보지 못함 · 맞으면 경계, 보스는 마구잡이 공격)
 const monSpots = [];
@@ -3617,7 +3617,41 @@ const SWAMP_GATE = PORTALS[PORTALS.find((p) => p.name === '안개 늪').to]; // 
 let onRaid = false; // 지금 레이드 싸움터에 있는지 (레이드도 들판으로 친다: onField 도 참)
 let onDesert = false; // 지금 사막에 있는지 (사막도 들판으로 친다: onField 도 참)
 const DESERT_GATE = PORTALS[PORTALS.find((p) => p.name === '사막').to]; // 사막 → 들판 포탈 (사막 입구)
-const desertMonsters = []; // 아직 없음 (docs/사막_사냥터_설계.md 8장 3단계)
+// 모래바람 사막 몬스터 (shared/desert.js DESERT_MOBS): 마릿수가 숲의 두 배가 넘어 가까운 무리만 만들고 멀어지면 치운다 (태블릿)
+// 0.25초마다 45m 안의 것을 가까운 차례로 줄 세워 장면마다 두 마리씩 만들고, 60m 넘게 떨어져 한가한(calm) 것은 치운다
+// 자리와 동작은 시계로 정하므로 치웠다 다시 만들어도 모두의 화면에서 같다 (다친·싸우는·쓰러진 것은 calm 이 아니라 남는다)
+const desertMonsters = [];
+const DESERT_NEAR = 45, DESERT_FAR = 60;
+const desertMade = new Map(); // DESERT_MOBS 번호 → 만든 몬스터
+let desertQueue = [];
+let desertScanAt = 0;
+function desertClear() {
+  desertQueue = [];
+  desertMade.clear();
+  for (const m of desertMonsters.splice(0)) { ownedMons.delete(m.id); m.dispose(); }
+}
+function desertTick(now) {
+  if (!onDesert || !me) return;
+  if (now >= desertScanAt) {
+    desertScanAt = now + 250;
+    desertQueue = [];
+    DESERT_MOBS.forEach((m, i) => {
+      const d = Math.hypot(m.x - me.x, m.z - me.z), mon = desertMade.get(i);
+      if (!mon) { if (d < DESERT_NEAR) desertQueue.push([d, i]); return; }
+      if (d < DESERT_FAR || !mon.calm || ownedMons.has(mon.id)) return;
+      desertMade.delete(i);
+      desertMonsters.splice(desertMonsters.indexOf(mon), 1);
+      mon.dispose();
+    });
+    desertQueue.sort((a, b) => a[0] - b[0]);
+  }
+  for (let n = 0; n < 2 && desertQueue.length; n++) {
+    const i = desertQueue.shift()[1], m = DESERT_MOBS[i];
+    const mon = createPlazaMonsters(scene, { ...monsterOpts, id: `e${i}`, x: m.x, z: m.z, r: m.r, kind: m.kind, lv: m.lv, phase: i * 7.3 }); // 'e': 사막
+    desertMade.set(i, mon);
+    desertMonsters.push(mon);
+  }
+}
 const raidMonsters = []; // 레이드 보스 하나 (들어가면 만들고 나가면 치운다)
 const fieldShown = () => onField && !onDungeon && !onForest && !onSwamp && !onRaid && !onDesert; // 들판 풍경·몬스터가 보이는지
 // 지금 있는 맵의 날개콩만 (다른 맵 몬스터는 숨기고 움직이지 않는다)
@@ -3703,7 +3737,8 @@ function showDesert(on) {
   if (on) {
     desert ??= buildDesert(scene, { low: LOW });
     weather.trees.snow = weather.trees.ground = 0; // 사막은 늘 맑음: 밖에서 쌓인 눈이 따라오지 않게
-  }
+  } else desertClear();
+  inkBlind.classList.toggle('sand', on); // 사막에서 걸리는 시야 가림은 먹물이 아니라 모래
   setTerrain(on);
   showMap(onField);
 }
@@ -10008,6 +10043,7 @@ function frame() {
   raidMap.update(now / 1000);
   for (let n = 0; n < 2 && forestQueue.length; n++) forestMake(forestQueue.shift());
   for (let n = 0; n < 2 && swampQueue.length; n++) swampMake(swampQueue.shift());
+  desertTick(now);
   fieldTick(now);
   dungeon.update(now / 1000, realDt, me);
   if (onDungeon) {

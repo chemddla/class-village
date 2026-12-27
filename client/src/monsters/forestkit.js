@@ -79,6 +79,25 @@ export function loft(st, paint, { sub = 5, n = 2.6, seg: S = 26 } = {}) {
   geo.computeVertexNormals();
   return geo;
 }
+// 굵기가 바뀌는 관 (꼬리·긴 코): pts 를 지나는 곡선을 따라 자리 t(0 밑동 → 1 끝)마다 반지름 rOf(t) · 색 colorOf(c, t, 둘레각)
+export function taperTube(pts, rOf, colorOf, { n = 32, seg: S = 12 } = {}) {
+  const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
+  const geo = new THREE.TubeGeometry(curve, n, 0.01, S);
+  const p = geo.attributes.position, col = [], c = new THREE.Color(), q = new THREE.Vector3();
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, ctr = curve.getPointAt(t), k = rOf(t) / 0.01;
+    for (let j = 0; j <= S; j++) {
+      const v = i * (S + 1) + j;
+      q.fromBufferAttribute(p, v).sub(ctr).multiplyScalar(k).add(ctr);
+      p.setXYZ(v, q.x, q.y, q.z);
+      colorOf(c, t, (j / S) * PI * 2);
+      col.push(c.r, c.g, c.b);
+    }
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
 // z 자리의 단면 (단면 사이를 곧게 이어 어림)
 export function at(st, z) {
   const s = [...st].sort((p, q) => p.z - q.z);

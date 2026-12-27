@@ -35,6 +35,10 @@ import { createMeok, MEOK_MOTIONS } from './monsters/meok.js';
 import { createJangeo, JANGEO_MOTIONS } from './monsters/jangeo.js';
 import { createGeobuk, GEOBUK_MOTIONS } from './monsters/geobuk.js';
 import { createGeomi, GEOMI_MOTIONS } from './monsters/geomi.js';
+import { createYeou, YEOU_MOTIONS } from './monsters/yeou.js';
+import { createJeongal, JEONGAL_MOTIONS } from './monsters/jeongal.js';
+import { createSeonin, SEONIN_MOTIONS } from './monsters/seonin.js';
+import { createTtat, TTAT_MOTIONS } from './monsters/ttat.js';
 import { createTapeFx } from './monsters/tapefx.js';
 import { createManyeon, MANYEON_MOTIONS } from './monsters/manyeon.js';
 import { createAkeo, AKEO_MOTIONS } from './monsters/akeo.js';
@@ -3944,6 +3948,13 @@ const geomiSkillRow = [() => {
     },
   };
 }];
+// 사막 모래 언덕 어귀 (monsters.html?set=desert): 사막여우 · 컴퍼스 전갈 · 선인장 연필꽂이 · 스포이트 땃쥐
+const desert = [
+  ...forestRow(createYeou, YEOU_MOTIONS, 'dig'),
+  ...forestRow(createJeongal, JEONGAL_MOTIONS, 'draw'),
+  ...forestRow(createSeonin, SEONIN_MOTIONS, 'bloom'),
+  ...forestRow(createTtat, TTAT_MOTIONS, 'sip'),
+];
 // 버들 웅덩이 · 안개 수렁 (monsters.html?set=swampDeep): 가물치 · 왜가리 · 먹물 벼루 · 찌릿 장어 · 바위 거북 · 테이프 거미
 const swampDeep = [
   ...forestRow(createGamul, GAMUL_MOTIONS, 'dive'),
@@ -6211,6 +6222,11 @@ const SETS = {
   akeo: { list: forestRow(createAkeo, AKEO_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'dive', 'tail', 'phase', 'hit', 'die']), title: '왕악어 점검 시안', link: '?set=akeo', cols: 4, spacing: 0.9, rowGap: 0.9, dist: 3.6, onlyFront: true, onlySpacing: 0.9 }, // 늪 던전 보스
   swamp: { list: swamp, title: '갈대 어귀 몬스터 시안', link: '?set=swamp', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 소금쟁이 · 우렁이 · 물풀이
   swampDeep: { list: swampDeep, title: '버들·수렁 몬스터 시안', link: '?set=swampDeep', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 6.2, onlyFront: true, onlySpacing: 0.6 }, // 가물치 · 왜가리 · 먹물 벼루 · 찌릿 장어 · 바위 거북 · 테이프 거미
+  yeou: { list: forestRow(createYeou, YEOU_MOTIONS, 'dig'), title: '사막여우 점검 시안', link: '?set=yeou', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 어귀 Lv40
+  jeongal: { list: forestRow(createJeongal, JEONGAL_MOTIONS, 'draw'), title: '컴퍼스 전갈 점검 시안', link: '?set=jeongal', cols: 4, spacing: 0.8, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 어귀 Lv41
+  seonin: { list: forestRow(createSeonin, SEONIN_MOTIONS, 'bloom'), title: '선인장 연필꽂이 점검 시안', link: '?set=seonin', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 어귀 Lv42
+  ttat: { list: forestRow(createTtat, TTAT_MOTIONS, 'sip'), title: '스포이트 땃쥐 점검 시안', link: '?set=ttat', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 어귀 끝 Lv43
+  desert: { list: desert, title: '사막 어귀 몬스터 시안', link: '?set=desert', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 },
   swampBoss: { list: swampBoss, title: '늪 보스 시안', link: '?set=swampBoss', cols: 11, spacing: 0.6, rowGap: 1.0, dist: 5.2, onlyFront: true, onlySpacing: 0.7 }, // 늪지기 만년필 · 왕악어
   forestGlow: { list: forestGlow, title: '반딧불 숲속 몬스터 시안', link: '?set=forestGlow', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 반딧불이 · 큰 사슴벌레 · 숲 늑대
   tyrannoHead: { list: tyrannoHeadRow, title: '티라노 머리 형태 시안', link: '?set=tyrannoHead', real: 1 / (1.7 * 3), spacing: 0, dist: 9, lookY: 5.4, onlyFront: true }, // 머리를 화면 가운데에 (spacing 0) · 새 몸에서 머리 가운데 높이
@@ -6262,6 +6278,13 @@ const HUNTS = [
     ['왕두꺼비 (필드보스)', ['dukkeobi']],
     ['왕악어', ['akeo']],
     ['늪 몬스터 묶음', ['swamp', 'swampDeep', 'swampBoss']],
+  ]],
+  ['모래바람 사막', [
+    ['사막여우', ['yeou']],
+    ['컴퍼스 전갈', ['jeongal']],
+    ['선인장 연필꽂이', ['seonin']],
+    ['스포이트 땃쥐', ['ttat']],
+    ['사막 몬스터 묶음', ['desert']],
   ]],
   ['후보', [
     ['옛 후보 모음', ['basic', 'field', 'stationery', 'school', 'eraser', 'crayon', 'cat', 'pigeon', 'magpie', 'pilbox']],

@@ -26,6 +26,10 @@ import { createNeukdae } from './neukdae.js';
 import { createSomgeum } from './somgeum.js';
 import { createUreong } from './ureong.js';
 import { createMulpul } from './mulpul.js';
+import { createYeou } from './yeou.js';
+import { createJeongal } from './jeongal.js';
+import { createSeonin } from './seonin.js';
+import { createTtat } from './ttat.js';
 import { createGamul } from './gamul.js';
 import { createWaegari } from './waegari.js';
 import { createMeok } from './meok.js';
@@ -95,6 +99,11 @@ const KINDS = {
   geobuk: { create: createGeobuk, r: 0.06, special: 'rock', temper: 'neutral', size: 1.3, shadow: [1.3, 1.5] }, // 바위 거북: 넓적
   geomi: { create: createGeomi, r: 0.05, special: 'spin', temper: 'neutral', size: 1.25, shadow: [1.4, 1.2] }, // 테이프 거미: 다리를 넓게 벌림
   mulpul: { create: createMulpul, r: 0.03, special: 'squeeze', temper: 'neutral', size: 1.1, shadow: [0.8, 0.8] }, // 물풀이: 통이 키가 큼
+  // 모래바람 사막 어귀 (shared/desert.js DESERT_MOBS): 3~5마리씩 무리로 있음
+  yeou: { create: createYeou, r: 0.034, special: 'dig', temper: 'neutral', size: 1.2, shadow: [0.8, 1.3] }, // 사막여우: 앞뒤로 길쭉
+  jeongal: { create: createJeongal, r: 0.045, special: 'draw', temper: 'neutral', size: 1.2, shadow: [1.2, 1.2] }, // 컴퍼스 전갈: 다리·집게를 벌려 넓적
+  seonin: { create: createSeonin, r: 0.034, special: 'bloom', temper: 'neutral', size: 1.2, shadow: [0.9, 0.9] }, // 선인장 연필꽂이: 통이 둥긂 (size 를 바꾸면 seonin.js S 도)
+  ttat: { create: createTtat, r: 0.034, special: 'sip', temper: 'neutral', size: 1.2, shadow: [0.8, 1.2] }, // 스포이트 땃쥐
 };
 
 const SCALE = 1.5 * 1.7 * 2; // 시안 크기 × 마을 주민 배율 × 2 → 주민 허리 아래쯤
@@ -1252,6 +1261,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     get dying() { return mon.state === 'die'; }, // 쓰러지는 동작 중 (던전에서 동작이 끝날 때까지 기다렸다 치울 때 봄)
     // 재워도 되는지 (main 이 보이는 거리 밖 몬스터의 움직임을 아예 건너뛸 때 봄): 체력이 찬 채 제 길을 한가하게 도는 중.
     // 일정은 시계로 정해져 깨어나면 제 길로 종종걸음으로 돌아간다. 쫓기·도망·합동·나들이·스킬·맞는 중·맡은 몬스터는 끝까지 움직여야 해서 안 재운다
+    get casting() { return !!skill?.active; }, // 고유 스킬을 쓰는 중 (점검용)
     get calm() { return px !== null && !owned && mode === 'route' && !angry && !self.duo && !trip && !skill?.active && !BUSY.has(mon.state) && hp >= STATS.hp; },
     // byMe: 내 캐릭터가 때렸는지 (도망형은 나한테 맞으면 화가 나 나를 쫓아옴) · power: 방어력을 빼기 전 피해 (0 = 빗나감)
     // 돌려주는 dmg: 방어력만큼 줄어 실제로 깎인 체력

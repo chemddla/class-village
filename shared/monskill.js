@@ -1,4 +1,4 @@
-// 깊은 숲·안개 늪 몬스터 고유 스킬 (docs/숲_사냥터_설계.md 10장 · docs/늪_사냥터_설계.md): 종류마다 하나. 화면(client/src/monsters/monskill.js)과 검사(monskill.check.js)가 같이 읽는다
+// 깊은 숲·안개 늪·사막 몬스터 고유 스킬 (docs/숲_사냥터_설계.md 10장 · docs/늪_사냥터_설계.md · docs/사막_몬스터_설계.md): 종류마다 하나. 화면(client/src/monsters/monskill.js)과 검사(monskill.check.js)가 같이 읽는다
 // 공통: 싸우는 중(쫓기·화남)에만, 싸움이 시작되고 SKILL_START 초 뒤부터 cool(±SKILL_JITTER)초마다. warn 초 동안 바닥 빨간 예고가 차오르고 다 차면 닿는다
 // mul: 아픔 (그 몬스터 atk 배수, 보스 큰 공격 1.2~1.8 보다 약하게) · 거리·크기는 m · 시간은 초
 // el: 스킬 속성 (shared/world.js ELEMENTS, 스킬 생김새에 맞춰). 학생은 속성이 없어 약점·반감은 없지만 그 속성 내성(abilitiesOf resist)만큼 덜 아프고, 맞으면 피해 숫자가 그 속성 색으로 뜬다
@@ -8,7 +8,7 @@
 export const SKILL_START = 3;
 export const SKILL_JITTER = 1;
 export const SKILL_ELITE_COOL = 0.8; // 던전 정예는 쿨다운 ×0.8
-export const SKILL_WARN = [1.0, 0.9, 0.8]; // 구역(어귀·골짜기·반딧불)마다 가장 짧은 예고 시간
+export const SKILL_WARN = [1.0, 0.9, 0.8]; // 구역(어귀·골짜기·반딧불 — 사막은 어귀·골짜기·유적)마다 가장 짧은 예고 시간
 
 export const MON_SKILLS = {
   // 🌰 숲 어귀
@@ -35,4 +35,9 @@ export const MON_SKILLS = {
   jangeo: { name: '찌릿 고리', icon: '⚡', el: 'electric', warn: 0.8, cool: 9, mul: 1.2, r: 2.4, stun: 1, st: { shock: 1 } }, // 제 둘레 원 → 맞으면 stun 초 기절 (저려서 꼼짝 못 함, STATUS.stun) + 감전
   geobuk: { name: '바위 구르기', icon: '🐢', el: 'ground', warn: 1.0, cool: 10, mul: 1.5, range: [2, 7], len: 6, halfW: 0.7, run: 0.65, pant: 1.2 }, // 몸을 숨기고 직선으로 len m 굴러옴 → pant 초 머리·다리 꺼냄
   geomi: { name: '칭칭 테이프', icon: '🕷️', el: 'neutral', warn: 0.8, cool: 9, mul: 0.9, range: 3, r: 3.0, half: 0.7, slow: 1 }, // 앞 부채꼴(반각 half) → 맞으면 slow 초 묶임 (느려짐)
+  // 🏜️ 사막 모래 언덕 어귀 (docs/사막_몬스터_설계.md 1장)
+  yeou: { name: '모래 뿌리기', icon: '🦊', el: 'ground', warn: 1.0, cool: 8, mul: 0.8, range: 3.2, r: 3.2, half: 0.6, st: { blind: 0.7 } }, // 뒤돌아 뒷발로: 앞 부채꼴(반각 half) → 모래가 눈에 들어가 시야 가림
+  jeongal: { name: '동그라미 긋기', icon: '🦂', el: 'ground', warn: 1.2, cool: 9, mul: 1.2, range: 3, inner: 1.6, r: 3.0, st: { poison: 0.5 } }, // 띠(inner ~ r)만 아픔, 바짝 붙으면 안전 (반딧불이와 같은 모양) · 침에 중독
+  seonin: { name: '가시 연필 세 자루', icon: '🌵', el: 'grass', warn: 1.0, cool: 8, mul: 1.1, range: 8, len: 8, halfW: 0.3, n: 3, gap: 0.52, stuck: 0.5, st: { bleed: 0.5 } }, // 제자리에서 앞으로 직선 n 갈래, 갈래 사이 gap 라디안 (그 사이에 서면 안전)
+  ttat: { name: '똑 똑 똑', icon: '💧', el: 'water', warn: 1.0, cool: 8, mul: 0.6, range: 7, n: 3, every: 0.55, r: 1.0, slow: 1 }, // 물방울 n 개를 every 초마다: 그때 학생이 선 자리에 원 → 저마다 warn 초 뒤 떨어짐 (계속 걸으면 안 맞음)
 };
