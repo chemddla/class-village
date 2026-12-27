@@ -894,6 +894,7 @@ export function createCatNpcs(parent, env = {}) {
     return cat;
   });
   let people = [];
+  const unseen = new Map(); // 맡은 화면: 고양이 곁에 있지만 이 화면에는 안 보이는 학생 sessionId → { x, z, sid } (서버 catNear, server/cats.js)
 
   const say = (cat, text, secs) => {
     cat.char.say(text, secs);
@@ -1456,7 +1457,7 @@ export function createCatNpcs(parent, env = {}) {
       cat.lookLeft = Math.max(2, LOOK.secs * cat.mood.look);
       cat.lookFor = cat.lookLeft;
       cat.chasing = false;
-      cat.giving = cat.giveCool <= 0 && Math.random() < GIVE.odds * cat.mood.give && env.sidOf?.(who); // 이번엔 바구니에서 몇 개 건넨다
+      cat.giving = cat.giveCool <= 0 && Math.random() < GIVE.odds * cat.mood.give && (who.sid ?? env.sidOf?.(who)); // 이번엔 바구니에서 몇 개 건넨다
       if (!sitting(cat)) play(cat, ANIM.WAVE); // 의자에 앉아 일하던 고양이는 앉은 채로 돌아본다
       say(cat, pick(cat.mood.greet), 2.5);
     }
@@ -1693,7 +1694,7 @@ export function createCatNpcs(parent, env = {}) {
 
   // people: 마을·들판에 보이는 캐릭터들 (Character: x, z 를 가진 것)
   function update(dt, list) {
-    people = list;
+    people = host && unseen.size ? [...list, ...unseen.values()] : list;
     const here = env.inRoom?.() ?? 0;
     for (const [lot, g] of roomGroups) g.visible = here === lot; // 방 안 고양이는 그 방에 있는 화면에만
     if (host) { separate(); weatherReact(dt); }
@@ -1739,6 +1740,7 @@ export function createCatNpcs(parent, env = {}) {
   function setHost(on) {
     if (host === on) return;
     host = on;
+    nearIn([]);
     if (!on) return;
     for (const cat of cats) {
       if (cat.net) { cat.char.setPose(cat.net.x, cat.net.z, cat.net.rot); cat.char.root.rotation.y = cat.net.rot; }
@@ -1753,6 +1755,16 @@ export function createCatNpcs(parent, env = {}) {
     list.forEach((e, i) => {
       if (cats[i] && Array.isArray(e)) cats[i].net = { x: e[0] / 100, z: e[1] / 100, rot: byteToAngle(e[2]), anim: e[3], tool: e[4], seq: e[5], head: e[6] / 100 };
     });
+  }
+  // 이 화면에 안 보이는 학생 자리 [[학생, x cm, z cm], …]: 고양이가 그 학생에게도 인사하고 선물을 준다
+  function nearIn(list) {
+    if (!Array.isArray(list)) return;
+    const now = new Set(list.map(([sid]) => sid));
+    for (const [sid, p] of unseen) if (!now.has(sid)) { unseen.delete(sid); for (const cat of cats) cat.near.delete(p); }
+    for (const [sid, x, z] of list) {
+      const p = unseen.get(sid);
+      if (p) { p.x = x / 100; p.z = z / 100; } else unseen.set(sid, { sid, x: x / 100, z: z / 100 });
+    }
   }
   const sayIn = ([i, text, secs]) => cats[i]?.char.say(text, secs);
   const throwIn = ([a, b]) => throwBall(a, b, false); // 맡은 화면이 던진 눈덩이를 이 화면에도
@@ -1849,5 +1861,5 @@ export function createCatNpcs(parent, env = {}) {
   // 이 건물 담당 고양이가 하나라도 일하는 자리에 있나 (없으면 계산대·작업대가 무인 판매기)
   const onDuty = (home) => cats.some((c) => c.home === home && onShift(c));
 
-  return { group, cats, update, bonk, setHost, syncIn, sayIn, throwIn, gaveIn, greetIn, talkWith, gesture, apart, greeting, story, nearCat, asleep, outside, birdOn, birdOff, perchOk, dutyAt, onDuty };
+  return { group, cats, update, bonk, setHost, syncIn, nearIn, sayIn, throwIn, gaveIn, greetIn, talkWith, gesture, apart, greeting, story, nearCat, asleep, outside, birdOn, birdOff, perchOk, dutyAt, onDuty };
 }
