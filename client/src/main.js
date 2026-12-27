@@ -88,6 +88,7 @@ import { renderJobChangePanel } from './job-change.js';
 import { JOB_CHANGE_PRICE } from '../../shared/jobchange.js';
 import { openJobPick, openJob2Pick, getJobPick, JOB_INFO } from './job-pick.js';
 import { createMinimap } from './minimap.js';
+import { createQuestTrack } from './quest-track.js';
 import { makeLabel } from './label.js';
 import { QUEST_TALKS } from './talks.js';
 import { TALE_TALKS, taleStepText, taleTitle } from './cat-tales.js';
@@ -511,7 +512,7 @@ function jumpLift() {
   return JUMP_LIFT * 4 * s * (1 - s);
 }
 // 던전·경주장·대결장 안에서는 레이드에 들어갈 수 없으니 레이드 단추를 숨긴다 (style.css body.no-raid)
-const markPlace = () => document.body.classList.toggle('no-raid', onDungeon || onRace || onArena);
+const markPlace = () => { document.body.classList.toggle('no-raid', onDungeon || onRace || onArena); document.body.classList.toggle('no-track', onRace || onArena); }; // no-track: 경주·대결 중에는 진행 중인 퀘스트 창도 숨긴다
 let onRace = false;
 function showRace(on) {
   onRace = on;
@@ -5491,7 +5492,47 @@ function toggleQuestPanel() {
   if (!questPanel.classList.contains('hidden')) { tutFlags.questWin = true; renderTut(); } // 튜토리얼 '퀘스트 창 열어 보기'
   renderQuests();
 }
+// 화면 오른쪽에 늘 떠 있는 진행 중인 퀘스트 창 (client/src/quest-track.js): 받아서 하는 중인 것만
+// 튜토리얼·메인 퀘스트는 위쪽 안내 카드에, 일일 퀘스트는 일일 단추에 따로 있다
+const questTrack = createQuestTrack({ store, onOpen: () => { if (questPanel.classList.contains('hidden')) toggleQuestPanel(); } });
+function trackList() {
+  const out = [];
+  const add = (id, title, what, n = 0, of = 0, more = {}) => out.push({ id, title, what, n, of, ...more });
+  const mobs = (mon) => `Lv ${mon[0]}~${mon[1]} 몬스터`;
+  for (const id of trainQuests({ lv: levelOf(myXp).lv, job: myJob, j2: myJ2, sk: mySkills })) {
+    if (!myTq.includes(id)) continue; // 아직 훈련소에서 안 받음
+    if (id === 'job') { add(id, '전직', jobPick() ? `작업대에서 ${JOB_INFO[jobPick()].obj} 만들기` : '퀘스트 창에서 직업 고르기'); continue; }
+    if (id === 'job2') {
+      const j = JOB2[myJq], st = j?.steps[(myJs || 1) - 1];
+      if (!st) add(id, '2차 전직', '퀘스트 창에서 2차 직업 고르기');
+      else add(id, `2차 전직 · ${j.name}`, st.what.split(': ').pop(), myJn, st.by === 'make' ? 0 : st.n);
+      continue;
+    }
+    const q = SKILL_QUESTS[id], title = `${SKILLS[id].name} 스킬`;
+    if (id === 'strike') {
+      if (!ownTools.includes(q.need)) add(id, title, `작업대에서 ${q.needName} 만들기`);
+      else add(id, title, '몽둥이로 몬스터 때리기', myQuestHits, q.n, { unit: '번' });
+    } else if (q.active) {
+      const at = activeStep(myActiveKills), st = ACTIVE_QUEST.steps[at - 1];
+      if (st.mon) add(id, title, mobs(st.mon), myActiveKills, st.n);
+      else add(id, title, st.what, 0, st.n);
+    } else add(id, title, q.what, myPassiveKills, q.n, { unit: q.unit });
+  }
+  for (const t of TALES) { // 고양이 이야기
+    const s = taleNow(t);
+    if (s === 'done') add(`tale-${t.id}`, taleTitle(t.id), `${catName(t)}에게 알려 주기`, 0, 0, { ok: true });
+    if (s !== 'do') continue;
+    const [at, h] = myTales.q[t.id], st = t.steps[at];
+    const give = st.give && Object.entries(st.give);
+    if (give) add(`tale-${t.id}`, taleTitle(t.id), give.map(([id]) => itemName(id)).join(' · '), give.reduce((a, [id, n]) => a + Math.min(bag.get(id) ?? 0, n), 0), give.reduce((a, [, n]) => a + n, 0));
+    else add(`tale-${t.id}`, taleTitle(t.id), taleStepText(st), h, st.n ?? 0);
+  }
+  const m = mercs.quest();
+  if (m) { if (m.h >= m.n) add('merc', '용병단 의뢰', '용병단 고양이에게 알려 주기', 0, 0, { ok: true }); else add('merc', '용병단 의뢰', mercText(m), m.h, m.n); }
+  return out;
+}
 function renderQuests() {
+  questTrack.show(trackList());
   if (questPanel.classList.contains('hidden')) return;
   const lv = levelOf(myXp).lv;
   const bar = (n, of) => `<div class="bar"><i style="width:${Math.min(100, (n / of) * 100)}%"></i></div>`;
@@ -7155,7 +7196,7 @@ function makeDraggable(panel, { fixed = false } = {}) {
   addEventListener('pointerup', end);
   addEventListener('pointercancel', end);
 }
-for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, dailyPanel, mailPanel, titlePanel, equipPanel, $id('look-panel'), $id('salon-panel'), $id('cloth-panel'), $id('build-panel'), $id('party-panel'), $id('party-hud'), $id('keyset-panel'), peekPanel]) makeDraggable(panel);
+for (const panel of [ui.inv, dexPanel, infoPanel, skillPanel, questPanel, dailyPanel, mailPanel, titlePanel, equipPanel, $id('look-panel'), $id('salon-panel'), $id('cloth-panel'), $id('build-panel'), $id('party-panel'), $id('party-hud'), $id('quest-track'), $id('keyset-panel'), peekPanel]) makeDraggable(panel);
 for (const panel of [$id('progress-list')]) makeDraggable(panel, { fixed: true });
 addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing || document.activeElement === chatInput) return;
