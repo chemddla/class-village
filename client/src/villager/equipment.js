@@ -441,7 +441,7 @@ function woodKnife() {
 // 네 갈래 별 모양 참나무 표창 (처음 무기는 늘 나무): 가운데 구멍에 짙은 나무 고리. 모양은 XY 판 위 (두께는 Z), 가운데가 원점
 const STAR_R = 0.05; // 끝까지의 반지름
 const STAR_WOOD = () => mat('#c08a4e', { roughness: 0.7 }); // 참나무 (단검보다 조금 밝게: 작은 표창이 잘 보이게)
-function starGeo() {
+export function starGeo() {
   const s = new THREE.Shape();
   const IN = STAR_R * 0.26; // 갈래 사이 오목한 곳의 반지름
   for (let i = 0; i < 4; i++) {

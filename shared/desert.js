@@ -53,6 +53,22 @@ export const OASES = [
   { id: 'o1', name: '골짜기 오아시스', x: 862, z: 512, water: 8, r: 18 },
   { id: 'o2', name: '유적 오아시스', x: 1012, z: 262, water: 8, r: 18 },
 ];
+// 이정표와 낙타 (client/src/oasis.js 가 그리고 server/oasis.js 가 받는다): sign 이면 가 본 오아시스와 입구 사이를 바로 오가고, camel 이면 낙타를 빌려 탄다
+// 가 본 오아시스는 OASES 차례의 비트로 저장한다. 오아시스 풀밭에 걸어 들어서면(r) 가 본 것이 된다. 자리가 비었는지는 desert.check.js 가 본다
+export const STOPS = [
+  { id: 'gate', name: '사막 입구', x: 647.3, z: 377.3, sign: true },
+  { id: 'camp', name: '천막촌', x: 698.4, z: 419.4, camel: true },
+  { id: 'o0', name: '첫 오아시스', x: 747.3, z: 353.5, sign: true, camel: true },
+  { id: 'o1', name: '골짜기 오아시스', x: 876.4, z: 516.4, sign: true, camel: true },
+  { id: 'o2', name: '유적 오아시스', x: 1013.5, z: 277.7, sign: true, camel: true },
+];
+export const STOP_REACH = 2.8; // 이정표나 낙타에서 이만큼 안이면 쓸 수 있다 (m)
+export const stopCamel = (s) => ({ x: s.sign ? s.x - 1.9 : s.x, z: s.z }); // 이정표 왼쪽에 옆으로 서 있다
+export const stopNear = (x, z, reach = STOP_REACH) => STOPS.findIndex((s) => (s.sign && Math.hypot(s.x - x, s.z - z) < reach) || (s.camel && Math.hypot(stopCamel(s).x - x, stopCamel(s).z - z) < reach));
+export const stopBit = (k) => { const i = OASES.findIndex((o) => o.id === STOPS[k]?.id); return i < 0 ? 0 : 1 << i; }; // 0: 늘 갈 수 있다 (입구)
+export const stopOpen = (k, seen) => !!STOPS[k]?.sign && (!stopBit(k) || !!(seen & stopBit(k)));
+export const stopArrive = (k) => ({ x: STOPS[k].x, z: STOPS[k].z + 1.7 }); // 이정표 앞 (남쪽)
+export const CAMEL = { speed: 1.6 }; // 달리기의 몇 배 (공격하거나 맞으면 내린다)
 // 바위 아치: 길이 그 밑을 지나간다. rot 은 지나가는 방향 (0 = 남쪽 +z), half 는 길 가운데에서 기둥 가운데까지
 export const ARCHES = [
   { x: 808, z: 378, rot: Math.PI / 2, half: 7, r: 2.6 }, // 골짜기 들머리
@@ -471,3 +487,5 @@ function placeDesertMonsters() {
 }
 export const DESERT_MONSTERS = placeDesertMonsters();
 export const DESERT_MOBS = DESERT_MONSTERS.flatMap((h) => h.mobs); // 몬스터 한 마리씩 (번호는 'e' + 이 순서)
+// 이정표 기둥 · 서 있는 낙타 (지도를 다 만든 뒤에 붙인다: 다른 것들의 자리가 바뀌지 않게)
+for (const s of STOPS) { if (s.sign) addDesertCollider({ x: s.x, z: s.z, r: 0.25 }); if (s.camel) for (const k of [-0.4, 0.4]) addDesertCollider({ x: stopCamel(s).x + k, z: stopCamel(s).z, r: 0.45 }); }

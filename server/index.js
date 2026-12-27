@@ -30,10 +30,11 @@ import { setupMercs } from './mercs.js';
 import { setupTales } from './tales.js';
 import { cleanTales } from '../shared/tales.js';
 import { cleanMerc } from '../shared/mercs.js';
+import { setupOasis, cleanOasis } from './oasis.js';
 import { cleanDaily } from '../shared/daily.js';
 import { cleanStore } from '../shared/store.js';
 import { feastXp } from '../shared/donate.js';
-import { setupShop, hasTool, TUT_MAX, MQ_MAX, questKill, questRun, questMana, questDie, questClearAll, skillList, takeAllQuests } from './shop.js';
+import { setupShop, hasTool, TUT_MAX, MQ_MAX, questKill, questHit, questRun, questMana, questDie, questClearAll, skillList, takeAllQuests } from './shop.js';
 import { setupParty } from './party.js';
 import { setupTrade } from './trade.js';
 import { setupJobChange } from './jobchange.js';
@@ -183,7 +184,7 @@ const Player = schema({
   ti: 'string', // 단 칭호 id (shared/title.js TITLES, 비어 있으면 없음). 머리 위 이름 위에 뜬다
   en: 'string', // 제련소에서 강화한 무기·방어구 'id:수치' 를 쉼표로 (shared/forge.js enhOf)
   bl: 'uint8', // 인벤토리 가방 Lv (0 = 처음 가방). 작업장에서 다음 Lv 가방을 만들면 오르고 가방 칸이 는다 (shared/shop.js bagSlots)
-  qk: 'uint8', // 강타 스킬 퀘스트: 퀘스트 레벨 몬스터를 쓰러뜨린 수 (SKILL_QUESTS)
+  qk: 'uint8', // 강타 스킬 퀘스트: 나무 몽둥이로 몬스터를 맞힌 수 (SKILL_QUESTS)
   dog: 'string', // 사냥개 이름 (사냥꾼만)
   dg: 'uint8', // 사냥개 패시브: 털색+1 (0 = 아직 안 고름) · DOG_ON 비트면 켬 (shared/world.js dogCoat·dogOn)
   j2: 'string', // 2차 직업 (shared/world.js JOB2 열쇠, 비어 있으면 아직). 2차 전직 퀘스트 마지막 단계에 무기를 만들면 정해지고, 바꾸려면 마을회관에서 돈을 낸다 (server/job2.js · jobchange.js)
@@ -450,6 +451,7 @@ class VillageRoom extends Room {
     this.raid = setupRaid(this); // 레이드: 이번 주 공유 체력 거대 보스 (server/raid.js)
     setupDaily(this); // 일일 퀘스트 (server/daily.js)
     setupMercs(this); // 고양이 용병단 의뢰 (server/mercs.js)
+    this.oasis = setupOasis(this); // 사막 이정표와 낙타 (server/oasis.js)
     setupTales(this); // 고양이 이야기 (server/tales.js)
     setupJobChange(this); // 직업 바꾸기: 마을회관 창구 (server/jobchange.js)
     this.job2 = setupJob2(this); // 2차 전직 퀘스트: 갈래 고르기·포기 (server/job2.js)
@@ -1242,6 +1244,7 @@ class VillageRoom extends Room {
       const st = Math.max(0, Math.min(100, Math.round(Number(m[5]) || 0))); // 움찔해 공격이 늦어지는 시간(1/100초, 대검 묵직한 날). 없으면 0
       // 화상 (STATUS.burn): 양수면 이 한 대로 화상이 걸림(1/10초, 8초까지) · -1 이면 이 피해가 화상 피해 한 번 (밀리지 않음). 없으면 0
       const bn = Math.round(Number(m[6]) || 0), burn = bn === -1 ? -1 : Math.max(0, Math.min(80, bn));
+      if (dmg > 0 && k && burn !== -1) { const p = this.state.players.get(client.sessionId); questHit(p, TOOLS[p.t]); } // 강타 퀘스트: 몽둥이로 맞힌 수
       // 공격 속성 번호 (ELEMENTS 순서, 0 무속성): 다른 화면이 피해 숫자를 그 속성 색으로 그린다
       const e7 = Math.round(Number(m[7]) || 0), el = e7 > 0 && e7 < ELEM_COUNT ? e7 : 0; // 없는 번호는 무속성
       // 빙결 (STATUS.freeze): 이 한 대로 얼어붙은 시간 (1/10초, 3초까지). 없으면 0
@@ -1744,7 +1747,8 @@ class VillageRoom extends Room {
       const dist = Math.hypot(x - prev.x, z - prev.z);
       // 허용 거리: 달리기 속도 × 시간 × 여유를 '모아 둔 여유(b)'에 쌓고, 움직인 만큼 쓴다 (+ 작은 오차).
       // 메시지 사이 시간만 보면, 통신이 잠깐 밀려 두 메시지가 한꺼번에 도착할 때(사이 시간 0) 달리던 학생이 뒤로 튕긴다
-      const run = RUN_SPEED * 1.6 * (p.j2 === 'rogue' ? 1 + SKILLS.haste.move : 1) * (this.healer.swift(client.sessionId) ? 1 + SKILLS.swiftSong.song.move : 1); // 로그는 쾌속으로 더 빨라지는 몫까지 (신발·패시브·질풍에 곱해져 1.6배를 넘으면 여유가 바닥나, 통신이 밀려 소식이 몰려올 때 뒤로 튕긴다)
+      const riding = this.oasis.step(client.sessionId, a); // 낙타 (server/oasis.js): 달리기의 1.6배라 여유를 조금 더 준다
+      const run = RUN_SPEED * 1.6 * (p.j2 === 'rogue' ? 1 + SKILLS.haste.move : 1) * (riding ? 1.25 : 1) * (this.healer.swift(client.sessionId) ? 1 + SKILLS.swiftSong.song.move : 1); // 로그는 쾌속으로 더 빨라지는 몫까지 (신발·패시브·질풍에 곱해져 1.6배를 넘으면 여유가 바닥나, 통신이 밀려 소식이 몰려올 때 뒤로 튕긴다)
       const budget = Math.min((prev.b ?? 0) + run * dt, run * 1.5 + (Date.now() - (prev.stepAt ?? 0) < 600 ? JOB2.ninja.step.dist + 0.3 : 0) + (Date.now() - (prev.slipAt ?? 0) < 800 ? prev.slipD ?? 0 : 0)); // 닌자 대시 · 어쌔신 미끄러지기 직후에는 그 몫만큼 상한도 더
       const tp = prev.tp ?? 0; // 텔레포트를 알렸으면 이번 한 번만 그만큼 더 (마법사 2차)
       const cuffed = p.cuff; // 수갑 찬 동안은 제자리 (동작 번호만 받는다)
@@ -1759,12 +1763,12 @@ class VillageRoom extends Room {
         return;
       }
       this.last.set(client.sessionId, { x, z, t: now, b: Math.max(0, budget - Math.max(0, dist - tp)), tpAt: prev.tpAt, stepAt: prev.stepAt, slipAt: prev.slipAt, slipD: prev.slipD, shieldOffAt: prev.shieldOffAt }); // 텔레포트 여유는 한 번 쓰면 끝
-      if (!cuffed && inField(x, z) && inField(prev.x, prev.z)) questRun(p, dist); // 도적 패시브 퀘스트(바람 걸음): 들판에서 움직인 거리
+      if (!cuffed && !riding && inField(x, z) && inField(prev.x, prev.z)) questRun(p, dist); // 도적 패시브 퀘스트(바람 걸음): 들판에서 움직인 거리
       if (dt > 0.03) this.speeds.set(client.sessionId, { v: dist / dt, t: now });
       p.x = cx;
       p.z = cz;
       p.r = r & 255;
-      p.a = a >= 0 && a <= ANIM_MAX ? a : 0;
+      p.a = a >= 0 && a <= ANIM_MAX && (a !== ANIM.CAMEL || riding) ? a : 0;
       p.t = tool >= 0 && tool < TOOLS.length && (canWield(TOOLS[tool], p.job, p.j2) || (TOOLS[tool] === 'bow' && inArena(x, z))) ? tool : 0; // 활쏘기 대결장에서는 누구나 나무 활 // 전직 전에는 몽둥이만 (남의 화면에도)
       p.q = Math.max(0, Math.min(ARROW.test, arrows)); // 시험 명령으로 화살통보다 많이 받을 수 있다 (ARROW.test)
       p.s = stamp & 65535;
@@ -2168,7 +2172,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, tutv: TUT_VER, mq: p.mq, mqv: MQ_VER, mt: p.mt, tq: p.tq, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, ti: p.ti, tt: p.tt, st: Object.fromEntries(p.st ?? []), en: p.en, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, qs: who.qs === null ? undefined : who.qs ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, mc: who.mc, tl: who.tl, ms: who.ms, ml: who.ml,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, tutv: TUT_VER, mq: p.mq, mqv: MQ_VER, mt: p.mt, tq: p.tq, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, ti: p.ti, tt: p.tt, st: Object.fromEntries(p.st ?? []), en: p.en, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, qs: who.qs === null ? undefined : who.qs ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, mc: who.mc, oa: who.oa || undefined, tl: who.tl, ms: who.ms, ml: who.ml,
     });
   }
   saveAll() {
@@ -2308,7 +2312,7 @@ class VillageRoom extends Room {
       }
       const save = classes.loadSave(this.classCode || '_guest', id);
       this.loadInto(p, save);
-      this.who.set(client.sessionId, { id, ...this.homeJoin(id, p.name, auth.no, save), dq: cleanDaily(save?.dq), mc: cleanMerc(save?.mc), tl: cleanTales(save?.tl), ms: cleanStore(save?.ms), ml: cleanMail(save?.ml), du: save && !save.du ? null : cleanDura(save?.du), ks: save && save.ks === undefined ? null : Array.isArray(save?.ks) ? cleanSlots(save.ks) : undefined, qs: save && save.qs === undefined ? null : save?.qs ? cleanToolSlots(save.qs) : undefined }); // ml: 우편함 (server/mail.js) // ms: 개인 창고 (server/store.js) · 우리 집 { lot: 집 터 번호, home } (server/home.js) 은 Player 가 아니라 여기에
+      this.who.set(client.sessionId, { id, ...this.homeJoin(id, p.name, auth.no, save), dq: cleanDaily(save?.dq), mc: cleanMerc(save?.mc), oa: cleanOasis(save?.oa), tl: cleanTales(save?.tl), ms: cleanStore(save?.ms), ml: cleanMail(save?.ml), du: save && !save.du ? null : cleanDura(save?.du), ks: save && save.ks === undefined ? null : Array.isArray(save?.ks) ? cleanSlots(save.ks) : undefined, qs: save && save.qs === undefined ? null : save?.qs ? cleanToolSlots(save.qs) : undefined }); // ml: 우편함 (server/mail.js) // ms: 개인 창고 (server/store.js) · 우리 집 { lot: 집 터 번호, home } (server/home.js) 은 Player 가 아니라 여기에
       // 던전에서 서버가 다시 켜졌으면(배포) 광장이 아니라 하던 판의 그 자리로 돌아간다 (판과 자리는 서버가 적어 둔 것: server/dungeon.js)
       setBagFree(p.bag, this.who.get(client.sessionId).qs?.u); // 소모품 칸에 넣은 것은 가방 칸을 차지하지 않는다
       dgAt ??= this.dungeon.back(id, client.sessionId);
@@ -2366,6 +2370,7 @@ class VillageRoom extends Room {
     this.stopFishing?.(client.sessionId);
     this.party.gone(client.sessionId);
     this.healer.gone(client.sessionId);
+    this.oasis.gone(client.sessionId);
     this.dungeon.gone(client.sessionId); // 던전 판에서도 빠진다 (돌아오지 않은 학생이 사람 수·자리를 차지하지 않게)
     this.race.gone(client.sessionId);
     this.duel.gone(client.sessionId);

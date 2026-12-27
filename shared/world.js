@@ -66,6 +66,7 @@ export const ANIM = {
   EAT: 155, DRINK: 156, // 소모품 쓰기: 과일을 입에 가져가 냠냠 세 번 · 물약병을 들어 고개를 젖히고 꿀꺽 (손에 든 그림은 character.js eatIcon)
   FOSSIL_SHOW: 67, // 화석을 캐면 화석 돌을 두 손으로 얼굴 앞에 번쩍 들고 콩콩 좋아하기
   SIT: 68, // 나무 밑동에 걸터앉기 (방향키를 누르면 일어난다)
+  CAMEL: 254, // 사막 낙타를 타고 있기 (서 있을 때도 달릴 때도 같은 번호: 걸음은 움직이는 빠르기로, client/src/camel.js)
   SIT_DOWN: 69, // 밑동에 털썩 앉는 순간 (이어서 SIT)
   SIT_EAT: 157, SIT_DRINK: 158, // 카페 의자에 앉아 디저트 한 입씩 냠냠 · 음료 잔을 들어 홀짝 (앉은 자세 SIT 그대로, 냠냠 표정)
   MINE: 70, MINE2: 71, MINE3: 72, // 곡괭이질: 머리 위로 들었다가 앞 바위에 내리찍기 · 박힌 곡괭이를 뽑아 이어 찍기 (같은 동작, 번갈아 재생)
@@ -920,7 +921,7 @@ export const ACTIVE_QUEST = { lv: 20, steps: [
 // 1단계를 다 하면 2단계 (aq: Player.aq)
 export const activeStep = (aq) => (aq >= ACTIVE_QUEST.steps[0].n ? 2 : 1);
 export const SKILL_QUESTS = {
-  strike: { mon: [4, 7], n: 20, need: 'club', needName: '나무 몽둥이' },
+  strike: { by: 'hit', n: 50, need: 'club', needName: '나무 몽둥이' }, // 나무 몽둥이로 몬스터를 n 번 맞히기 (몬스터 레벨은 상관없음. 2026-12-27 전에는 Lv 4~7 몬스터 20마리)
   ...PASSIVE_QUESTS,
   whirl: { active: true }, volley: { active: true }, fireball: { active: true }, gale: { active: true }, bless: { active: true }, // ACTIVE_QUEST (있으면 knowsSkill 이 저절로 배우게 하지 않는다)
 };

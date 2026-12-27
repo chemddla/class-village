@@ -134,3 +134,19 @@ console.log(`desert.check (몬스터): ok — 무리 ${DESERT_MONSTERS.length} �
   for (const o of DESERT_MAP.finds) assert.ok(room(o, o.r + FIND_NEAR - 1) >= 12, `${o.kind} 둘레에 설 자리`);
   assert.ok(Math.hypot(DESERT_SPOTS.ship.x - DESERT_CRAB.x, DESERT_SPOTS.ship.z - DESERT_CRAB.z) + DESERT_SPOTS.ship.r > DESERT_CRAB.arena + 4, '소라게 싸움터에 안 들어가도 배를 찾는다');
 }
+// 이정표와 낙타: 이정표 앞과 낙타 둘레에 설 자리가 있고 걸어서 갈 수 있으며, 몬스터와 떨어져 있다. 오아시스 이정표는 그 오아시스를 가 본 것으로 치는 곳 가까이
+{
+  const { STOPS, STOP_REACH, OASES, stopCamel, stopNear, stopBit, stopOpen, stopArrive } = await import('./desert.js');
+  STOPS.forEach((s, k) => {
+    for (const p of [...(s.sign ? [stopArrive(k)] : []), ...(s.camel ? [{ x: stopCamel(s).x, z: stopCamel(s).z + 1.4 }] : [])]) {
+      assert.ok(!isBlocked(p.x, p.z, 0.4) && reach(p.x, p.z), `${s.name}: 설 자리`);
+      assert.equal(stopNear(p.x, p.z, STOP_REACH), k, `${s.name}: 거기 서면 쓸 수 있음`);
+      assert.ok(DESERT_MOBS.every((m) => Math.hypot(m.x - p.x, m.z - p.z) > 7), `${s.name}: 몬스터와 떨어짐`);
+    }
+    assert.ok(desertPathDist(s.x, s.z) > 3.2 && desertPathDist(s.x, s.z) < 10, `${s.name}: 길가`);
+    const o = OASES.find((q) => q.id === s.id);
+    if (o) assert.ok(Math.hypot(o.x - s.x, o.z - s.z) < o.r + 2 && stopBit(k) === 1 << OASES.indexOf(o), `${s.name}: 제 오아시스`);
+  });
+  const no = (id) => STOPS.findIndex((s) => s.id === id);
+  assert.ok(stopOpen(no('gate'), 0) && !stopOpen(no('camp'), 7) && !stopOpen(no('o1'), 1) && stopOpen(no('o1'), 2), '입구는 늘, 오아시스는 가 본 뒤에');
+}

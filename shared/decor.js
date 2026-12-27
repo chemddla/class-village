@@ -483,6 +483,9 @@ export function withFill(decor = {}) {
   return out;
 }
 
+// 이 화면이 그릴 수 있는 꾸밈인가: 배포 직후 옛 화면에는 새 판 서버의 자리·종류가 온다. 모르는 것과 넓이 없는 자리(가로등·의자)의 바닥은 건너뛴다
+// (2026-12 테스트판 기록: 바닥을 깔다 오류가 나 그 뒤의 꾸밈이 모두 안 보였다)
+export const decorFits = (id, kind) => !!SPOT_BY_ID[id] && !!DECOR_BY_ID[kind] && (!isFloor(DECOR_BY_ID[kind].cat) || !!SPOT_BY_ID[id].area);
 // 저장된 꾸밈을 다시 검사 (모르는 자리·종류·분류가 안 맞는 것은 버린다)
 export function cleanDecor(d) {
   const out = {};

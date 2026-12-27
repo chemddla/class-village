@@ -1,7 +1,7 @@
 // 고양이 용병단 (docs/고양이_용병단_설계.md): 사냥터마다 용병 둘 · 사냥터를 돌아다니는 부단장 · 마을 용병 사무소의 단장
 // 마을 고양이(shared/cats.js)와 따로다: 자리는 시각(서버 시각)만으로 정해져 모든 화면과 서버가 같은 자리를 안다 (보내는 것이 없다)
 // 의뢰(퀘스트): 용병마다 하루 한 번, 모두 합쳐 하루 MERC_DAY 건. 한 번에 하나만 맡고, 다 하면 용병단 누구에게나 알리면 된다 (server/mercs.js)
-import { xpNeed, isBlocked, inField } from './world.js';
+import { xpNeed, isBlocked, inField, JOB2 } from './world.js';
 import { inForest } from './forest.js';
 import { inSwamp } from './swamp.js';
 import { inDesert, SHIP, BONES, OASES } from './desert.js';
@@ -22,7 +22,8 @@ export const GROUNDS = {
 const GROUND_IDS = Object.keys(GROUNDS);
 const BOSS_ID = /^b\d$/; // 필드보스 (들판 · 숲 · 늪 · 사막)
 
-// weapon: 공격 동작 (cat-npcs.js HUNT) · tool: 들고 있는 무기 · lv: 몬스터를 때리는 세기 (cats.js catDmg)
+// job: 학생의 2차 직업 (world.js JOB2) 가운데 하나, 모두 다르게 · 무기(tool)와 때리는 속성(el)은 그 직업 것 · 공격 동작은 client/src/mercs.js OWN
+// lv: 몬스터를 때리는 세기 (cats.js catDmg)
 // at: 근무 자리 (둘레를 순찰한다) · 부단장은 사냥터마다 하나, 단장은 at 없이 사무소 안
 // q: 의뢰 { lv 받을 수 있는 레벨, n 마리, kinds 몬스터 종류(없으면 그 사냥터 아무나), boss 필드보스, act 생활 의뢰 (아래 MERC_ACTS), stops 둘러볼 곳, mul 레벨업 경험치의 몫 }
 // 2026-12-27: 여덟 건이 모두 사냥이라 넷(콩이·밤톨·달래·물결)을 생활 의뢰로 바꿨다
@@ -36,18 +37,34 @@ export const MERC_ACTS = {
   see: { unit: '곳', text: (n) => `${n}곳 둘러보기` },
 };
 export const MERC_ALL = [ // 사막 용병은 맨 뒤에 (닫혀 있으면 아래 MERCS 가 잘라 낸다)
-  { id: 'captain', rank: '단장', name: '백호', weapon: 'club', tool: 'greatSword', lv: 40, size: 1.15, q: { lv: 20, n: 1, boss: true, mul: 0.4 } },
-  { id: 'vice', rank: '부단장', name: '은비', weapon: 'woodSword', tool: 'twinSword', lv: 40, size: 1.05, at: { field: [41, 236], forest: [-182, 307], swamp: [-404, 277], desert: [846, 508] }, q: { lv: 10, n: 15, mul: 0.3 } },
-  { id: 'field1', rank: '용병', name: '콩이', weapon: 'club', tool: 'club', lv: 5, size: 0.9, at: { field: [-7, 270] }, q: { lv: 1, n: 20, act: 'chop', mul: 0.2 } },
-  { id: 'field2', rank: '용병', name: '번개', weapon: 'dagger', tool: 'windDagger', lv: 18, at: { field: [11, 158] }, q: { lv: 12, n: 8, kinds: ['haak', 'kkakkak'], mul: 0.2 } },
-  { id: 'forest1', rank: '용병', name: '밤톨', weapon: 'woodSword', tool: 'knightSword', lv: 24, size: 0.95, at: { forest: [-146, 317] }, q: { lv: 18, n: 30, act: 'mine', mul: 0.2 } },
-  { id: 'forest2', rank: '용병', name: '달래', weapon: 'dagger', tool: 'woodKnife', lv: 33, size: 0.92, at: { forest: [-184, 197] }, q: { lv: 25, n: 5, act: 'flower', mul: 0.2 } },
-  { id: 'swamp1', rank: '용병', name: '물결', weapon: 'woodSword', tool: 'knightSword', lv: 24, at: { swamp: [-398, 241] }, q: { lv: 18, n: 4, act: 'fish', mul: 0.2 } },
-  { id: 'swamp2', rank: '용병', name: '먹구름', weapon: 'club', tool: 'greatSword', lv: 33, size: 1.12, at: { swamp: [-462, 181] }, q: { lv: 25, n: 8, kinds: ['gamul', 'waegari', 'meok'], mul: 0.2 } },
-  { id: 'desert1', rank: '용병', name: '노을', weapon: 'woodSword', tool: 'twinSword', lv: 42, size: 0.97, at: { desert: [684, 426] }, q: { lv: 40, n: 3, act: 'see', mul: 0.2, stops: [ // 천막촌에서 한 바퀴 (지도에 이름이 있는 곳)
+  { id: 'captain', rank: '단장', name: '백호', job: 'great', lv: 40, size: 1.15, q: { lv: 20, n: 1, boss: true, mul: 0.4 } },
+  { id: 'vice', rank: '부단장', name: '은비', job: 'dual', lv: 40, size: 1.05, at: { field: [41, 236], forest: [-182, 307], swamp: [-404, 277], desert: [846, 508] }, q: { lv: 10, n: 15, mul: 0.3 } },
+  { id: 'field1', rank: '용병', name: '콩이', job: 'ninja', lv: 5, size: 0.9, at: { field: [-7, 270] }, q: { lv: 1, n: 20, act: 'chop', mul: 0.2 } },
+  { id: 'field2', rank: '용병', name: '번개', job: 'storm', lv: 18, at: { field: [11, 158] }, q: { lv: 12, n: 8, kinds: ['haak', 'kkakkak'], mul: 0.2 } },
+  { id: 'forest1', rank: '용병', name: '밤톨', job: 'hunt', lv: 24, size: 0.95, at: { forest: [-146, 317] }, q: { lv: 18, n: 30, act: 'mine', mul: 0.2 } },
+  { id: 'forest2', rank: '용병', name: '달래', job: 'priest', lv: 33, size: 0.92, at: { forest: [-184, 197] }, q: { lv: 25, n: 5, act: 'flower', mul: 0.2 } },
+  { id: 'swamp1', rank: '용병', name: '물결', job: 'frost', lv: 24, at: { swamp: [-398, 241] }, q: { lv: 18, n: 4, act: 'fish', mul: 0.2 } },
+  { id: 'swamp2', rank: '용병', name: '먹구름', job: 'knight', lv: 33, size: 1.12, at: { swamp: [-462, 181] }, q: { lv: 25, n: 8, kinds: ['gamul', 'waegari', 'meok'], mul: 0.2 } },
+  { id: 'desert1', rank: '용병', name: '노을', job: 'bard', lv: 42, size: 0.97, at: { desert: [684, 426] }, q: { lv: 40, n: 3, act: 'see', mul: 0.2, stops: [ // 천막촌에서 한 바퀴 (지도에 이름이 있는 곳)
     { name: '큰 뼈', x: BONES.x, z: BONES.z, r: BONES.r }, { name: OASES[0].name, x: OASES[0].x, z: OASES[0].z, r: OASES[0].r }, { name: '모래에 묻힌 배', x: SHIP.x, z: SHIP.z, r: 16 }] } },
-  { id: 'desert2', rank: '용병', name: '땡볕', weapon: 'club', tool: 'club', lv: 48, size: 1.08, at: { desert: [988, 272] }, q: { lv: 45, n: 8, kinds: ['kobeura', 'soettong'], mul: 0.2 } },
-];
+  { id: 'desert2', rank: '용병', name: '땡볕', job: 'flame', lv: 48, size: 1.08, at: { desert: [988, 272] }, q: { lv: 45, n: 8, kinds: ['kobeura', 'soettong'], mul: 0.2 } },
+].map((m) => ({ ...m, tool: JOB2[m.job].tool, el: JOB2[m.job].el ?? 'neutral' }));
+// 직업 스킬 (학생 스킬과 같은 동작·효과 client/src/mercs.js, 세기는 여기 것) · every 마다 한 번 (ms). 몇 번째인지(mercSkillNo)는 서버 시각으로 정해 모든 화면이 비슷한 때에 쓴다
+// at 피해가 들어가는 때들 (초) · power 한 번에 보통 한 대의 몇 배 · r 맞은 몬스터 둘레 이만큼(m)까지 · max 많아야 몇 마리 · freeze 얼림 · bind 묶음 (초) · reach 이만큼 다가가서 쓴다
+// heal·tune 은 몬스터가 아니라 range m 안의 학생에게 (파티가 아니어도): 달래는 체력 회복, 노을은 '신나는 가락'(JOB2.bard.aura)을 tune 초 동안. 언제 누구에게인지는 서버가 정한다
+export const MERC_SKILLS = {
+  great: { every: 30000, show: true }, // 단장은 사무소에서 수련만 한다
+  dual: { every: 15000, at: [0.19, 0.32, 0.45, 0.58, 0.78, 0.9, 1.2, 1.25], power: 0.5, r: 1.5, max: 3 },
+  ninja: { every: 15000, at: [0.35, 0.5, 0.65], power: 1, r: 2.5, max: 4 },
+  storm: { every: 15000, at: [0.95, 1.35, 1.75, 2.1], power: 0.8, r: 4.5, max: 5 },
+  hunt: { every: 15000, at: [1.35], power: 2, r: 0, max: 1, bind: 3, reach: 0.9 },
+  frost: { every: 15000, at: [1.52], power: 2.6, r: 0, max: 1, freeze: 2 },
+  knight: { every: 15000, at: [0.86], power: 2.4, r: 1.2, max: 2 },
+  flame: { every: 15000, at: [2.07], power: 2.4, r: 4.5, max: 5 },
+  priest: { every: 15000, range: 10, heal: 60 },
+  bard: { every: 30000, range: 10, tune: 20 },
+};
+export const mercSkillNo = (i, now) => Math.floor((now + i * 3700) / MERC_SKILLS[MERCS[i].job].every); // 용병마다 조금씩 어긋나게
 export const MERCS = MERC_ALL.filter((m) => !m.at || Object.keys(m.at).some((g) => GROUNDS[g]));
 export const mercNo = (id) => MERCS.findIndex((m) => m.id === id);
 export const MERC_DAY = 3; // 하루에 마칠 수 있는 의뢰 수

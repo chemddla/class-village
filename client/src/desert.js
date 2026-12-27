@@ -13,6 +13,7 @@ import { snowGround, edgeLayer } from './village.js';
 import { makeFx } from './build.js';
 import { FX } from './fx.js';
 import { buildPortal } from './portal.js';
+import { buildStops } from './oasis.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const GATE = PORTALS[PORTALS.find((p) => p.name === '사막').to]; // 사막 → 들판 포탈
@@ -662,18 +663,19 @@ export function buildDesert(scene, { low = false } = {}) {
 
   const portal = buildPortal(GATE);
   group.add(portal.group, portal.label);
+  const stops = buildStops(group); // 오아시스 이정표 · 낙타
   group.visible = false;
   scene.add(group);
   const setLow = () => { for (const mesh of thinned) mesh.count = Math.ceil(mesh.count / 2); thinned.length = 0; };
   if (low) setLow();
   return {
     group,
-    labels: [portal.label],
+    labels: [portal.label, ...stops.labels],
     update(t, me, night = 0, others) {
       if (!group.visible) return;
       portal.update(t);
       const dt = Math.min(0.1, Math.max(0, t - last)); last = t;
-      if (me) { tumble(t, me); lizards(t, dt, me); wisps(t, dt, me); lights(me, night); steps(t, me, others); oasisLife(t, me, night); }
+      if (me) { stops.update(dt, me); tumble(t, me); lizards(t, dt, me); wisps(t, dt, me); lights(me, night); steps(t, me, others); oasisLife(t, me, night); }
     },
     setLow,
   };

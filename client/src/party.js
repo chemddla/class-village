@@ -209,9 +209,10 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
     },
     render,
     // 장면마다: 내 체력 비율(0~1)을 파티원에게 알리고 (바뀌었을 때만, 0.3초에 한 번까지), 대결장에서는 체력바를 숨긴다
-    tick(hpFrac, hidden) {
+    // healed: 체력을 채워 주는 용병 곁 (파티가 없어도 체력을 알린다)
+    tick(hpFrac, hidden, healed = false) {
       if (hidden !== hudOff) { hudOff = hidden; renderHud(); }
-      if (!party || party.members.length < 2) return;
+      if ((!party || party.members.length < 2) && !healed && sentHp >= 100) return; // 다쳤다고 알렸으면 다 나을 때까지는 알린다 (옛 체력이 서버에 남지 않게)
       const v = Math.ceil(Math.max(0, Math.min(1, hpFrac)) * 100); // 0 은 쓰러졌을 때만 (힐이 쓰러진 친구를 건너뛴다)
       const now = performance.now();
       if (v === sentHp || now - sentAt < 300) return;

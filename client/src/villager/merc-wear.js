@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CAT_COATS, withRestPose, applyShort, skullPoint, skullNormal, withHeadShape, reshapeBody } from './animal-head.js';
+import { starGeo } from './equipment.js';
 import { closedSheet as openSheet, radiusAt, attach, skinToBody, PROXY, ZC } from './cat-apron.js';
 
 const PI = Math.PI, { lerp, smoothstep, clamp } = THREE.MathUtils;
@@ -360,7 +361,7 @@ const WEAR = {
     K.badge(rig.spine, 0.058, 0.278, K.front(0.28, 0.004), SILVER, 0.95, 0.5);
     K.boots('#2c4378', SILVER, 0.09);
   },
-  // 용병 콩이 (신입): 물방울 두건 · 가죽 조끼 · 등에 멘 나무 방패
+  // 용병 콩이 (신입): 물방울 두건 · 가죽 조끼 · 등에 멘 큰 표창
   field1(K) {
     const { rig } = K, STRAW = '#e2b04a', DOT = '#fff3d2';
     const HIDE = cloth(LEATHER, { h: 160, stitch: '#d9b27c', more: (g, W, H) => { for (const s of [-1, 1]) pocket(g, W / 2 + s * 178 - 24, H * 0.5, 48, 44, '#d9b27c'); g.fillStyle = '#b98a55'; g.fillRect(W * 0.3, H * 0.16, 34, 30); line(g, '#f0dcb0', 3, [[W * 0.3, H * 0.16], [W * 0.3 + 34, H * 0.16], [W * 0.3 + 34, H * 0.16 + 30], [W * 0.3, H * 0.16 + 30], [W * 0.3, H * 0.16]], [6, 4]); } });
@@ -375,10 +376,12 @@ const WEAR = {
     K.vest(HIDE, { open: 0.42, y1: 0.165, off: 0.012, flare: 0.026 });
     for (const s of [-1, 1]) K.wrap({ y0: 0.362, y1: 0.165, a0: s * 0.42 - 0.06, a1: s * 0.42 + 0.06, rows: 10, cols: 3, skin: true, color: '#e9cf9e', r: (t, a, y) => K.body(y, a) + 0.015 + 0.026 * t * t });
     K.belt(DARK, 0.192, BRONZE); K.pouch(-1.0, '#a8713f');
-    const S = (g, c, l) => K.stick(rig.spine, g.rotateX(PI / 2).translate(0, 0.262, -0.098), c, l);
-    S(new THREE.CylinderGeometry(0.098, 0.098, 0.016, 32), '#b98048'); S(new THREE.TorusGeometry(0.098, 0.009, 8, 32).rotateX(PI / 2), DARK); 
-    for (const x of [-0.045, 0, 0.045]) S(new THREE.BoxGeometry(0.004, 0.002, 0.15).translate(x, -0.0088, 0), '#7f5430', 0);
-    K.paw(0.274, -0.108, 1.5, '#fff3d2', 0);
+    { // 등에 멘 큰 표창: 가운데 고리에 발바닥
+      const at = (g) => g.translate(0, 0.262, -0.1), k = 2.3;
+      K.stick(rig.spine, at(starGeo().scale(k, k, 1.6)), '#c99250');
+      K.stick(rig.spine, at(new THREE.CylinderGeometry(0.034, 0.034, 0.02, 24).rotateX(PI / 2)), DARK);
+    }
+    K.paw(0.266, -0.111, 0.85, '#fff3d2', 0);
     K.wrap({ y0: 0.362, y1: 0.338, cols: 29, rows: 3, color: '#c98a34', r: (t) => [0.084 + 0.014 * t, 0.074 + 0.014 * t] });
     K.badge(rig.spine, 0.052, 0.264, K.front(0.262, 0.013), BRONZE, 0.95, 0.5);
     K.boots('#8a5c38', '#e9cf9e', 0.07);
@@ -584,16 +587,11 @@ export function buildMercWear(rig, id) {
   PROXY.clear();
 }
 
-// 무기 색: 나무 무기 모양 그대로 날은 강철, 코등이·방패는 저마다의 색 (신입 콩이는 나무 그대로)
+// 무기 색: 나무 무기 모양 그대로 날은 강철, 코등이·방패는 저마다의 색 (여기 없는 용병은 직업 무기 그대로)
 const ARMS = {
   captain: { edge: '#bac6d6', guard: GOLD, dark: '#8f9bb0' },
   vice: { taper: 0.4, edge: '#a9b9d4', guard: SILVER, dark: '#3d66b0' },
-  field2: { edge: '#aeb9c6', guard: '#6d4a30' },
-  forest1: { taper: 0.6, edge: '#a9b8b6', guard: BRONZE, face: '#6fa544', plank: '#5b9040' },
-  forest2: { edge: '#afbcb7', guard: BRONZE, dark: '#4f7a35' },
-  swamp1: { taper: 0.6, edge: '#a4b9c9', guard: BRONZE, face: '#3f86b8', plank: '#57a0d0' },
-  swamp2: { edge: '#aab6c8', guard: '#4a3428', dark: '#73839f' },
-  desert1: { taper: 0.35, edge: '#d8c08a', guard: '#2f9c98' },
+  swamp2: { taper: 0.6, edge: '#aab6c8', guard: BRONZE, face: '#5c6b8c', plank: '#73839f' },
 };
 const ARM_PART = { 목검날: 'edge', 대검날: 'edge', 나이프날: 'edge', 단검날: 'edge', 판코등이: 'guard', 대검코등이: 'guard', 대검자루끝: 'guard', 코등이: 'guard', 자루끝: 'guard', 방패징: 'guard', 방패테: 'guard', 대검홈: 'dark', 나이프고리: 'dark', 방패판: 'face', 짙은판자: 'plank' };
 // 용병에게 무기를 쥐여 준다 (tool: TOOLS 번호). 칠한 뒤에 툰을 입혀야 색이 묶인 메시에 들어간다

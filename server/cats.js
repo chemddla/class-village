@@ -18,6 +18,9 @@ const NET_GAP = 1500; // 잠자리채 사이 최소 간격 (ms)
 const SAY_MAX = 40;
 const SNOWMAN_GAP = 60000; // 한 고양이가 눈사람을 세우는 사이 최소 간격 (ms)
 const GREET_REACH = 3.5; // 인사: 학생이 고양이에서 이만큼(m) 안 (화면이 쓰는 거리 2.2m + 자리 어긋남)
+const NEAR = 5; // 맡은 화면에 안 보이는 학생이 고양이에서 이만큼(m) 안이면 자리를 알려 준다 (쳐다보기 3.4m 보다 넉넉히)
+const NEAR_EVERY = 400; // 그 자리를 알리는 간격 (ms)
+const TALK_HOLD = 5000; // 말을 건 학생이 이만큼(ms) 소식이 없으면 이야기가 끝난 것으로 본다 (화면은 4초마다 알린다)
 const WAKE_GAP = 3000; // 한 학생이 고양이를 깨우는 사이 최소 간격 (ms)
 const BAG_CAP = 40; // 고양이 바구니에 이만큼까지만 모은다
 const FLOWER_GAP = 3000; // 꽃 한 송이 사이 최소 간격 (ms)
@@ -31,6 +34,7 @@ const kept = new Map();
 export function setupCats(room) {
   let host = null;
   let heard = 0;
+  const talks = new Map(); // 지금 이야기하는 학생 sessionId → { i 고양이, at 마지막으로 알려 온 때 }
   const away = new Set(); // 탭이 가려진 학생: 장면이 멈춰 고양이를 못 움직이니 맡기지 않는다
   const key = room.classCode || '';
   if (!kept.has(key)) kept.set(key, { last: null, bags: CATS.map(() => new Map()) });
@@ -58,6 +62,12 @@ export function setupCats(room) {
     const c = room.clients.getById(sid);
     if (last) c?.send('catSync', last); // 이어 맡는 화면이 고양이가 있던 자리에서 시작하게
     c?.send('catHost', 1);
+    // 새로 맡은 화면은 누가 이야기하는 중인지 모른다: 바로 알려 준다 (안 그러면 다음 'hold' 가 올 때까지 최대 4초 동안 고양이가 걸어가 대화가 끊겼다)
+    for (const [who, t] of talks) {
+      const p = room.state.players.get(who);
+      if (!p || heard - t.at > TALK_HOLD) talks.delete(who);
+      else c?.send('catGreet', [t.i, who, 'hold', p.x, p.z]);
+    }
   };
   // 다음 학생에게 (지금 맡은 학생 다음 차례, 관찰 도구는 빼고)
   const nextHost = () => {
@@ -70,6 +80,21 @@ export function setupCats(room) {
   room.clock.setInterval(() => {
     if (!host || Date.now() - heard > STALE) nextHost();
   }, 1000);
+
+  // 고양이는 맡은 화면에 보이는 사람만 쳐다본다: 맡은 학생이 들판에 있으면 마을 친구에게 인사도 선물도 안 했다
+  // → 고양이 곁에 있는데 그 화면에 안 보이는 학생만 자리를 알려 준다: catNear [[학생, x cm, z cm], …] (없어지면 빈 목록 한 번)
+  let nearSent = null; // 지난번에 목록을 보낸 맡은 학생 (빈 목록이었으면 null)
+  room.clock.setInterval(() => {
+    if (!host) return;
+    const shown = room.shown?.get(host), list = [];
+    for (const [sid, p] of room.state.players) {
+      if (sid === host || shown?.has(sid)) continue;
+      const x = fromCm(p.x), z = fromCm(p.z);
+      if (pos.some((c) => c && Math.hypot(c.x - x, c.z - z) < NEAR)) list.push([sid, p.x, p.z]);
+    }
+    if (list.length || nearSent === host) room.clients.getById(host)?.send('catNear', list);
+    nearSent = list.length ? host : null;
+  }, NEAR_EVERY);
 
   room.onMessage('catSync', (client, list) => {
     if (client.sessionId !== host || !Array.isArray(list) || list.length !== CATS.length) return;
@@ -89,7 +114,8 @@ export function setupCats(room) {
     if (client.sessionId !== host || !Array.isArray(m) || !CATS[m[0]] || typeof m[1] !== 'string') return;
     room.broadcast('catSay', [m[0], m[1].slice(0, SAY_MAX), Math.min(5, Number(m[2]) || 3)], { except: client });
   });
-  // 학생이 고양이 가까이에서 H 로 말을 걸었다: [번호, 'hold'(이야기하는 동안 4초마다) | 'bye'] → 맡은 화면에 [고양이, 학생, 종류] (고양이가 멈춰 서서 기다린다)
+  // 학생이 고양이 가까이에서 H 로 말을 걸었다: [번호, 'hold'(이야기하는 동안 4초마다) | 'bye'] → 맡은 화면에 [고양이, 학생, 종류, x cm, z cm] (고양이가 멈춰 서서 기다린다)
+  // 자리도 보낸다: 맡은 화면은 제 둘레 친구만 받아(updateViews), 멀리 있는 학생이 말을 걸면 누군지 몰라 고양이가 그냥 걸어가 버렸다 (2026-12-27)
   room.onMessage('catGreet', (client, m) => {
     const [i, how] = Array.isArray(m) ? m : [m];
     const p = room.state.players.get(client.sessionId);
@@ -100,17 +126,19 @@ export function setupCats(room) {
       const t = mainTalk(p.mq, p.mt, levelOf(p.xp).lv, p.job, p.j2);
       if (((t.say !== 'take' && t.say !== 'done') || MAIN_QUEST[t.ch].cat !== CATS[i].coat) && !room.taleWaits?.(client.sessionId, i)) return;
       client.userData = { ...client.userData, catWakeAt: now };
-      room.clients.getById(host)?.send('catGreet', [i, client.sessionId, 'wake']);
+      room.clients.getById(host)?.send('catGreet', [i, client.sessionId, 'wake', p.x, p.z]);
       return;
     }
+    if (how === 'bye') talks.delete(client.sessionId);
     if (!p || !at || !host || Math.hypot(fromCm(p.x) - at.x, fromCm(p.z) - at.z) > GREET_REACH) return;
     if (how !== 'bye' && now - (client.userData?.catGreetAt ?? 0) < 300) return;
     client.userData = { ...client.userData, catGreetAt: now };
-    room.clients.getById(host)?.send('catGreet', [i, client.sessionId, how === 'bye' ? 'bye' : 'hold']);
+    if (how !== 'bye') talks.set(client.sessionId, { i, at: now });
+    room.clients.getById(host)?.send('catGreet', [i, client.sessionId, how === 'bye' ? 'bye' : 'hold', p.x, p.z]);
   });
   // 맡은 화면: 그 고양이가 삐쳤거나 달아나는 중이라 이야기를 못 한다 → 말을 건 학생에게
   room.onMessage('catNo', (client, m) => {
-    if (client.sessionId === host && Array.isArray(m) && CATS[m[0]]) room.clients.getById(String(m[1]))?.send('catNo', m[0]);
+    if (client.sessionId === host && Array.isArray(m) && CATS[m[0]]) { talks.delete(String(m[1])); room.clients.getById(String(m[1]))?.send('catNo', m[0]); }
   });
 
   // 고양이가 한 일: [고양이 번호, 종류, 대상]
@@ -198,7 +226,7 @@ export function setupCats(room) {
       if (!host) setHost(client.sessionId);
       else if (last) client.send('catSync', last);
     },
-    gone(sid) { away.delete(sid); if (sid === host) nextHost(); },
+    gone(sid) { away.delete(sid); talks.delete(sid); if (sid === host) nextHost(); },
     // 탭이 가려짐(true) · 다시 보임(false): 맡은 화면이 가려지면 3초 기다리지 않고 바로 넘긴다
     away(sid, hidden) {
       if (hidden) away.add(sid); else away.delete(sid);
