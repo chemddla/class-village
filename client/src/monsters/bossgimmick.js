@@ -6,6 +6,8 @@
 //
 // 지금 있는 기믹 (kind)
 //   compass 껍데기 나침반 (소라게): 등의 바늘이 가리키는 쪽 90° 안에서 need 대를 맞히면 금 하나 · 바늘이 needles 번 바뀌면 풀림
+//   tape 눈금 밟기 (줄자 모래지렁이): 몸이 len m 줄자로 드러누움 → 불러 준 길이의 눈금 위에 stay 초 서면 못이 박힘 · n 개 모두 박으면 풀림
+// 새 기믹은 PUZZLES 에 하나 더하면 된다 (시작·판정·그림·숫자로 묶기만 다르고 문턱·무너짐·고리·글자판은 같이 씀)
 import * as THREE from 'three';
 import { curveDrop } from '../materials.js';
 import { fillTextEmoji } from '../emoji-icons.js';
@@ -62,69 +64,37 @@ export function floatText(scene, w = 3.4) {
   };
 }
 
-// G: 보스 표의 gimmick (forestboss.js FOREST_BOSS_SPECS) — { kind, at: [체력 비율…], time, down, downMul, hint, burst: { r, mul }, … }
-// E: { scene, hpMax, bodyR, top: 글자판 높이(m), play(동작), hint(글) }
-export function createGimmick(G, E) {
-  let idx = 0; // 몇 번째 문턱까지 끝났나
-  let mode = NONE, t = 0; // t: 이 상태로 있은 시간
-  let crack = 0, hits = 0, dir = 0, dirT = 0; // 나침반: 금 · 이번 바늘에 맞힌 수 · 방위 · 바늘이 바뀐 지
-  const lastHit = new Map(); // 때린 학생 → 마지막으로 센 때 (한 번 휘둘러 여러 번 닿는 것은 한 대로)
-  let starT = 0;
-  const label = floatText(E.scene);
-  const letters = DIRS.map((_, i) => floatText(E.scene, i ? 3.2 : 4.4)) /* 북은 크게: 마지막에는 북만 보고 방향을 읽는다 */;
-  const ring = (() => { const [l, i] = shape('ring', { inner: 0.86 }); return groundMark(l, i, new THREE.MeshBasicMaterial({ color: '#ffd23e', transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide })); })();
-  E.scene.add(ring.mesh);
-  const last = () => idx >= G.at.length - 1; // 마지막 문턱인지 (도움말을 줄임)
-  const setMode = (m) => {
-    mode = m; t = 0;
-    if (m === PUZZLE) { crack = hits = 0; dirT = 0; lastHit.clear(); E.hint?.(G.hint); }
-    if (m === DOWN) E.hint?.(G.downHint ?? '무너졌어요! 지금 마음껏 때려요');
-  };
-  const newDir = () => { let d = Math.floor(Math.random() * 3); if (d >= dir) d++; dir = d; dirT = 0; hits = 0; };
-  const finish = () => { idx++; setMode(NONE); };
-
-  return {
-    get active() { return mode !== NONE; },
-    get mode() { return ['none', 'puzzle', 'fail', 'down'][mode]; }, // (점검용)
-    get dir() { return dir; },
-    get cracks() { return crack; },
-    get index() { return idx; },
-    // 이 화면에서 틀고 있어야 할 동작 (늦게 온 화면은 이것으로 맞춘다)
-    get motion() { return mode === PUZZLE ? 'shell' : mode === DOWN ? 'down' : null; },
-    get needle() { return mode === PUZZLE ? { a: DIRS[dir][1], spin: dirT < G.spin } : null; },
-    // 지금 체력이 더 내려가지 못하는 바닥 (끝낸 문턱은 빠짐 · 무너진 동안은 다음 문턱까지 깎임)
-    get floor() { const i = idx + (mode === DOWN ? 1 : 0); return i < G.at.length ? Math.ceil(G.at[i] * E.hpMax) : 0; },
-    ready(hp) { return mode === NONE && idx < G.at.length && hp <= this.floor + 0.01; },
-    start() { dir = Math.floor(Math.random() * 4); setMode(PUZZLE); E.play('shell'); },
-    // 받는 피해: 껍데기 속에서는 한 대에 1 · 무너진 동안은 downMul 배
-    dmg(d) { return mode === PUZZLE || mode === FAIL ? Math.min(d, 1) : mode === DOWN ? d * G.downMul : d; },
-    // 맡은 화면: 누가(who) 보스에서 as 쪽에서 때림. 남이 때린 것은 전해 온 자리와 이 화면에 보이는 자리가 조금 다르므로 하나라도 맞으면 됨
-    hit(as, who = 'me') {
-      if (mode !== PUZZLE || dirT < G.spin || !as.some((a) => Math.abs(wrap(a - DIRS[dir][1])) <= G.half)) return;
-      const now = performance.now();
-      if (now - (lastHit.get(who) ?? -1e9) < 250) return;
-      lastHit.set(who, now);
-      if (++hits < G.need) return;
-      crack++;
-      if (crack >= G.needles) { setMode(DOWN); E.play('down'); } else newDir();
-    },
-    // 때린 화면에서 바로 보이는 소리: 맞는 쪽이면 반짝, 아니면 팅
-    right(a) { return mode === PUZZLE && dirT >= G.spin && Math.abs(wrap(a - DIRS[dir][1])) <= G.half; },
-    get shelled() { return mode === PUZZLE || mode === FAIL; },
-    // 맡은 화면만: 시간이 다 됐는지 · hitT: burst 동작이 끝났는지
-    judge(burstDone, key) {
-      if (this.motion && key !== this.motion) E.play(this.motion); // 다른 일로 동작이 바뀌었으면 되돌림
-      if (mode === PUZZLE && t > G.time) { setMode(FAIL); E.play('burst'); }
-      else if (mode === FAIL && burstDone) { finish(); E.play('idle'); }
-      else if (mode === DOWN && t > G.down) { finish(); E.play('idle'); }
-    },
-    // 모든 화면: 시간 · 글자 · 고리
-    update(dt, px, pz, shown) {
-      t += dt; dirT += dt;
-      const gy = -curveDrop(px, pz);
-      const on = shown && mode !== NONE;
-      if (!on) { label.hide(); ring.mesh.visible = false; for (const l of letters) l.hide(); return; }
-      if (mode === PUZZLE) {
+// ── 종류마다 다른 부분 ── X: { G, E, label, last() 마지막 문턱인지, idx() 몇 번째 문턱인지 }
+//   begin 맡은 화면에서 새로 뽑음 · enter 풀기 시작 (모든 화면) · step(dt, V, own) 맡은 화면이면 다 풀었을 때 true · hit 때림 (다 풀면 true)
+//   draw(V, t) · hide · pack 22비트까지 · unpack(n, 지난 초) · key 바뀌면 바로 보냄 · motion 틀고 있을 동작
+// V: { px, pz, gy 땅 높이, head 몸 방향, people 학생들, me 내 자리 }
+const PUZZLES = {
+  compass({ G, E, label, last }) {
+    let crack = 0, hits = 0, dir = 0, dirT = 0; // 금 · 이번 바늘에 맞힌 수 · 방위 · 바늘이 바뀐 지
+    const lastHit = new Map(); // 때린 학생 → 마지막으로 센 때 (한 번 휘둘러 여러 번 닿는 것은 한 대로)
+    const letters = DIRS.map((_, i) => floatText(E.scene, i ? 3.2 : 4.4)) /* 북은 크게: 마지막에는 북만 보고 방향을 읽는다 */;
+    const newDir = () => { let d = Math.floor(Math.random() * 3); if (d >= dir) d++; dir = d; dirT = 0; hits = 0; };
+    return {
+      get dir() { return dir; },
+      get cracks() { return crack; },
+      get needle() { return { a: DIRS[dir][1], spin: dirT < G.spin }; },
+      begin() { dir = Math.floor(Math.random() * 4); },
+      enter() { crack = hits = 0; dirT = 0; lastHit.clear(); },
+      step(dt) { dirT += dt; return false; },
+      // 누가(who) 보스에서 as 쪽에서 때림. 남이 때린 것은 전해 온 자리와 이 화면에 보이는 자리가 조금 다르므로 하나라도 맞으면 됨
+      hit(as, who) {
+        if (!as.some((a) => this.right(a))) return false;
+        const now = performance.now();
+        if (now - (lastHit.get(who) ?? -1e9) < 250) return false;
+        lastHit.set(who, now);
+        if (++hits < G.need) return false;
+        crack++;
+        if (crack >= G.needles) return true;
+        newDir();
+        return false;
+      },
+      right(a) { return dirT >= G.spin && Math.abs(wrap(a - DIRS[dir][1])) <= G.half; },
+      draw({ px, pz, gy }, t) {
         const spin = dirT < G.spin;
         label.show(px, gy + E.top - 0.9, pz, spin ? '빙글빙글…' : `${DIRS[dir][0]}쪽!`, '#ffe37a', [hits, G.need], spin ? 0.75 : 0.95 + 0.25 * (1 - Math.min(1, (dirT - G.spin) / 0.3)));
         letters.forEach((l, i) => { // 둘레의 방위 글자: 마지막 기믹에는 '북'만 · 북은 조금 띄움 (남쪽에서 보면 가운데 글자판과 겹쳐서)
@@ -132,33 +102,192 @@ export function createGimmick(G, E) {
           const x = px + Math.sin(DIRS[i][1]) * G.letterR, z = pz + Math.cos(DIRS[i][1]) * G.letterR;
           l.show(x, -curveDrop(x, z) + (i ? 0.45 : 2.2), z, DIRS[i][0], i ? '#fff6e2' : '#ff8d7a', null, outBack(t / 0.4));
         });
-      } else { label.hide(); for (const l of letters) l.hide(); }
+      },
+      hide() { for (const l of letters) l.hide(); },
+      get key() { return `${crack}${hits}${dir}`; },
+      pack() { return crack | hits << 2 | dir << 5; }, // 금(2비트) · 맞힌 수(3) · 방위(2)
+      unpack(n, sec, fresh) {
+        const c = n & 3, d = n >> 5 & 3;
+        if (fresh && sec > 1) dirT = G.spin; // 늦게 온 화면: 이미 가리키고 있음
+        else if (d !== dir || c !== crack) dirT = sec < 1 ? dirT : 0;
+        crack = c; hits = n >> 2 & 7; dir = d;
+      },
+      dispose() { for (const l of letters) l.dispose(); },
+    };
+  },
+
+  tape({ G, E, label, last, idx }) {
+    let seed = 0, locked = 0, list = [], stay = 0, bornT = 0; // 뽑은 씨앗 (모든 화면이 같은 눈금) · 박은 수 · [길이, 글] 들 · 지금 눈금에 선 시간
+    const nums = [5, 10].map(() => floatText(E.scene, 2.7)), here = floatText(E.scene, 2.9); // 5·10 숫자 · 내가 밟은 눈금
+    const pins = Array.from({ length: 3 }, () => { // 눈금에 박히는 못
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.06, 0.9, 12).translate(0, 0.45, 0), new THREE.MeshStandardMaterial({ color: '#c9d2dc', roughness: 0.3 })),
+        new THREE.Mesh(new THREE.SphereGeometry(0.3, 18, 12).scale(1, 0.6, 1).translate(0, 0.95, 0), new THREE.MeshStandardMaterial({ color: '#e5383b', roughness: 0.35 })));
+      g.visible = false; g.userData.t = 0;
+      E.scene.add(g);
+      return g;
+    });
+    const spot = (() => { const [l, i] = shape('disc'); return groundMark(l, i, new THREE.MeshBasicMaterial({ color: '#7be08a', transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide })); })(); // 맞는 눈금에 서면 차오르는 초록 원
+    E.scene.add(spot.mesh);
+    const count = () => G.n[Math.min(idx(), G.n.length - 1)];
+    // 눈금 뽑기: 숫자가 적힌 5·10은 빼고, 앞 눈금과 2m 넘게 떨어지게 · 마지막 기믹의 마지막 눈금은 더하기나 빼기로
+    const make = () => {
+      let v = seed * 7919 + 17;
+      const rnd = (n) => { v = (v * 16807) % 2147483647; return v % n; };
+      for (let i = 0; i < 4; i++) rnd(2);
+      const all = Array.from({ length: G.len - 1 }, (_, i) => i + 1).filter((m) => m % 5);
+      list = [];
+      while (list.length < count()) {
+        const m = all[rnd(all.length)];
+        if (list.some(([q]) => q === m) || (list.length && Math.abs(list.at(-1)[0] - m) < 3)) continue;
+        list.push([m, `${m}m`]);
+      }
+      if (last()) {
+        const [m] = list.at(-1), minus = m < 3 || rnd(2);
+        if (minus) { const b = 1 + rnd(Math.max(1, Math.min(5, G.len + 3 - m))); list.at(-1)[1] = `${m + b}m - ${b}m`; } else { const a = 1 + rnd(m - 1); list.at(-1)[1] = `${a}m + ${m - a}m`; }
+      }
+    };
+    const pos = (V, m) => [V.px + Math.sin(V.head) * m, V.pz + Math.cos(V.head) * m];
+    const along = (V, p) => { const dx = p.x - V.px, dz = p.z - V.pz, s = Math.sin(V.head), c = Math.cos(V.head); return [dx * s + dz * c, Math.abs(dx * c - dz * s)]; }; // [꼬리에서 잰 길이, 옆으로 벗어난 거리]
+    const lock = (n) => { while (locked < n) { pins[locked] && (pins[locked].userData.t = 0); locked++; bornT = 0; if (locked <= list.length) pinFx = locked; } stay = 0; };
+    let pinFx = 0;
+    return {
+      get list() { return list.map(([m]) => m); }, // (점검용)
+      get locked() { return locked; },
+      len: G.len, // 드러누운 길이 (어디를 때려도 맞고, 글자판은 가운데에)
+      begin() { seed = 1 + Math.floor(Math.random() * 1000); },
+      enter() { locked = 0; stay = 0; bornT = 0; pinFx = 0; make(); for (const g of pins) g.visible = false; },
+      step(dt, V, own) {
+        bornT += dt;
+        const t = list[locked];
+        if (!t || V.t < G.lay) return false;
+        const on = [...V.people, ...(V.me ? [V.me] : [])].some((p) => { const [f, r] = along(V, p); return Math.abs(f - t[0]) <= G.near && r <= G.side; });
+        stay = on ? stay + dt : Math.max(0, stay - dt * 2);
+        if (!own || stay < G.stay) return false;
+        lock(locked + 1);
+        return locked >= list.length;
+      },
+      hit: () => false,
+      right: () => false,
+      draw(V, t) {
+        const up = t > G.lay, [mx, mz] = pos(V, G.len / 2), my = -curveDrop(mx, mz), cur = list[locked];
+        if (up && cur) label.show(mx, my + 3.4, mz, cur[1], '#ffe37a', [locked, list.length], 1.15 + 0.3 * (1 - Math.min(1, bornT / 0.3))); else label.hide();
+        nums.forEach((l, i) => { if (!up) { l.hide(); return; } const [x, z] = pos(V, 5 * (i + 1)); l.show(x, -curveDrop(x, z) + 1.0, z, `${5 * (i + 1)}`, '#ff8d7a', null, outBack((t - G.lay) / 0.3)); });
+        // 내가 밟은 눈금의 숫자 (맞든 틀리든: 세는 것을 돕는다. 틀려도 벌은 없음)
+        const [f, r] = V.me ? along(V, V.me) : [0, 99], k = Math.round(f);
+        if (up && r <= G.side && k >= 1 && k <= G.len && k % 5) { const [x, z] = pos(V, k), sx = Math.cos(V.head), sz = -Math.sin(V.head); here.show(x + sx * 1.5, -curveDrop(x, z) + 0.6, z + sz * 1.5, `${k}`, cur && k === cur[0] ? '#8df09a' : '#ffffff'); } else here.hide();
+        spot.mesh.visible = up && !!cur && stay > 0.05;
+        if (spot.mesh.visible) { const [x, z] = pos(V, cur[0]); spot.place(x, z, 0, 1.1 * Math.min(1, stay / G.stay)); spot.fit(0.3); } // 줄자 두께(0.2m) 위로
+        this.pins(V);
+      },
+      pins(V) { // 박은 못 (무너진 동안에도 보임)
+        pins.forEach((g, i) => {
+          g.visible = i < locked && i < list.length;
+          if (!g.visible) return;
+          const [x, z] = pos(V, list[i][0]), y = -curveDrop(x, z);
+          g.userData.t += V.dt;
+          g.position.set(x, y + 2.2 * Math.max(0, 1 - g.userData.t / 0.16), z);
+          if (pinFx === i + 1 && g.userData.t > 0.16) { pinFx = 0; FX.burst('star', 10, x, y + 0.6, z, { floor: y, power: 0.9, ring: true }); FX.burst('sand', 10, x, y + 0.1, z, { floor: y, power: 0.8, ring: true }); }
+        });
+      },
+      hide(all) { spot.mesh.visible = false; here.hide(); for (const l of nums) l.hide(); if (all) for (const g of pins) g.visible = false; },
+      get key() { return `${seed},${locked}`; },
+      pack() { return locked | seed << 2; }, // 박은 수(2비트) · 씨앗(10)
+      unpack(n) {
+        const s = n >> 2 & 1023, k = n & 3;
+        if (s !== seed || !list.length) { seed = s; locked = 0; make(); }
+        if (k > locked) lock(k); else if (k < locked) locked = k;
+      },
+      dispose() { for (const l of [...nums, here]) l.dispose(); for (const g of pins) { g.removeFromParent(); for (const m of g.children) { m.geometry.dispose(); m.material.dispose(); } } spot.mesh.removeFromParent(); spot.mesh.geometry.dispose(); spot.mesh.material.dispose(); },
+    };
+  },
+};
+
+// G: 보스 표의 gimmick (forestboss.js FOREST_BOSS_SPECS) — { kind, at: [체력 비율…], time(초, 문턱마다 다르면 배열), down, downMul, hint, burst: { mul, … }, … }
+// E: { scene, hpMax, bodyR, top: 글자판 높이(m), play(동작), hint(글) }
+export function createGimmick(G, E) {
+  let idx = 0; // 몇 번째 문턱까지 끝났나
+  let mode = NONE, t = 0; // t: 이 상태로 있은 시간
+  let starT = 0;
+  const label = floatText(E.scene, G.kind === 'tape' ? 4.6 : 3.4);
+  const last = () => idx >= G.at.length - 1; // 마지막 문턱인지 (도움말을 줄임)
+  const Z = PUZZLES[G.kind]({ G, E, label, last, idx: () => idx });
+  const limit = () => (Array.isArray(G.time) ? G.time[Math.min(idx, G.time.length - 1)] : G.time);
+  const ring = (() => { const [l, i] = shape('ring', { inner: 0.86 }); return groundMark(l, i, new THREE.MeshBasicMaterial({ color: '#ffd23e', transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide })); })();
+  E.scene.add(ring.mesh);
+  const setMode = (m) => {
+    mode = m; t = 0;
+    if (m === PUZZLE) { Z.enter(); E.hint?.(G.hint); }
+    if (m === DOWN) E.hint?.(G.downHint ?? '무너졌어요! 지금 마음껏 때려요');
+  };
+  const finish = () => { idx++; setMode(NONE); };
+  const solved = () => { setMode(DOWN); E.play('down'); };
+
+  return {
+    puzzle: Z,
+    get active() { return mode !== NONE; },
+    get mode() { return ['none', 'puzzle', 'fail', 'down'][mode]; }, // (점검용)
+    get dir() { return Z.dir; },
+    get cracks() { return Z.cracks ?? 0; },
+    get index() { return idx; },
+    // 이 화면에서 틀고 있어야 할 동작 (늦게 온 화면은 이것으로 맞춘다)
+    get motion() { return mode === PUZZLE ? 'shell' : mode === DOWN ? 'down' : null; },
+    get needle() { return mode === PUZZLE ? Z.needle ?? null : null; },
+    // 길게 드러누워 있으면 그 길이 (m)
+    get lying() { return Z.len && (mode === DOWN || (mode === PUZZLE && t > G.lay)) ? Z.len : 0; },
+    // 지금 체력이 더 내려가지 못하는 바닥 (끝낸 문턱은 빠짐 · 무너진 동안은 다음 문턱까지 깎임)
+    get floor() { const i = idx + (mode === DOWN ? 1 : 0); return i < G.at.length ? Math.ceil(G.at[i] * E.hpMax) : 0; },
+    ready(hp) { return mode === NONE && idx < G.at.length && hp <= this.floor + 0.01; },
+    start() { Z.begin(); setMode(PUZZLE); E.play('shell'); },
+    // 받는 피해: 껍데기 속·누운 줄자는 한 대에 1 · 무너진 동안은 downMul 배
+    dmg(d) { return mode === PUZZLE || mode === FAIL ? Math.min(d, 1) : mode === DOWN ? d * G.downMul : d; },
+    // 맡은 화면: 누가(who) 보스에서 as 쪽에서 때림
+    hit(as, who = 'me') { if (mode === PUZZLE && Z.hit(as, who)) solved(); },
+    // 때린 화면에서 바로 보이는 소리: 맞는 쪽이면 반짝, 아니면 팅
+    right(a) { return mode === PUZZLE && Z.right(a); },
+    get shelled() { return mode === PUZZLE || mode === FAIL; },
+    // 맡은 화면만: 시간이 다 됐는지 · burstDone: burst 동작이 끝났는지
+    judge(burstDone, key) {
+      if (this.motion && key !== this.motion) E.play(this.motion); // 다른 일로 동작이 바뀌었으면 되돌림
+      if (mode === PUZZLE && t > limit()) { setMode(FAIL); E.play('burst'); }
+      else if (mode === FAIL && burstDone) { finish(); E.play('idle'); }
+      else if (mode === DOWN && t > G.down) { finish(); E.play('idle'); }
+    },
+    // 모든 화면: 시간 · 글자 · 고리 (own: 맡은 화면이라 판정도 함)
+    update(dt, px, pz, shown, { head = 0, people = [], me = null, own = false } = {}) {
+      t += dt;
+      const V = { px, pz, gy: -curveDrop(px, pz), head, people, me, t, dt };
+      if (mode === PUZZLE && Z.step(dt, V, own)) solved();
+      const on = shown && mode !== NONE;
+      if (!on) { label.hide(); ring.mesh.visible = false; Z.hide(true); return; }
+      if (mode === PUZZLE) Z.draw(V, t); else { label.hide(); Z.hide(mode !== DOWN); }
+      const far = this.lying / 2, cx = px + Math.sin(head) * far, cz = pz + Math.cos(head) * far, gy = -curveDrop(cx, cz); // 누워 있으면 몸 가운데에
       ring.mesh.visible = mode === PUZZLE || mode === DOWN; // 남은 시간만큼 줄어드는 고리 (무너짐 금색 · 푸는 중 하늘색)
       if (ring.mesh.visible) {
-        const left = Math.max(0, 1 - t / (mode === DOWN ? G.down : G.time));
+        const left = Math.max(0, 1 - t / (mode === DOWN ? G.down : limit()));
         ring.mesh.material.color.set(mode === DOWN ? '#ffd23e' : left < 0.25 ? '#ff6a4a' : '#8fd8ff');
-        ring.place(px, pz, 0, E.bodyR + 0.3 + (mode === DOWN ? 2.4 : 1.6) * left);
+        ring.place(cx, cz, 0, E.bodyR + 0.3 + (mode === DOWN ? 2.4 : 1.6) * left);
         ring.fit(0.05);
       }
       if (mode === DOWN) {
-        label.show(px, gy + E.top + 0.2, pz, '지금이에요!', '#ffd23e', null, 0.85 + 0.06 * Math.sin(t * 8));
-        if ((starT -= dt) <= 0) { starT = 0.35; FX.burst('star', 3, px, gy + E.top * 0.75, pz, { floor: gy, power: 0.6 }); }
+        Z.pins?.(V);
+        label.show(cx, gy + (far ? 2.8 : E.top + 0.2), cz, '지금이에요!', '#ffd23e', null, 0.85 + 0.06 * Math.sin(t * 8));
+        if ((starT -= dt) <= 0) { starT = 0.35; const r = far ? (Math.random() - 0.5) * Z.len : 0; FX.burst('star', 3, cx + Math.sin(head) * r, gy + (far ? 0.6 : E.top * 0.75), cz + Math.cos(head) * r, { floor: gy, power: 0.6 }); }
       }
     },
     // 싸움이 끊김(돌아감): 하던 것만 멈춤 — 다시 싸우면 체력이 문턱 아래라 처음부터 · reset: 체력이 다 차거나 다시 나타남
-    cancel() { if (mode !== NONE) setMode(NONE); label.hide(); ring.mesh.visible = false; for (const l of letters) l.hide(); },
+    cancel() { if (mode !== NONE) setMode(NONE); label.hide(); ring.mesh.visible = false; Z.hide(true); },
     reset() { this.cancel(); idx = 0; },
-    // 숫자 하나로: 문턱(2비트) · 상태(2) · 지난 초(6) · 금(2) · 맞힌 수(3) · 방위(2)
-    pack() { return idx | mode << 2 | Math.min(63, Math.floor(t)) << 4 | crack << 10 | hits << 12 | dir << 15; },
-    get key() { return `${idx}${mode}${crack}${hits}${dir}`; }, // 바뀌면 바로 보냄 (시간은 빼고)
+    // 숫자 하나로: 문턱(2비트) · 상태(2) · 지난 초(6) · 종류마다 다른 것(20까지)
+    pack() { return idx | mode << 2 | Math.min(63, Math.floor(t)) << 4 | Z.pack() << 10; },
+    get key() { return `${idx}${mode}${Z.key}`; }, // 바뀌면 바로 보냄 (시간은 빼고)
     unpack(n) {
-      const m = n >> 2 & 3, sec = n >> 4 & 63, d = n >> 15 & 3;
+      const m = n >> 2 & 3, sec = n >> 4 & 63, fresh = m !== mode;
       idx = n & 3;
-      if (m !== mode) { setMode(m); t = sec; if (sec > 1) dirT = G.spin; } // 늦게 온 화면: 이미 가리키고 있음
+      if (fresh) { setMode(m); t = sec; }
       if (Math.abs(t - sec) > 1.5) t = sec;
-      if (d !== dir || (n >> 10 & 3) !== crack) dirT = sec < 1 || m !== PUZZLE ? dirT : 0;
-      crack = n >> 10 & 3; hits = n >> 12 & 7; dir = d;
+      Z.unpack(n >> 10, sec, fresh);
     },
-    dispose() { label.dispose(); for (const l of letters) l.dispose(); ring.mesh.removeFromParent(); ring.mesh.geometry.dispose(); ring.mesh.material.dispose(); },
+    dispose() { label.dispose(); Z.dispose(); ring.mesh.removeFromParent(); ring.mesh.geometry.dispose(); ring.mesh.material.dispose(); },
   };
 }

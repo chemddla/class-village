@@ -2308,6 +2308,26 @@ const LOOT_MODEL = {
     p.push(tint(new THREE.SphereGeometry(0.024, 14, 10).scale(1, 0.8, 1).translate(0, 0.05, 0), 0xf4cf6a));
     return p;
   },
+  // 줄자 마디: 돌돌 말린 줄자 한 토막 (끝이 풀려 나와 쇠고리가 달림)
+  loot_tapelink(C) {
+    const p = [], strip = (pts, w) => { // 띠: 옆에서 본 선(x, y)을 z 로 w 만큼 두껍게
+      const pos = [], idx = [], n = pts.length, q = (i) => pts[Math.max(0, Math.min(n - 1, i))], T = 0.0045;
+      pts.forEach(([x, y], i) => { const [ax, ay] = q(i - 1), [bx, by] = q(i + 1), l = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / l * T, ny = (bx - ax) / l * T; for (const [s, z] of [[1, w], [1, -w], [-1, -w], [-1, w]]) pos.push(x + nx * s, y + ny * s, z); });
+      for (let i = 0; i < n - 1; i++) for (let j = 0; j < 4; j++) { const a = i * 4 + j, b = i * 4 + (j + 1) % 4; idx.push(a, a + 4, b, b, a + 4, b + 4); }
+      idx.push(0, 1, 2, 0, 2, 3, (n - 1) * 4, (n - 1) * 4 + 2, (n - 1) * 4 + 1, (n - 1) * 4, (n - 1) * 4 + 3, (n - 1) * 4 + 2);
+      const g0 = new THREE.BufferGeometry(); g0.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g0.setIndex(idx);
+      const g = g0.toNonIndexed(); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count * 2).fill(0), 2)); g.computeVertexNormals();
+      return g;
+    };
+    const pts = [];
+    for (let i = 0; i <= 54; i++) { const a = -Math.PI / 2 - (i / 54) * Math.PI * 4.4, r = 0.086 - 0.056 * (i / 54); pts.unshift([-0.03 + Math.cos(a) * r, 0.092 + Math.sin(a) * r]); }
+    for (let i = 1; i <= 10; i++) pts.push([-0.03 + i * 0.0145, 0.006]);
+    p.push(tint(strip(pts, 0.042), C));
+    for (let i = 1; i <= 6; i++) p.push(tint(new THREE.BoxGeometry(i % 3 ? 0.005 : 0.008, 0.003, i % 3 ? 0.03 : 0.084).translate(-0.03 + i * 0.021, 0.0122, i % 3 ? 0.027 : 0), i % 3 ? 0x4a3626 : 0xd62828));
+    p.push(tint(new THREE.BoxGeometry(0.02, 0.02, 0.05).translate(0.122, 0.011, 0), 0xc9d2dc), tint(new THREE.TorusGeometry(0.022, 0.0065, 8, 20).rotateX(Math.PI / 2).translate(0.15, 0.01, 0), 0xc9d2dc));
+    p.push(tint(new THREE.SphereGeometry(0.02, 14, 10).scale(1, 1, 1.9).translate(-0.03, 0.092, 0), 0xe5383b));
+    return p;
+  },
   // 왕악어 이빨: 휘어진 크림빛 이빨 셋, 뿌리는 누렇게
   loot_crocfang() {
     const fang = (x, z, a, k) => {
@@ -2399,7 +2419,7 @@ const LOOT_LEN = {
   loot_strider: 0.34, loot_snailshell: 0.3, loot_glue: 0.28, loot_snakescale: 0.28, loot_heron: 0.42, loot_ink: 0.24,
   loot_eelskin: 0.38, loot_turtleshell: 0.36, loot_tape: 0.3, loot_crocfang: 0.36, loot_wart: 0.38, loot_nib: 0.42,
   // 모래바람 사막
-  loot_foxear: 0.34, loot_sting: 0.36, loot_cactus: 0.3, loot_droplet: 0.28, loot_needle: 0.42,
+  loot_foxear: 0.34, loot_sting: 0.36, loot_cactus: 0.3, loot_droplet: 0.28, loot_needle: 0.42, loot_tapelink: 0.42,
   loot_frill: 0.36, loot_sandpaper: 0.34, loot_vulture: 0.4, loot_goathorn: 0.36,
 };
 // 애기곰 보상 상자: 나무 보물 상자 (둥근 뚜껑 · 금빛 띠 · 자물쇠), 난이도가 높을수록 띠·자물쇠 색이 화려함

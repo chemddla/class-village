@@ -43,6 +43,7 @@ import { createDomabaem, DOMABAEM_MOTIONS } from './monsters/domabaem.js';
 import { createSapo, SAPO_MOTIONS } from './monsters/sapo.js';
 import { createDoksuri, DOKSURI_MOTIONS } from './monsters/doksuri.js';
 import { createSanyang, SANYANG_MOTIONS } from './monsters/sanyang.js';
+import { createJulja, JULJA_MOTIONS } from './monsters/julja.js';
 import { createSorage, SORAGE_MOTIONS } from './monsters/sorage.js';
 import { createTapeFx } from './monsters/tapefx.js';
 import { createManyeon, MANYEON_MOTIONS } from './monsters/manyeon.js';
@@ -6238,6 +6239,7 @@ const SETS = {
   jeongal: { list: forestRow(createJeongal, JEONGAL_MOTIONS, 'draw'), title: '컴퍼스 전갈 점검 시안', link: '?set=jeongal', cols: 4, spacing: 0.8, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 어귀 Lv41
   seonin: { list: forestRow(createSeonin, SEONIN_MOTIONS, 'bloom'), title: '선인장 연필꽂이 점검 시안', link: '?set=seonin', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 어귀 Lv42
   ttat: { list: forestRow(createTtat, TTAT_MOTIONS, 'sip'), title: '스포이트 땃쥐 점검 시안', link: '?set=ttat', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 어귀 끝 Lv43
+  julja: { list: forestRow(createJulja, JULJA_MOTIONS, null, ['idle', 'sleep', 'wake', 'walk', 'bite', 'dive', 'stretch', 'howl', 'phase', 'shell', 'burst', 'down', 'hit', 'die']), title: '줄자 모래지렁이 점검 시안', link: '?set=julja', cols: 5, spacing: 1.1, rowGap: 1.6, dist: 5.2, onlyFront: true, onlySpacing: 0.9 }, // 사막 필드보스 Lv45
   domabaem: { list: forestRow(createDomabaem, DOMABAEM_MOTIONS, 'fan'), title: '목도리도마뱀 점검 시안', link: '?set=domabaem', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 골짜기 Lv44
   sapo: { list: forestRow(createSapo, SAPO_MOTIONS, 'peek'), title: '사포 가오리 점검 시안', link: '?set=sapo', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 골짜기 Lv45
   doksuri: { list: forestRow(createDoksuri, DOKSURI_MOTIONS, 'stretch', ['idle', 'walk', 'stretch', 'notice', 'angry', 'attack', 'soar', 'dizzy', 'hit', 'die']), title: '대머리독수리 점검 시안', link: '?set=doksuri', cols: 4, spacing: 0.8, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 골짜기 Lv46
@@ -6308,6 +6310,7 @@ const HUNTS = [
     ['각도기 산양', ['sanyang']],
     ['골짜기 몬스터 묶음', ['canyon']],
     ['나침반 소라게 (필드보스)', ['sorage']],
+    ['줄자 모래지렁이 (필드보스)', ['julja']],
     ['사막 몬스터 묶음', ['desert']],
   ]],
   ['후보', [

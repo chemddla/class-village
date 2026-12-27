@@ -10,7 +10,7 @@ import { inRace } from './race.js';
 import { mapKey } from './house.js';
 import {
   DESERT, DESERT_ENTRY, DESERT_EDGE, DESERT_MAP, DESERT_PATHS, DESERT_TRAILS, SHIP, BONES, SKULL, CAMP, TEMPLE, SMALL_PYRAMIDS, DESERT_ZONES, OASES, ARCHES, STATUES, DRY_BED, STATUE_PLAZA, PYRAMID, PYRAMID_DOOR,
-  DESERT_ZONE_KINDS, DESERT_MONSTERS, DESERT_MOBS, DESERT_CRAB, DESERT_BOSSES, DESERT_CAVE, inDesert, desertBlocked, desertEdge, desertZone, desertHeight, desertPathDist,
+  DESERT_ZONE_KINDS, DESERT_MONSTERS, DESERT_MOBS, DESERT_CRAB, DESERT_WORM, DESERT_BOSSES, DESERT_CAVE, inDesert, desertBlocked, desertEdge, desertZone, desertHeight, desertPathDist,
 } from './desert.js';
 
 // 다른 곳과 겹치지 않음
@@ -99,14 +99,18 @@ for (const [zi, ZK] of DESERT_ZONE_KINDS.entries()) for (const [kind, base, n] o
 }
 for (const h of DESERT_MONSTERS) {
   assert.ok(h.mobs.length >= 3 && h.mobs.length <= 5, '무리는 3~5마리');
-  for (const b of [...DESERT_BOSSES, { ...DRY_BED, arena: 24 }, { ...DESERT_CAVE, arena: 0 }]) assert.ok(Math.hypot(h.x - b.x, h.z - b.z) > b.arena + 10, '필드보스 싸움터·굴 입구 밖');
+  for (const b of [...DESERT_BOSSES, { ...DESERT_CAVE, arena: 0 }]) assert.ok(Math.hypot(h.x - b.x, h.z - b.z) > b.arena + 10, '필드보스 싸움터·굴 입구 밖');
   for (const m of h.mobs) {
     const [lo, hi] = DESERT_ZONES[desertZone(h.x, h.z)].lv;
     assert.ok(m.lv >= Math.max(lo, MONSTERS[m.kind].lv) && m.lv <= hi, `${m.kind} Lv${m.lv}`);
     assert.ok(desertPathDist(m.x, m.z) - m.r > 3 && !desertBlocked(m.x, m.z, 0.6) && reach(m.x, m.z), `${m.kind} 자리 (${m.x}, ${m.z})`);
   }
 }
-assert.ok(!desertBlocked(DESERT_CRAB.x, DESERT_CRAB.z, 3.5) && reach(DESERT_CRAB.x, DESERT_CRAB.z), '소라게 자리가 비어 있음');
+for (const b of DESERT_BOSSES) assert.ok(!desertBlocked(b.x, b.z, 3.5) && reach(b.x, b.z), `${b.kind} 자리가 비어 있음`);
+for (const [ox, oz] of [[0, 0], [14, 0], [-14, 0], [0, 14], [0, -14], [16, 16], [-16, 16], [16, -16], [-16, -16]]) { // 줄자: 싸움터 어디서든 12m 를 드러누울 쪽이 있음
+  const px = DESERT_WORM.x + ox, pz = DESERT_WORM.z + oz;
+  assert.ok(Array.from({ length: 16 }, (_, i) => i * Math.PI / 8).some((a) => Array.from({ length: 13 }, (_, m) => m + 1).every((m) => { const x = px + Math.sin(a) * m, z = pz + Math.cos(a) * m; return Math.hypot(x - DESERT_WORM.x, z - DESERT_WORM.z) < DESERT_WORM.arena - 0.6 && !desertBlocked(x, z, 0.7); })), `줄자가 드러누울 자리 (${px}, ${pz})`);
+}
 // 필드보스: 능력치·부산물이 있고, 번호가 다른 맵 필드보스와 겹치지 않는다
 const otherBoss = new Set(['b0', ...[...FOREST_BOSSES, ...SWAMP_BOSSES].map((b) => b.id)]); // b0: 들판 철이
 for (const b of DESERT_BOSSES) {

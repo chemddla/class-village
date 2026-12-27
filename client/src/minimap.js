@@ -283,7 +283,7 @@ const MARKS = {
     ...DESERT_BOSSES.map((b) => ({ x: b.x, z: b.z, icon: '👑', name: MONSTERS[b.kind].name })),
     { x: PYRAMID.x, z: PYRAMID.z, icon: '🔺', name: '모래 피라미드' },
     { x: STATUE_PLAZA.x, z: STATUE_PLAZA.z, icon: '🗿', name: '석상 광장' },
-    { x: DRY_BED.x, z: DRY_BED.z, icon: '🏜️', name: '마른 강바닥' },
+    { x: 846, z: 166, icon: '🏜️', name: '마른 강바닥' }, // 상류 쪽 (가운데는 줄자 모래지렁이 자리)
     { x: ARCHES[0].x, z: ARCHES[0].z, icon: '⛰️', name: '붉은 바위 골짜기' },
     { x: SHIP.x, z: SHIP.z, icon: '⚓', name: '모래에 묻힌 배' },
     { x: BONES.x, z: BONES.z, icon: '🦴', name: '큰 뼈' },

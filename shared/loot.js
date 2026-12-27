@@ -54,6 +54,7 @@ export const LOOT = [
   { id: 'loot_vulture', mon: 'doksuri', name: '독수리 깃털', mat: 'vulture', icon: '🪶', color: 0x5b4636, use: '사막 재료' },
   { id: 'loot_goathorn', mon: 'sanyang', name: '산양 뿔', mat: 'goathorn', icon: '📐', color: 0xf3c94e, use: '사막 재료' },
   { id: 'loot_needle', mon: 'sorage', name: '나침반 바늘', mat: 'needle', icon: '🧭', color: 0xe5484a, boss: true, use: '사막 필드보스 재료 · 높은 시설' },
+  { id: 'loot_tapelink', mon: 'julja', name: '줄자 마디', mat: 'tapelink', icon: '📏', color: 0xffc928, boss: true, use: '사막 필드보스 재료 · 높은 시설' },
 ];
 export const LOOT_BY_ID = Object.fromEntries(LOOT.map((l) => [l.id, l]));
 export const LOOT_OF = Object.fromEntries(LOOT.filter((l) => l.mon).map((l) => [l.mon, l])); // 몬스터 종류 → 부산물
