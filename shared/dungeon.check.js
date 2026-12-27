@@ -154,7 +154,9 @@ assert.ok(dgDiffOk(0) && dgDiffOk(3) && !dgDiffOk(4) && !dgDiffOk(-1) && !dgDiff
 console.log('dungeon.check (난이도): ok');
 
 // 출발 전에는 0번 문도 닫혀 입구에 갇혀 있고, 출발하면 1구역까지 · 정예 · 사람 수 배수
-import { dgCrowd, dgMobMul, DG_ELITE, DG_MAX } from './dungeon.js';
+import { dgCrowd, dgMobMul, DG_ELITE, DG_MAX, dgXpRate, DG_XP } from './dungeon.js';
+assert.deepEqual([0, 1, 2, 3].map((d) => dgXpRate(0, d)), [1, 1, DG_XP.mul, DG_XP.mul], '애기곰의 숲길은 어려움(Lv15)부터 경험치가 준다');
+assert.ok([1, 2].every((k) => [0, 1, 2, 3].every((d) => dgXpRate(k, d) === DG_XP.mul)));
 DG_OPEN.fill(0);
 assert.ok(!reach(0, DG_ZONES[0], DG_ZONES[1]), '출발 전에는 1구역으로 못 감');
 assert.equal(dgOpenMask(AG, new Set(), false), 0);

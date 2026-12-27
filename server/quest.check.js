@@ -195,13 +195,13 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
     const nx = MAIN_QUEST[k + 1];
     if (nx) assert.ok(levelOf(x).lv < nx.lv, `${k + 1}장 경험치만으로 ${k + 2}장(Lv ${nx.lv})에 닿으면 안 됨`);
   }
-  // 퀘스트로만 레벨이 오르지 않게: 한 장의 경험치는 다음 장까지 드는 경험치의 30% 를 넘지 않는다 (나머지는 사냥·생활·일일 퀘스트)
+  // 퀘스트로만 레벨이 오르지 않게: 한 장의 경험치는 다음 장까지 드는 경험치의 30% (사냥 경험치가 줄어든 9장부터는 40%) 를 넘지 않는다 (나머지는 사냥·생활·일일 퀘스트)
   const cum = (L) => { let t = 0; while (levelOf(t).lv < L) t += 10; return t; };
   for (const [k, c] of MAIN_QUEST.entries()) {
     const nx = MAIN_QUEST[k + 1];
     if (!nx) continue;
     const share = c.xp.reduce((a, b) => a + b, 0) / (cum(nx.lv) - cum(c.lv));
-    assert.ok(share <= 0.3, `${k + 1}장 경험치가 다음 장까지의 ${Math.round(share * 100)}%`);
+    assert.ok(share <= (c.lv >= 22 ? 0.4 : 0.3), `${k + 1}장 경험치가 다음 장까지의 ${Math.round(share * 100)}%`);
   }
   console.log(`메인 퀘스트 ${MAIN_QUEST.length}장 ${MAIN_STEPS.length}단계`);
 }
@@ -357,6 +357,18 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   assert.equal(xpPace(MAIN_STEPS.length, 60), 1);
   assert.equal(pacedXp(1, { mq: 0, xp: xpAt(20) }), 1, '적어도 1');
   assert.equal(pacedXp(1000, { mq: 0, xp: xpAt(5) }), 500);
+}
+// 레벨이 오를수록 서브 퀘스트로: 사냥·채집 경험치는 줄고 서브 보상(레벨업 경험치의 몫)은 그대로 · 스킬 퀘스트도 경험치를 준다
+{
+  const { grindRate, GRIND_XP, huntXp, pacedXp, skillQuestXp, xpNeed, SKILLS } = await import('../shared/world.js');
+  assert.deepEqual([1, 10, 25, 60].map(grindRate), [1, 1, GRIND_XP.min, GRIND_XP.min]);
+  for (let L = 11; L <= 25; L++) assert.ok(grindRate(L) < grindRate(L - 1), `Lv${L} 은 한 레벨 아래보다 덜`);
+  const e = { mq: 255, xp: xpAt(30) };
+  assert.deepEqual([huntXp(1000, e), pacedXp(1000, e)], [400, 1000], '사냥은 줄고 서브 보상은 그대로');
+  for (const id of Object.keys(SKILL_QUESTS)) assert.equal(skillQuestXp(id), Math.round(xpNeed(SKILLS[id].lv) / 2));
+  const s = { xp: xpAt(6), qk: SKILL_QUESTS.strike.n, pk: 0, sk: '', job: '', own: 'club' };
+  checkQuest(s); checkQuest(s);
+  assert.deepEqual([s.sk, s.xp - xpAt(6)], ['strike', skillQuestXp('strike')], '스킬 퀘스트 보상은 한 번만');
 }
 // 레벨업 경험치 (2026-12-20 Lv20~ 2배): Lv20 아래는 그대로, Lv24 부터 2배
 {

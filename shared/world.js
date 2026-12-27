@@ -241,11 +241,11 @@ export const MAIN_QUEST = [
   { lv: 18, cat: 'american', xp: [500, 200, 400] }, // 7장 아숏의 준비물 목록: 곰발톱 배낭 · 용병단 의뢰 · 곰 방어구 세트
   { lv: 20, cat: 'russian', xp: [200, 100, 350, 550] }, // 8장 들판 끝 철필통대장: 돌 무기 · 제련소 공사에 재료 내기 · 필드보스 · 매우 어려움(깊은 숲 열기)
   // 9~13장 (2026-12-20 1.5배): Lv20~ 레벨업 경험치를 2배로 늘리며 장 몫이 반으로 줄어, 숲·늪을 함께 다니는 이 장들을 1.5배로 (다음 장까지의 9~23%)
-  { lv: 22, cat: 'norwegian', xp: [750, 300, 300, 750, 300] }, // 9장 노르가 살던 숲: 깊은 숲 · 숲 버섯 따기 · 숲 곤충 잡기 · 안개 늪 · 늪 풀 따기
-  { lv: 25, cat: 'sphynx', xp: [1650, 1650, 300, 1200] }, // 10장 막내를 찾는 엄마곰: 엄마곰의 굴 쉬움 · 왕악어의 연꽃 늪 보통 · 물약 만들기 · 숲 방어구 세트
-  { lv: 30, need: 'j2', cat: 'blackcat', xp: [1300, 400, 1300] }, // 11장 흐려진 물빛: 숲 필드보스(Lv30) · 숲 샘 낚시 · 엄마곰의 굴 보통
-  { lv: 35, cat: 'savannah', xp: [500, 2800, 2800, 2150] }, // 12장 사바가 흘린 조각: 꽃씨 심기 · 엄마곰의 굴 어려움 · 왕악어의 연꽃 늪 매우 어려움 · 늪 방어구 세트
-  { lv: 40, cat: 'korean', xp: [600, 2800, 2800, 2800] }, // 13장 지도 끄트머리: 마을 공사에 재료 내기 · 숲 우두머리 · 늪 필드보스 · 엄마곰의 굴 매우 어려움
+  { lv: 22, cat: 'norwegian', xp: [1300, 700, 700, 1300, 800] }, // 9장 노르가 살던 숲: 깊은 숲 · 숲 버섯 따기 · 숲 곤충 잡기 · 안개 늪 · 늪 풀 따기
+  { lv: 25, cat: 'sphynx', xp: [1900, 1900, 500, 1300] }, // 10장 막내를 찾는 엄마곰: 엄마곰의 굴 쉬움 · 왕악어의 연꽃 늪 보통 · 물약 만들기 · 숲 방어구 세트
+  { lv: 30, need: 'j2', cat: 'blackcat', xp: [4300, 1700, 5000] }, // 11장 흐려진 물빛: 숲 필드보스(Lv30) · 숲 샘 낚시 · 엄마곰의 굴 보통
+  { lv: 35, cat: 'savannah', xp: [1200, 3200, 3200, 2400] }, // 12장 사바가 흘린 조각: 꽃씨 심기 · 엄마곰의 굴 어려움 · 왕악어의 연꽃 늪 매우 어려움 · 늪 방어구 세트
+  { lv: 40, cat: 'korean', xp: [1200, 3400, 3400, 4000] }, // 13장 지도 끄트머리: 마을 공사에 재료 내기 · 숲 우두머리 · 늪 필드보스 · 엄마곰의 굴 매우 어려움
 ];
 // 모든 장의 단계를 한 줄로: { ch: 장 번호(0~), xp, lv, need }
 // 메인 퀘스트 판(버전): 단계를 끼워 넣으면 올리고, 예전 판의 저장 mq 를 새 차례로 옮긴다 (server/index.js loadInto)
@@ -279,6 +279,12 @@ export function xpPace(mq, lv) {
   return lv < next ? 1 : XP_PACE[Math.min(lv - next, XP_PACE.length - 1)];
 }
 export const pacedXp = (xp, p) => Math.max(1, Math.round(xp * xpPace(p.mq, levelOf(p.xp ?? 0).lv)));
+// 레벨이 오를수록 서브 퀘스트로 (2026-12-27): 사냥·던전·상자·채집 경험치는 Lv10 부터 조금씩 줄어 Lv25 부터 40%
+//   메인을 하며 드는 사냥만으로 10장 168% · 12장 192% 가 찼다. 이제 8장까지는 메인만으로도 거의 닿고, 그 뒤로는 다음 장까지의 30~60% 를
+//   일일·용병단·스킬·전직·집 꾸미기로 채운다 (그 보상은 레벨업 경험치의 몫이라 줄지 않는다). 레벨업 경험치 표를 올리지 않은 것은 이미 오른 레벨이 내려가지 않게
+export const GRIND_XP = { from: 10, to: 25, min: 0.4 };
+export const grindRate = (lv) => 1 - (1 - GRIND_XP.min) * Math.min(1, Math.max(0, (lv - GRIND_XP.from) / (GRIND_XP.to - GRIND_XP.from)));
+export const huntXp = (xp, p) => pacedXp(xp * grindRate(levelOf(p.xp ?? 0).lv), p);
 // 그 단계(의 장)가 열렸나: 레벨 · 전직 조건
 export const mainOpen = (s, lv, job, j2) => !!s && lv >= s.lv && (s.need !== 'job' || !!job) && (s.need !== 'j2' || !!j2);
 // 메인 퀘스트 from 단계부터 to 단계 앞까지 받는 경험치
@@ -884,6 +890,8 @@ export const SKILL_QUESTS = {
   ...PASSIVE_QUESTS,
   whirl: { active: true }, volley: { active: true }, fireball: { active: true }, gale: { active: true }, bless: { active: true }, // ACTIVE_QUEST (있으면 knowsSkill 이 저절로 배우게 하지 않는다)
 };
+// 스킬 퀘스트 보상: 그 스킬 레벨 레벨업 경험치의 절반 (늘 같은 값. 2026-12-27 전에는 경험치가 없었다)
+export const skillQuestXp = (id) => Math.round(xpNeed(SKILLS[id].lv) * 0.5);
 // Lv 20 직업 액티브 (회전베기·연사·파이어볼·질풍베기·축복): 그 직업의 1차 액티브 스킬 id (모험가는 null · 직업 강타는 빼고)
 export const jobActive = (job) => (job && Object.keys(SKILLS).find((k) => SKILLS[k].type === 'active' && SKILLS[k].job === job && !SKILLS[k].j2 && SKILL_QUESTS[k]?.active)) || null;
 // 직업 강타 (전직하면 저절로 배움): 직업 → 스킬 id

@@ -574,9 +574,9 @@ function mainLockText(step, c) {
   if (lock !== 'lv' && c.toTrain) return [`Lv ${lock === 'job' ? JOB_LEVEL : JOB2_LEVEL} ${lock === 'job' ? '' : '2차 '}전직을 먼저!`, `메인 퀘스트 <b>${name}</b>은 <b>${lock === 'job' ? '' : '2차 '}전직</b>을 마쳐야 열려요.<br><b>훈련소</b> 접수대에서 <b>${lock === 'job' ? '' : '2차 '}전직 퀘스트</b>를 받아요.`];
   if (lock === 'job') return [`Lv ${JOB_LEVEL} 전직을 먼저!`, `메인 퀘스트 <b>${name}</b>은 <b>전직</b>을 마쳐야 열려요.<br>먼저 <b>J</b> 퀘스트 창의 <b>전직 퀘스트</b>에서 <b>직업</b>을 골라요. 그러면 작업대에 그 직업의 나무 무기(<b>한손검·활·지팡이·단검</b>)가 나와요. 만들면 그 직업이 돼요.<br>한 번 고르면 못 바꾸니 천천히 골라요!`]; // 직업을 고르기 전에는 작업대에 직업 무기가 안 보인다 (예전 글은 작업대부터 가라고 해서 헤맸다)
   if (lock === 'j2') return [`Lv ${JOB2_LEVEL} 2차 전직을 먼저!`, `메인 퀘스트 <b>${name}</b>은 <b>2차 전직</b>을 마쳐야 열려요.<br><b>J</b> 퀘스트 창의 <b>2차 전직 퀘스트</b>에서 갈 길을 골라 단계를 하나씩 마쳐요.`];
-  return [`${name}은 Lv ${s.lv}에 열려요`, `${huntAt(c.lv, forestOpen(c.dc))}에서 내 레벨과 비슷한 몬스터를 사냥해 <b>Lv ${s.lv}</b>까지 올라가요. (지금 Lv ${c.lv})<br>`
+  return [`${name}은 Lv ${s.lv}에 열려요`, `<b>서브 퀘스트</b>를 하며 <b>Lv ${s.lv}</b>까지 올라가요.<br>오른쪽 <b>일일 퀘스트</b>, 용병단 의뢰, 집 꾸미기, 스킬 퀘스트가 있어요. <b>J</b> 퀘스트 창에서 지금 할 수 있는 것을 봐요.<br>`
     + `${s.need === 'job' ? `이 장은 <b>Lv ${JOB_LEVEL} 전직</b>도 마쳐야 열려요.<br>` : s.need === 'j2' ? `이 장은 <b>Lv ${JOB2_LEVEL} 2차 전직</b>도 마쳐야 열려요.<br>` : ''}`
-    + '기다리는 동안 <b>J</b> 퀘스트 창의 스킬 퀘스트, 오른쪽 일일 퀘스트도 해 봐요!'];
+    + `사냥은 ${huntAt(c.lv, forestOpen(c.dc))}에서 해요.`];
 }
 // 지금 보여 줄 카드 내용 (튜토리얼이 끝났으면 메인 퀘스트) · 같은 key 면 다시 그리지 않는다
 function cardOf(tutStep, mq, c) {

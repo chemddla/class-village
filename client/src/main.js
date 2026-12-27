@@ -14,7 +14,7 @@ import { createBuildSites, renderBuildPanel, renderProgress, isSoon, nearSite, m
 import { renderShopPanel, renderFlowerPanel, renderMakePanel, renderPharmPanel, renderForgePanel, createTutorial, tutAdvance, tutGo, TUT, MAIN, MAIN_FLAT, mainAdvance, mainGo, mainLock, mainTalkOf, mainHint, fmtC } from './shop.js';
 import { FURN_TAB_LIST, getFurnTab, setFurnTab, renderFurnPanel, houseIcon, createHomes, renderHomePanel, renderHallPanel, createRoomView, renderDecoPanel } from './home.js';
 import { DAILY, dailyBonus, dailyNext } from '../../shared/daily.js';
-import { visitDoor, GALLERY_LOT, GALLERY_EASEL, GALLERY_STAR, galleryFrameNear, HOUSE_ITEMS, TREES, nearAt, roomFloor, passages, atPassage, FLOOR_NAMES, stairY, spotAhead, spotWhy, hallDeskDist, HOME_DESK, houseSolid, homeZone, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, CLOTHES_ROOM, ACC_SHOP, SMITHY_LOT, SMITHY_BENCH, HALL_LOT, SHOP_LOT, SHOP_IN_COUNTER, WORKSHOP_LOT, FLOWER_LOT, FLOWER_COUNTER, PHARM_LOT, FORGE_LOT, CAFE_LOT, CAFE_COUNTER, CAFE_SEATS, CAFE_SIT, cafeSeatNear, cafeSeatOut, RANCH_LOT, ORCHARD_LOT, WORKSHOP_BENCH, HALL_SEATS, HALL_SIT, hallSeatNear, hallSeatOut, VISITS, visitOf, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn, accShopNear } from '../../shared/house.js';
+import { visitDoor, GALLERY_LOT, GALLERY_EASEL, GALLERY_STAR, galleryFrameNear, HOUSE_ITEMS, TREES, nearAt, roomFloor, passages, atPassage, FLOOR_NAMES, stairY, spotAhead, spotWhy, hallDeskDist, HOME_DESK, houseSolid, homeZone, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestXp, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, CLOTHES_ROOM, ACC_SHOP, SMITHY_LOT, SMITHY_BENCH, HALL_LOT, SHOP_LOT, SHOP_IN_COUNTER, WORKSHOP_LOT, FLOWER_LOT, FLOWER_COUNTER, PHARM_LOT, FORGE_LOT, CAFE_LOT, CAFE_COUNTER, CAFE_SEATS, CAFE_SIT, cafeSeatNear, cafeSeatOut, RANCH_LOT, ORCHARD_LOT, WORKSHOP_BENCH, HALL_SEATS, HALL_SIT, hallSeatNear, hallSeatOut, VISITS, visitOf, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn, accShopNear } from '../../shared/house.js';
 import { CLOTH_BY_ID, clothesDay, clothesStock, clothList, wearLook, origList } from '../../shared/clothes.js';
 import { createSmithyView } from './smithy.js';
 import { createHallView } from './hall.js';
@@ -34,7 +34,7 @@ import { createTrainView } from './train-room.js';
 import { renderTrainPanel, questName } from './train.js';
 import { TRAIN_LOT, MERC_LOT, MERC_ROOM, visitOpen } from '../../shared/house.js';
 import { createMercRoomView } from './merc-room.js';
-import { TRAIN_BENCH, jobActive, trainQuests, questList, xpPace, pacedXp } from '../../shared/world.js';
+import { TRAIN_BENCH, jobActive, trainQuests, questList, xpPace, pacedXp, skillQuestXp, xpAt } from '../../shared/world.js';
 import { renderCafePanel, createCafeTables, createCafeBar, bookTitle } from './cafe.js';
 import { CAFE_BY_ID, CAFE_EAT_TIME } from '../../shared/cafe.js';
 import { createGalleryView } from './gallery-room.js';
@@ -126,7 +126,7 @@ import { canvasTexture, setMaxAnisotropy } from './villager/textures.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
 import { createCatNpcs, CAT_RADIUS } from './cat-npcs.js';
 import { createMercs, mercText, mercName } from './mercs.js';
-import { MERC_DAY, MERCS, mercNo } from '../../shared/mercs.js';
+import { MERC_DAY, MERCS, mercNo, mercQuest, mercWhy } from '../../shared/mercs.js';
 import { createTalk, OPEN_LABEL } from './talk.js';
 import { askBox } from './ask.js';
 import { renderBoardPanel } from './board.js';
@@ -5278,6 +5278,30 @@ equipPanel.addEventListener('drop', (e) => {
 $id('equip-btn').addEventListener('click', toggleEquipPanel);
 
 const questPanel = $id('quest-panel');
+// 지금 할 수 있는 서브 퀘스트: [이름, 할 일, 받을 경험치] (퀘스트 창의 메인 퀘스트 칸. 뒤쪽 장일수록 다음 장 레벨까지 서브로 채운다)
+function subQuests() {
+  const lv = levelOf(myXp).lv, out = [];
+  const daily = (myDaily?.q ?? []).filter((d) => !d.ok);
+  if (dailyOpen() && daily.length) out.push(['일일 퀘스트', `${daily.length}개 남음`, daily.reduce((a, d) => a + pacedNow(d.xp), 0)]);
+  if (dailyOpen()) {
+    const q = mercs.quest(), left = MERC_DAY - mercs.today(), i = MERCS.reduce((b, m, k) => (!mercWhy({ ok: [], q: null }, k, lv, ownTools) && (b < 0 || m.q.mul >= MERCS[b].q.mul) && !m.q.boss ? k : b), -1);
+    if (q) out.push(['용병단 의뢰', q.h >= q.n ? '다 했어요, 용병에게 알려요' : mercText(q), pacedNow(q.xp)]);
+    else if (left > 0 && i >= 0) out.push(['용병단 의뢰', `오늘 ${left}건 더 할 수 있어요`, pacedNow(mercQuest(i, lv, Date.now()).xp)]);
+  }
+  for (const id of trainQuests({ lv, job: myJob, j2: myJ2, sk: mySkills })) {
+    if (id === 'job') continue; // 전직은 메인 퀘스트가 따로 알려 준다
+    const st = id === 'job2' ? JOB2[myJq]?.steps[(myJs || 1) - 1] : null;
+    const xp = id === 'job2' ? (JOB2[myJq] ? st?.xp ?? 0 : 1500) : skillQuestXp(id);
+    out.push([id === 'job2' ? '2차 전직 퀘스트' : `${SKILLS[id].name} 스킬 퀘스트`, myTq.includes(id) ? (st ? st.what : '아래 카드를 봐요') : '훈련소에서 받아요', xp]);
+  }
+  const home = homeList.get(myLot)?.home;
+  if (home && homeQuestOpen(home)) {
+    const i = HOME_QUESTS.findIndex((q, k) => !(myHq & (1 << k)) && !q.done(home) && buildLevel(villageBuild, 'workshop') >= q.lv);
+    if (i >= 0) out.push(['집 꾸미기 퀘스트', HOME_QUESTS[i].title, homeQuestXp(i, lv)]);
+  }
+  return out;
+}
+const subListHtml = () => { const L = subQuests(); return L.length ? `<p class="inv-help"><b>지금 할 수 있는 서브 퀘스트</b></p><ul class="quest-steps">${L.map(([t, what, xp]) => `<li><div class="q-head"><span>${t}</span>${xp ? `<span class="q-num q-xp">경험치 +${xp.toLocaleString()}</span>` : ''}</div><small>${what}</small></li>`).join('')}</ul>` : ''; };
 // 일일 퀘스트 안내 한 줄: 메인 퀘스트를 끝낸 만큼 붙는 보상 덤 · 다음에 열릴 퀘스트 (shared/daily.js)
 function dailyTipHtml() {
   const ch = Math.max(0, ...(myDaily?.q ?? []).map((d) => d.p ?? 0));
@@ -5470,12 +5494,13 @@ function renderQuests() {
       const S = MAIN_STEPS[first];
       const cond = `Lv ${S.lv}${S.need === 'job' ? ' · 전직 후' : S.need === 'j2' ? ' · 2차 전직 후' : ''}`;
       if (k !== mqCh) return ''; // 지금 할 장만 보인다 (지난 장·다음 장은 숨김)
-      if (mqLockNow) return `<li>▶ <b>${k + 1}장 ${ch.title}</b><small>${ei('🔒')} ${mqLockNow === 'job' ? `Lv ${JOB_LEVEL} 전직 퀘스트를 먼저 마쳐요` : mqLockNow === 'j2' ? `Lv ${JOB2_LEVEL} 2차 전직 퀘스트를 먼저 마쳐요` : `${cond}에 열려요 (지금 Lv ${lv}) · 사냥하며 레벨을 올려요`}</small></li>`;
+      if (mqLockNow) return `<li>▶ <b>${k + 1}장 ${ch.title}</b><small>${ei('🔒')} ${mqLockNow === 'job' ? `Lv ${JOB_LEVEL} 전직 퀘스트를 먼저 마쳐요` : mqLockNow === 'j2' ? `Lv ${JOB2_LEVEL} 2차 전직 퀘스트를 먼저 마쳐요` : `${cond}에 열려요 (지금 Lv ${lv})${lv < S.lv ? ` · 경험치 ${(xpAt(S.lv) - myXp).toLocaleString()} 남음` : ''}`}</small></li>`;
       if (mqTalk) return `<li><span class="q-chap">${k + 1}장 · ${ch.title}</span><p class="q-tale">${ch.intro}</p><div class="q-head"><span>▶ <b>${questNow.say === 'take' ? `${questNow.name}의 부탁 듣기` : `${questNow.name}에게 알려 주기`}</b></span>${questNow.say === 'done' ? `<span class="q-num q-xp">경험치 +${mainEndXp(k)}</span>` : ''}</div></li>`;
       const st = ch.steps[mqStep - first]; // 지금 할 단계 하나만 보인다
       return `<li><span class="q-chap">${k + 1}장 · ${ch.title}</span><p class="q-tale">${ch.intro}</p><div class="q-head"><span>▶ <b>${st.title}</b></span><span class="q-num q-xp">경험치 +${MAIN_STEPS[mqStep].xp}</span></div></li>`;
     }).join('')}${mqDone ? `<li>▶ <b>${MAIN.length + 1}장</b><small>${ei('🔒')} 새 지역과 함께 열려요 · 조금만 기다려 줘요!</small></li>` : ''}</ul>`
-      + `<p class="inv-help">${mqDone ? `${MAIN.length}장까지 모두 마쳤어요! 다음 장을 기다리는 동안 사냥·던전·일일 퀘스트로 더 강해져요.` : xpPace(mqStep, lv) < 1 ? `레벨이 이야기보다 앞서 있어 사냥·생활·일일 경험치를 <b>${Math.round(xpPace(mqStep, lv) * 100)}%</b>만 받아요. 이번 장을 마치면 다시 모두 받아요.` : '한 장을 마치면 다음 장 레벨까지 사냥하며 기다려요.'}</p>`
+      + `<p class="inv-help">${mqDone ? `${MAIN.length}장까지 모두 마쳤어요! 다음 장을 기다리는 동안 사냥·던전·일일 퀘스트로 더 강해져요.` : xpPace(mqStep, lv) < 1 ? `레벨이 이야기보다 앞서 있어 사냥·생활·일일 경험치를 <b>${Math.round(xpPace(mqStep, lv) * 100)}%</b>만 받아요. 이번 장을 마치면 다시 모두 받아요.` : mqCh < 6 ? '한 장을 마치면 다음 장 레벨까지 서브 퀘스트도 하며 레벨을 올려요.' : '이제 메인 퀘스트만으로는 다음 장 레벨이 모자라요.<br>서브 퀘스트를 함께 하며 레벨을 올려요.'}</p>`
+      + (tutDone && xpPace(mqStep, lv) === 1 ? subListHtml() : '')
       + (tutSkipped && tutDone && !mqDone ? '<button type="button" data-tut-again>안내 다시 보기</button>' : ''), 'main');
   // 강타 스킬 퀘스트
   const q = SKILL_QUESTS.strike;
@@ -8027,7 +8052,7 @@ function attach(r) {
         mySkills = String(v ?? '').split(',').filter((k) => SKILLS[k]);
         const got = prev === undefined ? null : mySkills.find((k) => !was.includes(k));
         if (got) tellTrain({ sk: was });
-        if (got) toast(SKILLS[got].type === 'passive' ? `스킬 퀘스트 완료! ${SKILLS[got].name} 스킬을 배웠어요 (${SKILLS[got].effect})` : `스킬 퀘스트 완료! ${eul(mySkill(got).name)} 배웠어요${slotKey(got) ? ` (${slotKey(got)} 키)` : ''}`);
+        if (got) toast(SKILLS[got].type === 'passive' ? `스킬 퀘스트 완료!${SKILL_QUESTS[got] ? ` 경험치 +${skillQuestXp(got).toLocaleString()} ·` : ''} ${SKILLS[got].name} 스킬을 배웠어요 (${SKILLS[got].effect})` : `스킬 퀘스트 완료!${SKILL_QUESTS[got] ? ` 경험치 +${skillQuestXp(got).toLocaleString()} ·` : ''} ${eul(mySkill(got).name)} 배웠어요${slotKey(got) ? ` (${slotKey(got)} 키)` : ''}`);
         calcAb();
         renderInfo();
         renderQuests();
