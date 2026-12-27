@@ -13,7 +13,7 @@
 //   kit: 텐트 키트를 들고 있다 (아직 안 친 것) · debt: 마을회관에 갚을 빚 (원)   parts·roof·trim 은 lv 로 정해진다 (저장해도 읽을 때 다시 만든다)
 //   yard: [[마당 꾸밈 id, 칸 x, 칸 z, 방향 0~3], ...] 내 집 구역의 텐트 자리 밖 땅 (putYard)
 // }
-import { WOOD_BY_ID, FOSSIL_BY_ID, BUG_BY_ID, FISH_BY_ID, HOUSE_LOTS, HOUSE_LOT, HOUSE_ZONES, zoneAt, ROOMS_Z, PLOTS, plotBody, CAFE_TERRACE, CAFE_TABLE_R, CAFE_PAIR, MERC_OFFICE } from './world.js';
+import { WOOD_BY_ID, FOSSIL_BY_ID, BUG_BY_ID, FISH_BY_ID, HOUSE_LOTS, HOUSE_LOT, HOUSE_ZONES, zoneAt, ROOMS_Z, PLOTS, plotBody, CAFE_TERRACE, CAFE_TABLE_R, CAFE_PAIR, MERC_OFFICE, xpNeed } from './world.js';
 import { MATS, countMat, matItem, isMatItem, GROW, buildLevel } from './ages.js';
 import { raceSlot } from './race.js';
 import { duelSlot, inArena } from './duel.js';
@@ -1025,19 +1025,20 @@ export const hasDoor = (h) => h.parts.some(([id]) => kindOf(id) === 'door');
 const furnBase = (f) => f[0].split('_')[0];
 export const HOME_QUESTS = [
   { icon: '🏠', title: '일반 집으로 넓히기', lv: 1, text: 'Lv 10이 되면 마을회관 창구에서 텐트를 일반 집으로 넓혀요', done: (h) => h.lv >= 1 },
-  { icon: '🪑', title: '가구 3개 놓기', lv: 1, text: '집 안에서 F → 꾸미기 창에서 가구를 놓아요', done: (h) => h.furn.length >= 3 },
+  { icon: '🪑', title: '가구 3개 놓기', lv: 1, text: '집 안에서 X를 눌러 꾸미기 창을 열고 가구를 놓아요', done: (h) => h.furn.length >= 3 },
   { icon: '🗄️', title: '책상과 의자', lv: 2, text: '책상과 의자를 함께 놓아요', done: (h) => ['desk', 'chair'].every((b) => h.furn.some((f) => furnBase(f) === b)) },
   { icon: '🛏️', title: '침대 놓기', lv: 3, text: '침대를 놓아 잠자리를 만들어요', done: (h) => h.furn.some((f) => furnBase(f) === 'bed') },
   { icon: '🦴', title: '수집 가구 채우기', lv: 3, text: '화석 진열대·곤충 표본·어항에 모은 것을 넣어요', done: (h) => h.furn.some((f) => f[4] != null) },
-  { icon: '🏡', title: '집 Lv3 까지 넓히기', lv: 1, text: '빚을 갚고 마을회관 창구에서 집을 Lv3 까지 넓혀요', done: (h) => h.lv >= 3 },
+  { icon: '🏡', title: '집 Lv3 까지 넓히기', big: true, lv: 1, text: '빚을 갚고 마을회관 창구에서 집을 Lv3 까지 넓혀요', done: (h) => h.lv >= 3 },
   { icon: '✨', title: '가구 10개로 꾸미기', lv: 2, text: '방 안에 가구를 10개 놓아요', done: (h) => h.furn.length >= 10 },
   // 2026-12-19 더함 (받은 비트는 차례대로라 뒤에만 붙인다): 빚 갚기 · 2층집 · 큰 저택
-  { icon: '💰', title: '대출금 다 갚기', lv: 1, text: '마을회관 창구에서 집 빚을 모두 갚아요', done: (h) => h.lv >= 1 && !h.debt },
-  { icon: '🪜', title: '2층집으로 넓히기', lv: 1, text: '집을 2층집까지 넓히고 계단을 걸어 올라 2층에 가 봐요', done: (h) => h.lv >= UP_LV },
+  { icon: '💰', title: '대출금 다 갚기', big: true, lv: 1, text: '마을회관 창구에서 집 빚을 모두 갚아요', done: (h) => h.lv >= 1 && !h.debt },
+  { icon: '🪜', title: '2층집으로 넓히기', big: true, lv: 1, text: '집을 2층집까지 넓히고 계단을 걸어 올라 2층에 가 봐요', done: (h) => h.lv >= UP_LV },
   { icon: '🛋️', title: '2층 꾸미기', lv: 1, text: '2층에도 가구를 3개 놓아요', done: (h) => (h.furn2?.length ?? 0) >= 3 },
-  { icon: '🏰', title: '큰 저택까지 넓히기', lv: 1, text: '옆방·안방이 있는 큰 저택(가장 넓은 집)까지 넓혀요', done: (h) => h.lv >= HOUSE_LV_MAX },
+  { icon: '🏰', title: '큰 저택까지 넓히기', big: true, lv: 1, text: '옆방·안방이 있는 큰 저택(가장 넓은 집)까지 넓혀요', done: (h) => h.lv >= HOUSE_LV_MAX },
 ];
-export const HOME_QUEST_XP = 30;
+// 단계 보상: 그때 내 레벨 레벨업 경험치의 5% (big: 돈이 많이 드는 단계는 10%), 적어도 30 (2026-12-27: 모두 30 이라 Lv30 이면 0.5% 뿐이었다)
+export const homeQuestXp = (i, lv) => Math.max(30, Math.round(xpNeed(lv) * (HOME_QUESTS[i].big ? 0.1 : 0.05)));
 export const homeQuestOpen = (h) => !!h.at;
 // 새로 마친 단계 번호들 (hq: 이미 받은 비트)
 export const homeQuestsNew = (h, hq = 0) => (homeQuestOpen(h) ? HOME_QUESTS.flatMap((q, i) => (!(hq & (1 << i)) && q.done(h) ? [i] : [])) : []);

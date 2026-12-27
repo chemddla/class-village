@@ -361,6 +361,7 @@ const bossStep = (b, where, tip) => ({ icon: '👑', title: `필드보스 ${MONS
 // 꽃·화석·버섯은 가방으로 가서 도감에 안 쌓이니, 이 탭에서 해 본 것(flags)이나 지금 가방에 든 것으로 본다
 const FISH_IDS = new Set(FISH.map((f) => f.id));
 const BUG_IDS = new Set(BUGS.map((b) => b.id));
+const FOREST_BUG_IDS = new Set(BUGS.filter((b) => b.forest).map((b) => b.id));
 const dexHas = (c, ids) => [...c.dex].some(([id, n]) => n > 0 && ids.has(id));
 const toolGo = (tool, then) => (c) => (c.own.includes(tool) ? then : 'workbench'); // 도구가 없으면 작업대로, 있으면 쓸 곳으로
 const lifeStep = (tool, icon, title, text, done, then = null) => ({ icon, title, go: toolGo(tool, then), text, done, blocked: (c) => (c.own.includes(tool) ? '' : needSmith(tool)(c)) });
@@ -459,6 +460,10 @@ export const MAIN = [
   ] },
   { icon: '🧭', title: '아숏의 준비물 목록', intro: '아숏의 목록대로 짐을 챙겨요.', steps: [
     bagStep(7, '🐾', '<b>애기곰의 발톱</b>이 들어가요.'),
+    // 하루에 마칠 수 있는 의뢰 수가 있어 언제나 넘길 수 있다
+    { title: '용병단 의뢰 하나 마치기', go: 'merc',
+      text: '들판을 지키는 <b>고양이 용병</b>에게 <b>H</b>로 말을 걸고 의뢰를 받아요.<br>신입 용병 <b>콩이</b>는 나무 베기를 맡겨요. 다 하면 용병단 누구에게나 다시 말을 걸어 알려요.',
+      done: (c) => c.flags.merc || c.mercOk, ack: 'mercAck', ackText: '나중에 할래요' },
     armorStep('bear', '🐻', true, '<b>애기곰의 털</b>은 들판 던전 모든 단계, <b>발톱</b>은 어려움부터 나와요.'),
   ] },
   { icon: '👑', title: '들판 끝 철필통대장', intro: '러블이 못 간 들판 끝에 가 봐요.', steps: [
@@ -481,6 +486,9 @@ export const MAIN = [
     { icon: '🍄', title: '숲 버섯 따기', go: 'mushroom',
       text: '깊은 숲 땅에 난 <b>버섯</b> 앞에서 맨손으로 <b>G</b>를 눌러 따요.<br>반딧불 숲속에는 스스로 빛나는 <b>빛버섯</b>도 숨어 있어요. 버섯은 상점에서 비싸게 팔려요!',
       done: (c) => c.flags.mush || hasItem(c.bag, (id) => MUSH_BY_ID[id] && !MUSH_BY_ID[id].swamp) },
+    { title: '숲 곤충 잡기', go: toolGo('net', 'mushroom'),
+      text: '<b>깊은 숲</b>에만 사는 곤충을 한 마리 잡아요.<br>잠자리채를 들고 날아다니거나 나무에 붙은 곤충에게 살금살금 다가가 <b>G</b>로 휘둘러요. 뛰면 달아나요.',
+      done: (c) => dexHas(c, FOREST_BUG_IDS), blocked: (c) => (c.own.includes('net') ? '' : needSmith('net')(c)) },
     { icon: '🌫️', title: '안개 늪 들어가기', go: 'swampGate',
       text: '들판 <b>서쪽 가장자리</b>의 <b>안개 늪 포탈</b>로 들어가요.<br>진흙물에 들어가면 느려지니 <b>길과 다리</b>로 다녀요.',
       done: (c) => c.flags.swamp },

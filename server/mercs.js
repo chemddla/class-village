@@ -4,7 +4,7 @@
 //   서버 → 학생  merc: [서버 시각, mc] · mercGot: [경험치, 돈]
 import { MERCS, MERC_LEASH, GROUNDS, mercAt, mercDay, mercWhy, mercQuest, mercCounts, mercActs } from '../shared/mercs.js';
 import { catDmg } from '../shared/cats.js';
-import { levelOf, fromCm } from '../shared/world.js';
+import { levelOf, pacedXp, fromCm } from '../shared/world.js';
 import { MONEY_MAX, ownList } from '../shared/shop.js';
 import { dailyOpen } from './daily.js';
 import { checkQuest } from './shop.js';
@@ -53,10 +53,11 @@ export function setupMercs(room) {
     if (!q || q.h < q.n || !near(me.p, i)) return;
     me.mc.q = null;
     me.mc.ok.push(q.m);
-    me.p.xp += q.xp;
+    const xp = pacedXp(q.xp, me.p);
+    me.p.xp += xp;
     me.p.c = Math.min(MONEY_MAX, (me.p.c ?? 0) + q.c);
     checkQuest(me.p); // 레벨이 올라 스킬 퀘스트가 끝날 수도 있다
-    client.send('mercGot', [q.xp, q.c]);
+    client.send('mercGot', [xp, q.c]);
     send(client, me.mc);
   });
 

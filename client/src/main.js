@@ -34,7 +34,7 @@ import { createTrainView } from './train-room.js';
 import { renderTrainPanel, questName } from './train.js';
 import { TRAIN_LOT, MERC_LOT, MERC_ROOM, visitOpen } from '../../shared/house.js';
 import { createMercRoomView } from './merc-room.js';
-import { TRAIN_BENCH, jobActive, trainQuests, questList } from '../../shared/world.js';
+import { TRAIN_BENCH, jobActive, trainQuests, questList, xpPace, pacedXp } from '../../shared/world.js';
 import { renderCafePanel, createCafeTables, createCafeBar, bookTitle } from './cafe.js';
 import { CAFE_BY_ID, CAFE_EAT_TIME } from '../../shared/cafe.js';
 import { createGalleryView } from './gallery-room.js';
@@ -126,7 +126,7 @@ import { canvasTexture, setMaxAnisotropy } from './villager/textures.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
 import { createCatNpcs, CAT_RADIUS } from './cat-npcs.js';
 import { createMercs, mercText, mercName } from './mercs.js';
-import { MERC_DAY } from '../../shared/mercs.js';
+import { MERC_DAY, MERCS, mercNo } from '../../shared/mercs.js';
 import { createTalk, OPEN_LABEL } from './talk.js';
 import { askBox } from './ask.js';
 import { renderBoardPanel } from './board.js';
@@ -332,7 +332,7 @@ const mercs = createMercs({
   send: (type, msg) => room?.send(type, msg),
   here: () => (onDungeon || onRaid || onDesert || onRace || onArena ? null : inRoom ? (inRoom === MERC_LOT ? 'office' : null) : onForest ? 'forest' : onSwamp ? 'swamp' : onField ? 'field' : 'village'),
   monsters: () => hereMonsters(), alive: (m) => monAlive(m), owns: (id) => ownedMons.has(id),
-  me: () => me, lv: () => levelOf(myXp).lv, own: () => ownTools, ready: () => dailyOpen(),
+  me: () => me, lv: () => levelOf(myXp).lv, own: () => ownTools, ready: () => dailyOpen(), paced: (xp) => pacedNow(xp),
   puff: (x, z) => FX.burst('cloud', 8, x, 0.3, z, { floor: 0, spread: Math.PI, power: 0.5 }),
 });
 const CAT_LISTS = [catNpcs.cats, mercs.cats]; // 막힘·그리기를 함께 챙길 고양이들
@@ -4747,6 +4747,7 @@ let mqStep = 0; // 메인 퀘스트에서 다 한 단계 수
 let mqSaved = -1; // 서버가 알려 준 값 (-1 = 아직 모름)
 let mtSaved = -1; // 메인 퀘스트로 고양이와 나눈 이야기 수 (서버 Player.mt, -1 = 아직 모름)
 let questNow = { ch: 0, say: '', who: -1, name: '' }; // 지금 고양이와 할 메인 퀘스트 이야기 (shop.js mainTalkOf · renderTut 이 정한다)
+let paceWas = 1; // 지난번에 본 경험치 몫 (xpPace, 1 = 모두 받음)
 let mqLock = null; // 지난번에 본 잠김 상태 (잠김 → 열림이 되면 '새 장이 열렸어요' 알림)
 let myDc = 0; // 던전 클리어 기록 (서버 Player.dc, shared/dungeon.js dgCleared)
 // 상태로 알 수 없는 것 (이 탭에서만 기억): 마을회관 · 다른 공사에 재료를 냈다 · 몬스터를 쓰러뜨렸다 · 안내를 읽었다 · 퀘스트 창을 열었다 · 숲·늪에 들어갔다 · boss_종류: 그 필드보스를 쓰러뜨렸다
@@ -4764,7 +4765,7 @@ const siteOpen = (id) => !!villageBuild?.open.includes(id) && canBuild(villageBu
 function tutCtx() {
   if (onForest) tutFlags.forest = true;
   if (onSwamp) tutFlags.swamp = true;
-  return { bag, money, bl: myBl, own: ownTools, up: myUp, dex, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, dc: myDc, mt: mtSaved, worn: myWorn, skills: mySkills, toTrain: buildLevel(villageBuild, 'training') >= 1 && (notTaken('job') || notTaken('job2')), flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), forgeLv: buildLevel(villageBuild, 'forge'), en: myEn, storeLv: villageBuild?.store?.lv ?? 0, hasDoor: !!myHome()?.at, hasKit: !!myHome()?.kit, houseLv: myHome()?.lv ?? 0, debt: myHome()?.debt ?? 0, furnN: myHome()?.furn?.length ?? 0, yardN: myHome()?.yard?.length ?? 0,
+  return { bag, money, bl: myBl, own: ownTools, up: myUp, dex, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, dc: myDc, mt: mtSaved, mercOk: mercs.today() > 0, worn: myWorn, skills: mySkills, toTrain: buildLevel(villageBuild, 'training') >= 1 && (notTaken('job') || notTaken('job2')), flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), forgeLv: buildLevel(villageBuild, 'forge'), en: myEn, storeLv: villageBuild?.store?.lv ?? 0, hasDoor: !!myHome()?.at, hasKit: !!myHome()?.kit, houseLv: myHome()?.lv ?? 0, debt: myHome()?.debt ?? 0, furnN: myHome()?.furn?.length ?? 0, yardN: myHome()?.yard?.length ?? 0,
     seedLv: buildLevel(villageBuild, 'seed'), cafeLv: buildLevel(villageBuild, 'cafe'), pharmLv: buildLevel(villageBuild, 'pharmacy'), forgeWait: siteOpen('forge') ? '' : builtAge(villageBuild, 'forge') >= BUILDINGS.forge.ages.length ? '제련소는 벌써 끝까지 다 지었어요.' : waitText(villageBuild, 'forge'), site: ['townhall', ...Object.keys(BUILDINGS).filter((id) => !BRIDGE_PLOTS.includes(id)), ...BRIDGE_PLOTS].find(siteOpen) ?? '' }; // site: 지금 재료를 낼 수 있는 공사 하나
 }
 function renderTut() {
@@ -4792,6 +4793,9 @@ function renderTut() {
     const lock = questNow.say === 'done' ? null : mainLock(mqStep, c); // 알리기 전에는 다음 장이 열려도 말하지 않는다
     if (mqLock && mqLock !== 'end' && !lock) { const ch = MAIN_STEPS[mqStep].ch; questPopup(`메인 퀘스트 ${ch + 1}장 「${MAIN[ch].title}」${questNow.say === 'take' ? ` · ${questNow.name}에게 말을 걸어요` : ''}`); }
     mqLock = lock;
+    const pace = xpPace(mqStep, c.lv);
+    if (pace < 1 && paceWas === 1) toast('레벨이 이야기를 앞질렀어요! 메인 퀘스트 이번 장을 마치면 경험치를 다시 모두 받아요');
+    paceWas = pace;
   }
   tut.show(tutStep, mqStep, c, tutSkipped || onRace || onArena); // 경주장에서는 안내를 숨긴다
   renderQuests();
@@ -5281,7 +5285,8 @@ function dailyTipHtml() {
   return (ch ? `메인 퀘스트 ${ch}장 완료: 경험치·돈 +${Math.round(dailyBonus(ch) * 100)}%` : '메인 퀘스트 장을 끝낼 때마다 보상이 커져요.')
     + (next ? `<br>메인 퀘스트 ${next.ch}장을 끝내면 ${DAILY[next.k].title} 퀘스트가 열려요.` : '');
 }
-const dailyRewardHtml = (d) => `<small class="q-reward"><span>경험치 +${d.xp.toLocaleString()}</span><span>${fmtC(d.c)}</span><span>${itemName(d.it)} ${d.m}개</span></small>`;
+const pacedNow = (xp) => pacedXp(xp, { mq: Math.max(0, mqSaved), xp: myXp }); // 레벨이 메인 퀘스트보다 앞서면 줄어든 만큼 (서버와 같은 셈)
+const dailyRewardHtml = (d) => `<small class="q-reward"><span>경험치 +${pacedNow(d.xp).toLocaleString()}</span><span>${fmtC(d.c)}</span><span>${itemName(d.it)} ${d.m}개</span></small>`;
 // 오늘의 일일 퀘스트 팝업: 그날 처음 들어왔을 때 한 번 (서버가 dq.s 로 기억한다)
 const dailyPop = $id('daily-pop');
 function showDailyPop() {
@@ -5470,7 +5475,7 @@ function renderQuests() {
       const st = ch.steps[mqStep - first]; // 지금 할 단계 하나만 보인다
       return `<li><span class="q-chap">${k + 1}장 · ${ch.title}</span><p class="q-tale">${ch.intro}</p><div class="q-head"><span>▶ <b>${st.title}</b></span><span class="q-num q-xp">경험치 +${MAIN_STEPS[mqStep].xp}</span></div></li>`;
     }).join('')}${mqDone ? `<li>▶ <b>${MAIN.length + 1}장</b><small>${ei('🔒')} 새 지역과 함께 열려요 · 조금만 기다려 줘요!</small></li>` : ''}</ul>`
-      + `<p class="inv-help">${mqDone ? `${MAIN.length}장까지 모두 마쳤어요! 다음 장을 기다리는 동안 사냥·던전·일일 퀘스트로 더 강해져요.` : '한 장을 마치면 다음 장 레벨까지 사냥하며 기다려요.'}</p>`
+      + `<p class="inv-help">${mqDone ? `${MAIN.length}장까지 모두 마쳤어요! 다음 장을 기다리는 동안 사냥·던전·일일 퀘스트로 더 강해져요.` : xpPace(mqStep, lv) < 1 ? `레벨이 이야기보다 앞서 있어 사냥·생활·일일 경험치를 <b>${Math.round(xpPace(mqStep, lv) * 100)}%</b>만 받아요. 이번 장을 마치면 다시 모두 받아요.` : '한 장을 마치면 다음 장 레벨까지 사냥하며 기다려요.'}</p>`
       + (tutSkipped && tutDone && !mqDone ? '<button type="button" data-tut-again>안내 다시 보기</button>' : ''), 'main');
   // 강타 스킬 퀘스트
   const q = SKILL_QUESTS.strike;
@@ -5539,10 +5544,10 @@ function renderQuests() {
         const ok = myHq & (1 << i) || q.done(myH);
         if (!ok && workLv < q.lv) return ''; // 아직 안 열린 퀘스트는 숨김
         return `<li class="${ok ? 'ok' : ''}">${ok ? '✔' : '·'} ${q.title}${ok ? '' : `<small>${q.text}</small>`}</li>`;
-      }).join('')}</ul><p>단계마다 경험치 +30</p>`, 'home');
+      }).join('')}</ul><p>단계마다 내 레벨에 맞는 경험치를 받아요.</p>`, 'home');
   // 고양이 용병단 의뢰: 맡은 것이 있을 때만
   const mq0 = mercs.quest();
-  const mercHtml = !mq0 ? '' : card(false, '용병단 의뢰', `${mq0.h} / ${mq0.n}`, `<p>${mercText(mq0)}</p>${bar(mq0.h, mq0.n)}<p>${mq0.h >= mq0.n ? '<b>다 했어요!</b> 용병단 고양이 누구에게나 알려 주세요.<br>' : ''}보상: 경험치 +${mq0.xp.toLocaleString()} · ${fmtC(mq0.c)}<br>오늘 마친 의뢰 ${mercs.today()} / ${MERC_DAY}</p>`);
+  const mercHtml = !mq0 ? '' : card(false, '용병단 의뢰', `${mq0.h} / ${mq0.n}`, `<p>${mercText(mq0)}</p>${bar(mq0.h, mq0.n)}<p>${mq0.h >= mq0.n ? '<b>다 했어요!</b> 용병단 고양이 누구에게나 알려 주세요.<br>' : ''}보상: 경험치 +${pacedNow(mq0.xp).toLocaleString()} · ${fmtC(mq0.c)}<br>오늘 마친 의뢰 ${mercs.today()} / ${MERC_DAY}</p>`);
   // 일일 퀘스트는 이 창에 없다: 오른쪽 일일 단추의 창 (renderDaily)
   // 진행중 / 완료 탭: 카드를 한 번 그린 뒤 done 표시로 나눈다
   const box = document.createElement('div');
@@ -5644,6 +5649,7 @@ function insidePlace(id) {
   return { x: at[0], z: at[1] };
 }
 // 이름 → 자리 (shop.js TUT 의 go 와 퀘스트별 할 일)
+const MERC_FIELD = MERCS[mercNo('field1')].at.field;
 function guidePlace(key) {
   if (!key) return null;
   if (key.startsWith('sign:') && SIGNS_GONE.has(key.slice(5)) && VISITS[key.slice(5)]) return insidePlace(key.slice(5)); // 표지판을 치운 건물: 안으로 (마을 게시판은 표지판 자리 = 게시판 앞)
@@ -5653,6 +5659,7 @@ function guidePlace(key) {
   if (key === 'cafe') return buildLevel(villageBuild, 'cafe') >= 1 ? insidePlace('cafe') : guidePlace('sign:cafe');
   if (key === 'flowerShop') return buildLevel(villageBuild, 'seed') >= 1 ? insidePlace('seed') : guidePlace('sign:seed');
   if (key === 'pharm') return buildLevel(villageBuild, 'pharmacy') >= 1 ? insidePlace('pharmacy') : guidePlace('sign:pharmacy');
+  if (key === 'merc') { const q = mercs.quest(); return q && q.h < q.n ? null : { x: MERC_FIELD[0], z: MERC_FIELD[1] }; } // 신입 용병 콩이가 지키는 자리 (의뢰를 하는 중이면 가리키지 않는다)
   if (key === 'spring') return { x: FOREST_SPRINGS[0].x, z: FOREST_SPRINGS[0].z }; // 깊은 숲 이끼 샘
   if (key === 'training') return buildLevel(villageBuild, 'training') >= 1 ? insidePlace('training') : guidePlace('sign:training');
   if (key === 'counter') return insidePlace('shop'); // 상점 앞문 → 안 계산대
@@ -8796,7 +8803,7 @@ function attach(r) {
   r.send('daily');
   // 고양이 용병단 의뢰 (client/src/mercs.js · server/mercs.js)
   r.onMessage('merc', (m) => { const q = mercs.onState(m); if (q) toast(`의뢰를 다 했어요! 용병단 고양이에게 알리면 보상을 받아요 (${mercText(q)})`); renderQuests(); });
-  r.onMessage('mercGot', ([xp, c]) => { toast(`용병단 의뢰 보상: 경험치 +${xp} · ${fmtC(c)}`); FX.burst('star', 24, me.x, 0.6, me.z, { spread: Math.PI, power: 1.5 }); });
+  r.onMessage('mercGot', ([xp, c]) => { tutFlags.merc = true; renderTut(); toast(`용병단 의뢰 보상: 경험치 +${xp} · ${fmtC(c)}`); FX.burst('star', 24, me.x, 0.6, me.z, { spread: Math.PI, power: 1.5 }); });
   r.send('merc');
   r.onMessage('dailyGot', ([i, xp, c, it, m]) => { toast(`일일 퀘스트 보상: 경험치 +${xp} · ${fmtC(c)} · ${itemName(it)} ${m}개`); FX.burst('star', 24, me.x, 0.6, me.z, { spread: Math.PI, power: 1.5 }); });
   r.onMessage('dailyNo', (why) => toast(`${why}`));

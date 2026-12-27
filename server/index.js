@@ -14,6 +14,7 @@ import {
   ELEMENTS, TELEPORT, canTeleport, PLAYER_STATUS,
   MQ_VER, mqMigrate, mainTalked, jobActive, questList, MAIN_QUEST, TUT_VER, tutMigrate,
   DOG_NAME, DOG_COATS, DOG_ON, dogCoat, dogOn,
+  pacedXp,
 } from '../shared/world.js';
 // 11-30 꽃 키우기 전 꺾은 꽃 이름 → 지금 이름 (보라 장미는 없어서 보라 튤립)
 const OLD_FLOWER = { flower_pink: 'flower_rose_pink', flower_yellow: 'flower_rose_yellow', flower_white: 'flower_rose_white', flower_purple: 'flower_tulip_purple', ...OLD_WOOD }; // 예전 꽃 id · 예전 나무 종류별 원목·고목 id (shared/world.js OLD_WOOD)
@@ -609,7 +610,7 @@ class VillageRoom extends Room {
       if (bagRoom(p.bag, f.fish.id, p.bl) <= 0) { client.send('escaped', 'full'); return; }
       p.bag.set(f.fish.id, have + 1);
       p.dex.set(f.fish.id, Math.min(65535, (p.dex.get(f.fish.id) ?? 0) + 1));
-      p.xp += gatherXp('fish', f.fish.id, levelOf(p.xp).lv, inField(fromCm(p.x), fromCm(p.z))); // 물고기마다: 희귀할수록 · 높은 레벨 사냥터 것일수록 많이 (gatherXp)
+      p.xp += pacedXp(gatherXp('fish', f.fish.id, levelOf(p.xp).lv, inField(fromCm(p.x), fromCm(p.z))), p); // 물고기마다: 희귀할수록 · 높은 레벨 사냥터 것일수록 많이 (gatherXp)
       this.daily(client.sessionId, 'fish');
       this.broadcast('caught', [client.sessionId, f.fish.id]); // 모두의 화면에서 머리 위로 물고기를 들어 보임
     });
@@ -699,7 +700,7 @@ class VillageRoom extends Room {
       const wood = rollWood(i, Math.random, upList(p.up).includes('shovel') ? STONE_WOOD_ODDS : WOOD_ODDS); // 돌 삽은 좋은 목재가 더 잘 나온다
       const have = p.bag.get(wood) ?? 0;
       if (bagRoom(p.bag, wood, p.bl) > 0) p.bag.set(wood, have + 1);
-      p.xp += gatherXp('grab', wood, levelOf(p.xp).lv, inField(fromCm(p.x), fromCm(p.z))); // 나온 목재가 희귀할수록 많이
+      p.xp += pacedXp(gatherXp('grab', wood, levelOf(p.xp).lv, inField(fromCm(p.x), fromCm(p.z))), p); // 나온 목재가 희귀할수록 많이
       client.send('stumpDug', wood);
       if (this.state.holes.size >= DIG_HOLE.max) this.state.holes.delete(this.state.holes.keys().next().value);
       const h = new Hole();
@@ -758,7 +759,7 @@ class VillageRoom extends Room {
         const have = p.bag.get(fossil) ?? 0;
         if (bagRoom(p.bag, fossil, p.bl) > 0) {
           p.bag.set(fossil, have + 1);
-          p.xp += gatherXp('fossil', fossil, levelOf(p.xp).lv, inField(fromCm(p.x), fromCm(p.z))); // 희귀한 화석일수록 많이
+          p.xp += pacedXp(gatherXp('fossil', fossil, levelOf(p.xp).lv, inField(fromCm(p.x), fromCm(p.z))), p); // 희귀한 화석일수록 많이
           client.send('fossilDug', fossil);
           return;
         }
@@ -1085,7 +1086,7 @@ class VillageRoom extends Room {
       p.bag.set(d.f, have + take);
       // 누가 가방에서 버린 것을 주우면 경험치가 없다: 버렸다 주웠다 되풀이하면 경험치가 끝없이 올랐다 (2026-12-01)
       // 과일도 주울 때는 경험치가 없다 (2026-12-01 선생님 요청)
-      if (!tossed && !FRUITS.includes(d.f)) p.xp += gatherXp('grab', d.f, levelOf(p.xp).lv, inField(fromCm(p.x), fromCm(p.z))); // 주운 것(목재·돌)이 희귀할수록 · 높은 레벨 사냥터 것일수록 많이 (gatherXp)
+      if (!tossed && !FRUITS.includes(d.f)) p.xp += pacedXp(gatherXp('grab', d.f, levelOf(p.xp).lv, inField(fromCm(p.x), fromCm(p.z))), p); // 주운 것(목재·돌)이 희귀할수록 · 높은 레벨 사냥터 것일수록 많이 (gatherXp)
       if (!tossed) this.daily(client.sessionId, 'grab', take);
     });
 
@@ -1191,7 +1192,7 @@ class VillageRoom extends Room {
         this.monFight.delete(id);
         if (f) {
           const got = shareXp((sid) => killXp(kind, lv, levelOf(this.state.players.get(sid)?.xp ?? 0).lv) * dgMul, f.dealt, f.taken);
-          for (const [sid, xp] of got) { const q = this.state.players.get(sid); if (q) q.xp += Math.round(xp * this.party.bonus(sid).xp + (xp / shareBonus(got.size)) * this.healer.xpAdd(sid)); } // 둘레에 파티 친구가 있으면 더
+          for (const [sid, xp] of got) { const q = this.state.players.get(sid); if (q) q.xp += pacedXp(xp * this.party.bonus(sid).xp + (xp / shareBonus(got.size)) * this.healer.xpAdd(sid), q); } // 둘레에 파티 친구가 있으면 더
           // 부산물: 그 몬스터를 한 번이라도 때린 학생(피해를 준 학생)마다 따로 굴려 땅에 떨어뜨리고, 때린 학생들만 주울 수 있다
           const hitters = [...f.dealt.keys()].filter((sid) => f.dealt.get(sid) > 0);
           if (!hitters.includes(client.sessionId)) hitters.push(client.sessionId);
@@ -1205,7 +1206,7 @@ class VillageRoom extends Room {
           if (got.size) { this.partyShare(kind, lv, got.keys()); return; }
         }
       }
-      p.xp += Math.round((known ? killXp(kind, lv, levelOf(p.xp).lv) * dgMul : XP.monster) * this.party.bonus(client.sessionId).xp * feastXp(this.village?.donate) + (known ? killXp(kind, lv, levelOf(p.xp).lv) * dgMul : 0) * this.healer.xpAdd(client.sessionId)); // 마을 잔치 중이면 더 (shared/donate.js)
+      p.xp += pacedXp((known ? killXp(kind, lv, levelOf(p.xp).lv) * dgMul : XP.monster) * this.party.bonus(client.sessionId).xp * feastXp(this.village?.donate) + (known ? killXp(kind, lv, levelOf(p.xp).lv) * dgMul : 0) * this.healer.xpAdd(client.sessionId), p); // 마을 잔치 중이면 더 (shared/donate.js)
       if (known) { this.dropLoot(kind, at, [client.sessionId], dgDiff, dgKind); questKill(p, kind, lv, { blessed: this.healer.blessed(client.sessionId) ? 1 : 0 }); this.daily(client.sessionId, 'mon', 1, [kind, lv, id]); this.partyShare(kind, lv, [client.sessionId]); }
       if (known && id) this.job2Kill(client.sessionId, { id, dealt: 1, taken: 0, top: 0, killer: true, dist: killDist, t0: now, now }); // 싸움 기록 없이 한 번에 쓰러뜨림
     });
@@ -2045,7 +2046,7 @@ class VillageRoom extends Room {
     for (const sid of fought) for (const m of this.party.mates(sid)) if (!fought.has(m)) near.add(m);
     for (const sid of near) {
       const q = this.state.players.get(sid);
-      if (q) q.xp += Math.max(1, Math.round(killXp(kind, lv, levelOf(q.xp).lv) * PARTY_SHARE * (1 + this.healer.xpAdd(sid)))); // 환영(힐러): 받는 몫의 절반을 더
+      if (q) q.xp += pacedXp(killXp(kind, lv, levelOf(q.xp).lv) * PARTY_SHARE * (1 + this.healer.xpAdd(sid)), q); // 환영(힐러): 받는 몫의 절반을 더
     }
   }
 
@@ -2076,10 +2077,11 @@ class VillageRoom extends Room {
     this.boxRoll.delete(id);
     p.bag.set(g.item, (p.bag.get(g.item) ?? 0) + g.n);
     p.c = Math.min(MONEY_MAX, (p.c ?? 0) + g.money);
-    p.xp += g.xp;
+    const xp = pacedXp(g.xp, p);
+    p.xp += xp;
     this.state.drops.delete(id);
     this.dropAt.delete(id);
-    client.send('dgBox', ['ok', g.item, g.n, g.money, g.xp, dgBoxKind(d.f)]);
+    client.send('dgBox', ['ok', g.item, g.n, g.money, xp, dgBoxKind(d.f)]);
     return true;
   }
   // 던전 칸 k 를 나가는 학생: 아직 안 연 내 보상 상자는 바로 열어 준다 (판이 비면 땅에 떨어진 것은 모두 치우므로)

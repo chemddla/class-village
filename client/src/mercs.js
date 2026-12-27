@@ -246,7 +246,7 @@ export function createMercs(env) {
       if (why === 'mine') return { label: '의뢰가 뭐였더라?', say: () => [`${mercText(m.q)}다냥`, `지금까지 ${m.q.h}${mercUnit(m.q)}, ${m.q.n - m.q.h}${mercUnit(m.q)} 남았다냥`] };
       if (why) return { label: '의뢰 있어요?', say: () => [why === 'lv' ? `내 의뢰는 Lv ${MERCS[i].q.lv}부터 맡길 수 있다냥` : why === 'tut' ? '마을 생활부터 익히고 오라냥 (튜토리얼)' : WHY[why]] };
       const q = mercQuest(i, env.lv(), now());
-      return { label: m.q ? '다른 의뢰로 바꾸기' : '의뢰 받기', say: () => [...T.take, `${mercText(q)}! 보상은 경험치 ${q.xp}, ${fmtC(q.c)}이다냥`, ...(m.q ? ['지금 하던 의뢰는 그만두게 된다냥, 괜찮냥?'] : [])], then: [
+      return { label: m.q ? '다른 의뢰로 바꾸기' : '의뢰 받기', say: () => [...T.take, `${mercText(q)}! 보상은 경험치 ${env.paced(q.xp)}, ${fmtC(q.c)}이다냥`, ...(m.q ? ['지금 하던 의뢰는 그만두게 된다냥, 괜찮냥?'] : [])], then: [
         { label: '좋아, 맡을게!', run: () => env.send('mercTake', i), say: () => ['부탁한다냥! 다 하면 용병단 누구에게나 알려 달라냥'], then: [{ label: '다녀올게!' }] },
         { label: '조금 있다가' },
       ] };

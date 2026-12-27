@@ -208,7 +208,7 @@ console.log('dungeon.check (탈출 포탈): ok');
 // 던전 부산물·보상 상자: 애기곰 털은 모든 난이도 · 발톱은 어려움부터 · 상자는 던전마다, 난이도마다 더 많이
 import { rollLoot, bossExtraLoot, LOOT, LOOT_BY_ID, LOOT_OF, dgBoxId, dgBoxDiff, dgBoxKind, rollDgBox, DG_BOXES } from './loot.js';
 assert.deepEqual(rollLoot('aegom'), ['loot_bearfur', 3], '털은 늘 3개');
-assert.deepEqual(DG_DIFFS.map((_, d) => bossExtraLoot('aegom', d).length), [0, 0, 1, 1], '발톱은 어려움부터');
+assert.deepEqual(DG_DIFFS.map((_, d) => bossExtraLoot('aegom', d)), [[], [['loot_bearfur', 1]], [['loot_bearfur', 3], ['loot_bearclaw', 2]], [['loot_bearfur', 5], ['loot_bearclaw', 3]]], '털은 난이도마다 더 · 발톱은 어려움부터');
 assert.deepEqual(bossExtraLoot('chul', 3), [], '철필통대장은 발톱 없음');
 assert.ok(LOOT_BY_ID.loot_bearclaw && LOOT_BY_ID.loot_bearfur);
 assert.equal(new Set(LOOT.map((l) => l.id)).size, LOOT.length, '부산물 id 겹침');

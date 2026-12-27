@@ -4,7 +4,7 @@
 //   서버 → 학생  daily: dq (한 만큼이 바뀔 때마다) · dailyGot: [번호, xp, C, 재료 id, 개수] · dailyNo: 못 받은 까닭
 import { stBump } from '../shared/title.js';
 import { rollDaily, dailyDay, fitDaily } from '../shared/daily.js';
-import { levelOf, monsterStats, MONSTERS, mainChDone, TUT_STEPS } from '../shared/world.js';
+import { levelOf, pacedXp, monsterStats, MONSTERS, mainChDone, TUT_STEPS } from '../shared/world.js';
 import { MONEY_MAX, ownList, bagRoom, fullText, itemName } from '../shared/shop.js';
 import { checkQuest } from './shop.js';
 
@@ -62,11 +62,12 @@ export function setupDaily(room) {
     if (bagRoom(p.bag, q.it, p.bl) < q.m) { client.send('dailyNo', fullText(p.bag, q.it, itemName(q.it))); return; }
     q.ok = 1;
     stBump(p, 'daily'); // 칭호 기록
-    p.xp += q.xp;
+    const xp = pacedXp(q.xp, p); // 레벨이 메인 퀘스트보다 앞서면 덜 (화면도 같은 셈으로 보여 준다)
+    p.xp += xp;
     p.c = Math.min(MONEY_MAX, (p.c ?? 0) + q.c);
     p.bag.set(q.it, (p.bag.get(q.it) ?? 0) + q.m);
     checkQuest(p); // 레벨이 올라 스킬 퀘스트가 끝날 수도 있다
-    client.send('dailyGot', [Number(i), q.xp, q.c, q.it, q.m]);
+    client.send('dailyGot', [Number(i), xp, q.c, q.it, q.m]);
     send(client.sessionId);
   });
 }
