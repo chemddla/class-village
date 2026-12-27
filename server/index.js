@@ -27,6 +27,7 @@ import { setupHome } from './home.js';
 import { decorSolid, cleanDecor, DECOR, DECOR_SPOTS, spotOpen } from '../shared/decor.js'; // 마을 꾸밈도 막힌 곳 (처음 자리·끼임 탈출)
 import { setupDaily } from './daily.js';
 import { setupMercs } from './mercs.js';
+import { setupMercTeam } from './mercteam.js';
 import { setupTales } from './tales.js';
 import { cleanTales } from '../shared/tales.js';
 import { cleanMerc } from '../shared/mercs.js';
@@ -350,7 +351,7 @@ function cleanName(n) {
 }
 
 // 시험 명령 → 문 앞으로 데려갈 건물 (테스트 서버)
-const VISIT_CMD = { '/museum': 'museum', '/ranch': 'ranch', '/orchard': 'orchard', '/cafe': 'cafe', '/gacha': 'gacha', '/gallery': 'gallery', '/forge': 'forge', '/train': 'training', '/pharm': 'pharmacy', '/flower': 'seed' };
+const VISIT_CMD = { '/museum': 'museum', '/ranch': 'ranch', '/orchard': 'orchard', '/cafe': 'cafe', '/gacha': 'gacha', '/gallery': 'gallery', '/forge': 'forge', '/train': 'training', '/mercs': 'mercs', '/pharm': 'pharmacy', '/flower': 'seed' };
 
 class VillageRoom extends Room {
   maxClients = MAX_CLIENTS;
@@ -450,6 +451,7 @@ class VillageRoom extends Room {
     this.raid = setupRaid(this); // 레이드: 이번 주 공유 체력 거대 보스 (server/raid.js)
     setupDaily(this); // 일일 퀘스트 (server/daily.js)
     setupMercs(this); // 고양이 용병단 의뢰 (server/mercs.js)
+    this.mercTeam = setupMercTeam(this); // 용병이 동료로 들어가 함께 사냥하기 (server/mercteam.js)
     setupTales(this); // 고양이 이야기 (server/tales.js)
     setupJobChange(this); // 직업 바꾸기: 마을회관 창구 (server/jobchange.js)
     this.job2 = setupJob2(this); // 2차 전직 퀘스트: 갈래 고르기·포기 (server/job2.js)
@@ -1205,7 +1207,7 @@ class VillageRoom extends Room {
           for (const sid of got.keys()) questKill(this.state.players.get(sid), kind, lv, { dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, crit: f.crits.get(sid) ?? 0, critDmg: f.critDmg.get(sid) ?? 0, dodge: f.dodges.get(sid) ?? 0, blessed: this.healer.blessed(sid) ? 1 : 0 });
           // 2차 전직 퀘스트 (숲·늪 몬스터만, server/job2.js): 마지막 한 대를 친 학생만 거리(먼 과녁·물러서지 않기)를 잰다
           const top = Math.max(0, ...f.taken.values()), topDealt = Math.max(0, ...f.dealt.values());
-          for (const sid of got.keys()) this.job2Kill(sid, { id, dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, top, topDealt, killer: sid === client.sessionId, dist: sid === client.sessionId ? killDist : NaN, t0: f.t0, now });
+          for (const sid of got.keys()) this.job2Kill(sid, { id, dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, top, topDealt, killer: sid === client.sessionId && !msg?.m, dist: sid === client.sessionId ? killDist : NaN, t0: f.t0, now });
           if (got.size) { this.partyShare(kind, lv, got.keys(), dgMul); return; }
         }
       }
@@ -1235,6 +1237,7 @@ class VillageRoom extends Room {
       const f = fightOf(id, now);
       f.at = now;
       if (dmg > 0) f.dealt.set(client.sessionId, (f.dealt.get(client.sessionId) ?? 0) + dmg);
+      if (dmg > 0) this.mercTeam.hunt(client.sessionId, id); // 사냥하는 중: 용병이 함께 싸우자고 할 수 있다
       if (dmg > 0 && k === 2) { // 궁수 패시브 퀘스트 (매의 눈: 치명타 횟수 · 급소 저격: 치명타 피해)
         f.crits.set(client.sessionId, (f.crits.get(client.sessionId) ?? 0) + 1);
         f.critDmg.set(client.sessionId, (f.critDmg.get(client.sessionId) ?? 0) + dmg);
@@ -2365,6 +2368,7 @@ class VillageRoom extends Room {
     if (!replaced) this.homeLeave(this.who.get(client.sessionId), client.sessionId);
     this.who.delete(client.sessionId);
     this.stopFishing?.(client.sessionId);
+    this.mercTeam.gone(client.sessionId); // 함께 싸우던 용병은 돌아간다
     this.party.gone(client.sessionId);
     this.healer.gone(client.sessionId);
     this.dungeon.gone(client.sessionId); // 던전 판에서도 빠진다 (돌아오지 않은 학생이 사람 수·자리를 차지하지 않게)

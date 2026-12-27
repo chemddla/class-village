@@ -525,6 +525,25 @@ export const YARD_THEMES = {
     },
     every: 2.5,
   },
+  // 용병 사무소: 남색 도는 납작돌 + 드문드문 붉은 돌 · 완성: 문 앞 큰 발바닥 · 테두리: 짙은 돌 → 붉은 천을 두른 깃대와 밧줄
+  mercs: {
+    style: { cell: 0.5, c: [0x7d8bb0], edge: 0x4a4f63, grout: 0xb9bccb },
+    tile(d, x, z, ix, iz) { d.tileSlab(0.46, 0.46, x, z, (((ix * 2 + iz) % 7) + 7) % 7 === 0 ? 0xb8605a : d.pick([0x7d8bb0, 0x74819f, 0x8794b6])); },
+    extra(d) {
+      d.medal(() => {
+        d.ngon(d.mid.x, d.mid.z, 0.72, 20, 0.008, 0.008, 0xc8433c);
+        for (const [r, x, z] of [[0.29, 0, 0.16], [0.12, -0.4, -0.12], [0.13, -0.15, -0.34], [0.13, 0.15, -0.34], [0.12, 0.4, -0.12]]) d.ngon(d.mid.x + x, d.mid.z + z, r, 14, 0.012, 0.012, 0xfff3dc);
+      });
+    },
+    base(d, g) { d.box(g.L, 0.2, g.x, g.z, -0.02, 0.13, d.pick([0x5b6078, 0x646a82, 0x53586e]), g.ry, 0.9); },
+    post(d, x, z) {
+      d.ngon(x, z, 0.07, 8, 0, 0.6, 0x5a4030);
+      d.box(0.17, 0.17, x, z, 0.34, 0.5, 0xc8433c);
+      d.ngon(x, z, 0.085, 8, 0.6, 0.66, 0xe9b949);
+    },
+    span(d, a, b) { droop(d, a, b, 0.44, 0.1, 0.12, 0.035, [0xd8c08c, 0xc4aa74]); },
+    every: 2.5,
+  },
   // 훈련소: 다진 모래 판에 발자국 쓸린 줄 · 완성: 빨강·흰 과녁 · 테두리: 통나무 턱 → 붉은 띠를 두른 말뚝과 밧줄
   training: {
     style: { cell: 0.5, c: [0xe6cf9e], edge: 0x8a6440, grout: 0xcdb47e },

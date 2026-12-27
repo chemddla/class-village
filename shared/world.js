@@ -1579,6 +1579,8 @@ export const PLOTS = [
   { id: 'gacha', name: '가차샵 터', x: -7.5, z: 30.2, w: 8, d: 6, door: 'e', signDx: 2.2, late: true, planLot: 'bakery' },
   // 훈련소 (2026-12-24): 제련소 바로 동쪽 강변 가게 줄 (도시계획 강변 가게 2 터) · 직업·스킬 퀘스트를 받는 곳 (trainQuests)
   { id: 'training', name: '훈련소 터', x: 35.55, z: -2.5, w: 6.5, d: 6, door: 's', late: true, planLot: 'river2' },
+  // 고양이 용병 사무소 (2026-12-24 세움 · 2026-12-27 부터 학생들이 짓고 키운다): 상점 서쪽 강변 가게 터 · 레벨마다 함께 싸울 용병이 하나씩 열린다 (shared/mercs.js MERC_JOIN)
+  { id: 'mercs', name: '용병 사무소 터', x: -25.3, z: -2.5, w: 5.5, d: 6, door: 's', signDx: 2, late: true, planLot: 'river1' },
 ];
 // 건물이 서는 네모: 터에서 deck(테라스) 몫을 문 쪽에서 뺀 것 (deck 이 없으면 터 그대로). 그리기·부딪히기·문 자리가 같이 쓴다
 export function plotBody(p) {
@@ -1634,8 +1636,8 @@ export const PHARM_BENCH = { x: 45, z: -311.9, name: '약제대' };
 export const FORGE_BENCH = { x: 77, z: -312.2, name: '제련대' };
 // 카페 주문 계산대: 카페 안 뒤 벽 가운데 (shared/house.js CAFE_COUNTER 와 같은 자리). 카페 Lv1 부터 메뉴를 주문한다 (shared/cafe.js)
 export const CAFE_BENCH = { x: -45, z: -312.3, name: '주문 계산대' };
-// 고양이 용병 사무소 (shared/mercs.js): 상점 서쪽 도시계획 강변 가게 터(river1). 학생이 짓지 않고 처음부터 서 있다 · 건물 네모 (문은 남쪽 · 안은 shared/house.js MERC_ROOM)
-export const MERC_OFFICE = { x: -25.5, z: -3.5, w: 4.2, d: 3.6, name: '용병 사무소' };
+// 용병 명부: 용병 사무소 안 단장 책상 (shared/house.js MERC_COUNTER 와 같은 자리). 함께 싸울 수 있는 용병 보기 · 건물 업그레이드
+export const MERC_BENCH = { x: -24, z: -297.3, name: '용병 명부' };
 // 가차샵 경품 카운터: 가차샵 안 뒤 벽 가운데 (shared/house.js GACHA_COUNTER 와 같은 자리). 인형 목록 · 건물 업그레이드
 export const GACHA_BENCH = { x: -14, z: -312.4, name: '경품 카운터' };
 // 훈련 접수대: 훈련소 안 뒤 벽 가운데 (shared/house.js TRAIN_COUNTER 와 같은 자리). 직업·스킬 퀘스트 받기 · 건물 업그레이드
@@ -2278,7 +2280,6 @@ export function isBlocked(x, z, radius = PLAYER_RADIUS) {
   const onBridge = Math.abs(x - BRIDGE.x) < BRIDGE.halfWidth - radius * 0.5 || !!BUILT_HOOK.bridge?.(x, z, radius);
   if (!onBridge && Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH + radius * 0.3) return true;
   if (BUILT_HOOK.solid?.(x, z, radius)) return true;
-  if (Math.abs(x - MERC_OFFICE.x) < MERC_OFFICE.w / 2 + 0.2 + radius && Math.abs(z - MERC_OFFICE.z) < MERC_OFFICE.d / 2 + 0.2 + radius) return true; // 용병 사무소 (통나무 끝 0.2m 까지)
   if (forestGatherBlocked(x, z, radius)) return true; // 마을 오렌지·배나무 (과일 전용 나무 FRUIT_GROVE)
   for (const c of (radius <= 1 ? villageCollidersNear(x, z) : WORLD.colliders)) {
     if (c.rock !== undefined && ROCKS_GONE.has(c.rock)) continue; // 곡괭이로 깨뜨린 바위는 지나갈 수 있다

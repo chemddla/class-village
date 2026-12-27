@@ -1,15 +1,17 @@
 // 파티 (서버): 만들기·초대·수락·탈퇴·해체·추방과 파티원 자리 알려 주기, 파티 사냥 보너스 계산 (규칙은 shared/party.js)
 // 파티는 메모리에만 둔다 (서버가 다시 켜지거나 학생이 완전히 나가면 사라진다. 잠깐 끊겼다 다시 붙는 것은 그대로)
 // 화면으로 보내는 것:
-//   'party'    { leader: 파티장 sid, members: [[sid, 이름, 색 번호], …] } 또는 null (파티 없음)
+//   'party'    { leader: 파티장 sid, members: [[sid, 이름, 색 번호], …], mercs: [[용병 번호, 함께 싸우는 학생 sid, 남은 ms], …], auto: 용병과 단둘이라 다른 파티에 갈 수 있다 } 또는 null (파티 없음)
 //   'partyAsk' [초대한 파티장 sid, 파티장 이름] · 'partyReq' [가입 신청한 sid, 이름] (파티장에게) · 'partyList' [[파티 번호, 파티장 sid, [[sid, 이름, 색], …]], …]
 //   'partyPos' [[sid, x cm, z cm, 체력 %], …] (나 빼고) · 'partyMsg' 알림 글
 // 화면에서 받는 것: 'partyHp' 내 체력 % (0~100, 체력은 화면이 셈한다. 파티원 미니 체력바용)
 import { fromCm, inField } from '../shared/world.js';
+import { mapKey } from '../shared/house.js';
 import { PARTY_MAX, PARTY_ASK_TIME, PARTY_POS_EVERY, PARTY_NEAR, partyBonus } from '../shared/party.js';
 
 export function setupParty(room) {
-  const parties = new Map(); // 파티 번호 → { leader: sid, members: [sid, …] (들어온 차례) }
+  // mercs: 동료로 들어온 고양이 용병 (server/mercteam.js). 학생 목록(members)을 쓰는 힐·던전과 섞이지 않게 따로 둔다 · auto: 용병 때문에 저절로 생긴 파티 (용병이 떠나면 없앤다)
+  const parties = new Map(); // 파티 번호 → { leader: sid, members: [sid, …] (들어온 차례), mercs: [{ i, sid }, …], auto }
   const partyOf = new Map(); // sid → 파티 번호
   const asks = new Map(); // 초대받은 sid → { from: 파티장 sid, id: 파티 번호, until: 시각 }
   const reqs = new Map(); // 가입 신청한 sid → { id: 파티 번호, until: 시각 } (파티장이 받아 주면 들어간다)
@@ -25,8 +27,15 @@ export function setupParty(room) {
     const pt = parties.get(id);
     if (!pt) return;
     const members = pt.members.map((sid) => { const p = players.get(sid); return [sid, p?.name ?? '?', p?.color ?? 0]; });
-    for (const sid of pt.members) send(sid, 'party', { leader: pt.leader, members });
+    const mercs = pt.mercs.map(({ i, sid }) => [i, sid, Math.max(0, (room.mercTeam?.until(i) ?? 0) - Date.now())]);
+    for (const sid of pt.members) send(sid, 'party', { leader: pt.leader, members, mercs, auto: alone(pt) });
   }
+  // 용병 몇을 파티에서 돌려보낸다 (mercteam.js 의 end 가 mercOut 을 불러 칸을 비운다)
+  const dropMercs = (pt, list, why) => { for (const m of [...list]) { pt.mercs = pt.mercs.filter((o) => o !== m); room.mercTeam?.end(m.i, why); } };
+  // 용병 때문에 저절로 생겨 아직 혼자인 파티: 친구에게는 파티가 없는 것과 같다 (초대도 받고 다른 파티에도 들어간다)
+  const alone = (pt) => !!pt?.auto && pt.members.length < 2;
+  const busy = (sid) => partyOf.has(sid) && !alone(parties.get(partyOf.get(sid)));
+  const full = (pt) => pt.members.length + pt.mercs.length;
   const msgAll = (id, text, except) => { for (const sid of parties.get(id)?.members ?? []) if (sid !== except) send(sid, 'partyMsg', text); };
 
   // 파티에서 빼기 (탈퇴·추방·완전히 나감). 파티장이 빠지면 남은 친구 중 가장 먼저 들어온 친구가 파티장
@@ -36,6 +45,7 @@ export function setupParty(room) {
     partyOf.delete(sid);
     const pt = parties.get(id);
     pt.members = pt.members.filter((s) => s !== sid);
+    dropMercs(pt, pt.mercs.filter((m) => m.sid === sid), 'party'); // 그 학생을 따라온 용병도
     if (!pt.members.length) { parties.delete(id); return; }
     if (pt.leader === sid) {
       pt.leader = pt.members[0];
@@ -50,17 +60,24 @@ export function setupParty(room) {
     parties.delete(id);
     for (const [sid, a] of asks) if (a.id === id) asks.delete(sid);
     for (const [sid, r] of reqs) if (r.id === id) reqs.delete(sid);
+    dropMercs(pt, pt.mercs, 'party');
   }
   // 파티에 넣기 (초대 수락·가입 신청 받아 줌)
   function join(sid, id) {
     const pt = parties.get(id);
     if (!pt) return;
-    if (partyOf.has(sid)) { send(sid, 'partyMsg', '이미 파티에 들어 있어요'); return; }
+    if (busy(sid) || partyOf.get(sid) === id) { send(sid, 'partyMsg', '이미 파티에 들어 있어요'); return; }
     if (pt.members.length >= PARTY_MAX) { send(sid, 'partyMsg', `파티 자리가 꽉 찼어요 (${PARTY_MAX}명)`); return; }
+    const own = partyOf.get(sid), bring = parties.get(own)?.mercs ?? []; // 용병과 단둘이던 파티는 접고 용병도 함께 옮겨 온다
+    if (own !== undefined) { parties.get(own).mercs = []; parties.delete(own); for (const [s, r] of reqs) if (r.id === own) reqs.delete(s); }
     pt.members.push(sid);
+    pt.auto = false;
     partyOf.set(sid, id);
     asks.delete(sid);
     reqs.delete(sid);
+    pt.mercs.push(...bring);
+    const over = Math.max(full(pt) - PARTY_MAX, pt.mercs.length - (room.mercTeam?.max() ?? 0));
+    if (over > 0) dropMercs(pt, pt.mercs.slice(-over), 'seat'); // 자리는 친구가 먼저 · 용병 수가 넘쳐도 나중에 온 용병이 비켜 준다
     tell(id);
     msgAll(id, `${players.get(sid)?.name ?? '친구'}님이 파티에 들어왔어요`, sid);
     send(sid, 'partyMsg', `${players.get(pt.leader)?.name ?? '친구'}님의 파티에 들어갔어요!`);
@@ -85,7 +102,7 @@ export function setupParty(room) {
     if (!p) return;
     if (partyOf.has(sid)) { send(sid, 'partyMsg', '이미 파티에 들어 있어요'); return; }
     const id = ++nextId;
-    parties.set(id, { leader: sid, members: [sid] });
+    parties.set(id, { leader: sid, members: [sid], mercs: [] });
     partyOf.set(sid, id);
     asks.delete(sid);
     tell(id);
@@ -101,10 +118,11 @@ export function setupParty(room) {
     const pt = parties.get(id);
     if (!pt || pt.leader !== sid) { send(sid, 'partyMsg', '친구 초대는 파티장만 할 수 있어요'); return; }
     if (where(p).field !== where(q).field) { send(sid, 'partyMsg', '같은 곳에 있는 친구만 초대할 수 있어요'); return; } // 우클릭은 보이는 친구면 멀어도 된다
-    if (partyOf.has(target)) { send(sid, 'partyMsg', `${q.name}님은 벌써 다른 파티에 있어요`); return; }
+    if (busy(target)) { send(sid, 'partyMsg', `${q.name}님은 벌써 다른 파티에 있어요`); return; }
     if (pt.members.length >= PARTY_MAX) { send(sid, 'partyMsg', `파티에는 ${PARTY_MAX}명까지만 들어갈 수 있어요`); return; }
     const old = asks.get(target);
     if (old && old.from === sid && old.until > Date.now()) { send(sid, 'partyMsg', `${q.name}님이 고르는 중이에요. 조금만 기다려요`); return; }
+    pt.auto = false; // 친구를 부른 파티는 용병이 떠나도 남는다
     asks.set(target, { from: sid, id, until: Date.now() + PARTY_ASK_TIME * 1000 });
     send(target, 'partyAsk', [sid, p.name]);
     send(sid, 'partyMsg', `${q.name}님에게 초대를 보냈어요`);
@@ -129,7 +147,7 @@ export function setupParty(room) {
     const id = typeof target === 'number' ? target : typeof target === 'string' ? partyOf.get(target) : undefined;
     const pt = parties.get(id);
     if (!p) return;
-    if (partyOf.has(sid)) { send(sid, 'partyMsg', '이미 파티에 들어 있어서 다른 파티에 들어갈 수 없어요'); return; }
+    if (busy(sid)) { send(sid, 'partyMsg', '이미 파티에 들어 있어서 다른 파티에 들어갈 수 없어요'); return; }
     if (!pt) { send(sid, 'partyMsg', '그 파티는 이제 없어요'); return; }
     if (pt.members.length >= PARTY_MAX) { send(sid, 'partyMsg', `파티 자리가 꽉 찼어요 (${PARTY_MAX}명)`); return; }
     const old = reqs.get(sid);
@@ -154,7 +172,7 @@ export function setupParty(room) {
 
   // 지금 있는 파티 목록 (메뉴 → 파티 · 친구 우클릭 메뉴가 묻는다)
   room.onMessage('partyList', (client) => {
-    send(client.sessionId, 'partyList', [...parties].map(([id, pt]) => [id, pt.leader, pt.members.map((s) => { const p = players.get(s); return [s, p?.name ?? '?', p?.color ?? 0]; })]));
+    send(client.sessionId, 'partyList', [...parties].filter(([, pt]) => !alone(pt)).map(([id, pt]) => [id, pt.leader, pt.members.map((s) => { const p = players.get(s); return [s, p?.name ?? '?', p?.color ?? 0]; })]));
   });
 
   room.onMessage('partyLeave', (client) => {
@@ -223,7 +241,34 @@ export function setupParty(room) {
         return w.field === me.field && Math.hypot(w.x - me.x, w.z - me.z) <= PARTY_NEAR;
       });
     },
-    // 몬스터를 쓰러뜨릴 때 둘레에 파티 친구가 있는지에 따른 보너스 배수
-    bonus(sid) { return partyBonus(this.mates(sid).length); },
+    // 몬스터를 쓰러뜨릴 때 둘레에 파티 친구가 있는지에 따른 보너스 배수 (나나 곁의 친구를 따라온 용병도 한 명으로 센다: 사냥터에서만)
+    bonus(sid) {
+      const mates = this.mates(sid), pt = parties.get(partyOf.get(sid)), p = players.get(sid);
+      const hunting = pt?.mercs.length && p && 'fwm'.includes(mapKey(fromCm(p.x), fromCm(p.z), inField(fromCm(p.x), fromCm(p.z))));
+      return partyBonus(mates.length + (hunting ? pt.mercs.filter((m) => m.sid === sid || mates.includes(m.sid)).length : 0));
+    },
+    // ── 고양이 용병 (server/mercteam.js) ──
+    // 이 학생 파티에 용병이 들어갈 자리가 있나 (max: 한 파티에 들어가는 용병 수)
+    mercRoom(sid, max) { const pt = parties.get(partyOf.get(sid)); return !pt || (pt.mercs.length < max && full(pt) < PARTY_MAX); },
+    // 용병이 들어온다: 파티가 없으면 저절로 만든다
+    mercIn(sid, i, max) {
+      if (!players.has(sid) || !this.mercRoom(sid, max)) return false;
+      if (!partyOf.has(sid)) {
+        parties.set(++nextId, { leader: sid, members: [sid], mercs: [], auto: true });
+        partyOf.set(sid, nextId);
+      }
+      parties.get(partyOf.get(sid)).mercs.push({ i, sid });
+      return true;
+    },
+    mercTell(sid) { tell(partyOf.get(sid)); },
+    // 용병이 떠났다: 용병 때문에 생긴 혼자 파티면 함께 없앤다
+    mercOut(i) {
+      for (const [id, pt] of parties) {
+        if (!pt.mercs.some((m) => m.i === i)) continue;
+        pt.mercs = pt.mercs.filter((m) => m.i !== i);
+        if (pt.auto && pt.members.length < 2 && !pt.mercs.length) disband(id); else tell(id);
+      }
+    },
+    leads(sid, other) { const id = partyOf.get(sid); return id !== undefined && parties.get(id).leader === sid && partyOf.get(other) === id; }, // sid 가 other 의 파티장인가
   };
 }

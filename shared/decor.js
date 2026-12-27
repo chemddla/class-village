@@ -170,7 +170,7 @@ function roadPieces(pts, piece) {
 // 넓히다 길·광장·물·다른 터(사이 가운데 선까지)·포탈에 닿으면 거기서 멈춘다. 넓이 안 나무·바위 둘레는 화면에서 비운다 (나무가 마당 돌 사이로 자란다). 길·광장에 닿은 쪽은 0.1m 더 들어가 이음새가 겹친다 (높은 바닥이 덮는다)
 // hole: 건물 몸통 (터 - 1.4m, client/src/build.js) · under: 그 가운데 칸을 안 놓을 네모들 (카페는 건물과 테라스 데크를 따로: 그 사이 틈에 풀이 비쳤다 · 데크는 가장자리 0.3m 만 밑에 깐다). plot: '건물이 섰나'를 볼 터 id
 function yardSpots() {
-  const YARD_PLOTS = ['shop', 'smithy', 'townhall', 'workshop', 'seed', 'pharmacy', 'forge', 'salon', 'clothes', 'museum', 'gallery', 'ranch', 'orchard', 'dock', 'lighthouse', 'cafe', 'gacha', 'training']; // (함수 안: 위에서 먼저 불린다)
+  const YARD_PLOTS = ['shop', 'smithy', 'townhall', 'workshop', 'seed', 'pharmacy', 'forge', 'salon', 'clothes', 'museum', 'gallery', 'ranch', 'orchard', 'dock', 'lighthouse', 'cafe', 'gacha', 'training', 'mercs']; // (함수 안: 위에서 먼저 불린다)
   // 남의 터: 모든 터 (울타리 밭인 과수원·사육장 포함) + 관리 건물 + 새 터
   const rects = [...PLOTS.map((p) => ({ id: p.id, ...p })), ...PLOTS.filter((p) => p.hut).map((p) => ({ id: p.id, ...p.hut })), ...EMPTY_LOTS.map((p) => ({ id: `lot:${p.id}`, ...p }))];
   const gap = (r, x, z) => Math.hypot(Math.max(Math.abs(x - r.x) - r.w / 2, 0), Math.max(Math.abs(z - r.z) - r.d / 2, 0)); // 네모까지 거리
@@ -528,6 +528,7 @@ export const YARD_THEME = {
   cafe: { name: '민트 타일 마당', c3: { graystone: 12, birch: 4, flower: 2 }, c4: { graystone: 12, birch: 6, flower: 6 } },
   gacha: { name: '캡슐 타일 마당', c3: { graystone: 10, crayon: 4, flower: 2 }, c4: { graystone: 10, crayon: 6, fluff: 4 } },
   training: { name: '모래 훈련 마당', c3: { graystone: 8, redstone: 6, wood: 4 }, c4: { graystone: 8, redstone: 8, wood: 6, ironore: 2 } },
+  mercs: { name: '발바닥 돌 마당', c3: { darkstone: 10, graystone: 6, flower: 2 }, c4: { darkstone: 12, redstone: 4, wood: 4, ironore: 2 } },
 };
 const yardTheme = (spot) => (spot?.cat === 'yard' ? YARD_THEME[spot.plot] : null);
 // 터 바닥 단계 이름 (터마다): 3단계 '육각 타일 마당' · 4단계 '육각 타일 마당 완성' · 그 밖은 꾸밈 이름
