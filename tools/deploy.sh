@@ -48,6 +48,7 @@ echo "▶ 커밋 $(git rev-parse --short "$REF") 를 서버($SERVICE)로 보냅�
 git archive --format=tar "$REF" client server shared package.json package-lock.json \
   | "$SSH" -i "$KEY" -o BatchMode=yes "$HOST" "
     set -e
+    exec 9>/tmp/$SERVICE.deploy.lock && flock -w 300 9 # 한 번에 하나만: 상시 서버의 자동 배포와 겹치면 서로 .next 를 지워 서버가 안 켜졌다 (2026-12-27)
     sudo mkdir -p $REMOTE_DIR && sudo chown ubuntu:ubuntu $REMOTE_DIR
     rm -rf $REMOTE_DIR/.next && mkdir -p $REMOTE_DIR/.next
     tar -x -C $REMOTE_DIR/.next
