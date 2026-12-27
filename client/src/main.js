@@ -3284,7 +3284,7 @@ function dgMake(i) {
     dungeonMonsters.push(b);
     // 애기곰은 털빛(aegomLook) 때문에 셰이더 10개를 따로 쓴다 (2026-12-06 로컬 측정). 곰이 처음 화면에 들어올 때(싸움 시작) 한꺼번에 만들면 화면이 멈추므로,
     // 출발해서 곰을 만드는 지금 바로 준비를 시작하고 그림도 올린다. 몸 밖에 따로 장면에 넣는 꿀 웅덩이·기술 효과(처음엔 숨김)까지 함께
-    for (const o of scene.children) if (!before.has(o)) { o.updateMatrixWorld(true); renderer.compileAsync(o, camera, scene).catch(() => {}); uploadTextures(o); }
+    for (const o of scene.children) if (!before.has(o)) { o.updateMatrixWorld(true); compiled(o); uploadTextures(o); }
     return;
   }
   if (d.boss) { // 숲 던전 보스 (대왕 다람쥐 …): 숲 필드보스 틀 (forestboss.js). 보스방 가운데 쪽(입구 +z)을 보고 자고, 보스방 빈터가 싸움터
@@ -3304,7 +3304,7 @@ function dgMake(i) {
       Object.assign(c, { dgI: ci, dgSlot: k, dgDiff: diff, dgN: n });
       dgCubWait = c; // 아래에서 그림을 준비한 뒤 숨김
     }
-    for (const o of scene.children) if (!before.has(o)) { o.updateMatrixWorld(true); renderer.compileAsync(o, camera, scene).catch(() => {}); uploadTextures(o); }
+    for (const o of scene.children) if (!before.has(o)) { o.updateMatrixWorld(true); compiled(o); uploadTextures(o); }
     if (dgCubWait) dgCubWait.root.visible = false;
     if (dgBossWait) dgBossWait.root.visible = false;
     return;
@@ -7807,7 +7807,7 @@ function buildPending() {
       slowStep('툰', now);
       const t1 = performance.now();
       const ok = () => { b.ready = true; };
-      renderer.compileAsync(b.char.root, camera, scene).then(ok, ok);
+      compiled(b.char.root).then(ok, ok);
       uploadTextures(b.char.root);
       slowStep('셰이더·그림 올리기', t1);
       return true;
@@ -7860,11 +7860,14 @@ function clearPlayers(keep = false) {
 // 느린 기기 GPU 는 그동안 그리지 못한다. 그래서 예전처럼 게임 중에 장면마다 하나씩 준비하지 않고(들판 몬스터·도구),
 // 로딩 화면 동안 다 준비한 뒤 로딩 화면을 걷는다: 들판 몬스터·풍경 → 친구 꾸미기 견본·도구 → 장면 전체 한 번
 const warm = { jobs: 0, done: false, finalQueued: false, late: 0, progs: 0, used: new WeakSet() };
+// 셰이더가 준비되면 끝나는 약속. three 는 기다리는 사이 재질이 버려지면(순간이동·친구가 나감) 오류를 던지고 끝났다는 말을 영영 안 해,
+// 기다리던 친구 캐릭터가 안 나타나거나 로딩이 멈출 수 있었다: 8초가 지나면 그냥 넘어간다 (startLoop 와 같게)
+const compiled = (root) => Promise.race([renderer.compileAsync(root, camera, scene), new Promise((r) => { setTimeout(r, 8000); })]);
 function warmCompile(root) {
   warm.jobs++;
   const end = () => { warm.jobs--; };
   root.updateMatrixWorld(true);
-  renderer.compileAsync(root, camera, scene).then(end, end);
+  compiled(root).then(end, end);
   uploadTextures(root);
 }
 // 꾸미기 견본: 몸(남·여) × 옷마다 하나씩, 머리·모자·왕관·가방을 돌려 가며 (셰이더가 갈리는 것은 몸×옷·안경뿐이었다)
