@@ -877,7 +877,7 @@ export function createCatNpcs(parent, env = {}) {
       hurtLeft: 0, angry: false, sulk: 0, from: null, // 아파하는 남은 시간 · 화났나 · 삐친 남은 시간 · 때린 자리
       walkT: 0, stuck: 0, hunts: 0, chasing: false,
       look: null, lookLeft: 0, rest: 0, resume: null,
-      talkers: new Map(), // 말을 건 학생 (Character → 놓아줄 때, greetIn)
+      talkers: new Map(), // 말을 건 학생 (sessionId → { until 놓아줄 때, x, z 서 있는 자리 }, greetIn)
       talk: null, chatCool: 15 + Math.random() * 30, // 함께 하는 이야기 (두 마리가 같은 것을 가리킨다) · 다음 이야기까지 남은 초
       near: new Set(), // 지금 가까이 있는 캐릭터 (나갔다 다시 와야 또 쳐다본다)
       seq: 0, // 동작을 새로 건 횟수 (같은 동작을 다시 걸어도 따르는 화면이 알게)
@@ -1487,7 +1487,7 @@ export function createCatNpcs(parent, env = {}) {
         cat.giving = null;
         cat.giveCool = GIVE.cool;
       }
-      if (cat.lookLeft <= 0 || !people.includes(cat.look)) {
+      if (cat.lookLeft <= 0 || (!talker && !people.includes(cat.look))) {
         cat.look = null;
         cat.rest = LOOK.rest;
         resume(cat);
@@ -1767,38 +1767,44 @@ export function createCatNpcs(parent, env = {}) {
   // 지금 말을 건 학생 (여럿이면 먼저 온 학생 · 이 화면의 내가 이야기하는 중이면 나를 본다). 소식이 끊긴 학생은 뺀다
   function talkerOf(cat) {
     const now = performance.now();
-    for (const [w, until] of cat.talkers) if (until < now || !people.includes(w)) cat.talkers.delete(w);
-    return myTalk?.cat === cat && cat.talkers.has(myTalk.who) ? myTalk.who : cat.talkers.keys().next().value;
+    let first;
+    for (const [sid, t] of cat.talkers) {
+      if (t.until < now) { cat.talkers.delete(sid); continue; }
+      const c = env.charOf?.(sid);
+      if (c && myTalk?.cat === cat && myTalk.who === c) return c;
+      first ??= people.includes(c) ? c : t; // 멀어서 이 화면에 없는 학생이면 서버가 알려 준 자리 { x, z } 를 본다
+    }
+    return first;
   }
   // 학생이 가까이 와서 H 로 말을 걸었다 (서버 catGreet → 맡은 화면): 하던 것을 멈추고 돌아서서 기다린다
   // how 'hold': 이야기하는 동안 4초마다 온다 · 'bye': 이야기가 끝났다. 삐쳤거나 달아나는 중이면 흥 하고 거절한다 (catNo → 그 학생의 대화창이 닫힌다)
-  function greetIn([i, sid, how]) {
+  function greetIn([i, sid, how, x, z]) {
     const cat = cats[i];
-    const who = env.charOf?.(sid);
-    if (!cat || !host || !who) return;
+    if (!cat || !host || !Number.isFinite(x) || !Number.isFinite(z)) return;
     if (how === 'wake') { // 그 학생의 메인 퀘스트를 맡았는데 자고 있다: 깨어 나와 한동안 안 잔다
       cat.awake = performance.now() + AWAKE;
       if (cat.mode === 'nap') wake(cat);
       return;
     }
     if (how === 'bye') {
-      if (!cat.talkers.delete(who) || cat.mode !== 'look' || talkerOf(cat)) return;
+      if (!cat.talkers.delete(sid) || cat.mode !== 'look' || talkerOf(cat)) return;
       if (!sitting(cat)) play(cat, ANIM.WAVE);
       cat.lookLeft = CHAT.bye;
       return;
     }
     if (cat.mode === 'hurt' || cat.mode === 'nap' || cat.sulk > 0 || cat.plan?.kind === 'flee') {
-      cat.talkers.delete(who);
+      cat.talkers.delete(sid);
       if (cat.mode !== 'nap') say(cat, pick(cat.mood.sulky), 2);
       env.send?.('catNo', [i, sid]);
       return;
     }
-    cat.talkers.set(who, performance.now() + HOLD);
+    cat.talkers.set(sid, Object.assign(cat.talkers.get(sid) ?? {}, { until: performance.now() + HOLD, x: x / 100, z: z / 100 })); // 같은 것을 이어 쓴다: 바뀌면 다시 손을 흔든다
+    const who = talkerOf(cat);
     if (cat.mode === 'look' && cat.look === who) return;
     if (cat.mode !== 'look') cat.resume = cat.mode; // 이야기 뒤 하던 일로 (resume)
     Object.assign(cat, { mode: 'look', look: who, giving: null, chasing: false, lookLeft: 1, lookFor: 1 });
     quitChat(cat);
-    cat.near.add(who); // 이야기했으니 곧바로 또 인사하지는 않는다
+    if (people.includes(who)) cat.near.add(who); // 이야기했으니 곧바로 또 인사하지는 않는다
     if (!sitting(cat)) play(cat, ANIM.WAVE);
   }
 
