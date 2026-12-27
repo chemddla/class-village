@@ -89,7 +89,8 @@ export function setupCats(room) {
     if (client.sessionId !== host || !Array.isArray(m) || !CATS[m[0]] || typeof m[1] !== 'string') return;
     room.broadcast('catSay', [m[0], m[1].slice(0, SAY_MAX), Math.min(5, Number(m[2]) || 3)], { except: client });
   });
-  // 학생이 고양이 가까이에서 H 로 말을 걸었다: [번호, 'hold'(이야기하는 동안 4초마다) | 'bye'] → 맡은 화면에 [고양이, 학생, 종류] (고양이가 멈춰 서서 기다린다)
+  // 학생이 고양이 가까이에서 H 로 말을 걸었다: [번호, 'hold'(이야기하는 동안 4초마다) | 'bye'] → 맡은 화면에 [고양이, 학생, 종류, x cm, z cm] (고양이가 멈춰 서서 기다린다)
+  // 자리도 보낸다: 맡은 화면은 제 둘레 친구만 받아(updateViews), 멀리 있는 학생이 말을 걸면 누군지 몰라 고양이가 그냥 걸어가 버렸다 (2026-12-27)
   room.onMessage('catGreet', (client, m) => {
     const [i, how] = Array.isArray(m) ? m : [m];
     const p = room.state.players.get(client.sessionId);
@@ -100,13 +101,13 @@ export function setupCats(room) {
       const t = mainTalk(p.mq, p.mt, levelOf(p.xp).lv, p.job, p.j2);
       if (((t.say !== 'take' && t.say !== 'done') || MAIN_QUEST[t.ch].cat !== CATS[i].coat) && !room.taleWaits?.(client.sessionId, i)) return;
       client.userData = { ...client.userData, catWakeAt: now };
-      room.clients.getById(host)?.send('catGreet', [i, client.sessionId, 'wake']);
+      room.clients.getById(host)?.send('catGreet', [i, client.sessionId, 'wake', p.x, p.z]);
       return;
     }
     if (!p || !at || !host || Math.hypot(fromCm(p.x) - at.x, fromCm(p.z) - at.z) > GREET_REACH) return;
     if (how !== 'bye' && now - (client.userData?.catGreetAt ?? 0) < 300) return;
     client.userData = { ...client.userData, catGreetAt: now };
-    room.clients.getById(host)?.send('catGreet', [i, client.sessionId, how === 'bye' ? 'bye' : 'hold']);
+    room.clients.getById(host)?.send('catGreet', [i, client.sessionId, how === 'bye' ? 'bye' : 'hold', p.x, p.z]);
   });
   // 맡은 화면: 그 고양이가 삐쳤거나 달아나는 중이라 이야기를 못 한다 → 말을 건 학생에게
   room.onMessage('catNo', (client, m) => {
