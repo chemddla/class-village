@@ -40,4 +40,9 @@ export const MON_SKILLS = {
   jeongal: { name: '동그라미 긋기', icon: '🦂', el: 'ground', warn: 1.2, cool: 9, mul: 1.2, range: 3, inner: 1.6, r: 3.0, st: { poison: 0.5 } }, // 띠(inner ~ r)만 아픔, 바짝 붙으면 안전 (반딧불이와 같은 모양) · 침에 중독
   seonin: { name: '가시 연필 세 자루', icon: '🌵', el: 'grass', warn: 1.0, cool: 8, mul: 1.1, range: 8, len: 8, halfW: 0.3, n: 3, gap: 0.52, stuck: 0.5, st: { bleed: 0.5 } }, // 제자리에서 앞으로 직선 n 갈래, 갈래 사이 gap 라디안 (그 사이에 서면 안전)
   ttat: { name: '똑 똑 똑', icon: '💧', el: 'water', warn: 1.0, cool: 8, mul: 0.6, range: 7, n: 3, every: 0.55, r: 1.0, slow: 1 }, // 물방울 n 개를 every 초마다: 그때 학생이 선 자리에 원 → 저마다 warn 초 뒤 떨어짐 (계속 걸으면 안 맞음)
+  // 🪨 붉은 바위 골짜기
+  domabaem: { name: '목도리 불꽃', icon: '🦎', el: 'fire', warn: 0.9, cool: 9, mul: 1.3, range: 4.5, r: 5.0, half: 0.6 }, // 앞 부채꼴(반각 half) 로 불꽃
+  sapo: { name: '찌릿 스치기', icon: '⚡', el: 'electric', warn: 1.2, cool: 10, mul: 1.2, range: 7, len: 8, halfW: 0.7, run: 0.4, pant: 1.0, st: { shock: 1 } }, // 모래에 숨었다가 학생 쪽 직선으로 len m 스쳐 지나감 → 감전 · pant 초 헥헥
+  doksuri: { name: '내리꽂기', icon: '🦅', el: 'neutral', warn: 0.9, follow: 1.4, cool: 11, mul: 1.5, range: 5, r: 1.5, high: 1.6, dizzy: 1.4 }, // 부엉이와 같은 틀: follow 초 동안 그림자가 따라옴 → 멈추고 warn 초 → 꽂힘 → dizzy 초 어질어질
+  sanyang: { name: '각도 재기', icon: '📐', el: 'ground', warn: 1.1, cool: 9, mul: 1.3, range: 4, r: 4.5, degs: [30, 60, 90] }, // 앞 부채꼴 넓이가 degs 가운데 하나 (바닥에 숫자가 뜸)
 };

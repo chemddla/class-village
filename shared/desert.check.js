@@ -10,7 +10,7 @@ import { inRace } from './race.js';
 import { mapKey } from './house.js';
 import {
   DESERT, DESERT_ENTRY, DESERT_EDGE, DESERT_MAP, DESERT_PATHS, DESERT_TRAILS, SHIP, BONES, SKULL, CAMP, TEMPLE, SMALL_PYRAMIDS, DESERT_ZONES, OASES, ARCHES, STATUES, DRY_BED, STATUE_PLAZA, PYRAMID, PYRAMID_DOOR,
-  DESERT_ZONE_KINDS, DESERT_MONSTERS, DESERT_MOBS, DESERT_CRAB, DESERT_BOSSES, inDesert, desertBlocked, desertEdge, desertZone, desertHeight, desertPathDist,
+  DESERT_ZONE_KINDS, DESERT_MONSTERS, DESERT_MOBS, DESERT_CRAB, DESERT_BOSSES, DESERT_CAVE, inDesert, desertBlocked, desertEdge, desertZone, desertHeight, desertPathDist,
 } from './desert.js';
 
 // 다른 곳과 겹치지 않음
@@ -99,7 +99,7 @@ for (const [zi, ZK] of DESERT_ZONE_KINDS.entries()) for (const [kind, base, n] o
 }
 for (const h of DESERT_MONSTERS) {
   assert.ok(h.mobs.length >= 3 && h.mobs.length <= 5, '무리는 3~5마리');
-  assert.ok(Math.hypot(h.x - DESERT_CRAB.x, h.z - DESERT_CRAB.z) > DESERT_CRAB.arena + 10, '필드보스 싸움터 밖');
+  for (const b of [...DESERT_BOSSES, { ...DRY_BED, arena: 24 }, { ...DESERT_CAVE, arena: 0 }]) assert.ok(Math.hypot(h.x - b.x, h.z - b.z) > b.arena + 10, '필드보스 싸움터·굴 입구 밖');
   for (const m of h.mobs) {
     const [lo, hi] = DESERT_ZONES[desertZone(h.x, h.z)].lv;
     assert.ok(m.lv >= Math.max(lo, MONSTERS[m.kind].lv) && m.lv <= hi, `${m.kind} Lv${m.lv}`);
@@ -114,4 +114,4 @@ for (const b of DESERT_BOSSES) {
   assert.ok(BOSS_KINDS.has(b.kind) && !otherBoss.has(b.id), `${b.kind} 필드보스 번호 ${b.id}`);
   assert.ok(LOOT.some((l) => l.mon === b.kind && l.boss), `${b.kind} 부산물`);
 }
-console.log(`desert.check (몬스터): ok — 무리 ${DESERT_MONSTERS.length} · ${DESERT_MOBS.length}마리 · 레벨 ${[40, 41, 42, 43].map((l) => `Lv${l} ${DESERT_MOBS.filter((m) => m.lv === l).length}`).join(' · ')}`);
+console.log(`desert.check (몬스터): ok — 무리 ${DESERT_MONSTERS.length} · ${DESERT_MOBS.length}마리 · 레벨 ${[40, 41, 42, 43, 44, 45, 46, 47].map((l) => `Lv${l} ${DESERT_MOBS.filter((m) => m.lv === l).length}`).join(' · ')}`);

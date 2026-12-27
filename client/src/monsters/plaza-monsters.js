@@ -30,6 +30,10 @@ import { createYeou } from './yeou.js';
 import { createJeongal } from './jeongal.js';
 import { createSeonin } from './seonin.js';
 import { createTtat } from './ttat.js';
+import { createDomabaem } from './domabaem.js';
+import { createSapo } from './sapo.js';
+import { createDoksuri } from './doksuri.js';
+import { createSanyang } from './sanyang.js';
 import { createGamul } from './gamul.js';
 import { createWaegari } from './waegari.js';
 import { createMeok } from './meok.js';
@@ -104,6 +108,11 @@ const KINDS = {
   jeongal: { create: createJeongal, r: 0.045, special: 'draw', temper: 'neutral', size: 1.2, shadow: [1.2, 1.2] }, // 컴퍼스 전갈: 다리·집게를 벌려 넓적
   seonin: { create: createSeonin, r: 0.034, special: 'bloom', temper: 'neutral', size: 1.2, shadow: [0.9, 0.9] }, // 선인장 연필꽂이: 통이 둥긂 (size 를 바꾸면 seonin.js S 도)
   ttat: { create: createTtat, r: 0.034, special: 'sip', temper: 'neutral', size: 1.2, shadow: [0.8, 1.2] }, // 스포이트 땃쥐
+  // 모래바람 사막 붉은 바위 골짜기
+  domabaem: { create: createDomabaem, r: 0.034, special: 'fan', temper: 'neutral', size: 1.25, shadow: [0.9, 1.2] }, // 목도리도마뱀: 두 발로 섬
+  sapo: { create: createSapo, r: 0.045, special: 'peek', temper: 'neutral', size: 1.35, shadow: [1.5, 1.0] }, // 사포 가오리: 날개가 옆으로 넓적
+  doksuri: { create: createDoksuri, r: 0.036, special: 'stretch', temper: 'neutral', size: 1.3, shadow: [0.9, 1.0] }, // 대머리독수리 (걸어 다님 · 스킬 때만 낢)
+  sanyang: { create: createSanyang, r: 0.04, special: 'chew', temper: 'neutral', size: 1.35, shadow: [0.9, 1.4] }, // 각도기 산양: 크고 단단함
 };
 
 const SCALE = 1.5 * 1.7 * 2; // 시안 크기 × 마을 주민 배율 × 2 → 주민 허리 아래쯤

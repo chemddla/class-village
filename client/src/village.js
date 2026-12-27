@@ -2258,6 +2258,49 @@ const LOOT_MODEL = {
     };
     return [...drop(0, 0, 1, 0.06), ...drop(0.078, 0.035, 0.5, -0.2), ...drop(-0.068, 0.045, 0.4, 0.25)];
   },
+  // 도마뱀 목도리: 주름 접은 색종이 부채 하나 (여섯 색)
+  loot_frill() {
+    const P = [0xe0402e, 0xee8412, 0xeebf12, 0x3fa535, 0x2380cc, 0x8a4fcf], N = 24, p = [];
+    const at = (i, r) => { const a = Math.PI * (0.06 + 0.88 * i / N); return [Math.cos(a) * r, 0.016 + (i % 2 ? 0.022 : 0) * (r / 0.15), 0.07 - Math.sin(a) * r]; };
+    for (let i = 0; i < N; i++) { // 주름 한 면씩: 위·아래 두 겹이라 어느 쪽에서도 보임
+      const [a, b, c, d] = [at(i, 0.018), at(i + 1, 0.018), at(i, 0.15), at(i + 1, 0.15)], up = [a, c, b, b, c, d], g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute([...up, ...[...up].reverse().map(([x, y, z]) => [x, y - 0.007, z])].flat(), 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(24).fill(0), 2));
+      g.computeVertexNormals();
+      p.push(tint(g, P[(i >> 1) % 6], (c1) => c1.multiplyScalar(i % 2 ? 1.12 : 0.88)));
+    }
+    p.push(tint(new THREE.SphereGeometry(0.026, 14, 10).scale(1, 0.8, 1).translate(0, 0.022, 0.066), 0xdd9550));
+    return p;
+  },
+  // 사포 비늘: 까끌까끌한 네모 비늘 세 장이 포개짐
+  loot_sandpaper(C) {
+    const plate = (x, y, z, a, k) => tint(new THREE.CylinderGeometry(0.066 * k, 0.074 * k, 0.018, 6, 1).scale(1, 1, 0.82).rotateY(a).translate(x, y, z), C, (c, X, Y, Z) => c.multiplyScalar(0.72 + Y * 8 + 0.16 * fhash(Math.round(X * 900), Math.round(Z * 900), 5)));
+    const p = [plate(-0.045, 0.011, 0.015, 0.2, 1), plate(0.05, 0.026, 0.02, 0.7, 0.92), plate(0.005, 0.043, -0.03, 1.2, 0.86)];
+    for (let i = 0; i < 26; i++) { const k = i % 3, [x, y, z, r] = [[-0.045, 0.021, 0.015, 0.05], [0.05, 0.036, 0.02, 0.046], [0.005, 0.053, -0.03, 0.043]][k], a = fhash(i, 1, 9) * 6.28, q = Math.sqrt(fhash(i, 2, 9)) * r; p.push(tint(new THREE.IcosahedronGeometry(0.0062, 0).translate(x + Math.cos(a) * q, y, z + Math.sin(a) * q * 0.8), i % 2 ? 0xf0cfa4 : 0x7d4527)); }
+    return p;
+  },
+  // 독수리 깃털: 끝이 짙은 큰 깃 하나와 하얀 솜털
+  loot_vulture(C) {
+    const pts = [], N = 26, half = (t) => 0.036 * Math.sin(Math.PI * Math.min(1, t * 0.93 + 0.05) ** 0.75) + 0.003;
+    const g = new THREE.SphereGeometry(1, N, 10).rotateZ(Math.PI / 2), q = g.attributes.position;
+    for (let i = 0; i < q.count; i++) { const X = q.getX(i), t = (X + 1) / 2, r = Math.sqrt(Math.max(0.0001, 1 - X * X)); q.setXYZ(i, X * 0.15, 0.022 + 0.05 * (X * X) * 0.6 + q.getY(i) / r * 0.006 * Math.min(1, r * 2), q.getZ(i) / r * half(t) * Math.min(1, r * 2.2)); }
+    g.computeVertexNormals();
+    pts.push(tint(g, C, (c, X, Y, Z) => c.multiplyScalar(X > 0.05 ? 0.62 : Math.abs(Math.sin(X * 95 + Math.abs(Z) * 60)) > 0.8 ? 0.85 : 1.25)));
+    pts.push(tint(new THREE.CylinderGeometry(0.0055, 0.008, 0.36, 8).rotateZ(Math.PI / 2).translate(-0.045, 0.036, 0), 0xf3e3c3));
+    for (let i = 0; i < 7; i++) pts.push(tint(new THREE.SphereGeometry(0.021 + 0.006 * fhash(i, 1, 4), 10, 8).translate(-0.135 + 0.018 * (i % 4), 0.03 + 0.01 * (i % 2), (i - 3) * 0.013), 0xfbf5ea));
+    return pts;
+  },
+  // 산양 뿔: 눈금 새긴 반원 각도기 뿔
+  loot_goathorn(C) {
+    const p = [], N = 30, S = 10, R = 0.088, pos = [], idx = [];
+    for (let i = 0; i <= N; i++) for (let j = 0; j <= S; j++) { const k = i / N, a = k * Math.PI * 1.08, q = (j / S) * Math.PI * 2, w = 0.024 - 0.013 * k, r = R + Math.cos(q) * w; pos.push(Math.cos(a) * r, 0.026 + Math.sin(q) * (0.019 - 0.008 * k), 0.045 - Math.sin(a) * r); }
+    for (let i = 0; i < N; i++) for (let j = 0; j < S; j++) { const v = i * (S + 1) + j; idx.push(v, v + S + 1, v + 1, v + 1, v + S + 1, v + S + 2); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(0), 2)); g.setIndex(idx); g.computeVertexNormals();
+    p.push(tint(g, C, (c, X, Y) => c.multiplyScalar(0.75 + Y * 7)), tint(new THREE.CylinderGeometry(0.0085, 0.0085, R * 2, 10).rotateZ(Math.PI / 2).translate(0, 0.024, 0.045), C), tint(new THREE.SphereGeometry(0.017, 12, 8).translate(0, 0.026, 0.045), 0xe0a52e), tint(new THREE.SphereGeometry(0.027, 14, 10).scale(1, 0.8, 1).translate(R, 0.026, 0.047), 0xefe2cc));
+    for (let i = 1; i < 12; i++) { const a = (i / 12) * Math.PI, k = a / (Math.PI * 1.08), L = i % 3 ? 0.012 : 0.026, r = R + 0.022 - 0.013 * k - L / 2; p.push(tint(new THREE.BoxGeometry(L, 0.006, 0.0055).rotateY(a).translate(Math.cos(a) * r, 0.026 + 0.0185 - 0.008 * k, 0.045 - Math.sin(a) * r), 0x4a3626)); }
+    return p;
+  },
   // 나침반 바늘: 빨강·하양 큰 바늘, 가운데 금빛 축 · 놋쇠 테 조각 위에 비스듬히
   loot_needle(C) {
     const p = [tint(new THREE.TorusGeometry(0.075, 0.011, 8, 26, Math.PI * 1.2).rotateX(Math.PI / 2).translate(0, 0.012, 0), 0xd9a548, (c, X, Y) => c.multiplyScalar(0.8 + Y * 12))];
@@ -2357,6 +2400,7 @@ const LOOT_LEN = {
   loot_eelskin: 0.38, loot_turtleshell: 0.36, loot_tape: 0.3, loot_crocfang: 0.36, loot_wart: 0.38, loot_nib: 0.42,
   // 모래바람 사막
   loot_foxear: 0.34, loot_sting: 0.36, loot_cactus: 0.3, loot_droplet: 0.28, loot_needle: 0.42,
+  loot_frill: 0.36, loot_sandpaper: 0.34, loot_vulture: 0.4, loot_goathorn: 0.36,
 };
 // 애기곰 보상 상자: 나무 보물 상자 (둥근 뚜껑 · 금빛 띠 · 자물쇠), 난이도가 높을수록 띠·자물쇠 색이 화려함
 const DG_BOX_LOOK = [[0x9c6b3c, 0xd8d0c0], [0x9c6b3c, 0xffd35a], [0x7d4a2a, 0xffd35a], [0x5c2f6b, 0xffd35a]];

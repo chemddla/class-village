@@ -419,13 +419,16 @@ export function desertBlocked(x, z, radius) {
 // ── 필드보스 자리 ── 몬스터 무리가 싸움터를 비켜 가야 하므로 보스를 만들기 전에 자리부터 정해 둔다 (docs/사막_몬스터_설계.md 2장)
 export const DESERT_CRAB = { id: 'b5', kind: 'sorage', lv: 42, x: 687, z: 248, arena: 18, rot: Math.atan2(DESERT_ENTRY.x - 687, DESERT_ENTRY.z - 248) }; // 묻힌 배 남쪽 빈터, 입구 쪽을 봄
 export const DESERT_BOSSES = [DESERT_CRAB];
-const LAIRS = DESERT_BOSSES; // 무리가 비켜 갈 싸움터들
+// 무리가 비켜 갈 자리: 필드보스 싸움터 · 줄자 모래지렁이 싸움터(마른 강바닥)와 모래시계 굴 입구 (둘은 아직 없지만 미리 비워 둔다: 나중에 무리 번호가 바뀌지 않게)
+export const DESERT_CAVE = { x: 806, z: 476, r: 8 };
+const LAIRS = [...DESERT_BOSSES, { x: DRY_BED.x, z: DRY_BED.z, arena: 24 }, { ...DESERT_CAVE, arena: 0 }];
 
 // ── 사막 몬스터 자리 ── 숲·늪과 달리 넓어서 3~5마리씩 무리로 둔다: 무리 하나가 같은 종류, 저마다 제 자리를 작게 빙 돈다
 // 구역마다 종류별 마릿수(n)를 정해 놓고, 입구에서 멀수록 높은 레벨. 레벨이 가장 높은 종류부터 놓는다 (그 레벨이 되는 바깥 띠가 좁아서)
 // 구역을 차례로 놓아 뒤에 붙이므로, 다음 구역을 더해도 앞 구역 번호(e0 …)는 그대로다
 export const DESERT_ZONE_KINDS = [
   { seed: 20270101, kinds: [['yeou', 40, 24], ['jeongal', 41, 20], ['seonin', 42, 20], ['ttat', 43, 16]] }, // 모래 언덕 어귀 [종류, 기본 레벨, 마릿수]
+  { seed: 20270102, kinds: [['domabaem', 44, 32], ['sapo', 45, 32], ['doksuri', 46, 28], ['sanyang', 47, 28]] }, // 붉은 바위 골짜기
 ];
 function placeDesertMonsters() {
   const herds = []; // { x, z, r, mobs: [{ kind, lv, x, z, r }] }
@@ -451,7 +454,7 @@ function placeDesertMonsters() {
         const mid = k === 0 && n > 3, a = a0 + (k / (n > 3 ? n - 1 : n)) * Math.PI * 2, d = mid ? 0 : 4 + rand() * 0.8, r = 1.1 + rand() * 0.5;
         mobs.push({ kind, lv: Math.max(base, lv - (rand() < 0.3 ? 1 : 0)), x: Math.round((x + Math.cos(a) * d) * 10) / 10, z: Math.round((z + Math.sin(a) * d) * 10) / 10, r: Math.round(r * 10) / 10 });
       }
-      if (!mobs.every((m) => clearRing(m.x, m.z, m.r))) continue;
+      if (!mobs.every((m) => clearRing(m.x, m.z, m.r)) || (zi && mobs.some((m) => desertZone(m.x, m.z) !== zi))) continue; // 골짜기부터는 옆 구역으로 넘어가지 않게
       herds.push({ x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, r: R, mobs });
       left -= n;
     }

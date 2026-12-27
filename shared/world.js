@@ -515,6 +515,10 @@ export const MONSTERS = {
   jeongal: { name: '컴퍼스 전갈', lv: 41, hp: 1020, atk: 265, def: 28, eva: 0.02, crit: 0.1, xp: 520, el: 'ground', grow: DESERT_GROW }, // 어귀: 가장 단단함, 꼬리 컴퍼스(학용품)로 동그라미를 그음
   seonin: { name: '선인장 연필꽂이', lv: 42, hp: 900, atk: 285, def: 20, eva: 0, crit: 0.08, xp: 520, el: 'grass', grow: DESERT_GROW }, // 어귀: 색연필 가시(학용품)를 세 갈래로 쏨
   ttat: { name: '스포이트 땃쥐', lv: 43, hp: 790, atk: 305, def: 16, eva: 0.18, crit: 0.1, xp: 560, el: 'water', grow: DESERT_GROW }, // 어귀 끝: 코가 스포이트(과학실), 가장 잘 피하고 물방울을 똑똑똑
+  domabaem: { name: '목도리도마뱀', lv: 44, hp: 850, atk: 315, def: 18, eva: 0.12, crit: 0.1, xp: 590, el: 'fire', grow: DESERT_GROW }, // 골짜기: 목도리가 색종이(학용품), 활짝 펴고 불꽃을 뿜음
+  sapo: { name: '사포 가오리', lv: 45, hp: 980, atk: 320, def: 22, eva: 0.08, crit: 0.08, xp: 620, el: 'electric', grow: DESERT_GROW }, // 골짜기: 등이 사포(학용품), 모래에 숨었다가 스쳐 지나가며 감전
+  doksuri: { name: '대머리독수리', lv: 46, hp: 900, atk: 340, def: 18, eva: 0.15, crit: 0.15, xp: 630, el: 'neutral', grow: DESERT_GROW }, // 골짜기: 하늘에서 그림자를 드리우다 내리꽂음
+  sanyang: { name: '각도기 산양', lv: 47, hp: 1280, atk: 335, def: 30, eva: 0.03, crit: 0.1, xp: 710, el: 'ground', grow: DESERT_GROW }, // 골짜기 끝: 뿔이 각도기(학용품), 바닥에 뜬 각도만큼 들이받음
   sorage: { name: '나침반 소라게', lv: 42, hp: 4300, atk: 245, def: 26, eva: 0, crit: 0.1, xp: 2300, el: 'water' }, // 어귀 필드보스 (shared/desert.js DESERT_CRAB): 묻힌 배에서 주운 나침반 껍데기, 방향을 읽는 기믹
   mulgam: { name: '물감통 대장', lv: 30, hp: 2700, atk: 150, def: 20, eva: 0, crit: 0.1, xp: 1200, el: 'water' }, // 이끼 골짜기 끝 웅덩이: 물감을 뿌려 느리게 하고 웅덩이를 남김 (전기에 약함)
   udu: { name: '늑대 우두머리', lv: 40, hp: 3900, atk: 230, def: 24, eva: 0.05, crit: 0.15, xp: 2000, el: 'neutral' }, // 가장 깊은 공터: 숲에서 가장 센 필드보스, 일직선으로 달려들어 물고 늑대를 부름
