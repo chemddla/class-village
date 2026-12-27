@@ -8109,6 +8109,7 @@ function attach(r) {
         renderBuild();
         renderShop();
         renderTut();
+        renderQuests(); // 가져다주기 부탁: 창을 켜 둔 채 모은 수가 바뀐다
       };
       dex.clear();
       const setDex = (n, f) => { dex.set(f, n); renderDex(); renderInfo(); renderTut(); };
