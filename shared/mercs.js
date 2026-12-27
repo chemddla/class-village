@@ -28,7 +28,7 @@ const BOSS_ID = /^b\d$/; // 필드보스 (들판 · 숲 · 늪 · 사막)
 // q: 의뢰 { lv 받을 수 있는 레벨, n 마리, kinds 몬스터 종류(없으면 그 사냥터 아무나), boss 필드보스, act 생활 의뢰 (아래 MERC_ACTS), stops 둘러볼 곳, mul 레벨업 경험치의 몫 }
 // 2026-12-27: 여덟 건이 모두 사냥이라 넷(콩이·밤톨·달래·물결)을 생활 의뢰로 바꿨다
 // act 는 일일 퀘스트와 같은 이름 (server/daily.js room.daily 가 세는 것) · need 있어야 하는 도구 · unit 세는 말
-// see: 정해 둔 곳(q.stops)을 차례로 찾아간다. 사막에는 나무·바위·버섯·물고기가 없어서 둔 것 (일일 퀘스트에는 없다 · server/mercs.js mercSee)
+// see: 정해 둔 곳(q.stops)을 차례로 찾아간다. 사막에 채집거리가 생기기 전에 둔 것 (일일 퀘스트에는 없다 · server/mercs.js mercSee)
 export const MERC_ACTS = {
   chop: { need: 'axe', unit: '번', text: (n) => `도끼로 나무 ${n}번 찍기` },
   mine: { need: 'pickaxe', unit: '번', text: (n) => `곡괭이로 바위 ${n}번 캐기` },

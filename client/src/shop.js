@@ -6,7 +6,7 @@ import { ei } from './emoji-icons.js';
 import { askBox } from './ask.js';
 import { brHtml } from './lines.js';
 import { QUEST_TALKS } from './talks.js';
-import { SEED_BY_ID, WOOD_BY_ID, FLOWER_BY_ID, FOSSIL_BY_ID, MUSH_BY_ID, FISH, BUGS, JOB_LEVEL, ARROW, BOLTS, TUT_STEPS, TUT_REWARDS, STONE_UP, JOBS, FIELD_BOSS, MONSTERS, MAIN_QUEST, mainTalk, mainLimit, mainEndXp, MAIN_STEPS, mainOpen, JOB2_LEVEL } from '../../shared/world.js';
+import { SEED_BY_ID, WOOD_BY_ID, FLOWER_BY_ID, FOSSIL_BY_ID, MUSH_BY_ID, FISH_ALL, BUGS_ALL, JOB_LEVEL, ARROW, BOLTS, TUT_STEPS, TUT_REWARDS, STONE_UP, JOBS, FIELD_BOSS, MONSTERS, MAIN_QUEST, mainTalk, mainLimit, mainEndXp, MAIN_STEPS, mainOpen, JOB2_LEVEL } from '../../shared/world.js';
 import { MONEY, GOODS, RECIPES, sellPrice, sellAllSkip, itemName, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, toolSell, BUY_LEVEL, lvGa, POTIONS, LACK, job2MakeStep } from '../../shared/shop.js';
 import { MATS, countMat } from '../../shared/ages.js';
 import { CAFE_EAT_TIME } from '../../shared/cafe.js';
@@ -363,9 +363,9 @@ const bossStep = (b, where, tip) => ({ icon: '👑', title: `필드보스 ${MONS
   done: (c) => c.flags[`boss_${b.kind}`], ack: `bossAck_${b.kind}`, ackText: '나중에 할래요' });
 // 생활 단계 (2026-12-17 판 4): 예전 '다른 생활도 해 보기' 한 단계를 채집·도구마다 하나씩 나눴다
 // 꽃·화석·버섯은 가방으로 가서 도감에 안 쌓이니, 이 탭에서 해 본 것(flags)이나 지금 가방에 든 것으로 본다
-const FISH_IDS = new Set(FISH.map((f) => f.id));
-const BUG_IDS = new Set(BUGS.map((b) => b.id));
-const FOREST_BUG_IDS = new Set(BUGS.filter((b) => b.forest).map((b) => b.id));
+const FISH_IDS = new Set(FISH_ALL.map((f) => f.id));
+const BUG_IDS = new Set(BUGS_ALL.map((b) => b.id));
+const FOREST_BUG_IDS = new Set(BUGS_ALL.filter((b) => b.forest).map((b) => b.id));
 const dexHas = (c, ids) => [...c.dex].some(([id, n]) => n > 0 && ids.has(id));
 const toolGo = (tool, then) => (c) => (c.own.includes(tool) ? then : 'workbench'); // 도구가 없으면 작업대로, 있으면 쓸 곳으로
 const lifeStep = (tool, icon, title, text, done, then = null) => ({ icon, title, go: toolGo(tool, then), text, done, blocked: (c) => (c.own.includes(tool) ? '' : needSmith(tool)(c)) });
@@ -489,7 +489,7 @@ const MAIN_CHAPTERS = [ // 14장부터는 사막이 열려야 나온다 (아래 
       done: (c) => c.flags.forest },
     { icon: '🍄', title: '숲 버섯 따기', go: 'mushroom',
       text: '깊은 숲 땅에 난 <b>버섯</b> 앞에서 맨손으로 <b>G</b>를 눌러 따요.<br>반딧불 숲속에는 스스로 빛나는 <b>빛버섯</b>도 숨어 있어요. 버섯은 상점에서 비싸게 팔려요!',
-      done: (c) => c.flags.mush || hasItem(c.bag, (id) => MUSH_BY_ID[id] && !MUSH_BY_ID[id].swamp) },
+      done: (c) => c.flags.mush || hasItem(c.bag, (id) => MUSH_BY_ID[id] && !MUSH_BY_ID[id].swamp && !MUSH_BY_ID[id].desert) },
     { title: '숲 곤충 잡기', go: toolGo('net', 'mushroom'),
       text: '<b>깊은 숲</b>에만 사는 곤충을 한 마리 잡아요.<br>잠자리채를 들고 날아다니거나 나무에 붙은 곤충에게 살금살금 다가가 <b>G</b>로 휘둘러요. 뛰면 달아나요.',
       done: (c) => dexHas(c, FOREST_BUG_IDS), blocked: (c) => (c.own.includes('net') ? '' : needSmith('net')(c)) },

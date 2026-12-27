@@ -150,3 +150,61 @@ console.log(`desert.check (몬스터): ok — 무리 ${DESERT_MONSTERS.length} �
   const no = (id) => STOPS.findIndex((s) => s.id === id);
   assert.ok(stopOpen(no('gate'), 0) && !stopOpen(no('camp'), 7) && !stopOpen(no('o1'), 1) && stopOpen(no('o1'), 2), '입구는 늘, 오아시스는 가 본 뒤에');
 }
+
+// 사막 채집: 나무·바위·선인장 열매 자리는 목록 맨 뒤에 붙고(예전 번호가 안 밀림), 길과 몬스터를 막지 않으며, 사막 것만 나온다 · 오아시스 낚시 · 곤충 · 유물
+{
+  const W = await import('./world.js');
+  const { MATS } = await import('./ages.js');
+  const { STOPS, stopArrive, stopCamel } = await import('./desert.js');
+  const { DESERT_GATHER: G, WORLD, treeWoodKind, rockStone, rollWood, WOOD_BY_ID, MUSH_BY_ID, FRUIT_HEAL, flowerSpotItem, TREES_DOWN, STUMPS_GONE, ROCKS_GONE, waterNear, waterAt, rollFish, FISH, FISH_ALL, BUGS, BUGS_ALL, RELICS, pickFossil } = W;
+  assert.ok(G.trees.length >= 120 && G.rocks.length >= 80 && G.plants.length >= 100, `사막 채집 수 ${G.trees.length}/${G.rocks.length}/${G.plants.length}`);
+  assert.equal(G.base.trees + G.trees.length, WORLD.trees.length, '나무는 목록 맨 뒤');
+  assert.equal(G.base.rocks + G.rocks.length, WORLD.rocks.length, '바위는 목록 맨 뒤');
+  assert.ok(WORLD.trees.slice(0, G.base.trees).every((t) => !inDesert(t.x, t.z)) && WORLD.rocks.slice(0, G.base.rocks).every((t) => !inDesert(t.x, t.z)), '사막 것은 뒤에만');
+  assert.equal(G.trees.filter((t) => t.kind === 8).length, DESERT_MAP.palms.length, '오아시스 야자수는 모두 벨 수 있다');
+  for (const [k, t] of G.trees.entries()) {
+    const i = G.base.trees + k, kind = treeWoodKind(i);
+    assert.equal(WORLD.trees[i], t);
+    assert.ok(inDesert(t.x, t.z) && ['palm', 'thorn'].includes(kind), '사막 나무');
+    for (let n = 0; n < 10; n++) { const w = WOOD_BY_ID[rollWood(i)]; assert.ok(w.id === 'branch' || w.id === 'goldwood' || (w.desert && (!w.tree || w.tree === kind)), `사막 나무에서 ${w.id}`); }
+  }
+  for (const [k, o] of G.rocks.entries()) assert.ok(inDesert(o.x, o.z) && rockStone(G.base.rocks + k).desert, '사막 바위는 사막 돌');
+  for (const o of [...G.trees, ...G.rocks]) {
+    for (const m of DESERT_MOBS) assert.ok(Math.hypot(o.x - m.x, o.z - m.z) > o.r + 0.6, '몬스터 자리를 막지 않음');
+    for (const b of DESERT_BOSSES) assert.ok(Math.hypot(o.x - b.x, o.z - b.z) > b.arena, `${b.kind} 싸움터 밖`);
+    STOPS.forEach((s, k) => { for (const p of [...(s.sign ? [stopArrive(k)] : []), ...(s.camel ? [stopCamel(s)] : [])]) assert.ok(Math.hypot(o.x - p.x, o.z - p.z) > o.r + 0.8, `${s.name} 앞을 막지 않음`); });
+  }
+  let far = 0;
+  for (const [k, f] of G.plants.entries()) {
+    assert.equal(WORLD.flowers[G.base.flowers + k], f, '열매 자리는 꽃 목록에 이어서');
+    assert.ok(inDesert(f.x, f.z) && !isBlocked(f.x, f.z, 0.2) && MUSH_BY_ID[flowerSpotItem(f)]?.desert, '열매는 걸을 수 있는 사막 땅에');
+    if (!reach(f.x, f.z)) far++;
+  }
+  assert.equal(far, 0, `걸어서 못 가는 선인장 ${far}`);
+  assert.ok(FRUIT_HEAL.cactus_fruit.hp > 0 && FRUIT_HEAL.cactus_fruit.mp > 0, '선인장 열매는 먹을 수 있다');
+  const t0 = G.base.trees, t = WORLD.trees[t0], r0 = G.base.rocks, rk = WORLD.rocks[r0];
+  assert.ok(isBlocked(t.x, t.z)); TREES_DOWN.add(t0); STUMPS_GONE.add(t0); assert.ok(!isBlocked(t.x, t.z), '파낸 밑동은 지나감'); TREES_DOWN.delete(t0); STUMPS_GONE.delete(t0);
+  assert.ok(isBlocked(rk.x, rk.z)); ROCKS_GONE.add(r0); assert.ok(!isBlocked(rk.x, rk.z), '깨진 바위는 지나감'); ROCKS_GONE.delete(r0);
+  for (const o of OASES) {
+    let n = 0;
+    for (let a = 0; a < 32; a++) {
+      const ux = Math.cos(a * 0.196), uz = Math.sin(a * 0.196), x = o.x + ux * (o.water + 0.7), z = o.z + uz * (o.water + 0.7);
+      if (!isBlocked(x, z, 0.4) && waterNear(x, z) === 'oasis' && waterAt(x - ux * 1.6, z - uz * 1.6) === 'oasis') n++;
+    }
+    assert.ok(n >= 6, `오아시스 ${o.id}: 낚시할 자리 ${n}`);
+  }
+  for (let n = 0; n < 300; n++) assert.equal(rollFish('oasis').where, 'oasis');
+  const of = FISH_ALL.filter((f) => f.where === 'oasis'), db = BUGS_ALL.filter((b) => b.desert);
+  for (const r of ['common', 'uncommon', 'rare', 'legend']) assert.ok(of.some((f) => f.rarity === r) && db.some((b) => b.rarity === r), `사막 물고기·곤충 ${r}`);
+  // 사막이 닫혀 있으면 도감·박물관·칭호 목록(FISH·BUGS)에 안 들어, 아무도 못 채우는 칸이 안 생긴다
+  assert.equal(FISH.some((f) => f.where === 'oasis'), DESERT_READY);
+  assert.equal(BUGS.some((b) => b.desert), DESERT_READY);
+  for (let n = 0; n < 100; n++) { assert.ok(RELICS.includes(pickFossil(Math.random, RELICS))); assert.ok(!RELICS.includes(pickFossil()), '마을 화석 자리에서는 유물이 안 나온다'); }
+  // 마을·숲 건물이 받는 재료 묶음에는 사막 것이 안 섞인다
+  const mine = [...['palmwood', 'thornwood', 'dhard', 'dold', 'sandstone', 'duskstone', 'cactus_fruit'], ...of.map((x) => x.id), ...db.map((x) => x.id), ...RELICS.map((x) => x.id)];
+  for (const id of mine) {
+    const at = Object.entries(MATS).filter(([, m]) => m.has(id));
+    assert.ok(at.length >= 1 && at.every(([, m]) => m.age === 3), `${id} 재료 묶음 ${at.map(([k, m]) => `${k}(${m.age})`)}`);
+  }
+  console.log(`desert.check (채집): ok · 나무 ${G.trees.length} 바위 ${G.rocks.length} 열매 ${G.plants.length} · 물고기 ${of.length} 곤충 ${db.length} 유물 ${RELICS.length}`);
+}

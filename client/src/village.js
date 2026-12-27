@@ -3,14 +3,15 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   WORLD, HALF, LAKES, lakeEdge, lakeDist, terrainH, PLOTS, plotSign, HOUSE_ZONES, inLot, roadIn, planRoadLv, planRoadIn, townLotAt, BRIDGE, PLAZA, PLAZA_PAVED, RIVER_HALF_WIDTH, riverCenterZ,
-  islandN, shoreN, islandRadius, BEACH, FISH, FISH_APPROACH, LURE_HESITATE, NIBBLE_MS, shadowLen, rollFish, NOTICE,
+  islandN, shoreN, islandRadius, BEACH, FISH_BY_ID, FISH_APPROACH, LURE_HESITATE, NIBBLE_MS, shadowLen, rollFish, NOTICE,
   fruitOf, FIELD_POND, MUSHROOMS, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, rockStone, DIG_HOLE, ROCKS_GONE, TREES_DOWN,
-  FOSSIL_BY_ID, FLOWER_BY_ID, SEED_BY_ID, FLOWER_COLORS, WILD_ROSE_COLORS, balloonAt, BUG_BY_ID, GIFT_TIERS, giftTier,
+  FOSSIL_BY_ID, RELIC_BY_ID, FLOWER_BY_ID, SEED_BY_ID, FLOWER_COLORS, WILD_ROSE_COLORS, balloonAt, BUG_BY_ID, GIFT_TIERS, giftTier,
   inOrchard,
 } from '../../shared/world.js';
 import { LOOT_BY_ID, dgBoxDiff, dgBoxKind } from '../../shared/loot.js';
 import { inForest, FOREST_SPRINGS } from '../../shared/forest.js';
 import { SWAMP_MAP, inSwamp } from '../../shared/swamp.js';
+import { inDesert, OASES } from '../../shared/desert.js';
 import { CRAFT_BY_ID } from '../../shared/ages.js';
 import { VISITS } from '../../shared/house.js';
 import { buildPortal } from './portal.js';
@@ -458,6 +459,54 @@ export function deadCanopy(sides = 5) {
   return tintByHeight(mergeGeometries(parts), 1.2, 3.0, 0.8, 1.0);
 }
 
+// 사막 야자나무: 살짝 휜 줄기 + 휘어 늘어진 잎 여덟 + 열매
+// 줄기와 잎을 따로 낸다: 잎은 앞뒤 두 겹이라 외곽선을 두르면 뒷면이 온통 선 색으로 덮인다
+export function palmGeometry(fine = true) {
+  const parts = [], leaves = [], n = fine ? 5 : 3;
+  const bend = (y) => 0.05 * y * y * 0.55;
+  for (let i = 0; i < n; i++) {
+    const h = 4.4 / n, y = i * h;
+    parts.push(tint(new THREE.CylinderGeometry(0.17 - i * 0.012, 0.23 - i * 0.012, h * 1.05, fine ? 8 : 5).rotateZ(-0.055 * (y + h / 2)).translate(bend(y + h / 2), y + h / 2, 0), i % 2 ? 0xa87a4c : 0xb98a58));
+  }
+  const tx = bend(4.4);
+  for (let k = 0; k < 8; k++) {
+    const g = new THREE.PlaneGeometry(2.5, 0.72, fine ? 5 : 3, 2).rotateX(-Math.PI / 2).translate(1.25, 0, 0), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const u = p.getX(i) / 2.5, v = p.getZ(i);
+      p.setZ(i, v * Math.sin(Math.min(1, u * 1.15 + 0.12) * Math.PI * 0.94)); // 가운데가 넓고 끝이 뾰족한 잎
+      p.setY(i, 0.55 * Math.sin(u * 2.2) - 1.5 * u * u * (k % 2 ? 1.15 : 0.8) - Math.abs(v) * 0.5); // 솟았다가 늘어짐 · 가운데 줄기가 솟은 지붕꼴
+    }
+    g.computeVertexNormals();
+    const under = g.clone(); under.index.array.reverse(); under.computeVertexNormals(); // 밑에서도 보이게 뒷면
+    for (const f of [g, under]) leaves.push(tint(f.rotateY((k / 8) * Math.PI * 2 + 0.2).translate(tx, 4.4, 0), k % 2 ? 0x5fa04c : 0x74b356));
+  }
+  for (let k = 0; k < 3; k++) parts.push(tint(new THREE.SphereGeometry(0.15, 6, 5).translate(tx + Math.cos(k * 2.1) * 0.24, 4.22, Math.sin(k * 2.1) * 0.24), 0x8a5a34));
+  return [mergeGeometries(parts), mergeGeometries(leaves)];
+}
+// 사막 가시나무: 위로 갈수록 우산처럼 벌어진 마른 가지 + 하얀 가시 + 끝에 조금 남은 납작한 잎 뭉치 (색을 미리 칠해 둔다)
+export function thornCanopy(far = 0) {
+  const parts = [], UP = new THREE.Vector3(0, 1, 0), sides = far ? 3 : 5;
+  const branch = (a, b, r, c) => {
+    const v = new THREE.Vector3().subVectors(b, a), len = v.length(), q = new THREE.Quaternion().setFromUnitVectors(UP, v.normalize());
+    parts.push(tint(new THREE.CylinderGeometry(r * 0.55, r, len, sides).translate(0, len / 2, 0).applyQuaternion(q).translate(a.x, a.y, a.z), c));
+    if (!far) for (let i = 1; i <= 3; i++) { // 가지마다 어긋나게 솟은 가시
+      const p = a.clone().lerp(b, i / 3.6), side = new THREE.Vector3(Math.sin(i * 2.2 + a.y), 0.35, Math.cos(i * 2.2 + a.y)).normalize();
+      parts.push(tint(new THREE.ConeGeometry(0.018, 0.17, 3).translate(0, 0.085, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, side)).translate(p.x, p.y, p.z), 0xf6ead0));
+    }
+  };
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  branch(V(0, 1.3, 0), V(0.05, 1.85, 0), 0.13, 0x8a7458);
+  for (let k = 0; k < 5; k++) {
+    const a = k * 1.257 + 0.35, d = 0.95 + (k % 2) * 0.25, y = 2.45 + (k % 3) * 0.2;
+    const mid = V(Math.cos(a) * d * 0.55, y - 0.35, Math.sin(a) * d * 0.55), tip = V(Math.cos(a) * d * 1.25, y + 0.1, Math.sin(a) * d * 1.25);
+    branch(V(0.03, 1.55 + (k % 3) * 0.12, 0), mid, 0.075, 0x8a7458);
+    branch(mid, tip, 0.045, 0x9a8468);
+    branch(mid, V(Math.cos(a + 0.7) * d, y + 0.3, Math.sin(a + 0.7) * d), 0.035, 0x9a8468);
+    if (k !== 2) parts.push(tint(new THREE.IcosahedronGeometry(0.42 + (k % 2) * 0.12, far ? 0 : 1).scale(1.25, 0.3, 1.05).translate(tip.x * 0.92, tip.y + 0.08, tip.z * 0.92), k % 2 ? 0x9aa04e : 0xb0ac5c, (c, x, yy) => c.multiplyScalar(0.86 + (yy - tip.y) * 0.9)));
+  }
+  return mergeGeometries(parts);
+}
+
 // 과일나무 잎: 조금 작고 낮게 퍼진 둥근 덩어리
 const FRUIT_BLOBS = [
   [0, 1.85, 0, 0.8], [0.62, 1.6, 0.2, 0.56], [-0.6, 1.62, -0.1, 0.58], [0.1, 1.55, 0.62, 0.54],
@@ -626,8 +675,8 @@ export function trunkGeometry(far = false) {
 // 보이는 나무 종류: 0 둥근 나무 · 1 침엽수 · 2 키 큰 달걀꼴 나무 (들판 자작나무 t.kind 7) · 3 과일나무 (들판 단풍나무 t.kind 2 는 둥근 나무 모양에 붉은 잎)
 const FRUIT_TREE = new Set(WORLD.fruitTrees);
 // 숲 채집 나무: kind 3 숲 참나무는 둥근 나무 · kind 4 전나무는 뾰족한 나무 모양 (색은 buildTrees tintOf 에서 숲빛으로)
-// 4 늪 버드나무 (늘어진 잎) · 5 늪 고사목 (앙상한 가지)
-const looksLike = (t, i) => (FRUIT_TREE.has(i) ? 3 : t.kind === 5 ? 4 : t.kind === 6 ? 5 : t.kind === 1 || t.kind === 4 ? 1 : t.kind === 2 || t.kind === 3 ? 0 : t.kind === 7 ? 2 : 0);
+// 4 늪 버드나무 (늘어진 잎) · 5 늪 고사목 (앙상한 가지) · 6 사막 야자나무 (줄기도 제 모양) · 7 사막 가시나무
+const looksLike = (t, i) => (FRUIT_TREE.has(i) ? 3 : t.kind === 5 ? 4 : t.kind === 6 ? 5 : t.kind === 8 ? 6 : t.kind === 9 ? 7 : t.kind === 1 || t.kind === 4 ? 1 : t.kind === 2 || t.kind === 3 ? 0 : t.kind === 7 ? 2 : 0);
 
 // 나무 위 앉을 자리: 마을 둥근 나무의 잎 덩어리(공 여러 개) 겉면 중에서 평평한 곳만 고른다 (나무 기준 좌표, 크기 1)
 // 꼭대기 한가운데는 빼고(너무 눈에 띔), 기울기가 완만해 발을 딛기 좋은 둘레 자리들. 게임에서는 이 중 하나를 골라 날아가면 된다
@@ -778,7 +827,7 @@ vSeasonVar = fract(snP.x * 0.37 + snP.z * 0.71);`);
   return mat;
 }
 function buildTrees(group) {
-  const kinds = [0, 1, 2, 3, 4, 5].map((k) => WORLD.trees.map((t, i) => ({ t, i })).filter((o) => looksLike(o.t, o.i) === k));
+  const kinds = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => WORLD.trees.map((t, i) => ({ t, i })).filter((o) => looksLike(o.t, o.i) === k));
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const s = new THREE.Vector3();
@@ -794,12 +843,27 @@ function buildTrees(group) {
   const trunkGeo = trunkGeometry();
   const trunkMat = toon(0xc0905c);
   const trunkTint = new THREE.Color();
-  const trunkAt = instancedCells(group, WORLD.trees, (n) => addOutline(new THREE.InstancedMesh(trunkGeo, trunkMat, n), 0.03),
-    (mesh, j, i) => {
+  const trunkAt = []; // 나무 번호 → 줄기 { mesh, j }
+  const plain = WORLD.trees.map((_, i) => i).filter((i) => WORLD.trees[i].kind !== 8); // 야자나무 줄기는 아래에서 따로
+  const plainAt = instancedCells(group, plain.map((i) => WORLD.trees[i]), (n) => addOutline(new THREE.InstancedMesh(trunkGeo, trunkMat, n), 0.03),
+    (mesh, j, n) => {
+      const i = plain[n];
       mesh.setMatrixAt(j, m.compose(base[i].pos, base[i].q, s.setScalar(base[i].s)));
       const k = WORLD.trees[i].kind; // 늪 채집 나무 줄기는 칙칙하게 (줄기 색 0xc0905c 에 선형 색 공간에서 곱함 → 버드나무 0x7a6248 갈색 · 고사목 0x7a7670 잿빛)
-      mesh.setColorAt(j, k === 5 ? trunkTint.setRGB(0.37, 0.44, 0.6) : k === 6 ? trunkTint.setRGB(0.37, 0.65, 1.5) : trunkTint.setRGB(1, 1, 1));
+      mesh.setColorAt(j, k === 5 ? trunkTint.setRGB(0.37, 0.44, 0.6) : k === 6 ? trunkTint.setRGB(0.37, 0.65, 1.5) : k === 9 ? trunkTint.setRGB(0.5, 0.66, 0.85) : trunkTint.setRGB(1, 1, 1));
     }, { tall: TREE_TALL, lo: [trunkGeometry(true), trunkGeometry(2)] });
+  plain.forEach((i, n) => { trunkAt[i] = plainAt[n]; });
+  // 야자나무: 휜 줄기와 잎이 한 몸이라 같은 재질로 함께 흔들린다. 잎은 앞뒤 두 겹이라 외곽선 없이
+  {
+    const list = kinds[6], mat = swayToon(0xffffff, { vertexColors: true }), near = palmGeometry(), lo = palmGeometry(false);
+    const put = (mesh, j, n) => mesh.setMatrixAt(j, m.compose(base[list[n].i].pos, base[list[n].i].q, s.setScalar(list[n].t.s)));
+    const stem = instancedCells(group, list.map((o) => o.t), (n) => addOutline(new THREE.InstancedMesh(near[0], mat, n), 0.03, { sway: true }), put, { tall: TREE_TALL, lo: lo[0] });
+    const leaf = instancedCells(group, list.map((o) => o.t), (n) => new THREE.InstancedMesh(near[1], mat, n), put, { tall: TREE_TALL, lo: lo[1] });
+    list.forEach(({ i }, n) => {
+      trunkAt[i] = stem[n];
+      base[i].leaves = (mm) => { leaf[n].mesh.setMatrixAt(leaf[n].j, mm); leaf[n].mesh.instanceMatrix.needsUpdate = true; };
+    });
+  }
 
   // 잎 색: 나무마다 조금씩 다른 초록 (연두 ~ 짙은 초록), 과일나무는 잎 색을 미리 칠해 두어 흰색, 단풍나무는 빨강 ~ 주황
   const tintOf = (k, h, h2, t) => {
@@ -808,12 +872,14 @@ function buildTrees(group) {
     if (t?.kind === 4) return col.setHSL(0.45 + h * 0.04, 0.38, 0.25 + h2 * 0.05); // 전나무: 짙은 청록
     if (t?.kind === 5) return col.setHSL(0.2 + h * 0.05, 0.5, 0.45 + h2 * 0.08); // 늪 버드나무: 누런 연두
     if (t?.kind === 6) return col.setHSL(0.08 + h * 0.04, 0.14, 0.42 + h2 * 0.08); // 고사목: 잿빛 마른 가지
+    if (t?.kind === 9) return col.setScalar(0.92 + h2 * 0.14); // 가시나무: 제 색 그대로 밝기만 조금씩
     if (k === 0) return col.setHSL(0.22 + h * 0.1, 0.5 + h2 * 0.15, 0.46 + h2 * 0.1);
     if (k === 1) return col.setHSL(0.4 + h * 0.04, 0.4, 0.33 + h2 * 0.06);
     if (k === 2) return col.setHSL(0.3 + h * 0.06, 0.48, 0.4 + h2 * 0.06);
     return col.setRGB(1, 1, 1);
   };
   const leafMat = seasonLeaves(swayToon(0xffffff, { vertexColors: true }));
+  const thornMat = swayToon(0xffffff, { vertexColors: true }); // 사막 가시나무는 철 따라 물들지 않는다
   const hangMat = seasonLeaves(hangToon(0xffffff, { vertexColors: true })); // 4 버드나무: 늘어진 가닥이 그네처럼
   // 멀리(LOD_NEAR) · 아주 멀리(LOD_FAR) 쓸 거친 잎. 뾰족한 나무는 갈래 수를 줄인다
   const far = [
@@ -823,11 +889,13 @@ function buildTrees(group) {
     null, // 3 과일나무는 아래에서 따로
     [willowCanopy([7, 5]), willowCanopy([5, 4])],
     [deadCanopy(4), deadCanopy(3)],
+    null, // 6 야자나무는 위에서 따로
+    [thornCanopy(1)],
   ];
-  [roundCanopy(), pineCanopy(), ovalCanopy(), null, willowCanopy(), deadCanopy()].forEach((geo, k) => {
+  [roundCanopy(), pineCanopy(), ovalCanopy(), null, willowCanopy(), deadCanopy(), null, thornCanopy()].forEach((geo, k) => {
     const list = kinds[k];
     if (!geo || !list.length) return;
-    instancedCells(group, list.map((o) => o.t), (n) => addOutline(new THREE.InstancedMesh(geo, k === 4 ? hangMat : leafMat, n), 0.025, { sway: k === 4 ? 'hang' : true }), (mesh, j, n) => {
+    instancedCells(group, list.map((o) => o.t), (n) => addOutline(new THREE.InstancedMesh(geo, k === 4 ? hangMat : k === 7 ? thornMat : leafMat, n), 0.025, { sway: k === 4 ? 'hang' : true }), (mesh, j, n) => {
       const { t, i } = list[n];
       const b = base[i];
       b.leaves = (mm) => { mesh.setMatrixAt(j, mm); mesh.instanceMatrix.needsUpdate = true; };
@@ -854,7 +922,7 @@ function buildTrees(group) {
   const wq = new THREE.Quaternion();
   const set = (i, ang, ax) => {
     const b = base[i];
-    wq.setFromAxisAngle(ax, ang * 0.3).multiply(b.q);
+    wq.setFromAxisAngle(ax, ang * (WORLD.trees[i].kind === 8 ? 1 : 0.3)).multiply(b.q); // 야자나무는 휜 줄기 끝에 잎이 달려 있어 함께 흔들려야 떨어져 보이지 않는다
     const { mesh, j } = trunkAt[i];
     mesh.setMatrixAt(j, m.compose(b.pos, wq, s.setScalar(b.s)));
     mesh.instanceMatrix.needsUpdate = true;
@@ -887,7 +955,7 @@ function buildTrees(group) {
     else ang = 1.5 - 0.1 * Math.abs(Math.sin((t - LAND) * 9)) * Math.exp(-(t - LAND) * 5); // 쿵 하고 살짝 튕김
     if (!f.landed && t >= LAND) {
       f.landed = true;
-      const h = 3.2 * base[i].s; // 대략 잎 덩어리 가운데까지의 높이
+      const h = (WORLD.trees[i].kind === 8 ? 4.6 : 3.2) * base[i].s; // 대략 잎 덩어리 가운데까지의 높이
       f.onLand?.(base[i].pos.x + f.d.x * h, base[i].pos.z + f.d.z * h);
     }
     const scale = t < LIE ? 1 : Math.max(0, 1 - (t - LIE) / (FALL_END - LIE)); // 누워 있다가 스르르 작아져 사라짐
@@ -1037,6 +1105,9 @@ function buildRocks(group) {
 // 바람에 살랑이는 들꽃 (줄기·꽃송이 InstancedMesh 2개로 한 번에 그림)
 // 깊은 숲 버섯 (WORLD.flowers 뒤 m 을 단 자리, 맨손 G 로 딴다): 줄기 + 둥근 갓, 종류마다 색. 빛버섯은 스스로 빛나는 재질
 // 딴 버섯은 크기 0 으로 숨겼다가 다시 나면 되돌린다 (setGone, 꽃과 같은 번호)
+// 손바닥 선인장: 넓적한 몸 [x, y, z, 반지름, 기울기] · 그 끝의 열매 [x, y, z, 기울기]
+const PEAR_PAD = [[0, 0.15, 0, 0.16, 0], [0.13, 0.35, 0.01, 0.12, -0.5], [-0.12, 0.36, -0.01, 0.125, 0.45]];
+const PEAR_FRUIT = [[0.02, 0.35, 0.02, 0], [0.17, 0.51, 0.01, -0.5], [0.24, 0.44, 0.01, -0.9], [-0.14, 0.53, -0.01, 0.3], [-0.22, 0.46, -0.01, 0.8]];
 function buildMushrooms(group) {
   const all = WORLD.flowers;
   const spots = all.map((f, i) => ({ f, i })).filter(({ f }) => f.m);
@@ -1055,6 +1126,7 @@ function buildMushrooms(group) {
       ...[0, 1, 2, 3, 4, 5].map((k) => tint(new THREE.SphereGeometry(0.05, 6, 4).scale(0.7, 1.4, 0.35).translate(0, 0.07, 0.03).rotateX(-0.35).rotateY(k * 1.047), M.cap, (c, x, y) => c.lerp(new THREE.Color(0xffffff), Math.max(0, 0.12 - y) * 4))),
       tint(new THREE.SphereGeometry(0.025, 6, 4).translate(0, 0.07, 0), 0xf2c84a),
     ]);
+    if (M.plant === 'cactus') return mergeGeometries(PEAR_FRUIT.map(([x, y, z, a]) => tint(new THREE.SphereGeometry(0.05, 7, 5).scale(0.85, 1.25, 0.85).rotateZ(a).translate(x, y, z), M.cap, (c, X, Y) => c.multiplyScalar(0.86 + (Y - y) * 3)))); // 선인장 열매: 아래 선인장 끝에 열린 것만
     if (M.plant === 'root') return mergeGeometries([ // 연근: 진흙에서 마디가 비죽 나온 뿌리 + 둥근 잎 하나
       ...[0, 1, 2].map((k) => tint(new THREE.SphereGeometry(0.045, 8, 6).scale(1.6, 0.9, 0.9).translate(-0.08 + k * 0.08, 0.025, 0), M.cap)),
       tint(new THREE.CylinderGeometry(0.006, 0.006, 0.3, 4).translate(0.05, 0.15, 0), 0x6a8a3a),
@@ -1069,6 +1141,8 @@ function buildMushrooms(group) {
       ];
     return mergeGeometries(parts);
   };
+  // 손바닥 선인장 (열매를 따도 남는다): 열매와 같은 자리·방향·크기로 둔다
+  const padGeo = mergeGeometries(PEAR_PAD.map(([x, y, z, r, a], i) => tint(new THREE.SphereGeometry(r, 10, 7).scale(0.85, 1.12, 0.34).rotateZ(a).translate(x, y, z), i % 2 ? 0x7fb56a : 0x6aa45c, (c, X, Y) => c.multiplyScalar(0.82 + Y * 0.5))));
   const glowMat = basic(0xffffff, { vertexColors: true });
   const mat = toon(0xffffff, { vertexColors: true });
   const at = [];
@@ -1081,6 +1155,7 @@ function buildMushrooms(group) {
       return m.compose(pos.set(f.x, 0, f.z), q, sc.setScalar(f.s * 1.6));
     };
     const geo = geoOf(M);
+    if (M.plant === 'cactus') instancedCells(group, list.map((o) => o.f), (n) => addOutline(new THREE.InstancedMesh(padGeo, mat, n), 0.02), (mesh, j, k) => mesh.setMatrixAt(j, pose(k)), { tall: 0 });
     const slot = instancedCells(group, list.map((o) => o.f), (n) => { const mesh = new THREE.InstancedMesh(geo, M.glow ? glowMat : mat, n); return M.glow ? mesh : addOutline(mesh, 0.02); },
       (mesh, j, k) => mesh.setMatrixAt(j, pose(k)), { tall: 0, near: 8, far: 30, cell: 15 });
     list.forEach(({ i }, k) => { at[i] = [slot[k], () => pose(k)]; });
@@ -1745,6 +1820,28 @@ function fossilParts(fo) {
       for (let i = -2; i <= 2; i++) parts.push(tint(new THREE.BoxGeometry(0.012, 0.012, 0.11).rotateY(0.5).translate(i * 0.035, 0.034, 0), C, (c) => c.multiplyScalar(0.7)));
       return parts;
     }
+    case 'jar': { // 토기 조각: 입이 남은 반쪽 항아리에 검은 무늬 띠
+      const wall = (r0, r1, h, y, c) => tint(new THREE.CylinderGeometry(r1, r0, h, 12, 1, true, 0, 3.7).translate(0, y, 0), c);
+      const inner = (r0, r1, h, y) => { const g = new THREE.CylinderGeometry(r1, r0, h, 12, 1, true, 0, 3.7); g.index.array.reverse(); return tint(g.translate(0, y, 0), 0x8a4f30); };
+      return [wall(0.07, 0.13, 0.1, 0.05, C), wall(0.13, 0.13, 0.04, 0.12, 0x5a3424), wall(0.13, 0.08, 0.07, 0.175, C), wall(0.08, 0.1, 0.03, 0.225, 0xe0a070),
+        inner(0.066, 0.126, 0.1, 0.05), inner(0.126, 0.126, 0.04, 0.12), inner(0.126, 0.076, 0.07, 0.175), tint(new THREE.CylinderGeometry(0.07, 0.07, 0.012, 12).translate(0, 0.006, 0), C)];
+    }
+    case 'tablet': { // 글씨 새긴 석판 조각: 모서리가 깨진 돌판에 줄줄이 새긴 그림 글자
+      const sh = new THREE.Shape([[-0.17, -0.12], [0.15, -0.12], [0.17, 0.03], [0.09, 0.07], [0.06, 0.14], [-0.17, 0.14]].map(([x, y]) => new THREE.Vector2(x, y)));
+      const parts = [tint(new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false }).rotateX(-Math.PI / 2), C, (c, x, y) => c.multiplyScalar(0.84 + y * 3.2))];
+      const mark = (g, x, z) => parts.push(tint(g.translate(x, 0.053, z), 0x7a5c34));
+      for (const [x, z] of [[-0.12, -0.09], [-0.02, 0.0], [0.09, 0.07]]) mark(new THREE.TorusGeometry(0.02, 0.006, 4, 10).rotateX(Math.PI / 2), x, z); // 해
+      for (const [x, z] of [[-0.04, -0.09], [-0.12, 0.0], [0.0, 0.08]]) mark(new THREE.CylinderGeometry(0.024, 0.024, 0.01, 3), x, z); // 산
+      for (const [x, z] of [[0.08, -0.01], [-0.11, 0.08], [0.02, -0.08]]) for (const k of [-0.012, 0.012]) mark(new THREE.BoxGeometry(0.045, 0.01, 0.008), x, z + k); // 물결
+      return parts;
+    }
+    case 'mask': { // 황금 가면 조각: 눈 하나와 푸른 줄무늬 두건이 남은 반쪽 얼굴
+      const parts = [tint(new THREE.SphereGeometry(0.13, 16, 12, 0, Math.PI * 1.15, 0, Math.PI).scale(0.85, 1.1, 0.5).rotateX(-Math.PI / 2 + 0.25).translate(0, 0.02, 0), C, (c, x, y) => c.multiplyScalar(0.82 + y * 2))];
+      for (let k = 0; k < 4; k++) parts.push(tint(new THREE.BoxGeometry(0.05, 0.02, 0.035).translate(0.125 - k * 0.008, 0.03, -0.09 + k * 0.055), k % 2 ? C : 0x2f6fb0)); // 두건 줄무늬
+      parts.push(tint(new THREE.SphereGeometry(0.022, 8, 5).scale(1.6, 0.6, 0.9).translate(0.045, 0.086, -0.02), 0xffffff), tint(new THREE.SphereGeometry(0.011, 6, 4).translate(0.045, 0.1, -0.02), 0x24343c));
+      parts.push(tint(new THREE.BoxGeometry(0.075, 0.012, 0.014).translate(0.045, 0.092, -0.052), 0x2f6fb0), tint(new THREE.BoxGeometry(0.05, 0.01, 0.014).rotateY(0.15).translate(0.022, 0.083, 0.06), 0xa8752a)); // 눈썹 · 입
+      return parts;
+    }
     case 'amber': // 주황 덩어리 + 안의 작은 벌레
       return [tint(new THREE.IcosahedronGeometry(0.1, 1).scale(1.2, 0.8, 1), C, (c, x, y) => c.multiplyScalar(0.8 + y * 2.5)),
         tint(new THREE.SphereGeometry(0.025, 6, 4).scale(1.6, 0.6, 1).translate(0, 0.045, 0.02), 0x5a3a1c)];
@@ -1753,6 +1850,8 @@ function fossilParts(fo) {
         (c, x, y, z) => c.multiplyScalar(Math.abs(Math.sin(Math.atan2(z, x) * 5 + y * 30)) < 0.12 ? 0.75 : 1))];
   }
 }
+// 사막에서 유물을 파냈을 때 두 손에 드는 토기 조각 (character.js. 무엇이 나왔는지는 판 사람만 알아서 화석 돌처럼 한 가지로)
+export const relicGeometry = () => mergeGeometries(fossilParts(RELIC_BY_ID.relic_jar)).translate(0, -0.07, 0).rotateY(-0.35);
 // 선물 상자: 리본을 십자로 두르고 위에 나비 리본 (풍선에 매달려 오던 것과 같은 모양)
 function giftParts(c = 0xff8fb1, rib = 0xfff1a8, k = 1) {
   const s = 0.11 * k;
@@ -2534,7 +2633,7 @@ export function groundItem(f) {
     if (!groundItemCache.has(f)) groundItemCache.set(f, mergeGeometries(giftParts(gt.color, gt.rib, 1.2)));
     return groundItemCache.get(f);
   }
-  const fo = FOSSIL_BY_ID[f];
+  const fo = FOSSIL_BY_ID[f] ?? RELIC_BY_ID[f];
   if (fo) {
     if (!groundItemCache.has(f)) {
       const g = mergeGeometries(fossilParts(fo));
@@ -2585,7 +2684,7 @@ export function groundItem(f) {
     // 그 밖에 학생이 버린 물건 (물고기·곤충·꽃·부산물 등): 그 물건 색의 작은 보따리
     if (!groundItemCache.has(f)) {
       const id = f.split('@')[0];
-      const it = FISH.find((x) => x.id === id) ?? BUG_BY_ID[id] ?? FLOWER_BY_ID[id] ?? SEED_BY_ID[id] ?? LOOT_BY_ID[id] ?? CRAFT_BY_ID[id];
+      const it = FISH_BY_ID[id] ?? BUG_BY_ID[id] ?? FLOWER_BY_ID[id] ?? SEED_BY_ID[id] ?? LOOT_BY_ID[id] ?? CRAFT_BY_ID[id];
       const g = mergeGeometries([
         tint(new THREE.SphereGeometry(0.13, 12, 9).scale(1, 0.8, 1).translate(0, 0.1, 0), it?.color ?? 0xd8b98a),
         tint(new THREE.ConeGeometry(0.06, 0.09, 8).translate(0, 0.22, 0), 0xc9a26b), // 묶은 매듭
@@ -2612,7 +2711,7 @@ function buildDrops(group) {
       const mesh = new THREE.Mesh(groundItem(fruit), mat);
       mesh.rotation.y = Math.random() * Math.PI * 2;
       mesh.position.set(x, 0, z);
-      addOutline(mesh, LOOT_BY_ID[fruit.split('@')[0]] ? 0.005 : FOSSIL_BY_ID[fruit] ? 0.008 : 0.018); // 부산물(작은 것이 많다)은 더 가늘게, 화석·부산물은 잎맥·마디 같은 잔무늬가 외곽선에 묻히지 않게 가늘게
+      addOutline(mesh, LOOT_BY_ID[fruit.split('@')[0]] ? 0.005 : FOSSIL_BY_ID[fruit] || RELIC_BY_ID[fruit] ? 0.008 : 0.018); // 부산물(작은 것이 많다)은 더 가늘게, 화석·부산물은 잎맥·마디 같은 잔무늬가 외곽선에 묻히지 않게 가늘게
       group.add(mesh);
       list.set(id, { mesh, t: from ? 0 : FALL, from, to: new THREE.Vector3(x, 0, z), gone: -1 });
     },
@@ -3358,6 +3457,7 @@ function buildFishShadows(group) {
   for (const l of LAKES) for (let i = 0; i < Math.round(l.r * 0.9); i++) fish.push(make('river', -0.06, { x: l.x, z: l.z, r: l.r * 0.85 })); // 숲속 호수 (민물고기)
   for (const sp of FOREST_SPRINGS) for (let i = 0; i < 5; i++) fish.push(make('creek', 0.012, { x: sp.x, z: sp.z, r: sp.water })); // 깊은 숲 샘 (계곡 물고기, 물은 땅에 칠한 색이라 땅 바로 위)
   for (const p of SWAMP_MAP.pools) for (let i = 0; i < 4; i++) fish.push(make('swamp', 0.012, { x: p.x, z: p.z, r: p.r * 0.85 })); // 안개 늪 웅덩이 (늪 물고기, 숲 샘처럼 땅에 칠한 물)
+  for (const o of OASES) for (let i = 0; i < 14; i++) fish.push(make('oasis', 0.03, { x: o.x, z: o.z, r: o.water * 0.88 })); // 사막 오아시스 (넓어서 6마리일 때는 입질까지 40초쯤 걸렸다)
   const showFish = (f, on) => { for (const m of f.parts) m.visible = on; };
   return {
     // 찌(bx, bz)를 입 앞에 둔 물고기 (입에서 NOTICE.dist 안, 헤엄치는 방향에서 NOTICE.angle 안) 중 가장 가까운 것
@@ -3747,7 +3847,11 @@ export function buildVillage(scene, { low = false } = {}) {
   const swampPart = new THREE.Group();
   swampPart.visible = false;
   scene.add(swampPart);
-  const into = { add: (m, z = m.boundingSphere.center.z, x = m.boundingSphere.center.x) => (inSwamp(x, z) ? swampPart : inForest(x, z) ? forestPart : inField(0, z) ? fieldPart : group).add(m) };
+  // 사막 채집 나무·바위·선인장 열매(맨 뒤에 붙음)는 사막에 있을 때만 보이는 desertPart 에
+  const desertPart = new THREE.Group();
+  desertPart.visible = false;
+  scene.add(desertPart);
+  const into = { add: (m, z = m.boundingSphere.center.z, x = m.boundingSphere.center.x) => (inDesert(x, z) ? desertPart : inSwamp(x, z) ? swampPart : inForest(x, z) ? forestPart : inField(0, z) ? fieldPart : group).add(m) };
   // 구덩이·떨어진 물건·곤충·물고기·찌는 마을·들판 어디서나 보인다
   const live = new THREE.Group();
   scene.add(live);
@@ -3795,6 +3899,7 @@ export function buildVillage(scene, { low = false } = {}) {
     fieldPart,
     forestPart,
     swampPart,
+    desertPart,
     labels,
     plotLabels,
     zoneLabels,

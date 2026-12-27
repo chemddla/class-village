@@ -76,10 +76,14 @@ add('collect', [
   ['sea', '바다 사나이', '바다 물고기 모두 잡기', { hp: 25 }, (p) => fishes(p, (f) => f.where === 'sea').length >= allOf('sea')],
   ['creek', '개울 탐험가', '개울 물고기 모두 잡기', { move: 1.02, avoid: 1 }, (p) => fishes(p, (f) => f.where === 'creek').length >= allOf('creek')],
   ['swampFish', '늪의 낚시꾼', '늪 물고기 모두 잡기', { resist: { dark: 0.04, grass: 0.03 } }, (p) => fishes(p, (f) => f.where === 'swamp').length >= allOf('swamp')],
-  ['fishLegend', '전설을 낚은 자', '전설 물고기 4종 모두 잡기', { crit: 0.02, acc: 2 }, (p) => fishes(p, (f) => f.rarity === 'legend').length >= FISH.filter((f) => f.rarity === 'legend').length],
+  ...(DESERT_READY ? [
+    ['oasisFish', '오아시스의 낚시꾼', '오아시스 물고기 모두 잡기', { resist: { fire: 0.04, water: 0.03 } }, (p) => fishes(p, (f) => f.where === 'oasis').length >= allOf('oasis')],
+    ['desertBug', '모래밭 곤충 학자', '사막 곤충 모두 잡기', { resist: { ground: 0.04 }, avoid: 1 }, (p) => bugs(p, (b) => b.desert).length >= BUGS.filter((b) => b.desert).length],
+  ] : []),
+  ['fishLegend', '전설을 낚은 자', `전설 물고기 ${FISH.filter((f) => f.rarity === 'legend').length}종 모두 잡기`, { crit: 0.02, acc: 2 }, (p) => fishes(p, (f) => f.rarity === 'legend').length >= FISH.filter((f) => f.rarity === 'legend').length],
   ['bugAll', '곤충 백과사전', '곤충 모두 잡기', { avoid: 4, resist: { grass: 0.06 } }, (p) => bugs(p).length >= BUGS.length],
   ['bug300', '잠자리채 명인', '곤충 300마리 잡기', { acc: 3 }, (p) => caught(bugs(p)) >= 300],
-  ['bugLegend', '황금 곤충 사냥꾼', '전설 곤충 4종 모두 잡기', { crit: 0.02, avoid: 1 }, (p) => bugs(p, (b) => b.rarity === 'legend').length >= BUGS.filter((b) => b.rarity === 'legend').length],
+  ['bugLegend', '황금 곤충 사냥꾼', `전설 곤충 ${BUGS.filter((b) => b.rarity === 'legend').length}종 모두 잡기`, { crit: 0.02, avoid: 1 }, (p) => bugs(p, (b) => b.rarity === 'legend').length >= BUGS.filter((b) => b.rarity === 'legend').length],
 ]);
 
 // ── 생활: 도구·돌·강화·가방 ──

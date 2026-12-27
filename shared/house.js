@@ -17,7 +17,7 @@ import { WOOD_BY_ID, FOSSIL_BY_ID, BUG_BY_ID, FISH_BY_ID, HOUSE_LOTS, HOUSE_LOT,
 import { MATS, countMat, matItem, isMatItem, GROW, buildLevel } from './ages.js';
 import { raceSlot } from './race.js';
 import { duelSlot, inArena } from './duel.js';
-import { dgSlot } from './dungeon.js';
+import { dgSlot, DESERT_READY } from './dungeon.js';
 import { inForest } from './forest.js';
 import { inSwamp } from './swamp.js';
 import { inRaid } from './raid.js';
@@ -562,10 +562,12 @@ export const MUSEUM_DOORS = [];
 });
 export const museumDoorAt = (x, z, reach = 0.9) => MUSEUM_DOORS.find((d) => d.from === museumWing(x) && Math.hypot(x - d.at[0], z - d.at[1]) < reach) ?? null;
 export const MUSEUM_DESK = { x: -3.6, z: -181.0, w: 0.7, d: 1.9, name: '안내 데스크' }; // 왼쪽 벽 곁, 나비는 데스크와 벽 사이
+export const OASIS_TANK = { x: -14.8, z: -180.8, w: 1.4, d: 3.8 }; // 해양관 오른쪽 벽 오아시스 수조 (사막이 열려야 놓인다)
 // 방마다 막힌 것 [x, z, w, d]
 export const MUSEUM_SOLIDS = [
   [[MUSEUM_DESK.x, MUSEUM_DESK.z, MUSEUM_DESK.w, MUSEUM_DESK.d], [-4.45, -184.45, 0.6, 0.6], [4.45, -184.45, 0.6, 0.6], [4.25, -181.0, 0.5, 1.6], [-3.2, -178.1, 1.4, 0.9]], // 데스크 · 뒤 구석 화분 둘 · 오른쪽 벽 긴 의자 · 왼쪽 앞 안내판
-  [[-20, -184.6, 11.2, 1.4], [-25.2, -180.6, 1.4, 5.0], [-21.6, -180.2, 2.3, 1.3], [-18.0, -180.2, 2.3, 1.3], [-23.8, -177.4, 1.6, 0.5]], // 뒤 벽 바다 수조 · 왼쪽 벽 강 수조 · 계곡 · 늪 수조 · 앞 왼쪽 긴 의자
+  [[-20, -184.6, 11.2, 1.4], [-25.2, -180.6, 1.4, 5.0], [-21.6, -180.2, 2.3, 1.3], [-18.0, -180.2, 2.3, 1.3], [-23.8, -177.4, 1.6, 0.5],
+    ...(DESERT_READY ? [[OASIS_TANK.x, OASIS_TANK.z, OASIS_TANK.w, OASIS_TANK.d]] : [])], // 뒤 벽 바다 수조 · 왼쪽 벽 강 수조 · 계곡 · 늪 수조 · 앞 왼쪽 긴 의자
   [[20, -181.9, 4.2, 3.2], [14.75, -181.2, 1.3, 6.2], [25.25, -181.2, 1.3, 6.2]], // 가운데 나비 정원 · 왼쪽 · 오른쪽 벽 테라리움
   [[40, -184.6, 10.4, 1.0], [40.6, -181.4, 4.6, 2.6], [45.3, -179.6, 0.5, 1.6]], // 뒤 벽 진열장 · 가운데 큰 화석 무대 · 오른쪽 긴 의자
 ];

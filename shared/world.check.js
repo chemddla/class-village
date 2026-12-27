@@ -53,7 +53,7 @@ console.log('지형지물', Object.entries(FIELD_MAP.props.reduce((t, o) => ({ .
 console.log('world.check (들판): ok');
 
 // 깊은 숲 채집: 숲 나무·바위는 들판 다음에 붙고, 숲 안 걸을 수 있는 곳에 놓이며, 쓰러지면 밑동만, 깨지면 지나간다. 도토리는 숲 참나무에만
-import { FOREST_GATHER, SWAMP_GATHER, TREES_DOWN, STUMPS_GONE, treeWoodKind, rockStone, rollWood, WOOD_BY_ID, MUSH_BY_ID, flowerSpotItem, FISH, BUGS, BOB_AHEAD, waterAt } from './world.js';
+import { FOREST_GATHER, SWAMP_GATHER, DESERT_GATHER, TREES_DOWN, STUMPS_GONE, treeWoodKind, rockStone, rollWood, WOOD_BY_ID, MUSH_BY_ID, flowerSpotItem, FISH, BUGS, BOB_AHEAD, waterAt } from './world.js';
 import { inForest as inForestG, FOREST_MONSTERS as FMON, FOREST_SPRINGS } from './forest.js';
 {
   const G = FOREST_GATHER;
@@ -61,7 +61,7 @@ import { inForest as inForestG, FOREST_MONSTERS as FMON, FOREST_SPRINGS } from '
   assert.equal(G.base.rocks, FIELD_MAP.base.rocks + FIELD_MAP.rocks.length, '숲 바위는 들판 바위 다음');
   assert.ok(G.trees.length >= 100 && G.rocks.length >= 90, '숲 나무·바위 수');
   assert.equal(SWAMP_GATHER.base.trees, G.base.trees + G.trees.length, '늪 나무는 숲 나무 다음 (저장된 번호가 밀리지 않게)');
-  assert.equal(WORLD.trees.length, SWAMP_GATHER.base.trees + SWAMP_GATHER.trees.length + FRUIT_GROVE.length, '늪 나무 뒤에는 과일 전용 나무만');
+  assert.equal(WORLD.trees.length, SWAMP_GATHER.base.trees + SWAMP_GATHER.trees.length + FRUIT_GROVE.length + DESERT_GATHER.trees.length, '늪 나무 뒤에는 과일 전용 나무, 그 뒤에 사막 나무');
   for (const o of [...G.trees, ...G.rocks]) {
     assert.ok(inForestG(o.x, o.z), '숲 안');
     for (const m of FMON) assert.ok(Math.hypot(o.x - m.x, o.z - m.z) > m.r + 1, '몬스터 도는 길을 막지 않음');
@@ -116,7 +116,7 @@ import { inForest } from './forest.js';
 import { inSwamp } from './swamp.js';
 {
   assert.equal(FRUIT_GROVE.base, SWAMP_GATHER.base.trees + SWAMP_GATHER.trees.length, '전용 나무는 늪 나무 다음 (저장된 번호가 밀리지 않게)');
-  assert.equal(WORLD.trees.length, FRUIT_GROVE.base + FRUIT_GROVE.length, '전용 나무가 맨 뒤');
+  assert.equal(DESERT_GATHER.base.trees, FRUIT_GROVE.base + FRUIT_GROVE.length, '전용 나무 뒤에는 사막 나무만');
   const want = { orange: 4, pear: 4, cherry: 5, grape: 6, blueberry: 6 };
   for (const [f, n] of Object.entries(want)) assert.equal(FRUIT_GROVE.filter((t) => t.fruit === f).length, n, `${f} 나무 수`);
   const where = { orange: (x, z) => !inField(x, z), pear: (x, z) => !inField(x, z), cherry: (x, z) => inField(x, z) && !inForest(x, z) && !inSwamp(x, z), grape: inForest, blueberry: inSwamp };

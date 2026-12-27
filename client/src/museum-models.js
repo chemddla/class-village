@@ -74,6 +74,8 @@ const SHAPES = {
   cat: { H: 0.09, W: 0.12, pedu: 0.16, headW: 1.35 },
   shark: { H: 0.12, W: 0.11, pedu: 0.12 },
   eel: { H: 0.05, W: 0.045, pedu: 0.55 },
+  lung: { H: 0.095, W: 0.085, pedu: 0.2 }, // 폐어: 굵은 장어 몸
+  arowana: { H: 0.13, W: 0.06, pedu: 0.42 }, // 금룡어: 칼처럼 납작하고 긴 몸
   flat: { H: 0.04, W: 0.25, pedu: 0.16 },
 };
 const FISH_LOOK = {
@@ -105,6 +107,10 @@ const FISH_LOOK = {
   bagrid: { shape: 'cat', pat: 'blotch', c2: 0x4a3a20, tail: 'fork', barbels: 4 },
   swampeel: { shape: 'eel', pat: 'mottle', tail: 'none' },
   eel: { shape: 'eel', pat: 'none', tail: 'none' },
+  gudgeon: { shape: 'slim', pat: 'dotrows', c2: 0x6a5230, tail: 'fork', barbels: 2 },
+  tilapia: { shape: 'deep', pat: 'bars', c2: 0x4a5c68, tail: 'round', spiny: true },
+  lungfish: { shape: 'lung', pat: 'mottle', tail: 'none' },
+  arowana: { shape: 'arowana', pat: 'plates', c2: 0xc9741c, tail: 'round', barbels: 2 },
   mandarinfish: { shape: 'deep', pat: 'leopard', c2: 0x3a2a10, tail: 'round', spiny: true },
   goldmandarin: { shape: 'deep', pat: 'gold', c2: 0xfff0a0, tail: 'round', spiny: true },
 };
@@ -131,6 +137,7 @@ function fishColor(look, base, t, s, a) {
     case 'mottle': if (Math.sin(t * 31 + a * 5) * Math.sin(t * 13 - a * 7) > 0.3 && s > -0.3) c = c.multiplyScalar(0.62); break;
     case 'blotch': if (Math.sin(t * 12) > 0.45 && s > -0.3) c = col(c2); break;
     case 'scales': if (Math.sin(t * 95 + Math.round(a * 4) * 1.6) > 0.55 && s > -0.6) c = c.multiplyScalar(0.82); break;
+    case 'plates': if (s > -0.75) { const u = (t * 13 + (Math.round(s * 3) & 1) * 0.5) % 1, v = Math.abs(s * 3 - Math.round(s * 3)); c = u < 0.2 || v > 0.4 ? col(c2) : c.lerp(light(base, 0.5), 0.35); } break; // 큰 비늘판
     case 'gold': if (spot(55, 10, 0.75)) c = col(c2); else if (spot(23, 5, 0.8)) c = dark(base, 0.7); break;
     case 'dot': if (Math.abs(t - 0.66) < 0.05 && Math.abs(s - 0.15) < 0.22) c = col(c2); break;
     default:
@@ -204,6 +211,11 @@ function fishGeos(f) {
   // 등지느러미 · 뒷지느러미 · 가슴지느러미 · 배지느러미
   if (look.shape === 'eel') {
     parts.push(flat([[0.15, 0], [0.12, 0.03], [-0.5, 0.035], [-0.52, 0]], fin, 0.006).translate(0, hh(0.6) * 0.9, 0), flat([[-0.05, 0], [-0.5, -0.03], [-0.52, 0]], fin, 0.006).translate(0, -hh(0.5) * 0.9, 0));
+  } else if (look.shape === 'lung') { // 폐어: 등·배를 두른 긴 지느러미가 꼬리 끝에서 만나고, 가슴·배 지느러미는 실처럼 길다
+    parts.push(flat([[0.05, 0], [-0.1, 0.05], [-0.4, 0.09], [-0.66, 0.0], [-0.5, -0.02]], fin, 0.006).translate(0, hh(0.45) * 0.55, 0), flat([[-0.2, 0], [-0.42, -0.07], [-0.66, 0.03], [-0.5, 0.03]], fin, 0.006).translate(0, -hh(0.3) * 0.6, 0));
+    for (const sd of [1, -1]) parts.push(rod(V(0.22, -hh(0.72) * 0.6, sd * ww(0.72) * 0.8), V(0.0, -0.17, sd * 0.17), 0.012, fin, 0.003, 4), rod(V(-0.22, -hh(0.28) * 0.7, sd * ww(0.28) * 0.5), V(-0.38, -0.16, sd * 0.1), 0.01, fin, 0.003, 4));
+  } else if (look.shape === 'arowana') { // 금룡어: 등·뒷지느러미가 꼬리 바로 앞까지 몰려 있다
+    parts.push(flat([[-0.14, 0], [-0.26, 0.11], [-0.46, 0.1], [-0.44, 0]], fin, 0.008).translate(0, hh(0.2) * 0.8, 0), flat([[-0.02, 0], [-0.18, -0.12], [-0.46, -0.11], [-0.44, 0]], fin, 0.008).translate(0, -hh(0.2) * 0.8, 0));
   } else if (!flatFish) {
     const dy = hh(0.5) * 0.92;
     const dorsal = look.shape === 'shark' ? [[0.12, 0], [-0.02, 0.18], [-0.08, 0.17], [-0.06, 0]] : look.spiny ? [[0.2, 0], [0.18, 0.08], [0.14, 0.05], [0.1, 0.1], [0.06, 0.06], [0.02, 0.11], [-0.02, 0.06], [-0.06, 0.1], [-0.14, 0.07], [-0.2, 0]]
@@ -217,7 +229,7 @@ function fishGeos(f) {
   const pecR = look.shape === 'shark' ? 0.14 : 0.07;
   for (const sd of [1, -1]) {
     parts.push(flat([[0, 0], [-pecR, 0.025], [-pecR * 1.1, -0.01], [-0.02, -0.02]], fin, 0.006).rotateX(sd * (flatFish ? 0 : 0.9)).rotateY(sd * 0.45).translate(0.24, -hh(0.74) * 0.35, sd * ww(0.74) * 0.95));
-    if (!flatFish && look.shape !== 'eel') parts.push(flat([[0, 0], [-0.06, -0.01], [-0.05, -0.03]], fin, 0.005).rotateX(sd * 0.6).translate(0.04, -hh(0.54) * 0.9, sd * ww(0.54) * 0.4));
+    if (!flatFish && look.shape !== 'eel' && look.shape !== 'lung') parts.push(flat([[0, 0], [-0.06, -0.01], [-0.05, -0.03]], fin, 0.005).rotateX(sd * 0.6).translate(0.04, -hh(0.54) * 0.9, sd * ww(0.54) * 0.4));
   }
   // 수염 (메기·잉어·미꾸라지·동자개·철갑상어)
   for (let k = 0; k < (look.barbels ?? 0); k++) {

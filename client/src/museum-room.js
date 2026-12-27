@@ -7,8 +7,9 @@
 // 아직 기증 안 된 자리는 빈 받침과 '???' 이름판으로 남는다
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { MUSEUM_ROOMS, MUSEUM_DESK } from '../../shared/house.js';
+import { MUSEUM_ROOMS, MUSEUM_DESK, OASIS_TANK } from '../../shared/house.js';
 import { FISH, BUGS, FOSSILS } from '../../shared/world.js';
+import { DESERT_READY } from '../../shared/dungeon.js';
 import { WINGS, WING_KEYS, donatedCount, museumStage, MUSEUM_STAGES, toNextStage } from '../../shared/museum.js';
 import { paint, vertexColorToon, addOutline, basic } from './materials.js';
 import { exhibitFish, exhibitBug, exhibitFossil } from './museum-models.js';
@@ -154,6 +155,10 @@ function fishParts(water) {
   tank(-22.75, -20.45, -180.85, -179.55, 1.6, 0x7ad0e0, 0xc8c0a8, (x, z) => (rand() < 0.6 ? p.push(ball(0.09, x, 0.64, z, 0x7a9a6a, 1.3, 0.7, 1, 6)) : weed(x, z, 0.35)));
   tank(-19.15, -16.85, -180.85, -179.55, 1.6, 0x6a9a4a, 0x5a4a32, (x, z) => weed(x, z, 0.6));
   for (let i = 0; i < 5; i++) p.push(paint(new THREE.CylinderGeometry(0.12, 0.12, 0.01, 10).translate(-18.9 + i * 0.5, 1.58, -180.6 + (i % 2) * 0.6), 0x5fa443)); // 늪 수련잎
+  if (DESERT_READY) { // 오른쪽 벽 오아시스 수조: 모래와 갈대, 붉은 돌
+    const T = OASIS_TANK;
+    tank(T.x - T.w / 2, T.x + T.w / 2, T.z - T.d / 2, T.z + T.d / 2, 1.75, 0x5cc4b8, 0xecd59c, (x, z) => { const r = rand(); if (r < 0.4) weed(x, z, 0.45); else if (r < 0.75) p.push(ball(0.08 + rand() * 0.05, x, 0.63, z, r < 0.58 ? 0xc9744a : 0xd9bf86, 1.3, 0.6, 1, 5)); });
+  }
   bench(p, -23.8, -177.4, 1.6, 'x');
   return p;
 }
@@ -281,6 +286,7 @@ export function createMuseumView(scene) {
       river: { x0: -25.7, x1: -24.7, z0: -182.8, z1: -178.4, y0: 0.8, y1: 1.75, plate: [-24.48, 0.3, -180.6, Math.PI / 2, 4.8, 0.42, 4] },
       creek: { x0: -22.55, x1: -20.65, z0: -180.65, z1: -179.75, y0: 0.8, y1: 1.4, plate: [-21.6, 0.3, -179.53, 0, 2.2, 0.42, 4] },
       swamp: { x0: -18.95, x1: -17.05, z0: -180.65, z1: -179.75, y0: 0.8, y1: 1.4, plate: [-18, 0.3, -179.53, 0, 2.2, 0.42, 4] },
+      ...(DESERT_READY ? { oasis: { x0: OASIS_TANK.x - 0.5, x1: OASIS_TANK.x + 0.5, z0: OASIS_TANK.z - OASIS_TANK.d / 2 + 0.25, z1: OASIS_TANK.z + OASIS_TANK.d / 2 - 0.25, y0: 0.82, y1: 1.5, plate: [OASIS_TANK.x - OASIS_TANK.w / 2 - 0.02, 0.3, OASIS_TANK.z, -Math.PI / 2, 3.6, 0.42, 4] } } : {}),
     };
     for (const [where, T] of Object.entries(tanks)) {
       const list = FISH.filter((f) => f.where === where);

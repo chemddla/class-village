@@ -159,30 +159,6 @@ function barrelGeometry(seg = 12) {
   for (let i = 0; i < p.count; i++) { const k = 1 + 0.07 * Math.cos(Math.atan2(p.getZ(i), p.getX(i)) * (seg / 2)); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
   return merge([paint(g, 0x74ab62), paint(new THREE.SphereGeometry(0.16, 7, 5).scale(1.2, 0.6, 1.2).translate(0, 0.94, 0), 0xf6cf54)]);
 }
-// 야자수: 살짝 휜 줄기 + 휘어 늘어진 잎 여덟 + 열매
-// 줄기와 잎을 따로 낸다: 잎은 앞뒤 두 겹이라 외곽선을 두르면 뒷면이 온통 선 색으로 덮인다
-function palmGeometry(fine = true) {
-  const parts = [], leaves = [], n = fine ? 5 : 3;
-  const bend = (y) => 0.05 * y * y * 0.55;
-  for (let i = 0; i < n; i++) {
-    const h = 4.4 / n, y = i * h;
-    parts.push(paint(new THREE.CylinderGeometry(0.17 - i * 0.012, 0.23 - i * 0.012, h * 1.05, fine ? 8 : 5).rotateZ(-0.055 * (y + h / 2)).translate(bend(y + h / 2), y + h / 2, 0), i % 2 ? 0xa87a4c : 0xb98a58));
-  }
-  const tx = bend(4.4);
-  for (let k = 0; k < 8; k++) {
-    const g = new THREE.PlaneGeometry(2.5, 0.72, fine ? 5 : 3, 2).rotateX(-Math.PI / 2).translate(1.25, 0, 0), p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const u = p.getX(i) / 2.5, v = p.getZ(i);
-      p.setZ(i, v * Math.sin(Math.min(1, u * 1.15 + 0.12) * Math.PI * 0.94)); // 가운데가 넓고 끝이 뾰족한 잎
-      p.setY(i, 0.55 * Math.sin(u * 2.2) - 1.5 * u * u * (k % 2 ? 1.15 : 0.8) - Math.abs(v) * 0.5); // 솟았다가 늘어짐 · 가운데 줄기가 솟은 지붕꼴
-    }
-    g.computeVertexNormals();
-    const under = g.clone(); under.index.array.reverse(); under.computeVertexNormals(); // 밑에서도 보이게 뒷면
-    for (const f of [g, under]) leaves.push(paint(f.rotateY((k / 8) * Math.PI * 2 + 0.2).translate(tx, 4.4, 0), k % 2 ? 0x5fa04c : 0x74b356));
-  }
-  for (let k = 0; k < 3; k++) parts.push(paint(new THREE.SphereGeometry(0.15, 6, 5).translate(tx + Math.cos(k * 2.1) * 0.24, 4.22, Math.sin(k * 2.1) * 0.24), 0x8a5a34));
-  return [merge(parts), merge(leaves)];
-}
 // 마른 덤불: 가는 가지 다발
 function shrubGeometry() {
   return merge(Array.from({ length: 7 }, (_, i) => paint(new THREE.ConeGeometry(0.03, 0.55 + (i % 3) * 0.16, 4, 1, true).translate(0, 0.3, 0).rotateZ(0.35 + (i % 2) * 0.3).rotateY(i * 0.9), i % 2 ? 0xa98a55 : 0xbf9f66)));
@@ -537,7 +513,7 @@ function buildSteps(group, count, puffs) {
   };
 }
 
-// ── 오아시스에 사는 것 ── 물속 물고기 그림자 · 물비늘 · 나비. 가까운 오아시스 하나에서만 움직인다
+// ── 오아시스에 사는 것 ── 물비늘 · 나비 (물고기 그림자는 낚을 수 있는 것이라 village.js buildFishShadows, 야자수는 벨 수 있는 것이라 buildTrees). 가까운 오아시스 하나에서만 움직인다
 function rimParts(o) { // 물가를 두른 둥근 돌 (군데군데 끊어 물에 다가설 자리를 둔다)
   const parts = [];
   for (let i = 0; i < 40; i++) {
@@ -549,8 +525,7 @@ function rimParts(o) { // 물가를 두른 둥근 돌 (군데군데 끊어 물�
 }
 function buildOasisLife(group, low) {
   const inst = (geo, mat, n, order = 0) => { const mesh = new THREE.InstancedMesh(geo, mat, n); mesh.frustumCulled = false; mesh.renderOrder = order; group.add(mesh); return mesh; };
-  const white = (g) => paint(g, 0xffffff), FISH = 5, GLINT = low ? 8 : 16, FLY = low ? 3 : 6;
-  const fish = inst(merge([white(new THREE.CircleGeometry(0.2, 10).scale(0.62, 1.7, 1).rotateX(-Math.PI / 2)), white(new THREE.CircleGeometry(0.17, 3).rotateX(-Math.PI / 2).rotateY(Math.PI / 2).translate(0, 0, 0.4))]), basic(0x17505e, { transparent: true, opacity: 0.5, depthWrite: false }), FISH, 1);
+  const white = (g) => paint(g, 0xffffff), GLINT = low ? 8 : 16, FLY = low ? 3 : 6;
   const glint = inst(merge([0, 1].map((k) => white(new THREE.CircleGeometry(0.2, 4).scale(1, 0.2, 1).rotateX(-Math.PI / 2).rotateY((k * Math.PI) / 2)))), basic(0xffffff, { transparent: true, opacity: 0.85, depthWrite: false }), GLINT, 2);
   const wing = merge([paint(new THREE.CircleGeometry(0.13, 8).scale(1, 0.85, 1).rotateX(-Math.PI / 2).translate(0.13, 0, -0.05), 0xffffff), paint(new THREE.CircleGeometry(0.09, 8).rotateX(-Math.PI / 2).translate(0.1, 0, 0.1), 0xffe3b0)]);
   const fly = inst(wing, toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide }), FLY * 2);
@@ -560,12 +535,8 @@ function buildOasisLife(group, low) {
   const set = (mesh, i, x, y, z, ry, rz, k) => mesh.setMatrixAt(i, m.compose(p.set(x, y, z), q.setFromEuler(e.set(0, ry, rz)), s.setScalar(k)));
   return (t, me, night) => {
     const o = OASES.find((v) => Math.hypot(v.x - me.x, v.z - me.z) < v.r + 24);
-    fish.visible = glint.visible = fly.visible = !!o;
+    glint.visible = fly.visible = !!o;
     if (!o) return;
-    for (let i = 0; i < FISH; i++) {
-      const w = (0.16 + i * 0.03) * (i % 2 ? 1 : -1), a = t * w + i * 1.9, r = o.water * (0.3 + 0.11 * i) + Math.sin(t * 0.4 + i) * 0.5;
-      set(fish, i, o.x + Math.cos(a) * r, 0.03, o.z + Math.sin(a) * r, -a + (w > 0 ? Math.PI : 0) + Math.sin(t * 5 + i) * 0.14, 0, 0.9 + (i % 3) * 0.25);
-    }
     for (let i = 0; i < GLINT; i++) {
       const c = t * 0.45 + i * 0.618, n = Math.floor(c), f = c - n, a = (n * 2.4 + i * 1.7) % 6.283, r = o.water * 0.88 * Math.sqrt((n * 0.37 + i * 0.29) % 1);
       set(glint, i, o.x + Math.cos(a) * r, 0.07, o.z + Math.sin(a) * r, 0.4, 0, Math.max(0, Math.sin(f * Math.PI * 2.2)) * (f < 0.46 ? 1.1 : 0));
@@ -574,7 +545,7 @@ function buildOasisLife(group, low) {
       const a = t * 0.22 + i * 2.1, r = o.water + 3.2 + Math.sin(t * 0.5 + i * 2) * 1.8, x = o.x + Math.cos(a) * r + Math.sin(t * 1.7 + i) * 0.4, z = o.z + Math.sin(a) * r, y = 0.95 + Math.sin(t * 2.1 + i * 1.3) * 0.35, f = 0.25 + Math.abs(Math.sin(t * 11 + i)) * 1.05, k = night > 0.6 ? 0 : 1.25;
       set(fly, i * 2, x, y, z, -a + Math.PI, f, k); set(fly, i * 2 + 1, x, y, z, -a + Math.PI, Math.PI - f, k);
     }
-    fish.instanceMatrix.needsUpdate = glint.instanceMatrix.needsUpdate = fly.instanceMatrix.needsUpdate = true;
+    glint.instanceMatrix.needsUpdate = fly.instanceMatrix.needsUpdate = true;
   };
 }
 
@@ -590,7 +561,7 @@ export function buildDesert(scene, { low = false } = {}) {
   }, (mesh, j, i) => { mesh.setMatrixAt(j, pose(list[i], ...scale(list[i]))); if (tint) mesh.setColorAt(j, tint(list[i])); }, { tall, lo });
 
   group.add(buildGround());
-  const { rocks, border, pillars, walls, cacti, palms, shrubs, reeds, flags, bits, finds } = DESERT_MAP;
+  const { rocks, border, pillars, walls, cacti, shrubs, reeds, flags, bits, finds } = DESERT_MAP;
   // 골짜기 밖의 바위는 모래빛으로 물들인다 (붉은 줄무늬에 푸른 쪽을 올려 곱함)
   const rockMat = toon(0xffffff, { vertexColors: true });
   const rockTint = (o) => (desertZone(o.x, o.z) === 1 ? col.setRGB(1, 1, 1) : col.setRGB(1.15, 1.75, 2.3)).multiplyScalar(0.94 + (o.rot % 1) * 0.1);
@@ -599,9 +570,6 @@ export function buildDesert(scene, { low = false } = {}) {
     tint: rockTint });
   many(cliffs.filter((o) => o.look === 3), rockGeometry(4.4, { sides: 22, bands: 9, taper: 0.2 }), rockMat, (o) => [o.r, o.h], { tall: 18, lo: rockGeometry(4.4, { sides: 12, bands: 9, taper: 0.2 }), line: 0.005, tint: rockTint });
   for (const [look, near, far] of [[0, cactusGeometry(), cactusGeometry(6)], [1, barrelGeometry(), barrelGeometry(6)]]) many(cacti.filter((o) => o.look === look), near, vertexColorToon, (o) => [o.s], { tall: 3, lo: far });
-  const palmMat = swayToon(0xffffff, { vertexColors: true }), palmNear = palmGeometry(), palmFar = palmGeometry(false);
-  many(palms, palmNear[0], palmMat, (o) => [o.s], { tall: 8, lo: palmFar[0], sway: true });
-  many(palms, palmNear[1], palmMat, (o) => [o.s], { tall: 8, lo: palmFar[1], thin: () => {} });
   const heights = [...new Set(pillars.map((o) => (o.h > 5 ? o.h : Math.round(o.h * 2) / 2)))];
   for (const h of heights) many(pillars.filter((o) => (o.h > 5 ? o.h : Math.round(o.h * 2) / 2) === h), pillarGeometry(h, h > 5), vertexColorToon, () => [1], { tall: 8 });
   const thinned = [];

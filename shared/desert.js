@@ -185,7 +185,7 @@ const OPEN = [
   ...ARCHES.map((a) => ({ x: a.x, z: a.z, r: a.half + a.r })),
 ];
 // 비워 두는 곳 가장자리까지 (m, 안이면 음수). 15m 넘게 먼 곳은 모두 15 로 친다: 쓰는 곳이 14m 안만 보므로 멀리 있는 것은 셈하지 않는다
-const openDist = (x, z) => {
+export const openDist = (x, z) => {
   let d = 15;
   for (const o of OPEN) {
     const dx = x - o.x, dz = z - o.z, m = d + o.r;
@@ -322,13 +322,13 @@ function generateDesert(seed = 20261223) {
     cacti.push(o); put(o);
   }
   // 야자수: 오아시스 물가를 두르고, 길이 들어오는 쪽은 드문드문
-  const palms = [];
+  const palms = []; // 벨 수 있는 나무라 그림·부딪힘은 채집 나무와 같이 센다 (shared/world.js DESERT_GATHER)
   for (const o of OASES) for (let k = 0, i = 0; k < 17 && i < 400; i++) {
     const a = rand() * Math.PI * 2, d = o.water + 1.6 + rand() * (o.r - o.water - 2);
     const x = o.x + Math.cos(a) * d, z = o.z + Math.sin(a) * d, s = 0.9 + rand() * 0.5;
     if (desertPathDist(x, z) < DESERT_PATH_HALF + 1.5 || !free(x, z, 0.35, 2.2)) continue;
     const t = { x, z, s, r: 0.32 * s, rot: rand() * 6.28 };
-    palms.push(t); put(t); k++;
+    palms.push(t); keep(t); k++;
   }
   // 숨은 볼거리: 길에서 멀리 벗어난 빈 땅에 띄엄띄엄 (서로 48m 넘게). 지도에는 안 나온다 — 돌아다니다 찾는 재미
   // kind: cart 부서진 수레 · well 마른 우물 · head 묻힌 석상 머리 · chest 열린 보물 상자 · nest 큰 알 둥지 · swords 모래에 꽂힌 칼과 방패

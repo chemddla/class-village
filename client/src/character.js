@@ -10,6 +10,8 @@ import { makeCamel } from './camel.js';
 import { NINJA_JUMP, NINJA_DIVE } from './villager/ninja-actions.js';
 import { GREAT_SLASH3C } from './villager/great-actions.js';
 import { syncToon, mergeOutlines, mergeMeshes, mergeSkinned, batchRigid, addOutline, lodGeometry } from './villager/toon.js';
+import { inDesert } from '../../shared/desert.js';
+import { relicGeometry } from './village.js';
 import { FX } from './fx.js';
 import { drawFossil } from './fossil-art.js';
 import { createEnhAura } from './enh-aura.js';
@@ -29,7 +31,7 @@ const CUFF_MAT = new THREE.MeshStandardMaterial({ color: 0xc4ccd4, metalness: 0.
 const CUFF_RING = new THREE.TorusGeometry(0.075, 0.018, 6, 16);
 const CUFF_CHAIN = new THREE.CylinderGeometry(0.01, 0.01, 1, 6);
 // 화석을 캤을 때 두 손으로 들어 보이는 화석 돌: 남보라 조약돌에 크림색 소용돌이·반짝이 (처음 쓸 때 한 번 만든다)
-let fossilStone = null;
+let fossilStone = null, relicJar = null; // relicJar: 사막에서 판 것은 토기 조각
 // 먹기·마시기 동작 중 오른손에 든 그림: 그림 글자(🍑·🧪…) → 재질 (모든 캐릭터가 함께 쓴다)
 const EAT_MATS = new Map();
 function eatMat(icon) {
@@ -51,6 +53,12 @@ function eatMat(icon) {
     EAT_MATS.set(icon, new THREE.SpriteMaterial({ map, depthWrite: false }));
   }
   return EAT_MATS.get(icon);
+}
+function makeRelicJar() {
+  const mesh = new THREE.Mesh(relicGeometry(), new THREE.MeshToonMaterial({ vertexColors: true }));
+  mesh.scale.setScalar(SCALE * 0.9);
+  addOutline(mesh, 0.01);
+  return mesh;
 }
 function makeFossilStone() {
   const canvas = document.createElement('canvas');
@@ -573,9 +581,11 @@ export class Character {
   updateFossilStone(u) {
     const on = u > 0.09 && u < 0.97;
     if (!on && !this.stone) return;
+    const relic = inDesert(this.root.position.x, this.root.position.z);
+    if (on && this.stone && this.stoneRelic !== relic) { this.root.remove(this.stone); this.stone = null; }
     if (!this.stone) {
-      fossilStone ??= makeFossilStone();
-      this.stone = fossilStone.clone();
+      this.stone = (relic ? relicJar ??= makeRelicJar() : fossilStone ??= makeFossilStone()).clone();
+      this.stoneRelic = relic;
       this.root.add(this.stone);
     }
     this.stone.visible = on;

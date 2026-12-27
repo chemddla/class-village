@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
   ANIM, COLORS, TOOLS, STONE_UP, ZAP_UP, weaponAtk, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
-  WEAPON_KIND, TOOL_KIND, ARROW, BOLTS, AMMO_OLD, DOG_NAME, dogCoat, dogOn, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, snapGrid, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, WILD_FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, mainGain, mainEndXp, MAIN_STEPS, statsOf, abilitiesOf, defCut, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, weaponStat, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, bowSpec, farMult, STATUS, BOSS_KINDS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
-  SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, passiveIds, skillOf, JOB_STRIKE, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, ACTIVE_QUEST, activeStep, FOSSILS, FOSSIL_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, MUSHROOMS, MUSH_BY_ID, flowerSpotItem, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind, inOrchard,
+  WEAPON_KIND, TOOL_KIND, ARROW, BOLTS, AMMO_OLD, DOG_NAME, dogCoat, dogOn, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUGS_ALL, FISH_ALL, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, snapGrid, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, WILD_FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, mainGain, mainEndXp, MAIN_STEPS, statsOf, abilitiesOf, defCut, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, weaponStat, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, bowSpec, farMult, STATUS, BOSS_KINDS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
+  SKILLS, SKILL_TYPES, SKILL_QUESTS, PASSIVE_LV, passiveId, passiveIds, skillOf, JOB_STRIKE, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, ACTIVE_QUEST, activeStep, FOSSILS, FOSSIL_BY_ID, RELICS, RELIC_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, MUSHROOMS, MUSH_BY_ID, flowerSpotItem, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind, inOrchard,
   BUILT_HOOK, SIGNS_GONE, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, giftHall, PLOTS, PHARM_BENCH, FORGE_BENCH, HOUSE_LOT, inLot, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
   TELEPORT, canTeleport, PLAYER_STATUS, hitChance, monAvoid, dodgeChance, monAcc,
 } from '../../shared/world.js';
@@ -2168,7 +2168,7 @@ function hitFx(char, action, n = 1) {
       local.picked = null;
       const f = drops.get(pend.grab)?.f;
       const many = drops.get(pend.grab)?.d?.n ?? 0; // 누가 여러 개를 한꺼번에 버린 것
-      const w = WOOD_BY_ID[f] ?? STONE_BY_ID[f] ?? FOSSIL_BY_ID[f];
+      const w = WOOD_BY_ID[f] ?? STONE_BY_ID[f] ?? FOSSIL_BY_ID[f] ?? RELIC_BY_ID[f];
       const l = LOOT_BY_ID[f];
       room?.send('grab', pend.grab);
       if (l) toast(`${l.name} ${Math.max(1, many)}개 주웠어요!${seenLoot.has(f) ? '' : ` (${l.use})`}`), seenLoot.add(f); // 쓰임새는 이번 접속에서 처음 주울 때만
@@ -2190,7 +2190,8 @@ function hitFx(char, action, n = 1) {
         if (bagRoom(bag, it.id, myBl) <= 0) toast(fullText(bag, it.id, it.name));
         else {
           room?.send('pickFlower', i); toast(MUSH_BY_ID[id] ? `${eul(it.name)} 땄어요!` : `${eul(it.name)} 꺾었어요!`);
-          tutFlags[MUSH_BY_ID[id] ? (MUSH_BY_ID[id].swamp ? 'reed' : 'mush') : 'flower'] = true; renderTut(); // 메인 퀘스트: 꽃 꺾기 · 숲 버섯 · 늪 풀
+          if (!MUSH_BY_ID[id]?.desert) tutFlags[MUSH_BY_ID[id] ? (MUSH_BY_ID[id].swamp ? 'reed' : 'mush') : 'flower'] = true; // 메인 퀘스트: 꽃 꺾기 · 숲 버섯 · 늪 풀 (선인장 열매는 따로 세지 않는다)
+          renderTut();
         }
       }
     }
@@ -3794,6 +3795,7 @@ function showMap(f) {
   village.fieldPart.visible = fieldShown();
   village.forestPart.visible = f && onForest && !onDungeon; // 숲 채집 나무·바위
   village.swampPart.visible = f && onSwamp && !onDungeon; // 늪 채집 나무·바위·풀
+  village.desertPart.visible = f && onDesert && !onDungeon; // 사막 채집 나무·바위·선인장 열매
   field.group.visible = fieldShown();
   forest.group.visible = f && onForest;
   swamp.group.visible = f && onSwamp;
@@ -3942,7 +3944,7 @@ function useItem(key) {
   }
   const mu = MUSHROOMS.find((x) => x.id === id);
   if (!mu || !FRUIT_HEAL[id]) return null; // 먹을 수 있는 늪 풀(연근)만
-  return { id, name: mu.name, icon: itemSvg(id), color: `#${mu.color.toString(16).padStart(6, '0')}`, use: () => eatHeal({ id, name: mu.name, icon: '🪷', ...FRUIT_HEAL[id], verb: '먹었어요', note: `먹으면 ${fruitHealText(id)}` }) };
+  return { id, name: mu.name, icon: itemSvg(id), color: `#${mu.color.toString(16).padStart(6, '0')}`, use: () => eatHeal({ id, name: mu.name, icon: mu.desert ? '🍓' : '🪷', ...FRUIT_HEAL[id], verb: '먹었어요', note: `먹으면 ${fruitHealText(id)}` }) };
 }
 const readUse = (v) => Array.from({ length: USE_SLOTS }, (_, i) => (Array.isArray(v) && useItem(v[i]) ? v[i] : null));
 // 서버가 알려 준 무기 칸·생활 도구 칸으로 (qs: 고른 적 없으면 null → 처음 칸). 예전 저장이라 서버가 모르면(old) 이 브라우저에 남은 칸을 한 번 옮겨 온다
@@ -4212,13 +4214,14 @@ function itemIcon0(id) {
   if ((x = by(SEEDS))) return { icon: ei('🌰'), color: hex(x.color) };
   if (id.includes('@') && plantKind(id)) return { icon: SEED_BY_ID[plantKey(id).item] ? ei('🌷') : ei('🌳') };
   if ((x = by(FOSSILS))) return { icon: fossilIconHtml(), color: hex(x.color) };
-  if ((x = by(FISH))) return { icon: ei('🐟'), color: hex(x.color) };
+  if (RELIC_BY_ID[id]) return { icon: ei('🏺'), color: hex(RELIC_BY_ID[id].color) };
+  if ((x = by(FISH_ALL))) return { icon: ei('🐟'), color: hex(x.color) };
   if ((x = by(STONES))) return { icon: ei('🪨'), color: hex(x.color) };
   if ((x = by(CRAFTED))) return { icon: x.icon, color: hex(x.color) };
   if ((x = houseIcon(id))) return x;
   if ((x = by(WOODS))) return { icon: x.shape === 'branch' ? ei('🌿') : ei('🪵'), color: hex(x.inner) };
   if ((x = by(LOOT))) return { icon: x.icon, color: hex(x.color) };
-  if (by(BUGS)) return { icon: ei('🦋') };
+  if (by(BUGS_ALL)) return { icon: ei('🦋') };
   if (petOf(id)) return { icon: ei('🐾') };
   return { icon: ei('📦') };
 }
@@ -4360,12 +4363,12 @@ function renderInv() {
   for (const mu of MUSHROOMS.filter((x) => bag.get(x.id) > 0)) { // 깊은 숲 버섯 · 안개 늪 풀
     if (FRUIT_HEAL[mu.id]) { // 연근: 누르면 먹는다
       const b = cell(itemSvg(mu.id), { count: bag.get(mu.id), title: `${mu.name} ×${bag.get(mu.id)}`, color: `#${mu.color.toString(16).padStart(6, '0')}` });
-      b.onclick = () => { invInfo = eatHeal({ id: mu.id, name: mu.name, icon: '🪷', ...FRUIT_HEAL[mu.id], verb: '먹었어요', note: `누르면 먹고 ${fruitHealText(mu.id)}. 상점에 팔 수도 있어요` }); renderInv(); };
+      b.onclick = () => { invInfo = eatHeal({ id: mu.id, name: mu.name, icon: mu.desert ? '🍓' : '🪷', ...FRUIT_HEAL[mu.id], verb: '먹었어요', note: `누르면 먹고 ${fruitHealText(mu.id)}. 상점에 팔 수도 있어요` }); renderInv(); };
       add(`mush:${mu.id}`, b);
       continue;
     }
     add(`mush:${mu.id}`, info(cell(itemSvg(mu.id), { count: bag.get(mu.id), title: `${mu.name} ×${bag.get(mu.id)}`, color: `#${mu.color.toString(16).padStart(6, '0')}` }),
-      `${mu.name} ×${bag.get(mu.id)}: ${mu.swamp ? '안개 늪에서 딴 늪 풀' : '깊은 숲에서 딴 버섯'}이에요. 상점에 팔 수 있어요`));
+      `${mu.name} ×${bag.get(mu.id)}: ${mu.swamp ? '안개 늪에서 딴 늪 풀' : mu.desert ? '사막 선인장에서 딴 열매' : '깊은 숲에서 딴 버섯'}이에요. 상점에 팔 수 있어요`));
   }
   for (const sd of SEEDS.filter((x) => bag.get(x.id) > 0)) {
     add(`seed:${sd.id}`, plantable(cell(itemSvg(sd.id), { count: bag.get(sd.id), title: `${sd.name} ×${bag.get(sd.id)}`, color: `#${sd.color.toString(16).padStart(6, '0')}` }), sd.id, sd.name,
@@ -4383,7 +4386,11 @@ function renderInv() {
     add(`fossil:${fo.id}`, info(cell(itemSvg(fo.id), { count: bag.get(fo.id), title: `${fo.name} ×${bag.get(fo.id)}`, color: `#${fo.color.toString(16).padStart(6, '0')}` }),
       `${fo.name} ×${bag.get(fo.id)} (${RARITY[fo.rarity].name}): 화석이에요. 상점에서 ${fo.price.toLocaleString()}원에 팔아요`));
   }
-  for (const f of FISH.filter((x) => bag.get(x.id) > 0)) {
+  for (const fo of RELICS.filter((x) => bag.get(x.id) > 0)) {
+    add(`relic:${fo.id}`, info(cell(itemSvg(fo.id), { count: bag.get(fo.id), title: `${fo.name} ×${bag.get(fo.id)}`, color: hex(fo.color) }),
+      `${fo.name} ×${bag.get(fo.id)} (${RARITY[fo.rarity].name}): 사막 모래에서 파낸 유물이에요. 상점에서 ${fo.price.toLocaleString()}원에 팔아요`));
+  }
+  for (const f of FISH_ALL.filter((x) => bag.get(x.id) > 0)) {
     const color = `#${f.color.toString(16).padStart(6, '0')}`;
     add(`fish:${f.id}`, info(cell(itemSvg(f.id), { count: bag.get(f.id), title: `${f.name} ×${bag.get(f.id)}`, color }),
       `${f.name} ×${bag.get(f.id)} (${RARITY[f.rarity].name}): 희귀할수록 비싸게 팔 수 있어요`));
@@ -4411,7 +4418,7 @@ function renderInv() {
     add(`loot:${l.id}`, info(cell(itemSvg(l.id) ?? l.icon, { count: bag.get(l.id), title: `${l.name} ×${bag.get(l.id)}`, color: `#${l.color.toString(16).padStart(6, '0')}` }),
       `${l.name} ×${bag.get(l.id)}: 쓰는 곳: ${l.use}`));
   }
-  for (const b of BUGS.filter((x) => bag.get(x.id) > 0)) {
+  for (const b of BUGS_ALL.filter((x) => bag.get(x.id) > 0)) {
     add(`bug:${b.id}`, info(cell(itemSvg(b.id), { count: bag.get(b.id), title: `${b.name} ×${bag.get(b.id)}` }),
       `${b.name} ×${bag.get(b.id)} (${RARITY[b.rarity].name}): 희귀할수록 비싸게 팔 수 있어요`));
   }
@@ -4972,9 +4979,10 @@ function renderDex() {
   p.textContent = `${got} / ${list.length} 종류를 ${dexTab === 'doll' ? '뽑았어요 (가차샵 인형뽑기)' : '잡았어요'}`;
   dexPanel.appendChild(p);
   const groups = dexTab === 'doll' ? Object.entries(DOLL_RARITY).map(([r, R]) => [R.name, DOLLS.filter((x) => x.rarity === r)]) : dexTab === 'fish'
-    ? [['river', '강'], ['sea', '바다'], ['creek', '깊은 숲 샘'], ['swamp', '안개 늪']].map(([w, t]) => [t, FISH.filter((x) => x.where === w)])
-    : [...BUG_PLACE.map(([mv, t]) => [t, BUGS.filter((x) => x.move === mv && !x.forest)]), ['깊은 숲', BUGS.filter((x) => x.forest && !x.swamp)], ['안개 늪', BUGS.filter((x) => x.swamp)]];
+    ? [['river', '강'], ['sea', '바다'], ['creek', '깊은 숲 샘'], ['swamp', '안개 늪'], ['oasis', '사막 오아시스']].map(([w, t]) => [t, FISH.filter((x) => x.where === w)])
+    : [...BUG_PLACE.map(([mv, t]) => [t, BUGS.filter((x) => x.move === mv && !x.forest && !x.desert)]), ['깊은 숲', BUGS.filter((x) => x.forest && !x.swamp)], ['안개 늪', BUGS.filter((x) => x.swamp)], ['모래바람 사막', BUGS.filter((x) => x.desert)]].filter(([, l]) => l.length); // 사막이 닫혀 있으면 사막 칸은 안 보인다
   for (const [title, items] of groups) {
+    if (!items.length) continue;
     const h = document.createElement('h4');
     const have = items.filter((f) => dex.get(f.id) > 0);
     h.innerHTML = `${title} <small>${have.length === items.length ? '모두 모았어요!' : `${items.length - have.length}종 남음`}</small>`;
@@ -5899,9 +5907,9 @@ function guidePlace(key) {
   if (key === 'rock') return nearest(WORLD.rocks, (r, i) => !ROCKS_GONE.has(i));
   // 채집 자리 (WORLD.flowers: 꽃 · m 이 붙은 숲 버섯 · 늪 풀). 꺾여서 다시 피기를 기다리는 자리는 뺀다
   if (key === 'flower') return nearest(WORLD.flowers, (f, i) => !f.m && !FLOWERS_GONE.has(i));
-  if (key === 'mushroom') return nearest(WORLD.flowers, (f, i) => !!f.m && !MUSH_BY_ID[f.m]?.swamp && !FLOWERS_GONE.has(i));
+  if (key === 'mushroom') return nearest(WORLD.flowers, (f, i) => !!f.m && !MUSH_BY_ID[f.m]?.swamp && !MUSH_BY_ID[f.m]?.desert && !FLOWERS_GONE.has(i));
   if (key === 'reed') return nearest(WORLD.flowers, (f, i) => !!MUSH_BY_ID[f.m]?.swamp && !FLOWERS_GONE.has(i));
-  if (key === 'fossil') return room ? nearest([...room.state.fossils.values()].map((f) => ({ x: fromCm(f.x), z: fromCm(f.z) }))) : null; // 땅의 콩 모양 자국
+  if (key === 'fossil') return room ? nearest([...room.state.fossils.values()].map((f) => ({ x: fromCm(f.x), z: fromCm(f.z) })).filter((f) => !inDesert(f.x, f.z))) : null; // 땅의 콩 모양 자국
   if (key === 'monster') { const lv = levelOf(myXp).lv; return nearMob(1, Math.max(3, lv + 2)); }
   if (key === 'hunt') { const lv = levelOf(myXp).lv; return nearMob(Math.max(1, lv - 2), Math.max(3, lv + 2)); } // 'Lv N 되기': 내 레벨 둘레 몬스터
   if (key === 'boss') return { x: FIELD_BOSS.x, z: FIELD_BOSS.z };
@@ -7531,7 +7539,7 @@ const input = createInput({
       if (!d && !t && nearDrop(me.x, me.z, true)) { toast(dgBoxDiff(drops.get(nearDrop(me.x, me.z, true).id)?.f) >= 0 ? '다른 친구의 보상 상자예요. 내 상자를 찾아 열어요' : '이 부산물은 그 몬스터를 때린 친구만 주울 수 있어요'); return; }
       if (!d && !t) return;
       const item = d && drops.get(d.id)?.f;
-      if (d && bagRoom(bag, item, myBl) <= 0) { toast(fullText(bag, item, WOOD_BY_ID[item]?.name ?? STONE_BY_ID[item]?.name ?? FOSSIL_BY_ID[item]?.name ?? LOOT_BY_ID[item]?.name ?? FRUIT_NAMES[item])); return; }
+      if (d && bagRoom(bag, item, myBl) <= 0) { toast(fullText(bag, item, WOOD_BY_ID[item]?.name ?? STONE_BY_ID[item]?.name ?? FOSSIL_BY_ID[item]?.name ?? RELIC_BY_ID[item]?.name ?? LOOT_BY_ID[item]?.name ?? FRUIT_NAMES[item])); return; }
       const aim = d ?? t;
       local.picked = d ? { grab: d.id, x: d.x, z: d.z } : { shake: t.pick, x: t.x, z: t.z };
       holdTool(0);
@@ -8551,7 +8559,7 @@ function attach(r) {
     const x = fromCm(d.x);
     const z = fromCm(d.z);
     drops.set(id, { x, z, f: d.f, d }); // d: 서버 상태 그대로 (개수 n 은 일부만 주우면 줄어든다)
-    const fossil = FOSSIL_BY_ID[d.f];
+    const fossil = FOSSIL_BY_ID[d.f] ?? RELIC_BY_ID[d.f];
     let from = null;
     if (fossil && dropsReady) { // 화석: 방금 판 구덩이에서 툭 튀어나온다
       let best = 1.2;
@@ -8559,7 +8567,7 @@ function attach(r) {
         const dd = Math.hypot(h.x - x, h.z - z);
         if (dd < best) { best = dd; from = [h.x, 0.05, h.z]; }
       }
-      if (me && Math.hypot(me.x - x, me.z - z) < 3) toast(`흙 속에서 무언가 나왔어요! 주워 보세요`);
+      if (me && Math.hypot(me.x - x, me.z - z) < 3) toast(`${RELIC_BY_ID[d.f] ? '모래' : '흙'} 속에서 무언가 나왔어요! 주워 보세요`);
     }
     const gift = giftTier(d.f) >= 0;
     if (gift && dropsReady) from = [x, BALLOON.height - 1.4, z]; // 터진 풍선에서 선물 상자가 툭 떨어진다
@@ -8807,9 +8815,10 @@ function attach(r) {
     if (local.actLeft <= 0) startAct(ANIM.CHEER);
   });
   r.onMessage('fossilDug', (id) => {
-    const fo = FOSSIL_BY_ID[id];
+    const fo = FOSSIL_BY_ID[id] ?? RELIC_BY_ID[id];
     if (!fo) return;
-    tutFlags.fossil = true; renderTut(); // 메인 퀘스트: 삽으로 화석 캐기
+    if (FOSSIL_BY_ID[id]) tutFlags.fossil = true; // 메인 퀘스트: 삽으로 화석 캐기 (사막 유물은 따로 세지 않는다)
+    renderTut();
     const until = performance.now() + 3000;
     const show = () => {
       if (local.actLeft > 0 && performance.now() < until) { setTimeout(show, 50); return; }

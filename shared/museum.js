@@ -17,7 +17,7 @@ export const MUSEUM_STAGES = [
   { n: 10, name: '마을 박물관' },
   { n: 25, name: '멋진 박물관' },
   { n: 45, name: '큰 박물관' },
-  { n: 72, name: '전설의 박물관' },
+  { n: museumTotal, name: '전설의 박물관' }, // 전부 기증 (72 · 사막이 열리면 81)
 ];
 export const donatedTotal = (m) => WING_KEYS.reduce((s, k) => s + Object.keys(m?.[k] ?? {}).length, 0);
 export const museumStage = (m) => { const n = donatedTotal(m); let k = 0; MUSEUM_STAGES.forEach((st, i) => { if (n >= st.n) k = i; }); return k; };

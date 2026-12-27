@@ -4,7 +4,7 @@
 // - 목재·돌은 팔 수 없다: 건물을 짓고(공동 건설) 도구를 만드는 데 쓴다
 // 처음 들어온 학생은 아무 장비도 없이 시작해 튜토리얼(client/src/shop.js)을 따라 하나씩 해 본다
 import {
-  TOOLS, FISH_BY_ID, BUG_BY_ID, WOOD_BY_ID, STONE_BY_ID, FOSSIL_BY_ID, FLOWER_BY_ID, MUSH_BY_ID, SEED_BY_ID, SEEDS, FRUIT_NAMES, SHOP_COUNTER,
+  TOOLS, FISH_BY_ID, BUG_BY_ID, WOOD_BY_ID, STONE_BY_ID, FOSSIL_BY_ID, RELIC_BY_ID, FLOWER_BY_ID, MUSH_BY_ID, SEED_BY_ID, SEEDS, FRUIT_NAMES, SHOP_COUNTER,
   JOBS, JOB_LEVEL, BAG_MAX, MONSTERS, STONE_UP, TOOL_DURABILITY, JOB2, JOB2_LEVEL, FRUIT_HEAL,
 } from './world.js';
 import { MATS, countMat, petOf, BUILDINGS } from './ages.js';
@@ -26,7 +26,7 @@ export function sellPrice(id) {
   if (WOOD_BY_ID[id]) return WOOD_BY_ID[id].rarity === 'common' ? 0 : WOOD_BY_ID[id].price;
   if (STONE_BY_ID[id]) return STONE_BY_ID[id].rarity === 'common' ? 0 : STONE_BY_ID[id].price; // 흔한 돌멩이·부싯돌·숲 돌은 안 판다
   if (LOOT_BY_ID[id]) return 0; // 몬스터 부산물도 재료라 팔지 않는다
-  const it = FISH_BY_ID[id] ?? BUG_BY_ID[id] ?? FOSSIL_BY_ID[id] ?? MUSH_BY_ID[id]; // 숲 버섯도 판다 (꽃처럼 상점 Lv1)
+  const it = FISH_BY_ID[id] ?? BUG_BY_ID[id] ?? FOSSIL_BY_ID[id] ?? RELIC_BY_ID[id] ?? MUSH_BY_ID[id]; // 숲 버섯도 판다 (꽃처럼 상점 Lv1)
   if (it?.price) return it.price;
   if (FRUIT_NAMES[id]) return FRUIT_PRICE;
   if (FLOWER_BY_ID[id]) return FLOWER_BY_ID[id].price ?? FLOWER_PRICE; // 희귀한 색일수록 비싸다
@@ -47,7 +47,7 @@ export function sellLevel(id) {
   if (BUG_BY_ID[id]) return 2;
   if (FISH_BY_ID[id]) return 3;
   if (SEED_BY_ID[id]) return BUY_LEVEL;
-  if (FOSSIL_BY_ID[id]) return 5;
+  if (FOSSIL_BY_ID[id] || RELIC_BY_ID[id]) return 5;
   return 1;
 }
 // '모두 팔기'에서 빼는 것: 집 부품·가구 · 목재 · 광물 (모아 둔 재료를 한 번에 날리지 않게, 줄마다 따로 판다)
@@ -56,7 +56,7 @@ export const sellAllSkip = (id) => !!(houseItem(id) || WOOD_BY_ID[id] || STONE_B
 export const cannotSell = (id, shopLv) => (shopLv < sellLevel(id) ? `상점이 ${lvGa(sellLevel(id))} 되면 팔 수 있어요` : '');
 // 가방 물건 이름
 export const itemName = (id) => (id === 'woodnet' ? '나무 그물' : POTION_BY_ID[id] ? POTION_BY_ID[id].name : petOf(id) ? `${MONSTERS[petOf(id).kind].name} Lv${petOf(id).lv}` : null) ?? FISH_BY_ID[id]?.name ?? BUG_BY_ID[id]?.name ?? WOOD_BY_ID[id]?.name ?? STONE_BY_ID[id]?.name
-  ?? FOSSIL_BY_ID[id]?.name ?? LOOT_BY_ID[id]?.name ?? FLOWER_BY_ID[id]?.name ?? MUSH_BY_ID[id]?.name ?? SEED_BY_ID[id]?.name ?? FRUIT_NAMES[id] ?? houseItem(id)?.name ?? id;
+  ?? FOSSIL_BY_ID[id]?.name ?? RELIC_BY_ID[id]?.name ?? LOOT_BY_ID[id]?.name ?? FLOWER_BY_ID[id]?.name ?? MUSH_BY_ID[id]?.name ?? SEED_BY_ID[id]?.name ?? FRUIT_NAMES[id] ?? houseItem(id)?.name ?? id;
 
 // 상점에서 사는 것: 꽃씨뿐 (도구는 팔지 않는다. 도구·무기는 모두 작업장 터의 작업대에서 만든다)
 // 꽃씨는 빨강·노랑·하양만 판다 (다른 색은 대각선으로 심어 교배해서 얻는다)

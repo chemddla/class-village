@@ -108,6 +108,10 @@ D.archery = [['path', { d: 'M5 2.8C14.5 2 22 9.5 21.2 19z' }], ['path', { d: 'M3
 D.medal = [['path', { d: 'M4.5 2.5h15L14.5 9h-5z', wash: '#e9807a' }], ['circle', { cx: '12', cy: '15', r: '7' }]];
 D.bed = [['path', { d: 'M2 12.5h20v6H2z' }], ['path', { d: 'M4.6 12.5v-1.7a2 2 0 0 1 2-2h2.8a2 2 0 0 1 2 2v1.7z', wash: '#ffffff' }], ['path', { d: 'M2 4.5v17' }], ['path', { d: 'M22 12.5v9' }]];
 
+// 유물 토기 · 선인장 열매 (사막)
+D.jar = [['path', { d: 'M9 3h6v3.2c3.4 1.4 5 4 5 7 0 4-3 7.8-5 7.8H9c-2 0-5-3.8-5-7.8 0-3 1.6-5.6 5-7z' }], ['path', { d: 'M7.5 3h9', wash: 'none' }], ['path', { d: 'M4.6 11.5l2.5 2 2.4-2 2.5 2 2.5-2 2.4 2 2.5-2', wash: 'none' }]];
+D.cactusfruit = [['path', { d: 'M12 5.5c4 0 6.2 3.5 6.2 8S15.5 21.5 12 21.5s-6.2-3.5-6.2-8 2.2-8 6.2-8z' }], ['path', { d: 'M8.6 6.5 7.5 3l3 1.5L12 2l1.5 2.5 3-1.5-1.1 3.5c-2 1.2-4.8 1.2-6.8 0z', wash: '#8fcf7a' }], ['path', { d: 'M9.5 12h.01M14.5 12h.01M12 15.5h.01M9.7 18h.01M14.3 18h.01', wash: 'none' }]];
+
 const DARK = '#9a86c0', WHITE = '#ffffff';
 // 이모지 → [그림, 면 색]. 면 색이 없으면 선만
 const MAP = {
@@ -130,7 +134,7 @@ const MAP = {
   // 식물
   '🌳': [TreeDeciduous, LEAF], '🌲': [TreePine, LEAF], '🌿': [Leaf, LEAF], '🍂': [Leaf, ORANGE], '🌱': [Sprout, LEAF], '🌾': [Wheat, GOLD],
   '🌸': [Flower, PINK], '🌼': [Flower, GOLD], '🌷': [D.tulip, PINK], '💐': [D.bouquet, PINK], '🪷': [D.lotus, PINK], '🪴': [PlantPot, LEAF],
-  '🌴': [TreePalm, LEAF], '🌵': [D.cactus, LEAF], '🏜': [D.cactus, GOLD], '⛰': [Mountain, ORANGE], '🗿': [D.statue, GOLD], '🔺': [D.pyramid, GOLD],
+  '🌴': [TreePalm, LEAF], '🌵': [D.cactus, LEAF], '🍓': [D.cactusfruit, '#f08aa0'], '🏺': [D.jar, '#e6a578'], '🏜': [D.cactus, GOLD], '⛰': [Mountain, ORANGE], '🗿': [D.statue, GOLD], '🔺': [D.pyramid, GOLD],
   '🍄': [D.mushroom, CORAL], '🌰': [Nut, WOOD], '🪵': [D.log, WOOD], '🪨': [Stone, STONE],
   // 과일·음식
   '🍎': [Apple, CORAL], '🍑': [D.peach, PEACH], '🍊': [Citrus, ORANGE], '🍐': [D.pear, LEAF], '🍒': [Cherry, CORAL], '🍇': [Grape, LILAC],

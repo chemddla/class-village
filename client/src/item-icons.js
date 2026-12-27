@@ -3,7 +3,7 @@
 import { Feather, PenTool, Egg, FlaskRound, FlaskConical, Hand, Axe, Drumstick, Sword, Swords, Shovel, Pickaxe, BookOpen, Backpack, Crown } from 'lucide';
 import { svg, LEAF, GOLD, WOOD, CORAL, SKY, PINK, PEACH, ORANGE, LILAC, MINT, STONE as GREY } from './icons.js';
 import { emojiNode } from './emoji-icons.js';
-import { FRUIT_NAMES, FLOWER_ITEMS, MUSHROOMS, SEEDS, FOSSILS, FISH, STONES, WOODS, BUGS } from '../../shared/world.js';
+import { FRUIT_NAMES, FLOWER_ITEMS, MUSHROOMS, SEEDS, FOSSILS, FISH_ALL, STONES, WOODS, BUGS_ALL, RELICS } from '../../shared/world.js';
 import { POTIONS } from '../../shared/shop.js';
 import { LOOT } from '../../shared/loot.js';
 import { ARMOR_TIERS } from '../../shared/armor.js';
@@ -73,6 +73,7 @@ const MUSH = {
   mush_coral: (c) => [P('M8.5 21.5C8.5 17 2 16 2 9.5c0-3 4.6-3 4.6 0 0 1.6.9 2.6 2.4 3L9.6 5c0-3.2 4.8-3.2 4.8 0l.6 7.5c1.5-.4 2.4-1.4 2.4-3 0-3 4.6-3 4.6 0 0 6.5-6.5 7.5-6.5 12z', { wash: c })],
   mush_glow: (c) => [P('M5 12a7 6.5 0 0 1 14 0z', { wash: c }), P('M10 12v6.5a2 2 0 0 0 4 0V12', { wash: '#eefcf8' }), dot(9, 9), dot(14, 8), dot(12, 10.5),
     P('M3 6l1.5 1M21 6l-1.5 1M12 2v1.6M4.5 2.8l1 1.2M19.5 2.8l-1 1.2', NO)],
+  cactus_fruit: (c) => [P('M12 6c4 0 6.8 3.4 6.8 7.8S16 21.8 12 21.8s-6.8-3.6-6.8-8S8 6 12 6z', { wash: c }), P('M6.5 7.2C7 3.6 9 2.2 12 2.2s5 1.4 5.5 5c-3 2-8 2-11 0z', { wash: LEAF }), ...DOTS([[9, 12.6], [15, 12.6], [12, 15.6], [9.2, 18.3], [14.8, 18.3]], '#ffe9a8', 1.1)],
   reed_cattail: (c) => [P('M10.5 22v-6M10.5 3.5V1.6', NO), P('M7.2 6.8a3.3 3.3 0 0 1 6.6 0v5.9a3.3 3.3 0 0 1-6.6 0z', { wash: c }), P('M11 21.8c.2-5 3.4-9 10-10.3.3 6.3-3.6 10.2-10 10.3z', { wash: LEAF })],
   reed_lotus: (c) => [P('M12 4c2 2 3 4.5 3 7s-1 4-3 5c-2-1-3-2.5-3-5s1-5 3-7z', { wash: c }), P('M11 15.8c-3 .2-6.5-1.5-8-5.8 3 0 5.5 1 7 3', { wash: c }),
     P('M13 15.8c3 .2 6.5-1.5 8-5.8-3 0-5.5 1-7 3', { wash: c }), P('M3 20h18', NO), P('M7 18c3 1 7 1 10 0', NO)],
@@ -91,6 +92,10 @@ const BODY = {
   shark: (c) => [P('M1.5 13c3.5-4.8 9-5.8 14.5-4.1l5.8-4.6-1.7 8.4 1.7 7.8L16 16.6c-5.5 1.6-11 1.2-14.5-3.6z', { wash: c }), P('M8.4 8.6 12.2 2.8l2.6 5.6', { wash: c }), dot(5.8, 12.2)],
   spiny: (c) => [P('M2.5 12.5c2-4 7-6 11.5-4.5 1.5.5 2.5 1.6 3.5 3l3.5-3v9l-3.5-3c-1 1.4-2 2.5-3.5 3-4.5 1.5-9.5-.5-11.5-4.5z', { wash: c }),
     P('M6.5 8.6l1-3.2 1 2.5 1-3 1 2.6 1.2-2.8.8 2.8 1.5-2.2.6 3', NO), P('M2.5 12.5h2.5', NO), dot(6, 11)],
+  // 폐어: 굵고 긴 몸 + 실처럼 늘어진 가슴·배 지느러미
+  lung: (c) => [P('M1.5 11c1.5-3.5 5-4.5 9-4 5 .6 8 2 12 5.5-4 3-7.5 4.5-12 4.5S2.5 15.5 1.5 11z', { wash: c }), P('M7.5 16c0 2-1 3.8-2.8 5M14.5 16.2c.2 1.9 1.2 3.4 2.8 4.4', NO), dot(5.2, 10.4), P('M1.7 12.8h2.6', NO)],
+  // 금룡어: 등이 곧고 배가 처진 긴 몸 + 뒤로 몰린 큰 지느러미 + 턱수염 + 큰 비늘
+  arowana: (c) => [P('M13 8c2-3 4.5-4 7-3.4-.2 1.8-1 3-2.2 4zM12 16.5c2.2 3 5 4.4 7.6 3.8-.2-2-1.4-3.7-3.2-5z', { wash: tint(c, .3) }), P('M1.8 9.5 5 7.5h11.5l2.6 2.3L22.5 8v8l-3.4-1.9c-3.6 2.6-7.6 3.8-11.3 3.1C4.6 16.5 2.5 13 1.8 9.5z', { wash: c }), P('M2 9.5c-.9-1.6-.9-3.2 0-4.8', NO), ...[[9, 10], [12.2, 10], [15.4, 10.2], [9.8, 13.4], [13, 13.3]].map(([x, y]) => E(x, y, 1.150, 1.3, { line: 'none', wash: '#e08a2c' })), dot(5, 10.2)],
   fancy: (c) => [P('M4 12c2.5-2.5 6-3.5 10-2.5l3-2.5v10l-3-2.5c-4 1-7.5 0-10-2.5z', { wash: c }), P('M8 9.6c2-4 6-5.5 10-4.5-2 1.5-4 2.5-5 4.3', { wash: tint(c, .3) }),
     P('M8 14.4c2 4 6 5.5 10 4.5-2-1.5-4-2.5-5-4.3', { wash: tint(c, .3) }), P('M17 7l4.5-1.5-1 6.5 1 6.5L17 17', { wash: tint(c, .3) }), dot(6.5, 11.5)],
 };
@@ -116,6 +121,7 @@ const FISH_LOOK = {
   scad: ['torpedo', 'line'], puffer: ['puffer', 'none'], flatfish: ['flat', 'none'], clownfish: ['round', 'clown'], tuna: ['torpedo', 'none'],
   whaleshark: ['shark', 'stars'], minnow: ['slim', 'spots'], chubb: ['slim', 'bands'], kkeokji: ['spiny', 'spots'], swiri: ['slim', 'stripes'],
   masu: ['torpedo', 'parr'], lenok: ['torpedo', 'dots'], eoreumchi: ['slim', 'rows'], loach: ['eel', 'whisker'], paradisefish: ['fancy', 'bands'],
+  gudgeon: ['slim', 'rows'], tilapia: ['spiny', 'bands'], lungfish: ['lung', 'spots'], arowana: ['arowana', 'none'],
   bagrid: ['catfish', 'bands'], swampeel: ['eel', 'none'], eel: ['eel', 'line'], mandarinfish: ['spiny', 'rows'], goldmandarin: ['spiny', 'sparkle'],
 };
 
@@ -152,6 +158,9 @@ const STONE = {
     P('M3.6 12C4.6 8 8 5.4 12 5.4s7.6 2.4 8.6 6.4c-1.4 1.6-2.8.2-4.2 1.4s-3 1-4.2 0-3 1.4-4.6.2-2.6.6-4-1.4z', { line: 'none', wash: '#6fbf52' })],
   glowstone: (c) => [P('M5.5 20l-2-6 2.6-4.5 2.6 4.5-1 6z', { wash: c }), P('M9.5 20l1-10.5 2.6-5 2.6 5-.8 10.5z', { wash: c }), P('M16.4 20l.8-5.5 2-3 2 3-.8 5.5z', { wash: c }), P('M3 20h18', NO), P('M2.5 5l1.5 1.2M21.5 5 20 6.2', NO)],
   mudstone: (c) => [P('M2 15.5C2 11.5 5.5 9 12 9s10 2.5 10 6.5-4 5-10 5-10-1-10-5z', { wash: c }), P('M6 14.5c4 1.2 8 1.2 12 0', NO)],
+  // 사암: 모래가 층층이 쌓인 네모난 덩어리 · 노을 돌: 붉은 모난 돌에 지는 해 무늬
+  sandstone: (c) => [P('M3.5 18.5 4.5 7.5l7-3 8.5 2.5 1 9.5-6.5 4z', { wash: c }), P('M4.3 10.5c5 1.8 10.5 1.6 15.9-.4l.2 2.4c-5.4 2-11 2.2-16.3.6zM3.9 15.2c5.4 1.7 11 1.5 16.8-.6l.1 1.7-1.9 1.3c-5 1.3-10 1.3-15.2 0z', { line: 'none', wash: dark(c, .22) })],
+  duskstone: (c) => [P('M3 16.5 6.5 6 13 3l6.5 4.5L21.5 17 16 21H7z', { wash: c }), P('M6.5 15a5.5 5.5 0 0 1 11 0z', { line: 'none', wash: '#ffd257' }), P('M4.5 16.5h15M7 18.8h10', NO)],
   shellstone: (c) => [P('M4 15c-.5-4 3-8 8-8s8.5 3 8 7.5-4 6-8 6-7.5-1.5-8-5.5z', { wash: c }), P('M12 14a1.6 1.6 0 1 1 1.6-1.6 3 3 0 1 1-3-3', NO)],
 };
 
@@ -172,6 +181,10 @@ const WOOD_LOOK = {
   foak: { ring: .68, extra: [P('M14.6 8.4C14 4 16.8 1.4 22 1.3c.2 4.8-2.6 7.4-7.4 7.1z', { wash: '#3f9a4c' })] }, fir: { grain: false, extra: [KNOT(17.4, 15), E(18.4, 4.8, 2.9, 3.8, { wash: '#a8683c' })] },
   willow: { r: 4.6, len: 10.4, extra: [P('M21.6 1.2c1.2 4-.8 7.4-5.4 8.6-1-4.2 1-7.4 5.4-8.6z', { wash: '#c4e07a' })] }, deadwood: { extra: [CRACK, P('M16.5 9V3.5M16.5 6.5l4-3', NO)] },
   hardwood: { r: 6.4, len: 6.8 }, oldwood: { ring: .68, extra: [CRACK, ...CAP(CORAL)] }, fhard: { r: 6.4, len: 6.8, ring: .64, extra: [P('M13 8.6h3c2.6.2 4.4 1.6 5 3.6-1.4 1.4-2.4 0-3.6.8s-2.2-.2-3-1z', { line: 'none', wash: '#6fbf52' })] },
+  palmwood: { r: 4.6, len: 10.4, grain: false, extra: [P('M13.6 11.2v6.6M17 11.2v6.6', NO), P('M17.5 9.5C12 9.5 10 6.8 10.5 2.5 15.2 2 18 4.8 17.5 9.5z', { wash: '#7fcf74' }), P('M17.5 9.5c-.5-4.8 1.5-7.3 5.5-7.5.5 4-1.2 7-5.5 7.5z', { wash: '#7fcf74' })] },
+  thornwood: { grain: false, extra: [P('M12 9V6.2M15.2 9 16.4 5.8M18.6 9.2 21.2 7M13.5 20v2.6M17.5 20l1 2.6', NO), KNOT(16.5, 14.5)] },
+  dhard: { r: 6.4, len: 6.8, ring: .64, extra: [C(18.8, 4.6, 2.6, { wash: '#ffcf5a' }), P('M18.8.6v.6M22.8 4.6h-.6M14.8 4.6h.6M21.6 1.8l-.4.4M16 1.8l.4.4', NO)] },
+  dold: { ring: .68, extra: [CRACK, P('M15.5 8.5V5.6c0-1.9 2.8-1.9 2.8 0M18.3 8.5V3.4c0-2.2 3-2.2 3 0v2.4', { wash: 'none' }), P('M14 8.7h9', NO)] },
   fold: { ring: .3, extra: [CRACK, ...CAP('#7fe0d0')] }, goldwood: { extra: [SPARK] },
 };
 const BRANCH = () => [P('M3 21.5 18.5 6M9 15.5V10M12.5 12h3', NO), P('M9 10C5.2 8.6 4 5.5 5 1.8 8.8 3.2 10.3 6.2 9 10z', { wash: LEAF }), P('M14 12.2c1.8-3.2 5-3.8 8.6-1.8-1.6 3.6-5.2 4.4-8.6 1.8z', { wash: LEAF })];
@@ -191,6 +204,13 @@ const FOSSIL = {
   trikehorn: (c) => [P('M5.5 20c1.8-7.8 6-13.4 14.5-17-2.4 6.4-3.4 11-3.4 17z', { wash: c }), P('M3.5 20.4h16M9.8 14.4c2 .5 4.2.5 6.6 0', NO)],
   dinoegg: (c) => [...Egg.map(([t, a]) => [t, { ...a, wash: c }]), dot(10, 11), dot(14, 13.5), dot(10.5, 16), P('M14 7.5l-1 2 1.5 1', NO)],
   trexskull: (c) => [P('M2.5 12C2.5 8 5.6 5 10 5h5c4 0 6.5 2.6 6.5 6v3h-4.2l-1 2H7c-2.8 0-4.5-1.7-4.5-4z', { wash: c }), P('M7 16l1 4.5h7.4l1-4.5', { wash: c }), C(15.4, 10, 2, INKED), dot(6, 10)],
+};
+
+// ── 사막 유물 조각 (하나하나) ──
+const RELIC = {
+  relic_jar: (c) => [P('M6.5 3h11v2.6l-1.5.9c3 1.6 4.5 4.3 4 7.5l-3-1.5-2 3.5-3-2-1.5 4L7 16.5l-1.5 1.2C3.5 13 4 8.5 8 6.5l-1.5-.9z', { wash: c }), P('M5.1 10.2l2.4-1.6 2.3 1.6L12 8.6l2.3 1.6 2.3-1.6 2.5 1.6-.3 1.9-2.2-1.5-2.3 1.5-2.3-1.5-2.3 1.5-2.3-1.5-2.4 1.5z', { line: 'none', wash: dark(c, .5) }), P('M8 21.5l2.5-1.5 1 2zM15 19l2.5-1 .5 2.8z', { wash: c })],
+  relic_tablet: (c) => [P('M4 21.5V3h9l2 3.5 5 1.5v13.5z', { wash: c }), C(8.2, 7.6, 1.9, { line: 'none', wash: '#d8703c' }), P('M7 11.4h5v1.8H7zM13.8 11.4h3.4v1.8h-3.4zM7 14.8h2.6v1.8H7zM11.2 14.8h6v1.8h-6zM7 18.2h6.4v1.5H7z', INKED)],
+  relic_mask: (c) => [P('M4 9C4 4.5 7 2 12 2s8 2.5 8 7v5l-3 2 .5 3L14 20l-2 2c-5-1-8-4-8-8z', { wash: c }), P('M4.9 8.8C5 5.2 7.5 2.9 12 2.9s7 2.3 7.1 5.9c-4.5-1.7-9.7-1.7-14.2 0z', { line: 'none', wash: '#3f86d0' }), P('M9 3.7h1.7v4.1H9zM13.3 3.7H15v4.1h-1.7z', { line: 'none', wash: tint(c, .2) }), P('M7.2 11.6h3.6v1.9H7.2zM13.2 11.6h3.6v1.9h-3.6zM10 17.2h4v1.5h-4z', INKED)],
 };
 
 // ── 물약 (병 모양 + 물약 색) ──
@@ -251,7 +271,7 @@ const LOOT_DRAW = {
 
 // ── 아이템 id → 그림 ──
 const by = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
-const FL = by(FLOWER_ITEMS), MU = by(MUSHROOMS), SD = by(SEEDS), FO = by(FOSSILS), FI = by(FISH), ST = by(STONES), WO = by(WOODS), BU = by(BUGS), PO = by(POTIONS), LO = by(LOOT);
+const FL = by(FLOWER_ITEMS), MU = by(MUSHROOMS), SD = by(SEEDS), FO = by(FOSSILS), FI = by(FISH_ALL), ST = by(STONES), WO = by(WOODS), BU = by(BUGS_ALL), RE = by(RELICS), PO = by(POTIONS), LO = by(LOOT);
 function draw(id) {
   let x;
   if (FRUIT_NAMES[id]) return FOOD[id]?.(); // 과일 (가방 칸 · 창고)
@@ -259,10 +279,12 @@ function draw(id) {
   if ((x = SD[id])) return packet(x.species, tint(x.color));
   if ((x = MU[id])) return MUSH[id]?.(tint(x.color));
   if ((x = FI[id])) { const [b, m] = FISH_LOOK[id] ?? ['slim', 'none']; return [...BODY[b](tint(x.color)), ...MARK[m]()]; }
+  if (id === 'fogbeetle') return [...BUG.goldbeetle('#7d7a94', '#a8d4e6'), P('M19.5 1.5c1.8 2.2 2.5 3.2 2.5 4.4a2.5 2.5 0 0 1-5 0c0-1.2.7-2.2 2.5-4.4z', { wash: SKY })]; // 등에 안개 물방울을 모은다
   if ((x = BU[id])) return (BUG[x.model] ?? BUG.goldbeetle)(tint(x.color), tint(x.color2 ?? x.color, .25), TAIL.has(id));
   if ((x = ST[id])) return STONE[id]?.(tint(x.color));
   if ((x = WO[id])) return x.shape === 'branch' ? BRANCH() : LOG(tint(x.bark, .3), tint(x.inner, .1), WOOD_LOOK[id]);
   if ((x = FO[id])) return FOSSIL[id]?.(tint(x.color));
+  if ((x = RE[id])) return RELIC[id]?.(tint(x.color));
   if ((x = PO[id])) return POTION[id]?.(tint(x.color, .1));
   if ((x = LO[id])) return (LOOT_DRAW[id] ?? ((c) => emojiNode(x.icon)?.map(([t, a]) => [t, { ...a, wash: a.wash ?? c }])))(tint(x.color));
 }
