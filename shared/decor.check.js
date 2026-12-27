@@ -166,7 +166,7 @@ assert.deepEqual(bad, [], `꾸밈 자리가 겹침:\n${bad.join('\n')}`);
   assert.match(cannotDecor('yard_town', { ...o, hall: 9, spot: 'ypharmacy', built: () => 1, decor: { ypharmacy: ['yard_pebble', '가'] } }), /육각 타일 마당을 깔 차례/, '다음 단계 이름도 그 터 마당');
   assert.equal(paveJoin('yshop', { fW1: ['pave_stone', ''] }), 'fW1:pave_stone', '상점 앞마당은 서쪽 큰길 첫 토막과 이어짐');
   assert.ok(PAVE_NB.yshop.length > 0, '상점 앞마당은 큰길과 이웃');
-  assert.ok(PAVE_NB.yshop.filter((n) => SPOT_BY_ID[n.id].cat !== 'fill').every((n) => outranks(SPOT_BY_ID[n.id], SPOT_BY_ID.yshop) < 0), '터 바닥은 길·광장 밑');
+  assert.ok(PAVE_NB.yshop.filter((n) => !['fill', 'yard'].includes(SPOT_BY_ID[n.id].cat)).every((n) => outranks(SPOT_BY_ID[n.id], SPOT_BY_ID.yshop) < 0), '터 바닥은 길·광장 밑');
 }
 // 동네 정비 (터 바닥이 동네에 반 넘게 깔리면 그 동네 맨땅도)
 {

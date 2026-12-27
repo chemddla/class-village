@@ -538,8 +538,8 @@ console.log('house: 가구 공방 안 통과');
   for (const dx of [-1, 1]) for (const dz of [-1, 1]) assert.equal(roomAt(R.x + dx * (R.w / 2 - 0.1), R.z + dz * (R.d / 2 - 0.1)), MERC_LOT, '방 구석까지 사무소');
   for (const p of [MERC_IN, MERC_DESK]) assert.ok(roomAt(...p) === MERC_LOT && !v.blocked(...p), '문 앞과 단장 자리는 비어 있음');
   for (const [x, z] of MERC_SOLIDS) assert.ok(v.blocked(x, z), '가구는 막힘');
-  assert.ok(visitOpen('mercs', null) && !visitOpen('shop', null) && !isBlocked(...MERC_OUT, 0.3), '바깥 문 앞');
-  assert.deepEqual(visitDoor('mercs', null), MERC_OUT);
+  assert.ok(!visitOpen('mercs', null) && visitOpen('mercs', { built: {}, work: { mercs: { s: 1, got: {} } } }) && !isBlocked(...MERC_OUT, 0.3), '바깥 문 앞');
+  { const [x, z] = visitDoor('mercs', { built: {}, work: { mercs: { s: 1, got: {} } } }); assert.ok(x === MERC_OUT[0] && z <= MERC_OUT[1], '작은 Lv1 건물 문 앞'); }
   for (let lot = 1; lot <= 30; lot++) for (const fl of [0, 1, 2, 3, 4]) assert.equal(roomAt(...floorOrigin(lot, fl)), lot, '집 방은 그대로');
   console.log('house: 용병 사무소 안 통과');
 }

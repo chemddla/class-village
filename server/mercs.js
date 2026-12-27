@@ -4,6 +4,7 @@
 //   서버 → 학생  merc: [서버 시각, mc] · mercGot: [경험치, 돈]
 import { MERCS, MERC_LEASH, GROUNDS, mercAt, mercDay, mercWhy, mercQuest, mercCounts, mercActs } from '../shared/mercs.js';
 import { catDmg } from '../shared/cats.js';
+import { buildLevel } from '../shared/ages.js';
 import { levelOf, pacedXp, fromCm } from '../shared/world.js';
 import { MONEY_MAX, ownList } from '../shared/shop.js';
 import { dailyOpen } from './daily.js';
@@ -14,6 +15,7 @@ const HIT_GAP = 1500; // 한 용병이 치는 사이 최소 간격 (ms)
 const BUSY = 8000; // 학생이 이만큼(ms) 안에 때린 몬스터는 용병이 건드리지 않는다 (학생 경험치를 빼앗지 않게)
 
 export function setupMercs(room) {
+  const at = (i, now) => mercAt(i, now, buildLevel(room.village, 'mercs') > 0); // 사무소가 없으면 들르지 않는다
   const of = (client) => {
     const who = room.who?.get(client.sessionId), p = room.state.players.get(client.sessionId);
     if (!who || !p || !dailyOpen(p)) return null; // 튜토리얼을 마친 학생만
@@ -23,8 +25,10 @@ export function setupMercs(room) {
   const send = (client, mc) => client.send('merc', [Date.now(), mc]);
   const near = (p, i) => {
     if (!Number.isInteger(i) || !MERCS[i]) return false;
+    const pal = room.state.players.get(room.mercTeam?.owner(i)); // 함께 싸우는 중이면 그 학생 곁에 있다
+    if (pal && Math.hypot(fromCm(p.x) - fromCm(pal.x), fromCm(p.z) - fromCm(pal.z)) <= TALK + MERC_LEASH) return true;
     // 이야기하는 사이 사무소나 다른 사냥터로 옮길 시각이 되면 화면은 말이 끝날 때까지 붙잡아 둔다: 조금 전 자리도 친다
-    return [0, 60000, 180000].some((ago) => { const at = mercAt(i, Date.now() - ago); return Math.hypot(fromCm(p.x) - at.x, fromCm(p.z) - at.z) <= TALK + MERC_LEASH; });
+    return [0, 60000, 180000].some((ago) => { const q = at(i, Date.now() - ago); return Math.hypot(fromCm(p.x) - q.x, fromCm(p.z) - q.z) <= TALK + MERC_LEASH; });
   };
 
   // 맡은 의뢰를 센다: ok(의뢰, 학생) 이면 n 만큼 (server/daily.js 가 부른다)
@@ -40,6 +44,7 @@ export function setupMercs(room) {
   room.onMessage('merc', (client) => {
     const me = of(client);
     client.send('merc', [Date.now(), me?.mc ?? null]); // 튜토리얼 전에도 시각은 준다 (용병 자리)
+    if (room.mercTeam) client.send('mercTeam', room.mercTeam.list());
   });
   room.onMessage('mercTake', (client, i) => {
     const me = of(client);
@@ -65,11 +70,11 @@ export function setupMercs(room) {
   room.onMessage('mercHit', (client, m) => {
     const [i, id] = Array.isArray(m) ? m : [];
     const now = Date.now();
-    if (!Number.isInteger(i) || !MERCS[i] || typeof id !== 'string' || now - hitAt[i] < HIT_GAP) return;
-    const at = mercAt(i, now);
-    if (!GROUNDS[at.g]?.id.test(id) || room.monOwner?.get(id)?.sid !== client.sessionId) return;
+    if (!Number.isInteger(i) || !MERCS[i] || typeof id !== 'string' || now - hitAt[i] < HIT_GAP || room.mercTeam?.busy(i)) return;
+    const q = at(i, now);
+    if (!GROUNDS[q.g]?.id.test(id) || room.monOwner?.get(id)?.sid !== client.sessionId) return;
     if (now - (room.monFight?.get(id)?.at ?? 0) < BUSY) return;
     hitAt[i] = now;
-    room.broadcast('monHit', ['', id, Math.round(at.x * 100), Math.round(at.z * 100), catDmg(MERCS[i].lv) * 10, 1]); // 고양이 사냥(server/cats.js)처럼: 경험치·부산물은 없다
+    room.broadcast('monHit', ['', id, Math.round(q.x * 100), Math.round(q.z * 100), catDmg(MERCS[i].lv) * 10, 1]); // 고양이 사냥(server/cats.js)처럼: 경험치·부산물은 없다
   });
 }

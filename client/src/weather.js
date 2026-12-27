@@ -2,14 +2,14 @@
 // 하늘 그라데이션·안개·햇빛·하늘빛·구름 색을 바꾸고, 밤에는 별을 띄우고, 비·눈·벚꽃잎·낙엽을 내 둘레에 흩날린다
 // 하루 순서: 새벽 → 낮 → 해질녘 → 밤 (shared/weather.js PHASES). 바뀔 때는 몇 초에 걸쳐 스르르 넘어간다
 import * as THREE from 'three';
-import { curveDrop } from './materials.js';
+import { curveDrop, CLOUD_SHADE } from './materials.js';
 
-// 하루 시간마다 모습: 하늘 위·가운데·지평선 · 안개 · 하늘빛(위·땅) · 햇빛 색·세기 · 별
+// 하루 시간마다 모습: 하늘 위·가운데·지평선 · 안개 · 하늘빛(위·땅) · 햇빛 색·세기 · 별 · 구름 밝은 쪽·그늘
 const LOOKS = {
-  dawn: { top: '#7d8ccf', mid: '#e7a9c2', low: '#ffd9b8', fog: '#ecd0cc', hemi: '#ffe2d2', ground: '#a3b98a', hemiI: 1.15, sun: '#ffc39a', sunI: 1.1, star: 0.15 },
-  day: { top: '#8fcfff', mid: '#c4e4fb', low: '#dcecf6', fog: '#dcecf6', hemi: '#fff6ec', ground: '#9cc98a', hemiI: 1.65, sun: '#fff3dc', sunI: 2.0, star: 0 },
-  dusk: { top: '#5b62ad', mid: '#ee8c72', low: '#ffc27c', fog: '#f0b892', hemi: '#ffd4ae', ground: '#a7a777', hemiI: 1.2, sun: '#ff9d5c', sunI: 1.4, star: 0.1 },
-  night: { top: '#0f1a3c', mid: '#1f2f5f', low: '#34426f', fog: '#24305a', hemi: '#8ea2ff', ground: '#2f4050', hemiI: 0.7, sun: '#a9bcff', sunI: 0.45, star: 1 },
+  dawn: { top: '#7d8ccf', mid: '#e7a9c2', low: '#ffd9b8', fog: '#ecd0cc', hemi: '#ffe2d2', ground: '#a3b98a', hemiI: 1.15, sun: '#ffc39a', sunI: 1.1, star: 0.15, cloud: '#fff0de', shade: '#c3a9d2' },
+  day: { top: '#8fcfff', mid: '#c4e4fb', low: '#dcecf6', fog: '#dcecf6', hemi: '#fff6ec', ground: '#9cc98a', hemiI: 1.65, sun: '#fff3dc', sunI: 2.0, star: 0, cloud: '#ffffff', shade: '#a9c8ec' },
+  dusk: { top: '#5b62ad', mid: '#ee8c72', low: '#ffc27c', fog: '#f0b892', hemi: '#ffd4ae', ground: '#a7a777', hemiI: 1.2, sun: '#ff9d5c', sunI: 1.4, star: 0.1, cloud: '#ffdcae', shade: '#a8789f' },
+  night: { top: '#0f1a3c', mid: '#1f2f5f', low: '#34426f', fog: '#24305a', hemi: '#8ea2ff', ground: '#2f4050', hemiI: 0.7, sun: '#a9bcff', sunI: 0.45, star: 1, cloud: '#6677ad', shade: '#2a3768' },
 };
 // 한 바퀴(0~1) 위의 열쇠 자리: [자리, 모습]. 구간이 바뀌는 언저리에서 앞뒤 모습을 섞는다 (PHASES: 새벽 0~0.125 · 낮 ~0.625 · 해질녘 ~0.75 · 밤 ~1)
 // 머무는 구간 없이 길게 섞어서 하늘이 늘 조금씩 바뀌게 (실제 서버 기준 한 번 넘어가는 데 2~5분)
@@ -328,7 +328,7 @@ function createSunMoon(scene) {
   };
   const moonFade = (t, [a, b]) => { const u = ((t - a) % 1 + 1) % 1 / (b - a); return u > 1 ? 0 : Math.min(1, u / 0.12, (1 - u) / 0.12); };
   const dSun = new THREE.Vector3(), dMoon = new THREE.Vector3();
-  const api = { moonDir: dMoon, moonK: 0, lit: 1 }; // 별이 달빛에 묻히게 (createStars dimAround)
+  const api = { moonDir: dMoon, moonK: 0, lit: 1, sunDir: dSun, sunK: 0 }; // 별이 달빛에 묻히게 (createStars dimAround) · 구름이 빛을 받게
   const fade = (y) => Math.min(1, Math.max(0, (y + 0.03) / 0.1)); // 지평선 언저리에서 스르르
   return Object.assign(api, {
     // t: 하루 자리 · cam: 카메라 자리 · clear: 흐리지 않은 정도 0~1 · tint: 해 색 (새벽·노을엔 붉게) · out: 햇빛이 올 자리를 채운다
@@ -347,6 +347,7 @@ function createSunMoon(scene) {
       // 빛이 오는 쪽: 해(없으면 달)가 동→서로 가는 만큼 옆으로 옮기고, 낮게 뜰수록 비스듬히. 앞뒤(z)는 원래처럼 화면 쪽에서 비춰 얼굴이 어둡지 않게
       const ang = aS ?? aM ?? Math.PI / 2;
       api.moonK = show ? kM : 0;
+      api.sunK = show ? kS : 0;
       return out.set(Math.cos(ang) * 12, 6 + Math.sin(ang) * 11, 6);
     },
   });
@@ -356,8 +357,8 @@ const WHITE = new THREE.Color('#ffffff');
 // 배경·안개를 이 색으로 하면 바닥이 멀어질수록 이 색에 녹아들어 하늘·지평선 없이 방만 어둠 속에 떠 보인다
 const INDOOR_VOID = new THREE.Color(0x302b27);
 
-// scene: 장면 · hemi·sun: 하늘빛·햇빛 · cloudMats: 구름 재질들 (색을 바꾼다). 매 장면 update 로 바꾼다
-export function createWeather(scene, { hemi, sun, cloudMats = [] }) {
+// scene: 장면 · hemi·sun: 하늘빛·햇빛 · clouds: 하늘 구름 (clouds.js, 색·빛을 바꾼다). 매 장면 update 로 바꾼다
+export function createWeather(scene, { hemi, sun, clouds = null }) {
   // 하늘 그라데이션 (세로 그림 하나를 다시 칠한다)
   const cv = document.createElement('canvas');
   cv.width = 2;
@@ -371,6 +372,7 @@ export function createWeather(scene, { hemi, sun, cloudMats = [] }) {
   const sunMoon = createSunMoon(scene);
   const lightPos = new THREE.Vector3(8, 15, 6), lightGoal = new THREE.Vector3(), INDOOR_LIGHT = new THREE.Vector3(8, 15, 6); // 햇빛 자리 (해·달을 스르르 따라간다)
   const L = {}; // 지금 모습
+  const cloudLit = new THREE.Color(), cloudShade = new THREE.Color(), cloudGray = new THREE.Color(), cloudDir = new THREE.Vector3();
   let shownTod = null; // 그려 둔 하루 자리 (서버 값을 스르르 따라간다)
   let over = 0; // 지금 흐림 정도 (날씨 따라 스르르)
   let lastPaint = -1;
@@ -433,14 +435,23 @@ export function createWeather(scene, { hemi, sun, cloudMats = [] }) {
       sun.color.copy(L.sun);
       sun.intensity = L.sunI * (1 - ov * 0.55) * (indoor ? 1 : 1 - api.mist * 0.3);
       api.fogMul = 1 + ov * 1.6;
-      // 구름: 밤에는 어둡게, 해질녘엔 노을빛, 흐린 날엔 회색
-      for (const m of cloudMats) m.color.copy(L.hemi).multiplyScalar(Math.min(1, 0.35 + L.hemiI / 1.65 * 0.65)).lerp(GRAY, ov * 0.5);
       // 별: 밤에, 흐리면 가려진다
       sky.set(L.star * (1 - ov), t);
       api.night = indoor ? 0 : L.star;
       api.tod = shownTod;
       api.dark = Math.min(1, Math.max(0, (1.55 - L.hemiI) / 0.85) + ov * 0.25); // 창 불을 켤 만큼 어두운 정도 (해질녘 반쯤 · 밤 1 · 흐린 날 조금)
       sunMoon.update(shownTod, camera.position, 1 - ov, L.sun, !indoor, lightGoal, day);
+      // 구름: 밝은 쪽은 해(밤에는 달)를 보고, 노을엔 물들고, 흐린 날엔 잿빛으로 두껍게 덮인다
+      if (clouds) {
+        const co = Math.min(1, ov * 1.8); // 비 오는 날 하늘은 조금만 흐려도 구름은 눈에 띄게 잿빛으로
+        cloudGray.copy(GRAY).multiplyScalar(Math.min(1, 0.2 + L.hemiI / 1.65 * 0.8));
+        cloudDir.set(0, 0, 0).addScaledVector(sunMoon.sunDir, sunMoon.sunK).addScaledVector(sunMoon.moonDir, sunMoon.moonK * (1 - sunMoon.sunK));
+        clouds.mood({
+          lit: cloudLit.copy(L.cloud).lerp(cloudGray, co * 0.45), shade: cloudShade.copy(L.shade).lerp(cloudGray, co * 0.75), haze: skyLow, sunCol: L.sun, sunDir: cloudDir,
+          glow: Math.max(sunMoon.sunK, sunMoon.moonK * sunMoon.lit * 0.5) * (1 - ov), over: co, veil: Math.max(api.mist * 0.75, api.sand * 0.35), wx, tod: shownTod, day,
+        });
+      }
+      CLOUD_SHADE.value = indoor ? 0 : (1 - ov) * (1 - L.star * 0.85); // 땅의 구름 그림자: 흐리거나 밤이면 옅어지고 건물 안에는 없다
       // 밤빛은 달이 찬 만큼: 보름달 밤은 지금처럼, 초승·그믐 밤은 더 어둡게
       const moonLight = 1 - (indoor ? 0 : L.star) * (1 - sunMoon.lit);
       sun.intensity *= 0.3 + 0.7 * moonLight;

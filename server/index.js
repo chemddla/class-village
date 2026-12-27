@@ -27,13 +27,14 @@ import { setupHome } from './home.js';
 import { decorSolid, cleanDecor, DECOR, DECOR_SPOTS, spotOpen } from '../shared/decor.js'; // 마을 꾸밈도 막힌 곳 (처음 자리·끼임 탈출)
 import { setupDaily } from './daily.js';
 import { setupMercs } from './mercs.js';
+import { setupMercTeam } from './mercteam.js';
 import { setupTales } from './tales.js';
 import { cleanTales } from '../shared/tales.js';
 import { cleanMerc } from '../shared/mercs.js';
 import { cleanDaily } from '../shared/daily.js';
 import { cleanStore } from '../shared/store.js';
 import { feastXp } from '../shared/donate.js';
-import { setupShop, hasTool, TUT_MAX, MQ_MAX, questKill, questHit, questRun, questMana, questDie, questClearAll, skillList, takeAllQuests } from './shop.js';
+import { setupShop, hasTool, TUT_MAX, MQ_MAX, questKill, questHit, questSlots, questStrike, questRun, questMana, questDie, questClearAll, skillList, takeAllQuests } from './shop.js';
 import { setupParty } from './party.js';
 import { setupTrade } from './trade.js';
 import { setupJobChange } from './jobchange.js';
@@ -188,7 +189,7 @@ const Player = schema({
   ti: 'string', // 단 칭호 id (shared/title.js TITLES, 비어 있으면 없음). 머리 위 이름 위에 뜬다
   en: 'string', // 제련소에서 강화한 무기·방어구 'id:수치' 를 쉼표로 (shared/forge.js enhOf)
   bl: 'uint8', // 인벤토리 가방 Lv (0 = 처음 가방). 작업장에서 다음 Lv 가방을 만들면 오르고 가방 칸이 는다 (shared/shop.js bagSlots)
-  qk: 'uint8', // 강타 스킬 퀘스트: 나무 몽둥이로 몬스터를 맞힌 수 (SKILL_QUESTS)
+  qk: 'uint8', // 강타 스킬 퀘스트: 나무 몽둥이로 몬스터를 맞힌 수 (SKILL_QUESTS), 배운 뒤에는 단계 (STRIKE_QK)
   dog: 'string', // 사냥개 이름 (사냥꾼만)
   dg: 'uint8', // 사냥개 패시브: 털색+1 (0 = 아직 안 고름) · DOG_ON 비트면 켬 (shared/world.js dogCoat·dogOn)
   j2: 'string', // 2차 직업 (shared/world.js JOB2 열쇠, 비어 있으면 아직). 2차 전직 퀘스트 마지막 단계에 무기를 만들면 정해지고, 바꾸려면 마을회관에서 돈을 낸다 (server/job2.js · jobchange.js)
@@ -355,7 +356,7 @@ function cleanName(n) {
 }
 
 // 시험 명령 → 문 앞으로 데려갈 건물 (테스트 서버)
-const VISIT_CMD = { '/museum': 'museum', '/ranch': 'ranch', '/orchard': 'orchard', '/cafe': 'cafe', '/gacha': 'gacha', '/gallery': 'gallery', '/forge': 'forge', '/train': 'training', '/pharm': 'pharmacy', '/flower': 'seed' };
+const VISIT_CMD = { '/museum': 'museum', '/ranch': 'ranch', '/orchard': 'orchard', '/cafe': 'cafe', '/gacha': 'gacha', '/gallery': 'gallery', '/forge': 'forge', '/train': 'training', '/mercs': 'mercs', '/pharm': 'pharmacy', '/flower': 'seed' };
 
 class VillageRoom extends Room {
   maxClients = MAX_CLIENTS;
@@ -455,6 +456,7 @@ class VillageRoom extends Room {
     this.raid = setupRaid(this); // 레이드: 이번 주 공유 체력 거대 보스 (server/raid.js)
     setupDaily(this); // 일일 퀘스트 (server/daily.js)
     setupMercs(this); // 고양이 용병단 의뢰 (server/mercs.js)
+    this.mercTeam = setupMercTeam(this); // 용병이 동료로 들어가 함께 사냥하기 (server/mercteam.js)
     setupTales(this); // 고양이 이야기 (server/tales.js)
     setupJobChange(this); // 직업 바꾸기: 마을회관 창구 (server/jobchange.js)
     this.job2 = setupJob2(this); // 2차 전직 퀘스트: 갈래 고르기·포기 (server/job2.js)
@@ -1210,7 +1212,7 @@ class VillageRoom extends Room {
           for (const sid of got.keys()) questKill(this.state.players.get(sid), kind, lv, { dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, crit: f.crits.get(sid) ?? 0, critDmg: f.critDmg.get(sid) ?? 0, dodge: f.dodges.get(sid) ?? 0, blessed: this.healer.blessed(sid) ? 1 : 0 });
           // 2차 전직 퀘스트 (숲·늪 몬스터만, server/job2.js): 마지막 한 대를 친 학생만 거리(먼 과녁·물러서지 않기)를 잰다
           const top = Math.max(0, ...f.taken.values()), topDealt = Math.max(0, ...f.dealt.values());
-          for (const sid of got.keys()) this.job2Kill(sid, { id, dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, top, topDealt, killer: sid === client.sessionId, dist: sid === client.sessionId ? killDist : NaN, t0: f.t0, now });
+          for (const sid of got.keys()) this.job2Kill(sid, { id, dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, top, topDealt, killer: sid === client.sessionId && !msg?.m, dist: sid === client.sessionId ? killDist : NaN, t0: f.t0, now });
           if (got.size) { this.partyShare(kind, lv, got.keys(), dgMul); return; }
         }
       }
@@ -1240,6 +1242,7 @@ class VillageRoom extends Room {
       const f = fightOf(id, now);
       f.at = now;
       if (dmg > 0) f.dealt.set(client.sessionId, (f.dealt.get(client.sessionId) ?? 0) + dmg);
+      if (dmg > 0) this.mercTeam.hunt(client.sessionId, id); // 사냥하는 중: 용병이 함께 싸우자고 할 수 있다
       if (dmg > 0 && k === 2) { // 궁수 패시브 퀘스트 (매의 눈: 치명타 횟수 · 급소 저격: 치명타 피해)
         f.crits.set(client.sessionId, (f.crits.get(client.sessionId) ?? 0) + 1);
         f.critDmg.set(client.sessionId, (f.critDmg.get(client.sessionId) ?? 0) + dmg);
@@ -1730,7 +1733,7 @@ class VillageRoom extends Room {
     });
     this.onMessage('slots', (client, m) => {
       const w = this.who?.get(client.sessionId);
-      if (w && Array.isArray(m)) w.ks = cleanSlots(m);
+      if (w && Array.isArray(m)) { w.ks = cleanSlots(m); questSlots(this.state.players.get(client.sessionId), w.ks); } // 강타 퀘스트: 단축키에 넣기
     });
     this.onMessage('dura', (client, m) => {
       const w = this.who?.get(client.sessionId);
@@ -1771,6 +1774,7 @@ class VillageRoom extends Room {
       p.z = cz;
       p.r = r & 255;
       p.a = a >= 0 && a <= ANIM_MAX ? a : 0;
+      if (p.a === ANIM.STRIKE_CLUB) questStrike(p); // 강타 퀘스트: 한 번 쓰기
       p.t = tool >= 0 && tool < TOOLS.length && (canWield(TOOLS[tool], p.job, p.j2) || (TOOLS[tool] === 'bow' && inArena(x, z))) ? tool : 0; // 활쏘기 대결장에서는 누구나 나무 활 // 전직 전에는 몽둥이만 (남의 화면에도)
       p.q = Math.max(0, Math.min(ARROW.test, arrows)); // 시험 명령으로 화살통보다 많이 받을 수 있다 (ARROW.test)
       p.s = stamp & 65535;
@@ -2372,6 +2376,7 @@ class VillageRoom extends Room {
     if (!replaced) this.homeLeave(this.who.get(client.sessionId), client.sessionId);
     this.who.delete(client.sessionId);
     this.stopFishing?.(client.sessionId);
+    this.mercTeam.gone(client.sessionId); // 함께 싸우던 용병은 돌아간다
     this.party.gone(client.sessionId);
     this.healer.gone(client.sessionId);
     this.dungeon.gone(client.sessionId); // 던전 판에서도 빠진다 (돌아오지 않은 학생이 사람 수·자리를 차지하지 않게)

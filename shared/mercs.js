@@ -6,6 +6,7 @@ import { inForest } from './forest.js';
 import { inSwamp } from './swamp.js';
 import { MERC_IN, MERC_DESK, MERC_REPORT, MERC_RESTS } from './house.js';
 import { dailyDay } from './daily.js';
+import { catDmg } from './cats.js';
 
 // 사냥터: id 는 그 맵 몬스터 이름 (client/src/main.js: 들판 f · 숲 s · 늪 n) · top 의뢰 보상을 셈하는 가장 높은 레벨 (센 학생이 약한 사냥터에서 큰 보상을 받지 않게)
 //   in(x, z): 그 사냥터 안인가 (생활 의뢰는 학생이 서 있는 자리로 센다)
@@ -16,7 +17,7 @@ export const GROUNDS = {
   swamp: { name: '안개 늪', id: /^n\d+$/, top: 40, in: inSwamp },
 };
 const GROUND_IDS = Object.keys(GROUNDS);
-const BOSS_ID = /^b\d$/; // 필드보스 (들판 · 숲 · 늪)
+export const BOSS_ID = /^b\d$/; // 필드보스 (들판 · 숲 · 늪)
 
 // weapon: 공격 동작 (cat-npcs.js HUNT) · tool: 들고 있는 무기 · lv: 몬스터를 때리는 세기 (cats.js catDmg)
 // at: 근무 자리 (둘레를 순찰한다) · 부단장은 사냥터마다 하나, 단장은 at 없이 사무소 안
@@ -43,6 +44,24 @@ export const mercNo = (id) => MERCS.findIndex((m) => m.id === id);
 export const MERC_DAY = 3; // 하루에 마칠 수 있는 의뢰 수
 export const VICE_STAY = 10 * 60000; // 부단장이 한 사냥터에 머무는 시간 (ms)
 export const MERC_LEASH = 7; // 순찰 자리에서 이만큼(m) 안의 몬스터까지 쫓아간다
+
+// ── 동료 (2026-12-27, server/mercteam.js) ── 용병 사무소 레벨마다 하나씩 열린 용병이, 사냥하는 학생에게 함께 싸우자고 한다. 숫자는 해 보며 고친다
+// 의뢰(퀘스트)와 순찰은 사무소 레벨과 상관없다 (튜토리얼이 콩이 의뢰를 쓴다)
+export const MERC_JOIN = { field1: 1, field2: 2, forest1: 3, swamp1: 4, forest2: 5, swamp2: 6, vice: 7, captain: 8 }; // 용병 id → 함께 싸울 수 있는 사무소 레벨
+export const mercOpen = (i, lv) => lv >= MERC_JOIN[MERCS[i].id];
+export const TEAM = {
+  ask: 30000, // 답을 기다리는 시간 (ms)
+  hunt: 8000, fresh: 10000, // 이만큼 이어서 사냥한 학생에게 · 마지막으로 때린 지 이만큼 안
+  no: 5 * 60000, late: 3 * 60000, again: 2 * 60000, // 거절 · 답 없음 · 헤어짐 뒤 그 학생에게 다시 묻기까지
+  rest: 60000, // 용병이 다음 학생을 찾기까지
+  away: 60000, // 학생이 사냥터를 떠나 이만큼 지나면 헤어진다
+  gap: 1500, reach: 14, // 치는 사이 최소 간격 (ms) · 학생에게서 이만큼(m) 안의 몬스터까지
+};
+export const teamGap = (lv) => Math.max(15, 95 - 8 * lv) * 1000; // 마을에서 다음 용병이 묻기까지 (레벨이 오를수록 자주)
+export const teamStay = (lv) => (lv >= 9 ? 15 : 10) * 60000; // 함께 싸우는 시간
+export const teamMax = (lv) => (lv >= 10 ? 2 : 1); // 한 파티에 들어가는 용병 수
+// 한 대의 피해 (lv: 함께 싸우는 학생 레벨): 용병은 누구나 그 학생과 같은 레벨로 싸운다. 학생 레벨을 넘지 않아 센 용병이 사냥을 대신해 버리지 않고, 약한 용병도 뒤처지지 않는다
+export const teamDmg = (lv) => catDmg(lv);
 
 // 순찰: 가운데 → 둘레 한 자리 → 가운데 → 다음 자리 … (LEG ms 동안 걷고 STAND ms 동안 서서 둘레 몬스터를 친다)
 const PATROL_R = 4, LEG = 2700, STAND = 14000;
@@ -84,10 +103,11 @@ function visitAt(i, now) {
   }
 }
 // 그 시각에 있는 자리 { g 맵 ('office' 사무소 안), x, z, walk 걷는 중 } (몬스터를 쫓는 동안은 화면이 여기서 MERC_LEASH 까지 벗어난다)
-export function mercAt(i, now) {
+// open: 용병 사무소가 서 있나 (없으면 들르지 않고 사냥터에 있는다)
+export function mercAt(i, now, open = true) {
   const g = mercGround(i, now);
   if (g === 'office') return { g, x: MERC_DESK[0], z: MERC_DESK[1], walk: false, rot: 0 };
-  const visit = visitAt(i, now);
+  const visit = open && visitAt(i, now);
   if (visit) return visit;
   const [cx, cz] = MERCS[i].at[g], spots = SPOTS[i][g];
   const t = now + i * 5000, step = Math.floor(t / (LEG + STAND)), into = t % (LEG + STAND);

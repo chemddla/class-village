@@ -13,7 +13,7 @@
 //   kit: 텐트 키트를 들고 있다 (아직 안 친 것) · debt: 마을회관에 갚을 빚 (원)   parts·roof·trim 은 lv 로 정해진다 (저장해도 읽을 때 다시 만든다)
 //   yard: [[마당 꾸밈 id, 칸 x, 칸 z, 방향 0~3], ...] 내 집 구역의 텐트 자리 밖 땅 (putYard)
 // }
-import { WOOD_BY_ID, FOSSIL_BY_ID, BUG_BY_ID, FISH_BY_ID, HOUSE_LOTS, HOUSE_LOT, HOUSE_ZONES, zoneAt, ROOMS_Z, PLOTS, plotBody, CAFE_TERRACE, CAFE_TABLE_R, CAFE_PAIR, MERC_OFFICE, xpNeed } from './world.js';
+import { WOOD_BY_ID, FOSSIL_BY_ID, BUG_BY_ID, FISH_BY_ID, HOUSE_LOTS, HOUSE_LOT, HOUSE_ZONES, zoneAt, ROOMS_Z, PLOTS, plotBody, CAFE_TERRACE, CAFE_TABLE_R, CAFE_PAIR, CAFE_PAIR_X, xpNeed } from './world.js';
 import { MATS, countMat, matItem, isMatItem, GROW, buildLevel } from './ages.js';
 import { raceSlot } from './race.js';
 import { duelSlot, inArena } from './duel.js';
@@ -330,7 +330,6 @@ function doorOut(id) {
 }
 // 지금 선 건물의 바깥 문 앞: 나무 시대 낮은 레벨은 집이 작아(GROW) 벽이 안쪽에 있으니 문 앞도 벽을 따라 들어온다 (다 크면 VISITS.out 과 같다)
 export function visitDoor(id, v) {
-  if (VISITS[id].always) return VISITS[id].out;
   const q = PLOTS.find((t) => t.id === id), lv = buildLevel(v, id);
   if (q.hut) return hutDoor(q); // 과수원·사육장 관리 건물 (자라지 않는다)
   const p = plotBody(q); // 카페: 테라스를 뺀 건물 몫의 문 앞
@@ -643,11 +642,11 @@ export const CAFE_SOLIDS = [
   [-40.65, -313.0, 0.6, 0.6], // 뒤 오른쪽 큰 화분
   ...CAFE_TABLES.map(([x, z]) => [x, z, CAFE_TABLE_R * 2, CAFE_TABLE_R * 2]),
 ];
-// 앉는 자리 { x, z, rot: 보는 방향, t: 테이블 번호 (같은 t 끼리 수다), out: 테라스 자리 } : 안은 테이블을 사이에 두고 마주 봄 · 테라스는 길(-x)을 보고 나란히
+// 앉는 자리 { x, z, rot: 보는 방향, t: 테이블 번호 (같은 t 끼리 수다), out: 테라스 자리 } : 안은 테이블을 사이에 두고 마주 봄 · 테라스는 길(-x) 쪽 테이블을 비스듬히 보고 나란히
 // (테이블 가운데에서 0.75m: 앉으면 몸이 자리보다 0.1m 앞으로 나와도 테이블에 걸리지 않게)
 export const CAFE_SEATS = [
   ...CAFE_TABLES.flatMap(([x, z], t) => [{ x: x - 0.75, z, rot: Math.PI / 2, t }, { x: x + 0.75, z, rot: -Math.PI / 2, t }]),
-  ...CAFE_TERRACE.tables.flatMap(([x, z], i) => [-CAFE_PAIR, CAFE_PAIR].map((dz) => ({ x: x + 0.66, z: z + dz, rot: -Math.PI / 2, t: CAFE_TABLES.length + i, out: true }))),
+  ...CAFE_TERRACE.tables.flatMap(([x, z], i) => [-CAFE_PAIR, CAFE_PAIR].map((dz) => ({ x: x + CAFE_PAIR_X, z: z + dz, rot: Math.atan2(-CAFE_PAIR_X, -dz), t: CAFE_TABLES.length + i, out: true }))),
 ];
 export const CAFE_SIT = 1.0; // 자리 가운데에서 이만큼(m) 안이면 X 로 앉을 수 있다
 // reach 안의 가장 가까운 카페 자리 번호 (없으면 -1) · taken: 친구가 앉은 자리 번호 · outside: true 테라스만 · false 안만
@@ -734,7 +733,7 @@ export const MERC_SOLIDS = [
   [-20.0, -291.75, 0.8, 0.6], // 앞 오른쪽 상자
 ];
 export const MERC_IN = [MERC_ROOM.x, MERC_ROOM.z + MERC_ROOM.d / 2 - 0.5];
-export const MERC_OUT = [MERC_OFFICE.x, MERC_OFFICE.z + MERC_OFFICE.d / 2 + 0.9]; // 바깥 문 앞
+export const MERC_OUT = doorOut('mercs');
 export function mercBlocked(x, z, r = 0.3) {
   const R = MERC_ROOM;
   if (Math.abs(x - R.x) > R.w / 2 - r || Math.abs(z - R.z) > R.d / 2 - r) return true;
@@ -798,7 +797,7 @@ export const VISITS = {
   gallery: { lot: GALLERY_LOT, in: GALLERY_IN, out: GALLERY_OUT, blocked: galleryBlocked, name: '미술관' },
   gacha: { lot: GACHA_LOT, in: GACHA_IN, out: GACHA_OUT, blocked: gachaBlocked, name: '가차샵' },
   training: { lot: TRAIN_LOT, in: TRAIN_IN, out: TRAIN_OUT, blocked: trainBlocked, name: '훈련소' },
-  mercs: { lot: MERC_LOT, in: MERC_IN, out: MERC_OUT, blocked: mercBlocked, name: MERC_OFFICE.name, reach: 1.6, always: true }, // always: 짓지 않고 처음부터 서 있는 건물
+  mercs: { lot: MERC_LOT, in: MERC_IN, out: MERC_OUT, blocked: mercBlocked, name: '용병 사무소', reach: 1.6 },
   cafe: { lot: CAFE_LOT, in: CAFE_IN, out: CAFE_OUT, blocked: cafeBlocked, name: '카페', reach: 1.2 }, // 문 앞 테라스 의자에서 '앉기'가 먼저 나오게 문 앞 범위를 좁힌다
   ranch: { lot: RANCH_LOT, in: RANCH_IN, out: hutDoor(PLOTS.find((p) => p.id === 'ranch')), blocked: ranchBlocked, name: '사육장 관리소', reach: 1.6 },
   orchard: { lot: ORCHARD_LOT, in: ORCHARD_IN, out: hutDoor(PLOTS.find((p) => p.id === 'orchard')), blocked: orchardBlocked, name: '과수원 관리소', reach: 1.6 },
@@ -808,8 +807,8 @@ export function nearFurn(lot, home, id, x, z, reach = 1.2) {
   const h = floorHome(home, roomFloorAt(lot, x, z));
   return h.furn.some((f) => houseItem(f[0])?.def.id === id && furnCells(f).some(([fx, fz]) => { const [wx, wz] = furnWorld(lot, h, fx, fz); return Math.hypot(x - wx, z - wz) < reach; }));
 }
-// 들어갈 수 있게 서 있나 (Lv1 부터 · 용병 사무소는 늘)
-export const visitOpen = (id, v) => !!VISITS[id]?.always || buildLevel(v, id) >= 1;
+// 들어갈 수 있게 서 있나 (Lv1 부터)
+export const visitOpen = (id, v) => !!VISITS[id] && buildLevel(v, id) >= 1;
 export const visitOf = (lot) => Object.keys(VISITS).find((k) => VISITS[k].lot === lot) ?? null;
 // 어느 맵인지: 'f' 들판 · 'r번호' 집 안 · 'v' 마을 (보이는 친구·순간이동 판단)
 export const mapKey = (x, z, inField) => (inField ? (dgSlot(x, z) >= 0 ? `g${dgSlot(x, z)}` : inForest(x, z) ? 'w' : inSwamp(x, z) ? 'm' : inRaid(x, z) ? 'a' : inDesert(x, z) ? 'e' : 'f') : raceSlot(x, z) >= 0 ? `k${raceSlot(x, z)}` : duelSlot(x, z) >= 0 ? `d${duelSlot(x, z)}` : roomAt(x, z) ? `r${roomAt(x, z)}${['', 'u', 'a', 'b', 'c'][roomFloor(x, z)]}` : 'v'); // k: 경주방 · d: 대결방 · g: 던전 칸 자리마다 따로 (던전과 들판·옆 칸 친구가 숲 너머 허공에 보이지 않게) · w: 깊은 숲 (들판 옆이라 따로) · m: 안개 늪

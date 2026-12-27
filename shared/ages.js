@@ -202,6 +202,13 @@ export const BUILDINGS = {
     { look: '돌블록 훈련소 (깃발 망루)', steps: [{ stoneblock: 40, plank: 30, foak: 20 }, { stoneblock: 50, plank: 40, fir: 30, quill: 10 }, { stoneblock: 60, plank: 50, owl: 15, moss: 15 }, { stoneblock: 80, plank: 60, glowstone: 20, pincer: 10 }, { stoneblock: 100, plank: 70, wolf: 20, mane: 2 }],
       opens: ['숲 훈련 (준비 중)', '늪 훈련 (준비 중)', '모의 던전 (준비 중)', '마을 대련 대회 (준비 중)', '훈련 대장 칭호 (준비 중)'] },
   ] },
+  // 용병 사무소: 레벨마다 사냥터에서 함께 싸울 고양이 용병이 하나씩 열리고, 용병이 더 자주 찾아온다 (shared/mercs.js MERC_JOIN · server/mercteam.js)
+  mercs: { name: '용병 사무소', ages: [
+    { look: '통나무 용병 사무소 (남색 지붕 · 방패 간판)', steps: [{ pine: 30, graystone: 15, fluff: 5 }, { oak: 40, birch: 20, graystone: 20, lead: 10 }, { pine: 50, hardwood: 15, redstone: 30, flint: 10, spring: 10 }, { oak: 60, hardwood: 20, darkstone: 40, ironore: 10, eraser: 10 }, { wood: 100, hardwood: 25, shinystone: 10, ironore: 15, whisker: 15 }],
+      opens: ['함께 싸울 용병: 콩이 (들판) · 용병 명부', '함께 싸울 용병: 번개 (들판)', '함께 싸울 용병: 밤톨 (깊은 숲)', '함께 싸울 용병: 물결 (안개 늪)', '함께 싸울 용병: 달래 (깊은 숲)'] },
+    { look: '돌블록 용병 사무소 (큰 깃발)', steps: [{ stoneblock: 40, plank: 30, foak: 20, quill: 10 }, { stoneblock: 50, plank: 40, fir: 30, owl: 10 }, { stoneblock: 60, plank: 50, moss: 15, paint: 2 }, { stoneblock: 80, plank: 60, glowstone: 20, pincer: 10 }, { stoneblock: 100, plank: 70, wolf: 20, mane: 2 }],
+      opens: ['함께 싸울 용병: 먹구름 (안개 늪)', '함께 싸울 용병: 부단장 은비 (들판·숲·늪)', '함께 싸울 용병: 단장 백호 (들판·숲·늪)', '함께 싸우는 시간 10분 → 15분', '한 파티에 용병 둘까지'] },
+  ] },
   ranch: { name: '사육장', ages: [
     { look: '통나무 울타리 사육장', steps: [{ oak: 30, branch: 30 }, { oak: 40, pine: 40, graystone: 30, fluff: 15 }, { birch: 30, pine: 70, maple: 20, hardwood: 20, fruit: 20, crayon: 10 }, { oak: 60, peachwood: 60, redstone: 40, flower: 30, spring: 15, bug: 10 }, { wood: 120, hardwood: 30, oldwood: 4, fruit: 40, whisker: 15, fossil: 5, fish: 15 }],
       opens: null }, // 아래 RANCH 에서 채운다 (Lv1~5)
@@ -272,7 +279,7 @@ export const ranchDropOf = (k) => (k <= -2 ? -2 - k : -1);
 export const BUILD_REACH = 3.5; // 공사 표지판에서 이만큼(m) 안이어야 재료를 낼 수 있다
 // 새 마을: 아무것도 안 지음. open: 선생님이 연 공사 (학급 마을은 다리 둘부터, 체험 마을은 모두)
 // 늘 열려 있는 공사 (선생님이 닫을 수 없다): 마을회관 (이게 서야 다른 건물을 짓는다) · 상점 (사람 상인 없이 반이 지은 상점 계산대에서 사고판다) · 작업장 (지어야 도끼·곡괭이 말고 다른 것도 만든다)
-export const ALWAYS_OPEN = ['townhall', 'shop', 'smithy', 'salon', 'clothes', 'pharmacy', 'forge', 'gallery', 'cafe', 'gacha', 'training']; // 미용실·옷가게·약국·제련소·미술관·카페·가차샵·훈련소도 처음부터 지을 수 있다
+export const ALWAYS_OPEN = ['townhall', 'shop', 'smithy', 'salon', 'clothes', 'pharmacy', 'forge', 'gallery', 'cafe', 'gacha', 'training', 'mercs']; // 미용실·옷가게·약국·제련소·미술관·카페·가차샵·훈련소·용병 사무소도 처음부터 지을 수 있다
 export function newVillage(all = false) {
   return { built: {}, open: all ? Object.keys(BUILDINGS) : [...ALWAYS_OPEN, 'bridgeW', 'bridgeE'], work: {}, thanks: {}, ranch: [] };
 }

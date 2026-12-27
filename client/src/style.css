@@ -1011,6 +1011,20 @@ body:has(:is(#shop-panel, #build-panel):not(.hidden, [style*="left"])) #actions,
 /* 훈련소 접수대 창 (client/src/train.js): 왼쪽 그림 + 퀘스트 카드 */
 .train-card { display: grid; grid-template-columns: 38px 1fr; gap: 10px; align-items: start; line-height: 1.5; }
 .train-ico svg { width: 38px; height: 38px; }
+/* 용병 명부 (client/src/merc-panel.js) */
+.merc-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 14px; }
+.merc-row { display: grid; grid-template-columns: 58px 1fr; gap: 10px; align-items: center; padding: 9px 2px; border-bottom: 2px dashed #dccdb1; }
+.merc-row h4 { margin: 0; font-size: 15px; }
+.merc-row h4 small { margin-left: 6px; color: var(--muted); font-size: 12px; }
+.merc-row p { margin: 1px 0 0; font-size: 13px; font-weight: 700; color: var(--muted); }
+.merc-row .merc-state { display: flex; align-items: center; gap: 5px; color: #3f7d3a; }
+.merc-row.out .merc-state { color: #b8602a; }
+.merc-row.shut .merc-state { color: var(--muted); }
+.merc-state svg { width: 16px; height: 16px; flex: none; }
+.merc-face svg { display: block; width: 58px; height: 58px; }
+.merc-row.shut .merc-face { filter: grayscale(1); opacity: .45; }
+.party-row.merc i { width: 18px; height: 18px; border: 0; border-radius: 0; box-shadow: none; margin: 0 -2px; }
+.party-row.merc i svg { display: block; width: 18px; height: 18px; }
 .quest-steps { list-style: none; margin: 6px 0; padding: 0; font-size: 13px; }
 .quest-steps li { padding: 2px 0; }
 .quest-steps li.ok { color: var(--muted); }
@@ -1072,6 +1086,8 @@ body:has(:is(#shop-panel, #build-panel):not(.hidden, [style*="left"])) #actions,
 #party-hud .bar { position: relative; height: 14px; border: 2px solid var(--line); border-radius: 4px 9px 9px 4px; overflow: hidden; background: #fffdf7; box-shadow: var(--lift); }
 #party-hud .bar b { position: absolute; inset: 0 auto 0 0; width: 100%; background: url(/hud/hp.webp) left / 124px 100%; transition: width 0.3s ease-out; }
 #party-hud .pm.low span { color: #c93a36; }
+#party-hud .pm.merc span { margin-bottom: 0; } /* 고양이 용병: 체력 막대 없이 이름과 남은 시간 */
+#party-hud .pm.merc svg { width: 13px; height: 13px; flex: none; }
 #party-hud .pm.low .bar b { animation: stat-low 0.8s ease-in-out infinite; }
 @media (max-width: 600px) { #party-hud { left: auto; right: 12px; top: 228px; } #party-hud .pm { width: 84px; box-sizing: border-box; } } /* 휴대폰 세로: 안내 카드 오른쪽, 레이드·던전 메뉴 단추 아래 */
 /* 휴대폰 가로: 오른쪽은 메뉴·버튼·지도로 차서, 내 상태 창과 날씨 칩 사이 위쪽에 한 줄로 */
@@ -1120,6 +1136,8 @@ body.no-track #quest-track { display: none; }
   position: fixed; right: 12px; top: 45%; transform: translateY(-50%); z-index: 8;
   width: min(260px, calc(100% - 24px)); padding: 11px 13px; }
 #party-ask p { margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
+#party-ask p svg { width: 18px; height: 18px; margin-left: 4px; vertical-align: -3px; }
+#party-ask p small { margin-top: 4px; }
 #party-ask div { display: flex; gap: 8px; }
 #party-ask button { flex: 1; padding: 9px; font-weight: 800; font-size: 15px; cursor: pointer; }
 #party-ask .yes { background: var(--go) var(--hatch); color: var(--line); }
@@ -1641,7 +1659,6 @@ body:has(#cloth-panel:not(.hidden) [data-try]) #tutorial, body:has(#salon-panel:
 #cafe-bar.hidden { display: none; }
 /* 휴대폰: 아래에 두면 점프·생활 버튼을 덮어서 안내 카드 자리에 (앉아 있는 동안 카드는 숨김) */
 @media (max-width: 600px) { #cafe-bar { top: max(136px, calc(env(safe-area-inset-top) + 124px)); bottom: auto; left: 12px; transform: none; width: calc(100% - 112px); } }
-@media (max-height: 500px) and (min-width: 601px) { #cafe-bar { top: 12px; bottom: auto; left: 248px; transform: none; width: min(360px, calc(100% - 550px)); } }
 @media (max-width: 600px), (max-height: 500px) { body:has(#cafe-bar:not(.hidden)) #tutorial, body:has(#down-hud:not(.hidden)) #tutorial { visibility: hidden; } }
 @media (max-width: 600px) { body:has(#status-fx:not(.hidden)) #tutorial { visibility: hidden; } } /* 상태 이상 칸이 내 상태 창 아래로 늘어나 카드 뒤로 들어가므로 */
 #cafe-bar .ico { width: 22px; height: 22px; flex-shrink: 0; }
@@ -1650,15 +1667,25 @@ body:has(#cloth-panel:not(.hidden) [data-try]) #tutorial, body:has(#salon-panel:
 #cafe-bar > button { display: flex; align-items: center; gap: 4px; padding: 6px 10px; background: var(--grape) var(--hatch); font-weight: 800; color: var(--line); cursor: pointer; }
 #cafe-bar .cafe-note { flex-basis: 100%; font-size: 12px; color: var(--muted); }
 #cafe-bar .hidden { display: none; }
-#cafe-bar .cafe-talk { flex-basis: 100%; display: flex; flex-direction: column; gap: 4px; }
+#cafe-bar .cafe-talk { flex-basis: 100%; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 #cafe-bar .cafe-log { max-height: 96px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; font-size: 12px; font-weight: 600; }
 #cafe-bar .cafe-log:empty { display: none; }
 #cafe-bar .cafe-log p { margin: 0; padding: 3px 8px; border-radius: 10px; background: #fff3d1; align-self: flex-start; max-width: 90%; overflow-wrap: anywhere; }
 #cafe-bar .cafe-log p.me { background: #dff3e8; align-self: flex-end; }
 #cafe-bar .cafe-log b { margin-right: 4px; }
 #cafe-bar .cafe-say { display: flex; gap: 4px; }
+#cafe-bar .cafe-say button { flex: none; }
 #cafe-bar .cafe-say input { flex: 1; min-width: 0; padding: 6px 10px; font: inherit; font-weight: 600; }
 #cafe-bar .cafe-say button { padding: 6px 10px; background: var(--pick) var(--hatch); font-weight: 800; color: var(--line); cursor: pointer; }
+/* 가로 휴대폰: 가운데 두면 앉은 사람과 일어나기 단추를 덮어서, 왼쪽 내 상태 창 아래에 작게 (채팅은 쓰는 칸만 남긴다) */
+@media (max-height: 500px) and (min-width: 601px) {
+  #cafe-bar { top: 112px; bottom: auto; left: 12px; transform: none; width: 236px; padding: 7px 10px; gap: 4px; font-size: 12px; }
+  #cafe-bar .cafe-eat { flex: 1 1 90px; gap: 4px; }
+  #cafe-bar .cafe-note { display: none; }
+  #cafe-bar .cafe-log { max-height: 26px; }
+  #cafe-bar .cafe-say input { width: 0; }
+  body:has(#cafe-bar:not(.hidden)) #chat-log { display: none; }
+}
 
 /* ── 가차샵: 경품 카운터 창 인형 목록 · 인형뽑기 게임 창 (client/src/gacha.js) ── */
 #shop-panel .gacha-dolls { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin: 6px 0; }

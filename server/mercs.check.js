@@ -70,7 +70,7 @@ const on = {}, sent = [], cast = [];
 const p = { xp: xpAt(30), mq: 255, own: '', c: 0, bl: 0, bag: new Map(), sk: '', job: '', qk: 0, pk: 0, tut: 0, x: 0, z: 0 };
 const who = {};
 const client = { sessionId: 's', send: (t, m) => sent.push([t, structuredClone(m)]) };
-const room = { who: new Map([['s', who]]), state: { players: new Map([['s', p]]) }, clients: [client], onMessage: (t, f) => { on[t] = f; }, broadcast: (t, m) => cast.push([t, m]), monOwner: new Map(), monFight: new Map() };
+const room = { village: { built: {}, work: { mercs: { s: 1, got: {} } } }, who: new Map([['s', who]]), state: { players: new Map([['s', p]]) }, clients: [client], onMessage: (t, f) => { on[t] = f; }, broadcast: (t, m) => cast.push([t, m]), monOwner: new Map(), monFight: new Map() };
 setupDaily(room);
 setupMercs(room);
 const go = (i) => { const a = mercAt(i, Date.now()); p.x = toCm(a.x); p.z = toCm(a.z); };
@@ -145,7 +145,8 @@ assert.equal(mercAt(f1, clock).g, 'office');
 who.mc = null;
 on.mercTake(client, f1);
 assert.equal(who.mc.q?.m, 'field1', '조금 전 자리에서 의뢰 받기');
-on.mercHit(client, [f1, 'f1']); assert.equal(cast.length, 1, '사무소에서 사냥터 몬스터를 침');
+on.mercHit(client, [f1, 'f1']); assert.equal(cast.length, 1, '사무소에서 사냥터 몬스터를 침'); // 사무소가 아직 없으면 들르지 않고 사냥터에 있는다
+assert.equal(mercAt(f1, clock, false).g, 'field');
 // 생활 의뢰: 넷 모두 제 사냥터에서만 센다
 for (const [i, m] of MERCS.entries()) if (m.q.act) for (const g of Object.keys(m.at)) {
   const q2 = mercQuest(i, 40, 0), [x, z] = m.at[g];

@@ -1,0 +1,187 @@
+// 고양이 용병 동료 검사: node server/mercteam.check.js
+import assert from 'node:assert/strict';
+import { MERCS, MERC_JOIN, TEAM, mercNo, mercOpen, teamGap, teamStay, teamMax, teamDmg, mercAt } from '../shared/mercs.js';
+import { catDmg } from '../shared/cats.js';
+import { BUILDINGS, buildLevel } from '../shared/ages.js';
+import { TUT_STEPS, toCm, xpAt } from '../shared/world.js';
+import { PARTY_XP, PARTY_LOOT, PARTY_MAX } from '../shared/party.js';
+import { setupMercTeam } from './mercteam.js';
+import { setupParty } from './party.js';
+
+// 레벨마다 하나씩 열린다 · 건물 안내 글에도 그 이름이 있다
+assert.deepEqual(Object.keys(MERC_JOIN).sort(), MERCS.map((m) => m.id).sort());
+const opens = BUILDINGS.mercs.ages.flatMap((a) => a.opens);
+assert.equal(opens.length, 10);
+for (let lv = 1; lv <= 8; lv++) {
+  const fresh = MERCS.filter((m, i) => mercOpen(i, lv) && !mercOpen(i, lv - 1));
+  assert.equal(fresh.length, 1, `Lv${lv} 에 하나`);
+  assert.ok(opens[lv - 1].includes(fresh[0].name), `Lv${lv} 안내: ${fresh[0].name}`);
+}
+for (let lv = 2; lv <= 10; lv++) assert.ok(teamGap(lv) <= teamGap(lv - 1) && teamStay(lv) >= teamStay(lv - 1) && teamMax(lv) >= teamMax(lv - 1));
+assert.ok(teamStay(9) > teamStay(8) && teamMax(10) > teamMax(9));
+for (const lv of [1, 5, 12, 40, 60]) assert.equal(teamDmg(lv), catDmg(lv), '용병은 학생과 같은 레벨로 싸운다 (넘지 않는다)');
+
+// 방 흉내
+const REAL = Date.now();
+let clock = REAL;
+Date.now = () => clock;
+const world = (lv, n = 2) => {
+  const on = {}, ticks = [], sent = [], cast = [], players = new Map(), clients = [];
+  const v = { built: lv > 5 ? { mercs: 1 } : {}, work: { mercs: { s: lv > 5 ? lv - 5 : lv, got: {} } } };
+  assert.equal(buildLevel(v, 'mercs'), lv);
+  for (let k = 0; k < n; k++) {
+    const sid = 'abcdef'[k];
+    players.set(sid, { name: sid, color: k, x: toCm(0), z: toCm(250), xp: xpAt(12), tut: TUT_STEPS });
+    clients.push({ sessionId: sid, send: (t, m) => sent.push([sid, t, structuredClone(m ?? null)]) });
+  }
+  const room = { village: v, state: { players }, clients, monFight: new Map(), onMessage: (t, f) => { on[t] = f; }, broadcast: (t, m) => cast.push([t, structuredClone(m)]), clock: { setInterval: (f, ms) => ticks.push([f, ms]) } };
+  room.party = setupParty(room);
+  room.mercTeam = setupMercTeam(room);
+  const by = (sid) => clients.find((c) => c.sessionId === sid);
+  const step = (sec, hunters = []) => { for (let k = 0; k < sec; k++) { clock += 1000; for (const s of hunters) room.mercTeam.hunt(s, 'f1'); for (const [f, ms] of ticks) if (ms === 1000) f(); } };
+  const last = (sid, t) => sent.filter((m) => m[0] === sid && m[1] === t).at(-1)?.[2];
+  const did = (sid, t) => sent.filter((m) => m[0] === sid && m[1] === t).length;
+  return { room, on, sent, cast, players, by, step, last, did, say: (sid, t, m) => on[t](by(sid), m) };
+};
+
+// 사무소가 없으면 · 사냥하지 않으면 · 튜토리얼 전이면 · 마을에서는 묻지 않는다
+{
+  const w0 = world(0); w0.step(60, ['a']); assert.equal(w0.did('a', 'mercAsk'), 0, '사무소 없음');
+  const w = world(3);
+  w.step(60); assert.equal(w.did('a', 'mercAsk') + w.did('b', 'mercAsk'), 0, '사냥 안 함');
+  w.players.get('a').tut = 0; w.step(30, ['a']); assert.equal(w.did('a', 'mercAsk'), 0, '튜토리얼 전');
+  w.players.get('a').tut = TUT_STEPS; w.players.get('a').z = 0; w.step(30, ['a']); assert.equal(w.did('a', 'mercAsk'), 0, '마을');
+  w.room.mercTeam.hunt('a', 'd1'); // 던전 몬스터는 사냥터가 아니다
+}
+// 들판에서 사냥하면 들판 용병이 묻는다 → 받아 주면 저절로 파티 · 보너스 · 함께 때리기 · 헤어지면 파티도 없어진다
+{
+  const w = world(2), { room } = w, a = w.players.get('a');
+  w.step(20, ['a']);
+  assert.equal(w.did('a', 'mercAsk'), 1);
+  assert.equal(w.did('b', 'mercAsk'), 0, '사냥하지 않는 친구에게는 안 묻는다');
+  const i = w.last('a', 'mercAsk');
+  assert.ok(mercOpen(i, 2) && MERCS[i].at.field);
+  assert.deepEqual(w.cast.at(-1)[1][0].slice(0, 2).concat(w.cast.at(-1)[1][0][3]), [i, 'a', 1]);
+  w.say('b', 'mercAnswer', [i, true]); assert.equal(room.mercTeam.owner(i), null, '남이 대신 대답할 수 없다');
+  assert.equal(room.party.bonus('a').xp, 1);
+  w.say('a', 'mercAnswer', [i, true]);
+  assert.equal(room.mercTeam.owner(i), 'a');
+  assert.deepEqual(w.last('a', 'party').members.map((m) => m[0]), ['a']);
+  assert.deepEqual(w.last('a', 'party').mercs, [[i, 'a', teamStay(2)]]);
+  assert.deepEqual(room.party.bonus('a'), { xp: 1 + PARTY_XP, loot: 1 + PARTY_LOOT }, '파티 효과');
+  assert.deepEqual([room.party.mates('a'), room.party.members('a')], [[], []], '힐·던전이 쓰는 친구 목록에는 없다');
+  // 때리기: 그 학생이 때린 몬스터만 · 주인만 · 간격
+  const hit = (sid, id = 'f1') => { clock += 2000; const n = w.cast.length; w.say(sid, 'mercAid', [i, id, a.x, a.z]); return w.cast.length - n; };
+  assert.equal(hit('a'), 0, '학생이 안 때린 몬스터');
+  room.monFight.set('f1', { at: 0, dealt: new Map([['a', 5]]) });
+  room.monFight.set('d1', { at: 0, dealt: new Map([['a', 5]]) });
+  assert.equal(hit('b'), 0, '남의 용병'); assert.equal(hit('a', 'd1'), 0, '던전 몬스터');
+  assert.equal(hit('a'), 1);
+  assert.deepEqual(w.cast.at(-1), ['monHit', [`merc:${i}:a`, 'f1', a.x, a.z, catDmg(12) * 10, 1]]);
+  assert.equal(room.monFight.get('f1').dealt.size, 1, '학생 몫(기여도)은 그대로');
+  w.say('a', 'mercAid', [i, 'f1', a.x, a.z]); assert.equal(w.cast.at(-1)[0], 'monHit'); assert.equal(w.cast.filter((c) => c[0] === 'monHit').length, 1, '너무 잦음');
+  for (const bad of [null, [], [99, 'f1'], ['x', 'f1'], [i, 5], [i, 'zz']]) { clock += 2000; w.say('a', 'mercAid', bad); w.say('a', 'mercAnswer', bad); w.say('a', 'mercBye', bad); }
+  assert.equal(w.cast.filter((c) => c[0] === 'monHit').length, 1);
+  // 한 파티에 하나 (Lv10 전) · 마을에 잠깐 다녀와도 그대로
+  w.step(100, ['a']); assert.equal(w.did('a', 'mercAsk'), 1, '용병은 하나만');
+  a.z = 0; assert.equal(room.party.bonus('a').xp, 1, '마을에서는 덤 없음'); w.step(40); a.z = toCm(250); w.step(5); assert.equal(room.mercTeam.owner(i), 'a');
+  a.z = 0; w.step(70); assert.equal(room.mercTeam.owner(i), null, '사냥터를 떠남');
+  assert.deepEqual(w.last('a', 'mercEnd'), [i, 'away']);
+  assert.equal(w.last('a', 'party'), null, '저절로 생긴 파티는 없어진다');
+  a.z = toCm(250); w.step(60, ['a']); assert.equal(w.did('a', 'mercAsk'), 1, '막 헤어졌으면 조금 쉰다');
+  const ask = (n) => { for (let k = 0; k < 200 && w.did('a', 'mercAsk') < n; k++) w.step(1, ['a']); assert.equal(w.did('a', 'mercAsk'), n); };
+  ask(2);
+  // 답이 없음 · 거절
+  const j = w.last('a', 'mercAsk'); w.step(35, ['a']); w.say('a', 'mercAnswer', [j, true]); assert.equal(room.mercTeam.owner(j), null, '시간이 지난 대답');
+  w.step(TEAM.late / 1000 - 40, ['a']); assert.equal(w.did('a', 'mercAsk'), 2, '답이 없으면 한동안');
+  ask(3);
+  w.say('a', 'mercAnswer', [w.last('a', 'mercAsk'), false]);
+  w.step(TEAM.no / 1000 - 5, ['a']); assert.equal(w.did('a', 'mercAsk'), 3, '거절하면 한동안 묻지 않는다');
+  ask(4);
+  w.say('a', 'mercAnswer', [w.last('a', 'mercAsk'), true]); w.step(teamStay(2) / 1000 + 2, ['a']);
+  assert.equal(w.last('a', 'mercEnd')[1], 'time');
+}
+// 친구와 한 파티: 곁의 친구를 따라온 용병도 센다 · 자리는 친구가 먼저 · 파티장이 돌려보냄 · 나가면 용병도
+{
+  const w = world(10, 5), { room } = w;
+  const join = (sid) => { w.say('a', 'partyInvite', sid); w.say(sid, 'partyAnswer', ['a', true]); };
+  w.say('a', 'partyCreate'); join('b');
+  w.step(20, ['b']);
+  const i = w.last('b', 'mercAsk'); w.say('b', 'mercAnswer', [i, true]);
+  assert.equal(w.last('a', 'party').mercs.length, 1, '친구 화면에도');
+  for (const s of ['a', 'b']) assert.equal(room.party.bonus(s).xp, 1 + PARTY_XP * 2);
+  const asked = () => w.did('a', 'mercAsk') + w.did('b', 'mercAsk');
+  while (asked() < 2) w.step(1, ['a']); // 둘째 용병은 두 친구 가운데 아무에게나 묻는다
+  const other = w.did('a', 'mercAsk') ? 'a' : 'b', j = w.last(other, 'mercAsk');
+  w.say(other, 'mercAnswer', [j, true]);
+  assert.equal(w.last('a', 'party').mercs.length, 2, 'Lv10: 둘까지');
+  w.step(60, ['a', 'b']); assert.equal(asked(), 2, '꽉 찬 파티에는 안 묻는다');
+  join('c');
+  const pt = w.last('a', 'party');
+  assert.ok(pt.members.length === 3 && pt.mercs.length === 1 && pt.members.length + pt.mercs.length === PARTY_MAX, '친구가 오면 용병이 자리를 비켜 준다');
+  assert.deepEqual(w.last(other, 'mercEnd'), [j, 'seat']);
+  w.say('c', 'mercBye', i); assert.equal(room.mercTeam.owner(i), 'b', '아무나 돌려보낼 수 없다');
+  w.say('a', 'mercBye', i); assert.equal(room.mercTeam.owner(i), null, '파티장은 돌려보낼 수 있다');
+  assert.equal(w.last('a', 'party').members.length, 3, '친구들 파티는 그대로');
+}
+const asked = (w) => { for (let k = 0; k < 400 && !w.did('a', 'mercAsk'); k++) w.step(1, ['a']); assert.equal(w.did('a', 'mercAsk'), 1); }; // 콩이가 사무소에 들른 사이면 돌아올 때까지
+for (const how of ['partyLeave', 'partyDisband', 'gone']) {
+  const w = world(1);
+  asked(w);
+  const i = w.last('a', 'mercAsk'); w.say('a', 'mercAnswer', [i, true]);
+  if (how === 'gone') { w.players.delete('a'); w.room.mercTeam.gone('a'); w.room.party.gone('a'); } else w.say('a', how);
+  assert.equal(w.room.mercTeam.owner(i), null, how);
+  assert.deepEqual(w.room.mercTeam.list(), []);
+}
+// 친구를 부른 뒤에는 용병이 떠나도 파티가 남는다
+{
+  const w = world(1);
+  asked(w); const i = w.last('a', 'mercAsk'); w.say('a', 'mercAnswer', [i, true]);
+  w.say('a', 'partyInvite', 'b'); w.say('a', 'mercBye', i);
+  w.say('b', 'partyAnswer', ['a', true]);
+  assert.equal(w.last('b', 'party').members.length, 2);
+}
+// 용병과 단둘인 학생도 친구의 초대를 받는다 (용병을 데리고 옮긴다) · 다른 파티에 가입 신청도 · 용병 수가 넘치면 데려온 용병이 비켜 준다
+{
+  const w = world(1, 3);
+  asked(w); const i = w.last('a', 'mercAsk');
+  w.say('b', 'partyCreate'); w.say('b', 'partyInvite', 'a'); // 초대를 받아 둔 채 용병을 먼저 받아 준다
+  w.say('a', 'mercAnswer', [i, true]);
+  assert.equal(w.last('a', 'party').auto, true);
+  w.say('c', 'partyList'); assert.deepEqual(w.last('c', 'partyList').map((e) => e[1]), ['b'], '용병과 단둘인 파티는 목록에 없다');
+  w.say('a', 'partyAnswer', ['b', true]);
+  const pt = w.last('b', 'party');
+  assert.deepEqual([pt.leader, pt.members.map((m) => m[0]), pt.mercs[0].slice(0, 2), pt.auto], ['b', ['b', 'a'], [i, 'a'], false]);
+  assert.deepEqual(w.last('a', 'party').members, pt.members);
+  assert.equal(w.room.mercTeam.owner(i), 'a', '용병은 계속 함께');
+  w.say('c', 'partyList'); assert.equal(w.last('c', 'partyList').length, 1, '옛 파티는 없어졌다');
+  w.say('a', 'mercBye', i); assert.equal(w.last('b', 'party').members.length, 2, '용병이 떠나도 친구 파티는 남는다');
+}
+{
+  const w = world(4, 3), { room } = w, get = (sid) => { for (let k = 0; k < 400 && !w.did(sid, 'mercAsk'); k++) w.step(1, [sid]); const i = w.last(sid, 'mercAsk'); w.say(sid, 'mercAnswer', [i, true]); assert.equal(room.mercTeam.owner(i), sid); return i; };
+  const i = get('a'), j = get('b');
+  w.say('a', 'partyInvite', 'b'); w.say('b', 'partyAnswer', ['a', true]);
+  assert.deepEqual([w.last('a', 'party').members.length, w.last('a', 'party').mercs.map((m) => m[0])], [2, [i]], '한 파티에 용병 하나');
+  assert.deepEqual(w.last('b', 'mercEnd'), [j, 'seat']);
+  w.say('c', 'partyInvite', 'b'); assert.equal(w.did('b', 'partyAsk'), 1, '친구와 함께인 파티면 다른 초대는 안 간다');
+}
+{
+  const w = world(1, 2);
+  asked(w); w.say('a', 'mercAnswer', [w.last('a', 'mercAsk'), true]);
+  w.say('b', 'partyCreate'); w.say('a', 'partyJoin', 'b'); w.say('b', 'partyReqAnswer', ['a', true]);
+  assert.deepEqual([w.last('b', 'party').members.length, w.last('b', 'party').mercs.length], [2, 1], '가입 신청');
+}
+// 단장은 어느 사냥터에나 · 용병은 제 사냥터에서만 (깊은 숲·안개 늪 학생에게 들판 용병이 묻지 않는다)
+{
+  const seen = new Set();
+  for (let k = 0; k < 40; k++) {
+    clock += 60000 * 7;
+    const w = world(8), at = mercAt(mercNo('forest1'), clock, false);
+    w.players.get('a').x = toCm(at.x); w.players.get('a').z = toCm(at.z);
+    w.step(20, ['a']);
+    const i = w.last('a', 'mercAsk');
+    if (i !== undefined) { seen.add(MERCS[i].id); assert.ok(!MERCS[i].at || MERCS[i].at.forest, MERCS[i].id); }
+  }
+  assert.ok(seen.has('captain') && seen.has('forest1') && seen.has('forest2'), [...seen].join());
+}
+console.log('mercteam ok');
