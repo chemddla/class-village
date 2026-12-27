@@ -158,8 +158,8 @@ assert.deepEqual(levelOf(0), { lv: 1, xp: 0, need: 100 });
 assert.deepEqual(levelOf(99), { lv: 1, xp: 99, need: 100 });
 assert.deepEqual(levelOf(100), { lv: 2, xp: 0, need: 200 });
 assert.deepEqual(levelOf(350), { lv: 3, xp: 50, need: 300 });
-assert.equal(afterDeath(700), 660); // Lv4 칸(400)의 10% = 40
-assert.equal(afterDeath(620), 600); // 모은 만큼까지만: 레벨은 그대로
+assert.equal(afterDeath(700), 684); // Lv4 칸(400)의 4% = 16
+assert.equal(afterDeath(610), 600); // 모은 만큼까지만: 레벨은 그대로
 assert.equal(afterDeath(0), 0);
 console.log('world.check (레벨): ok');
 

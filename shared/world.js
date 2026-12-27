@@ -327,7 +327,7 @@ export function levelOf(total) {
   return { lv, xp, need: xpNeed(lv) };
 }
 // 쓰러지면 이번 레벨 경험치 칸의 DEATH_XP 만큼 잃는다. 레벨은 떨어지지 않는다 (이번 레벨에서 모은 만큼까지만)
-export const DEATH_XP = 0.1;
+export const DEATH_XP = 0.04; // 2026-12-27: 10% → 4%. 사냥 경험치를 줄이니(grindRate) 같은 10% 가 Lv25 부터 2마리 몫에서 4~6마리 몫이 되었다
 export function afterDeath(total) {
   const { xp, need } = levelOf(total);
   return total - Math.min(xp, Math.round(need * DEATH_XP));
