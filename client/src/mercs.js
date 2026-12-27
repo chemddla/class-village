@@ -4,7 +4,7 @@
 // 때린 피해는 그 몬스터를 맡은 화면(env.owns)만 서버에 알리고(mercHit), 서버가 모두에게 전한다
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { MERCS, GROUNDS, MERC_ACTS, MERC_DAY, MERC_LEASH, mercAt, mercGround, mercNo, mercDay, mercWhy, mercQuest, mercLv, mercNext, mercSees } from '../../shared/mercs.js';
+import { MERCS, GROUNDS, MERC_ACTS, MERC_DAY, MERC_LEASH, mercAt, mercGround, mercNo, mercDay, mercWhy, mercQuest, mercLv, mercNext, mercSees, MERC_SKILLS, mercSkillNo } from '../../shared/mercs.js';
 import { ANIM, TOOLS, MERC_OFFICE, MONSTERS, JOB2, ARROW, BOLT, isBlocked } from '../../shared/world.js';
 import { MERC_IN } from '../../shared/house.js';
 import { fmtC } from './shop.js';
@@ -33,6 +33,20 @@ const OWN = {
   frostBook: { steps: [ANIM.STAFF_CAST], reach: 5, at: 0.72, fly: BOLT.speed },
   flameStaff: { steps: [ANIM.STAFF_CAST], reach: 5, at: 0.72, fly: BOLT.speed },
   woodHarp: { steps: [ANIM.HARP_STRUM1, ANIM.HARP_STRUM2, ANIM.HARP_STRUM3], reach: 4, at: STRUM.hit, fly: JOB2.bard.wave.speed },
+};
+
+// 직업 스킬: 동작 · 외치는 말 (세기·때는 shared/mercs.js MERC_SKILLS). 효과는 학생이 쓸 때와 같이 main.js hitFx 가 낸다
+const SKILL = {
+  great: { anim: ANIM.GREAT_THRUST, say: ['흐읍… 대검 찌르기다냥!', '수련을 게을리하면 안 된다냥!'] },
+  dual: { anim: ANIM.TWIN_FLURRY, say: ['연속 베기다냥!'] },
+  ninja: { anim: ANIM.STAR_STORM, say: ['표창 난무다냥!', '슉슉슉슉이다냥!'] },
+  storm: { anim: ANIM.CHAIN_LIGHTNING, say: ['체인 라이트닝이다냥!', '찌리릿이다냥!'] },
+  hunt: { anim: ANIM.SET_TRAP, say: ['덫을 놓았다냥!', '발밑을 조심해라냥!'] },
+  frost: { anim: ANIM.ICE_ARROW, say: ['아이스 애로우다냥!', '꽁꽁 얼어라냥!'], fly: BOLT.speed },
+  knight: { anim: ANIM.STRIKE_KNIGHT, say: ['강베기다냥!', '방패를 믿어라냥!'] },
+  flame: { anim: ANIM.FLAMEBALL, say: ['플레임볼이다냥!', '뜨거운 맛이다냥!'], fly: BOLT.speed },
+  priest: { anim: ANIM.HEAL_ALL_CAST, say: ['아프지 마라냥~', '내가 낫게 해 주겠다냥!'] },
+  bard: { anim: ANIM.BRAVE_SONG, say: ['신나는 가락을 들어라냥~', '힘이 나는 노래다냥~'] },
 };
 
 const W = { SPEED: 1.5, RUN: 3.6, SWING: 2.2, STUCK: 4 }; // 걷기·뛰기 (m/s) · 한 대 사이 (초) · 막혀서 이만큼(초) 못 가면 순찰 자리로
@@ -191,11 +205,39 @@ export function createMercs(env) {
     cat.holdT = H.hold ?? 0;
     cat.char.setAnim(H.steps[cat.step++ % H.steps.length]);
   }
-  const relax = (cat) => { cat.hitT = cat.holdT = 0; cat.char.actLeft = 0; cat.char.setAnim(ANIM.IDLE); }; // 겨누던 것·지지던 것까지 멈춘다 (스스로 끝나지 않는 동작이라)
+  // 직업 스킬: 이번 차례에 아직 안 썼으면 다음에 칠 때 쓴다
+  const ready = (cat) => MERC_SKILLS[cat.def.job].at && cat.skillNo !== mercSkillNo(cat.i, now());
+  // 단장: 사무소에서 가까이 선 학생도 용병도 없을 때 대검을 찔러 보인다
+  function showing(cat) {
+    const no = mercSkillNo(cat.i, now()), close = (o) => Math.hypot(o.x - cat.char.x, o.z - cat.char.z) < 2.6;
+    cat.skillNo ??= no; // 막 들어왔을 때 바로 휘두르지 않게
+    return cat.skillNo !== no && !close(env.me()) && !cats.some((c) => c !== cat && c.holder?.visible && close(c.char));
+  }
+  function useSkill(cat, d) {
+    const { job } = cat.def, S = SKILL[job], D = MERC_SKILLS[job];
+    cat.skillNo = mercSkillNo(cat.i, now());
+    if (cat.i === 0 || !cat.char.bubble) cat.char.say(pick(S.say), 2.5);
+    cat.char.setAnim(S.anim);
+    if (D.at) cat.skill = { no: cat.skillNo, t: S.fly ? -Math.max(0, d - 0.9) / S.fly : 0, k: 0, D };
+  }
+  // 스킬 피해가 들어갈 때마다, 이 화면이 맡은 몬스터 것만 서버에 알린다
+  function skillStep(cat, dt) {
+    const s = cat.skill;
+    s.t += dt;
+    for (; s.k < s.D.at.length && s.t >= s.D.at[s.k]; s.k++) for (const m of struck(cat, s.D)) if (env.owns(m.id)) env.send('mercHit', [cat.i, m.id, s.no, s.k]);
+    if (s.k >= s.D.at.length) cat.skill = null;
+  }
+  function struck(cat, D) {
+    const chain = cat.char.chainFx?.tg?.map((t) => t.mon); // 체인 라이트닝: 번개가 이어진 몬스터
+    const { x, z } = cat.target.root.position, far = (m) => Math.hypot(m.root.position.x - x, m.root.position.z - z);
+    return (chain ?? [...env.monsters()].filter((m) => m === cat.target || far(m) <= D.r).sort((a, b) => far(a) - far(b))).filter((m) => m.id && env.alive(m)).slice(0, D.max);
+  }
+  const relax = (cat) => { cat.skill = null; cat.hitT = cat.holdT = 0; cat.char.actLeft = 0; cat.char.setAnim(ANIM.IDLE); }; // 겨누던 것·지지던 것까지 멈춘다 (스스로 끝나지 않는 동작이라)
   function act(cat, p, dt) {
     const { char, def } = cat, H = OWN[def.tool];
     cat.cool -= dt;
     if (cat.hitT > 0 && (cat.hitT -= dt) <= 0 && cat.target && env.alive(cat.target) && env.owns(cat.target.id)) env.send('mercHit', [cat.i, cat.target.id]);
+    if (cat.skill) skillStep(cat, dt);
     if (cat.holdT > 0) { // 겨누거나 지지는 중: 몬스터를 따라 본다
       if (env.alive(cat.target)) face(cat);
       if ((cat.holdT -= dt) > 0) return;
@@ -203,17 +245,21 @@ export function createMercs(env) {
       return;
     }
     if (char.actLeft > 0) return; // 휘두르는 중
+    if (cat.aidT > 0) { cat.aidT = 0; cat.cool = Math.max(cat.cool, 1); useSkill(cat); return; } // 달래·노을: 학생을 돕는다 (때는 서버가, aid)
+    if (MERC_SKILLS[def.job].show && p.g === 'office' && showing(cat)) { useSkill(cat); return; }
     if (p.walk) cat.skip = null;
     const m = p.walk || cat.bye ? null : prey(p, cat.skip);
     if (!m || cat.cool > 0) cat.chaseT = 0; else if ((cat.chaseT += dt) > W.STUCK) { cat.skip = m; cat.chaseT = 0; return; } // 나무를 돌며 이만큼 쫓아도 못 치면 이번에는 다른 몬스터를
     if (m) {
       const { x, z } = m.root.position;
+      const skill = ready(cat), reach = (skill && MERC_SKILLS[def.job].reach) || H.reach;
       if (cat.cool > 0 && cat.target === m && Math.hypot(x - char.x, z - char.z) < H.reach + 0.9) { face(cat); char.setAnim(ANIM.IDLE); return; } // 숨 고르는 동안 조금 멀어진 것은 쫓지 않는다 (뛰기·서기가 번갈아 떨지 않게)
-      if (cat.stuck < W.STUCK && walk(cat, x, z, H.reach > 2 && !clear(char, x, z) ? 1.5 : H.reach + 0.2, W.RUN, dt)) {
+      if (cat.stuck < W.STUCK && walk(cat, x, z, reach > 2 && !clear(char, x, z) ? 1.5 : reach + 0.2, W.RUN, dt)) {
         char.targetRot = Math.atan2(x - char.x, z - char.z);
         if (cat.cool > 0) { char.setAnim(ANIM.IDLE); return; }
         cat.target = m;
         cat.cool = W.SWING;
+        if (skill) { useSkill(cat, Math.hypot(x - char.x, z - char.z)); return; }
         if (H.aim) { char.setAnim(H.aim[0]); cat.holdT = H.aim[1]; } else strike(cat, H);
       } else if (cat.stuck >= W.STUCK) char.setAnim(ANIM.IDLE); // 막힌 곳 너머 몬스터: 다음 순찰까지 지켜본다
       return;
@@ -246,6 +292,7 @@ export function createMercs(env) {
       const { char } = cat;
       if (cat.g !== p.g) { cat.g = p.g; cat.stuck = 0; cat.near = true; relax(cat); char.setPose(p.x, p.z, p.rot ?? 0); }
       if (cat.poseT > 0 && (cat.poseT -= dt) <= 0 && (char.anim === ANIM.TALK || char.anim === ANIM.NOD)) { char.setAnim(ANIM.IDLE); char.actLeft = 0; }
+      if (cat.aidT > 0) cat.aidT -= dt; // 오래 바쁘거나 이야기하는 중이면 동작은 건너뛴다
       if (talking === cat.i) {
         char.targetRot = Math.atan2(me.x - char.x, me.z - char.z);
         if (char.actLeft <= 0) char.setAnim(ANIM.IDLE);
@@ -303,6 +350,8 @@ export function createMercs(env) {
     greeting: (i) => pick(hello(cats[i])),
     gesture: (i) => pose(cats[i], ANIM.TALK, 2.5),
     talkWith: (i) => { talking = i; if (i >= 0) relax(cats[i]); },
+    healerNear: (x, z) => cats.some((c) => MERC_SKILLS[c.def.job].heal && c.holder?.visible && Math.hypot(c.p.x - x, c.p.z - z) < MERC_SKILLS[c.def.job].range + 3),
+    aid: (i) => { cats[i].aidT = 3; },
     toolOn: (id) => cats.find((c) => c.target?.id === id)?.def.tool, // 이 몬스터를 치던 용병의 무기 (맞은 자리 불티·눈꽃·번개, main.js monHitFrom)
     // 서버가 보낸 내 의뢰: 막 다 했거나 둘러볼 곳 하나를 봤으면 그 의뢰를 돌려준다 (알림)
     onState([t, next]) {

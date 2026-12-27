@@ -49,6 +49,22 @@ export const MERC_ALL = [ // 사막 용병은 맨 뒤에 (닫혀 있으면 아�
     { name: '큰 뼈', x: BONES.x, z: BONES.z, r: BONES.r }, { name: OASES[0].name, x: OASES[0].x, z: OASES[0].z, r: OASES[0].r }, { name: '모래에 묻힌 배', x: SHIP.x, z: SHIP.z, r: 16 }] } },
   { id: 'desert2', rank: '용병', name: '땡볕', job: 'flame', lv: 48, size: 1.08, at: { desert: [988, 272] }, q: { lv: 45, n: 8, kinds: ['kobeura', 'soettong'], mul: 0.2 } },
 ].map((m) => ({ ...m, tool: JOB2[m.job].tool, el: JOB2[m.job].el ?? 'neutral' }));
+// 직업 스킬 (학생 스킬과 같은 동작·효과 client/src/mercs.js, 세기는 여기 것) · every 마다 한 번 (ms). 몇 번째인지(mercSkillNo)는 서버 시각으로 정해 모든 화면이 비슷한 때에 쓴다
+// at 피해가 들어가는 때들 (초) · power 한 번에 보통 한 대의 몇 배 · r 맞은 몬스터 둘레 이만큼(m)까지 · max 많아야 몇 마리 · freeze 얼림 · bind 묶음 (초) · reach 이만큼 다가가서 쓴다
+// heal·tune 은 몬스터가 아니라 range m 안의 학생에게 (파티가 아니어도): 달래는 체력 회복, 노을은 '신나는 가락'(JOB2.bard.aura)을 tune 초 동안. 언제 누구에게인지는 서버가 정한다
+export const MERC_SKILLS = {
+  great: { every: 30000, show: true }, // 단장은 사무소에서 수련만 한다
+  dual: { every: 15000, at: [0.19, 0.32, 0.45, 0.58, 0.78, 0.9, 1.2, 1.25], power: 0.5, r: 1.5, max: 3 },
+  ninja: { every: 15000, at: [0.35, 0.5, 0.65], power: 1, r: 2.5, max: 4 },
+  storm: { every: 15000, at: [0.95, 1.35, 1.75, 2.1], power: 0.8, r: 4.5, max: 5 },
+  hunt: { every: 15000, at: [1.35], power: 2, r: 0, max: 1, bind: 3, reach: 0.9 },
+  frost: { every: 15000, at: [1.52], power: 2.6, r: 0, max: 1, freeze: 2 },
+  knight: { every: 15000, at: [0.86], power: 2.4, r: 1.2, max: 2 },
+  flame: { every: 15000, at: [2.07], power: 2.4, r: 4.5, max: 5 },
+  priest: { every: 15000, range: 10, heal: 60 },
+  bard: { every: 30000, range: 10, tune: 20 },
+};
+export const mercSkillNo = (i, now) => Math.floor((now + i * 3700) / MERC_SKILLS[MERCS[i].job].every); // 용병마다 조금씩 어긋나게
 export const MERCS = MERC_ALL.filter((m) => !m.at || Object.keys(m.at).some((g) => GROUNDS[g]));
 export const mercNo = (id) => MERCS.findIndex((m) => m.id === id);
 export const MERC_DAY = 3; // 하루에 마칠 수 있는 의뢰 수

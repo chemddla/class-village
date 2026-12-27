@@ -1,8 +1,9 @@
 // 고양이 용병단 의뢰 (서버): 상태는 room.who 의 mc 에 두고 저장한다 (일일 퀘스트 dq 처럼 · shared/mercs.js)
 //   학생 → 서버  merc: 내 의뢰 달라 · mercTake: 용병 번호 (의뢰 받기, 하던 의뢰가 있으면 바꾼다) · mercDone: 용병 번호 (다 했다고 알림)
 //               mercSee: 둘러볼 곳에 왔다 · mercHit: [용병 번호, 몬스터 id] 그 몬스터를 맡은 화면에서 용병이 한 대 쳤다
-//   서버 → 학생  merc: [서버 시각, mc] · mercGot: [경험치, 돈]
-import { MERCS, MERC_LEASH, GROUNDS, mercAt, mercDay, mercWhy, mercQuest, mercCounts, mercActs, mercSees } from '../shared/mercs.js';
+//               (직업 스킬이면 [용병 번호, 몬스터 id, 몇 번째 스킬(mercSkillNo), 그 스킬의 몇 번째 피해])
+//   서버 → 학생  merc: [서버 시각, mc] · mercGot: [경험치, 돈] · mercAid: [용병 번호, 받는 학생 sid 들] 달래의 회복·노을의 가락 (모두에게)
+import { MERCS, MERC_LEASH, GROUNDS, mercAt, mercDay, mercWhy, mercQuest, mercCounts, mercActs, mercSees, MERC_SKILLS, mercSkillNo } from '../shared/mercs.js';
 import { catDmg } from '../shared/cats.js';
 import { levelOf, pacedXp, fromCm, ELEMENTS } from '../shared/world.js';
 import { MONEY_MAX, ownList } from '../shared/shop.js';
@@ -64,14 +65,41 @@ export function setupMercs(room) {
   });
 
   const hitAt = MERCS.map(() => 0);
+  const used = MERCS.map(() => ({ no: 0, hits: new Set(), ids: new Set() })); // 직업 스킬 한 번에 이미 들어간 피해
+  // 이 스킬 피해를 받아 주나: 지금 차례(또는 막 지난 차례)의 것 · 한 몬스터에 같은 피해는 한 번 · max 마리까지
+  function skillOk(i, id, no, k, now) {
+    const S = MERC_SKILLS[MERCS[i].job], cur = mercSkillNo(i, now), u = used[i];
+    if (!S.at || !(k in S.at) || (no !== cur && no !== cur - 1) || no < u.no) return false;
+    if (no > u.no) used[i] = { no, hits: new Set(), ids: new Set() };
+    const { hits, ids } = used[i];
+    if (hits.has(`${id}:${k}`) || (!ids.has(id) && ids.size >= S.max)) return false;
+    hits.add(`${id}:${k}`);
+    ids.add(id);
+    return true;
+  }
   room.onMessage('mercHit', (client, m) => {
-    const [i, id] = Array.isArray(m) ? m : [];
-    const now = Date.now();
-    if (!Number.isInteger(i) || !MERCS[i] || typeof id !== 'string' || now - hitAt[i] < HIT_GAP) return;
+    const [i, id, no, k] = Array.isArray(m) ? m : [];
+    const now = Date.now(), skill = no !== undefined;
+    if (!Number.isInteger(i) || !MERCS[i] || typeof id !== 'string' || (skill ? !Number.isInteger(no) || !Number.isInteger(k) : now - hitAt[i] < HIT_GAP)) return;
     const at = mercAt(i, now);
     if (!GROUNDS[at.g]?.id.test(id) || room.monOwner?.get(id)?.sid !== client.sessionId) return;
     if (now - (room.monFight?.get(id)?.at ?? 0) < BUSY) return;
-    hitAt[i] = now;
-    room.broadcast('monHit', ['', id, Math.round(at.x * 100), Math.round(at.z * 100), catDmg(MERCS[i].lv) * 10, 1, 0, 0, ELEM_IDS.indexOf(MERCS[i].el)]); // 고양이 사냥(server/cats.js)처럼: 경험치·부산물은 없다 · 속성은 숫자 색만 (화염술사는 불)
+    if (skill && !skillOk(i, id, no, k, now)) return;
+    if (!skill) hitAt[i] = now;
+    const S = skill ? MERC_SKILLS[MERCS[i].job] : null, last = S && k === S.at.length - 1;
+    room.broadcast('monHit', ['', id, Math.round(at.x * 100), Math.round(at.z * 100), Math.round(catDmg(MERCS[i].lv) * (S?.power ?? 1) * 10), 1, 0, 0, ELEM_IDS.indexOf(MERCS[i].el), last ? (S.freeze ?? 0) * 10 : 0, 0, last ? (S.bind ?? 0) * 10 : 0]); // 고양이 사냥(server/cats.js)처럼: 경험치·부산물은 없다 · 속성은 숫자 색만 (화염술사는 불)
   });
+
+  // 달래의 회복 · 노을의 가락: 차례마다 한 번, 순찰 자리에 서 있을 때 가까이 있는 학생에게 (파티가 아니어도 · 쓰러지거나 잡혀 있으면 빼고 · 회복은 다친 학생에게만)
+  const aided = MERCS.map(() => 0);
+  room.clock.setInterval(() => MERCS.forEach((m, i) => {
+    const S = MERC_SKILLS[m.job], now = Date.now();
+    if (!S.range || mercSkillNo(i, now) === aided[i]) return;
+    const at = mercAt(i, now), list = [];
+    if (at.g === 'office' || at.walk) return;
+    room.state.players.forEach((p, sid) => { if (!p.cuff && Math.hypot(fromCm(p.x) - at.x, fromCm(p.z) - at.z) <= S.range && room.party.hp(sid) > 0 && !(S.heal && room.party.hp(sid) >= 100)) list.push(sid); });
+    if (!list.length) return;
+    aided[i] = mercSkillNo(i, now);
+    room.broadcast('mercAid', [i, list]);
+  }), 1000);
 }

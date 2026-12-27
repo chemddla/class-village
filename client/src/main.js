@@ -129,7 +129,7 @@ import { canvasTexture, setMaxAnisotropy } from './villager/textures.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
 import { createCatNpcs, CAT_RADIUS } from './cat-npcs.js';
 import { createMercs, mercText, mercName } from './mercs.js';
-import { MERC_DAY, MERCS, GROUNDS, mercNo, mercQuest, mercWhy, mercNext } from '../../shared/mercs.js';
+import { MERC_DAY, MERC_SKILLS, MERCS, GROUNDS, mercNo, mercQuest, mercWhy, mercNext } from '../../shared/mercs.js';
 import { createTalk, OPEN_LABEL } from './talk.js';
 import { askBox } from './ask.js';
 import { renderBoardPanel } from './board.js';
@@ -1220,7 +1220,32 @@ function onSong([from, list, id]) {
 }
 // 신나는 가락 (음유시인 특성): 곁에 있는 동안 서버가 2초마다 알려 준다
 function onTune() {
-  if (me && !isDown() && hear('tune', JOB2.bard.aura.hold)) HealerFx.received(me, 'song');
+  if (me && !isDown() && hear('tune', Math.max(JOB2.bard.aura.hold, (heard.tune - performance.now()) / 1000))) HealerFx.received(me, 'song'); // 노을에게 들은 것이 더 길게 남았으면 그대로
+}
+// 용병이 도와줌 (server/mercs.js mercAid): 달래는 체력을 채워 주고, 노을은 신나는 가락을 들려준다. 동작이 무르익을 때 받는다
+const AID_AT = { priest: 500, bard: 850 }; // ms (healAllCast · harpSong 의 hitAt)
+const aidSeen = new Set(); // 처음 도움 받았을 때만 알림으로 풀어 알려 준다
+function onMercAid([i, list]) {
+  const m = MERCS[i], S = MERC_SKILLS[m.job];
+  mercs.aid(i);
+  setTimeout(() => {
+    for (const sid of list) if (sid !== room?.sessionId) HealerFx.received(charOf(sid), S.heal ? 'heal' : 'brave');
+    if (!me || isDown() || !room || !list.includes(room.sessionId)) return;
+    HealerFx.received(me, S.heal ? 'heal' : 'brave');
+    if (S.heal) {
+      const got = Math.round(Math.min(S.heal, ab.hpMax - stats.hp));
+      if (got < 1) return;
+      stats.hp = Math.min(ab.hpMax, stats.hp + S.heal);
+      FX.damage(`+${got} HP`, me.x, me.groundY + 2.2, me.z, '#6fdc7a');
+    } else {
+      hear('tune', S.tune);
+      FX.damage(`${JOB2.bard.trait}!`, me.x, me.groundY + 2.35, me.z, '#ff7a6b');
+    }
+    if (aidSeen.has(i)) return;
+    aidSeen.add(i);
+    const A = JOB2.bard.aura, pc = (v) => Math.round(v * 100);
+    toast(S.heal ? `${mercName(i)}의 치유! 곁에 있으면 가끔 체력을 채워 줘요` : `${mercName(i)}의 ${JOB2.bard.trait}! ${S.tune}초 동안 공격력 +${pc(A.atk)}% · 공격 속도·이동 속도 +${pc(A.move)}%`);
+  }, AID_AT[m.job]);
 }
 // 치유의 오라 (사제 특성): 다쳤을 때만 차고, 찬 만큼만 숫자로 보인다
 function onAura(n) {
@@ -2656,7 +2681,7 @@ function chainHit(c) {
 const chV = new THREE.Vector3(), chA = new THREE.Vector3(), chB = new THREE.Vector3();
 function chainStep(now) {
   const S = SKILLS.chainLightning;
-  for (const [key, char] of [['me', me], ...[...others].map(([sid, o]) => [sid, o.char])]) {
+  for (const [key, char] of [['me', me], ...[...others].map(([sid, o]) => [sid, o.char]), ...mercs.cats.map((c) => [`merc${c.i}`, c.char])]) {
     if (!char) continue;
     if (char.anim !== ANIM.CHAIN_LIGHTNING) { char.chainFx = null; continue; }
     if (!char.root.visible) continue;
@@ -8927,6 +8952,7 @@ function attach(r) {
   r.onMessage('barrier', onBarrier);
   r.onMessage('aura', onAura);
   r.onMessage('song', onSong);
+  r.onMessage('mercAid', onMercAid);
   r.onMessage('tune', onTune);
   r.onMessage('job2No', (why) => toast(why));
   // 2차 무기를 받았다 (지금은 시험 명령 /dual 등. 나중에는 작업대 제작): 새것으로, 손에 쥔다
@@ -10542,7 +10568,7 @@ function frame() {
   questMarkTick(realDt); // 메인 퀘스트 고양이 머리 위 표시
   if (me) {
     const dots = onArena ? NO_DOTS : party.dots(); // 미니맵이 숨어 있어도 부른다: 파티원 이름표 색도 여기서 맞춘다
-    party.tick(stats.hp / ab.hpMax, onArena); // 파티원 미니 체력바: 내 체력 알리기 · 대결장에서는 숨기기
+    party.tick(stats.hp / ab.hpMax, onArena, mercs.healerNear(me.x, me.z)); // 파티원 미니 체력바: 내 체력 알리기 · 대결장에서는 숨기기
     if (!$id('minimap').classList.contains('hidden')) { // 숨긴 미니맵(던전·집 안)은 그리지 않는다
       mapChars.length = 0;
       for (const [sid, o] of others) if (!onArena || duel.ally(sid)) mapChars.push(o.char); // 대결장: 상대 팀은 미니맵에 안 보인다

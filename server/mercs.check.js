@@ -1,6 +1,6 @@
 // 고양이 용병단 검사: node server/mercs.check.js
 import assert from 'node:assert/strict';
-import { MERC_ALL, MERCS, GROUNDS, MERC_ACTS, MERC_DAY, MERC_LEASH, VICE_STAY, VISIT_SLOT, VISIT_STAY, mercAt, mercGround, mercDay, mercWhy, mercQuest, mercCounts, mercActs, mercNext, mercSees, mercLv, cleanMerc, mercNo } from '../shared/mercs.js';
+import { MERC_ALL, MERCS, GROUNDS, MERC_ACTS, MERC_DAY, MERC_LEASH, VICE_STAY, VISIT_SLOT, VISIT_STAY, mercAt, mercGround, mercDay, mercWhy, mercQuest, mercCounts, mercActs, mercNext, mercSees, mercLv, cleanMerc, mercNo, MERC_SKILLS, mercSkillNo } from '../shared/mercs.js';
 import { isBlocked, inField, PORTALS, FIELD_MOBS, FIELD_BOSS, MONSTERS, TOOLS, JOB2, TUT_STEPS, xpAt, toCm, xpNeed, WORLD } from '../shared/world.js';
 import { FOREST_MOBS, FOREST_BOSSES, inForest } from '../shared/forest.js';
 import { SWAMP_MOBS, SWAMP_BOSSES, inSwamp } from '../shared/swamp.js';
@@ -9,6 +9,8 @@ import { DESERT_READY } from '../shared/dungeon.js';
 import { MERC_LOT, VISITS, roomAt } from '../shared/house.js';
 import { setupMercs } from './mercs.js';
 import { setupDaily } from './daily.js';
+import { catDmg } from '../shared/cats.js';
+import { crossAtk, healAmount } from '../shared/healer.js';
 import { DAILY } from '../shared/daily.js';
 
 // 인원: 사냥터마다 둘 · 부단장 · 단장
@@ -78,8 +80,9 @@ Date.now = () => clock;
 const on = {}, sent = [], cast = [];
 const p = { xp: xpAt(30), mq: 255, own: '', c: 0, bl: 0, bag: new Map(), sk: '', job: '', qk: 0, pk: 0, tut: 0, x: 0, z: 0 };
 const who = {};
+let tick = null, hpNow = 100;
 const client = { sessionId: 's', send: (t, m) => sent.push([t, structuredClone(m)]) };
-const room = { who: new Map([['s', who]]), state: { players: new Map([['s', p]]) }, clients: [client], onMessage: (t, f) => { on[t] = f; }, broadcast: (t, m) => cast.push([t, m]), monOwner: new Map(), monFight: new Map() };
+const room = { who: new Map([['s', who]]), state: { players: new Map([['s', p]]) }, clients: [client], onMessage: (t, f) => { on[t] = f; }, broadcast: (t, m) => cast.push([t, m]), monOwner: new Map(), monFight: new Map(), clock: { setInterval: (f) => { tick = f; } }, party: { hp: () => hpNow } };
 setupDaily(room);
 setupMercs(room);
 const go = (i) => { const a = mercAt(i, Date.now()); p.x = toCm(a.x); p.z = toCm(a.z); };
@@ -183,5 +186,46 @@ assert.deepEqual(cleanMerc({ d: 'x', ok: [], q: { m: 'forest2', g: 'forest', n: 
     assert.equal(cleanMerc({ d: 'x', ok: [def.id], q: { m: def.id, g: 'desert', n: 3, h: 1 } }).q, null, '닫힌 사막의 의뢰');
     assert.equal(cleanMerc({ d: 'x', ok: [], q: { m: 'vice', g: 'desert', n: 15, h: 1 } }).q, null, '닫힌 사막의 부단장 의뢰');
   }
+}
+// 직업 스킬: 모두 하나씩 · 한 차례에 한 몬스터가 같은 피해를 두 번 받지 않고 · max 마리까지 · 지난 차례 것은 안 됨
+for (const m of MERC_ALL) {
+  const S = MERC_SKILLS[m.job];
+  assert.ok(S && (S.at ? S.power > 0 && S.max >= 1 && S.at.every((t, k) => !k || t > S.at[k - 1]) && S.at.at(-1) * 1000 < S.every : S.show || S.range), m.name);
+}
+assert.ok(MERC_SKILLS.priest.heal < healAmount(crossAtk(30), 'healAll'), '달래는 학생 사제보다 약하게');
+{
+  clock = REAL - (REAL % CYCLE) + VISIT_SLOT * 6;
+  const S = MERC_SKILLS.ninja, no = mercSkillNo(f1, clock), ids = Array.from({ length: S.max + 1 }, (_, k) => `f${k + 1}`);
+  for (const id of ids) room.monOwner.set(id, { sid: 's' });
+  cast.length = 0;
+  const hit = (id, n, k) => { const was = cast.length; on.mercHit(client, [f1, id, n, k]); return cast.length > was; };
+  assert.ok(hit('f1', no, 0) && !hit('f1', no, 0) && hit('f1', no, 1), '같은 피해는 한 번');
+  assert.equal(cast[0][1][4], Math.round(catDmg(MERCS[f1].lv) * S.power * 10));
+  assert.deepEqual(ids.map((id) => hit(id, no, 2)), ids.map((_, k) => k < S.max), 'max 마리까지');
+  for (const [n, k] of [[no + 1, 0], [no - 2, 0], [no, 9], [no, -1], [no, '0'], ['x', 0], [null, 0]]) assert.ok(!hit('f1', n, k), `${n}:${k}`);
+  room.monFight.set('f2', { at: clock }); clock += S.every; assert.ok(!hit('f2', no + 1, 0) || clock - room.monFight.get('f2').at >= 8000); room.monFight.clear();
+  assert.ok(hit('f1', mercSkillNo(f1, clock), 0), '다음 차례');
+  assert.ok(!hit('f1', no, 1), '새 차례를 시작했으면 앞 차례 것은 안 됨');
+  // 밤톨의 덫은 묶고, 물결의 아이스 애로우는 얼린다
+  for (const [id, mon, at, key] of [['forest1', 's3', 11, 'bind'], ['swamp1', 'n3', 9, 'freeze']]) {
+    const i = mercNo(id), D = MERC_SKILLS[MERCS[i].job];
+    for (let t = 0; mercAt(i, clock).g === 'office' && t < 100; t++) clock += 60000;
+    room.monOwner.set(mon, { sid: 's' }); cast.length = 0;
+    on.mercHit(client, [i, mon, mercSkillNo(i, clock), D.at.length - 1]);
+    assert.equal(cast[0]?.[1][at], D[key] * 10, id);
+  }
+}
+// 달래의 회복: 다친 학생에게만 · 멀거나 쓰러졌으면 안 줌 · 한 차례에 한 번
+{
+  const i = mercNo('forest2'), aids = () => { cast.length = 0; tick(); return cast.filter(([t, m]) => t === 'mercAid' && m[0] === i).length; };
+  const stand = () => { do clock += 1000; while (mercAt(i, clock).walk || mercAt(i, clock).g === 'office' || mercSkillNo(i, clock) === last); go(i); last = mercSkillNo(i, clock); };
+  let last = -1;
+  stand(); hpNow = 100; assert.equal(aids(), 0, '안 다쳤으면 쓰지 않는다');
+  hpNow = 0; assert.equal(aids(), 0, '쓰러진 학생');
+  hpNow = 50; p.x += 1200; assert.equal(aids(), 0, '10m 밖');
+  go(i); assert.equal(aids(), 1); assert.deepEqual(cast.find(([t, m]) => m[0] === i)[1], [i, ['s']]); assert.equal(aids(), 0, '한 차례에 한 번');
+  stand(); assert.equal(aids(), 1, '다음 차례');
+  clock += 0; while (mercAt(i, clock).g !== 'office') clock += 1000;
+  go(i); assert.equal(aids(), 0, '사무소에 들른 동안');
 }
 console.log('mercs ok');

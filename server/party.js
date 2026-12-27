@@ -73,7 +73,7 @@ export function setupParty(room) {
     else tell(id);
   });
 
-  // 내 체력 % (파티에 있을 때만 화면이 보낸다)
+  // 내 체력 % (파티에 있거나, 체력을 채워 주는 용병 곁에 있을 때 화면이 보낸다)
   room.onMessage('partyHp', (client, v) => {
     const n = Math.round(Number(v));
     if (Number.isFinite(n)) hpOf.set(client.sessionId, Math.max(0, Math.min(100, n)));
