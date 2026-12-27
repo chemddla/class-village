@@ -33,7 +33,7 @@ import { cleanMerc } from '../shared/mercs.js';
 import { cleanDaily } from '../shared/daily.js';
 import { cleanStore } from '../shared/store.js';
 import { feastXp } from '../shared/donate.js';
-import { setupShop, hasTool, TUT_MAX, MQ_MAX, questKill, questRun, questMana, questDie, questClearAll, skillList, takeAllQuests } from './shop.js';
+import { setupShop, hasTool, TUT_MAX, MQ_MAX, questKill, questHit, questRun, questMana, questDie, questClearAll, skillList, takeAllQuests } from './shop.js';
 import { setupParty } from './party.js';
 import { setupTrade } from './trade.js';
 import { setupJobChange } from './jobchange.js';
@@ -183,7 +183,7 @@ const Player = schema({
   ti: 'string', // 단 칭호 id (shared/title.js TITLES, 비어 있으면 없음). 머리 위 이름 위에 뜬다
   en: 'string', // 제련소에서 강화한 무기·방어구 'id:수치' 를 쉼표로 (shared/forge.js enhOf)
   bl: 'uint8', // 인벤토리 가방 Lv (0 = 처음 가방). 작업장에서 다음 Lv 가방을 만들면 오르고 가방 칸이 는다 (shared/shop.js bagSlots)
-  qk: 'uint8', // 강타 스킬 퀘스트: 퀘스트 레벨 몬스터를 쓰러뜨린 수 (SKILL_QUESTS)
+  qk: 'uint8', // 강타 스킬 퀘스트: 나무 몽둥이로 몬스터를 맞힌 수 (SKILL_QUESTS)
   dog: 'string', // 사냥개 이름 (사냥꾼만)
   dg: 'uint8', // 사냥개 패시브: 털색+1 (0 = 아직 안 고름) · DOG_ON 비트면 켬 (shared/world.js dogCoat·dogOn)
   j2: 'string', // 2차 직업 (shared/world.js JOB2 열쇠, 비어 있으면 아직). 2차 전직 퀘스트 마지막 단계에 무기를 만들면 정해지고, 바꾸려면 마을회관에서 돈을 낸다 (server/job2.js · jobchange.js)
@@ -1242,6 +1242,7 @@ class VillageRoom extends Room {
       const st = Math.max(0, Math.min(100, Math.round(Number(m[5]) || 0))); // 움찔해 공격이 늦어지는 시간(1/100초, 대검 묵직한 날). 없으면 0
       // 화상 (STATUS.burn): 양수면 이 한 대로 화상이 걸림(1/10초, 8초까지) · -1 이면 이 피해가 화상 피해 한 번 (밀리지 않음). 없으면 0
       const bn = Math.round(Number(m[6]) || 0), burn = bn === -1 ? -1 : Math.max(0, Math.min(80, bn));
+      if (dmg > 0 && k && burn !== -1) { const p = this.state.players.get(client.sessionId); questHit(p, TOOLS[p.t]); } // 강타 퀘스트: 몽둥이로 맞힌 수
       // 공격 속성 번호 (ELEMENTS 순서, 0 무속성): 다른 화면이 피해 숫자를 그 속성 색으로 그린다
       const e7 = Math.round(Number(m[7]) || 0), el = e7 > 0 && e7 < ELEM_COUNT ? e7 : 0; // 없는 번호는 무속성
       // 빙결 (STATUS.freeze): 이 한 대로 얼어붙은 시간 (1/10초, 3초까지). 없으면 0

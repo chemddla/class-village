@@ -25,7 +25,7 @@ const SHOP_GAP = 200; // 너무 빠른 연속 사고팔기는 무시 (ms)
 // 배운 스킬: 서버 Player.sk 는 쉼표로 이은 스킬 id ('strike')
 export const skillList = (s) => String(s ?? '').split(',').filter((k) => Object.hasOwn(SKILLS, k));
 // 스킬 퀘스트: 레벨이 되고 아직 안 배웠고 훈련소에서 받았으면(Player.tq) 열려 있다
-//   강타 (Player.qk 가 쓰러뜨린 수): 누구나, 나무 몽둥이를 가져야 배운다 (직업 강타는 전직하면 저절로: shared/world.js JOB_STRIKE)
+//   강타 (Player.qk 가 몽둥이로 몬스터를 맞힌 수): 누구나, 나무 몽둥이로 때려야 센다 (직업 강타는 전직하면 저절로: shared/world.js JOB_STRIKE)
 //   직업 패시브 (Player.pk 가 쌓은 양, PASSIVE_QUESTS): 전직한 뒤 그 패시브 레벨(15·25)부터, 지금 직업의 패시브를 Lv 차례대로 하나씩
 //     (하나를 배우면 pk 를 0으로 비우고 다음 패시브를 센다)
 //   직업 액티브 Lv 20 (Player.aq, ACTIVE_QUEST): 전직한 뒤 Lv 20 부터 1단계(몬스터 수) → 2단계(필드보스)
@@ -65,14 +65,19 @@ function passiveAdd(p, n) {
 }
 // 그 학생의 액티브 스킬 퀘스트가 열려 있으면 그 스킬 id (전직했고 Lv 20 이 넘었고 아직 안 배움)
 const openActive = (p) => { const id = jobActive(p?.job); return id && questOpen(p, id) ? id : null; };
+// 몬스터를 맞힘 (tool: 손에 든 도구 이름) → 강타 퀘스트: 나무 몽둥이로 맞힌 것만 센다
+export function questHit(p, tool) {
+  const q = SKILL_QUESTS.strike;
+  if (!p || tool !== q.need || !questOpen(p, 'strike') || p.qk >= q.n) return;
+  p.qk += 1;
+  checkQuest(p);
+}
 // 몬스터를 쓰러뜨림 (함께 잡은 학생마다): 퀘스트 레벨에 맞는 몬스터면 센다
 // mine: 그 몬스터와 싸우며 이 학생이 { dealt 준 피해, taken 받은 피해, crit 치명타 횟수, critDmg 치명타로 준 피해, dodge 피한 횟수 } (패시브 퀘스트용, 없으면 0)
 //   연달아 쓰러뜨리기(streak)는 한 마리에 1
 export function questKill(p, kind, lv, mine = {}) {
   if (!p || !Object.hasOwn(MONSTERS, kind)) return;
   const L = monsterStats(kind, lv).lv;
-  const q = SKILL_QUESTS.strike;
-  if (questOpen(p, 'strike') && L >= q.mon[0] && L <= q.mon[1] && p.qk < q.n) p.qk += 1;
   const aid = openActive(p); // Lv 20 액티브 스킬 퀘스트: 1단계는 수를 세고, 2단계는 필드보스를 쓰러뜨리면 배운다
   if (aid) {
     const [s1] = ACTIVE_QUEST.steps;

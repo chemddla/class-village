@@ -71,7 +71,7 @@ export const RECIPES = [
   { id: 'club', tool: 'club', name: '나무 몽둥이', lv: 1, price: 30, cost: { oak: 4, graystone: 2 }, note: '누구나 쓸 수 있는 무기예요. 손에 들고 Z를 눌러 몬스터를 때려요' },
   { id: 'axe', tool: 'axe', name: '나무 도끼', lv: 1, cost: { wood: 3 }, note: '나무를 찍으면 목재와 원목이 나와요. 재료 목재는 나무를 X로 흔들면 떨어져요' },
   { id: 'pickaxe', tool: 'pickaxe', name: '나무 곡괭이', lv: 1, cost: { wood: 4 }, note: '바위를 찍으면 돌멩이가 나와요' },
-  { id: 'slingshot', tool: 'slingshot', name: '나무 새총', lv: 1, price: 20, cost: { branch: 2, wood: 1 }, note: '선물 풍선을 쏘아 떨어뜨려요. G를 꾹 눌러 겨누고 떼면 쏴요' },
+  { id: 'slingshot', tool: 'slingshot', name: '나무 새총', lv: 1, price: 20, cost: { branch: 2, wood: 1 }, note: '선물 풍선을 쏘아 떨어뜨려요. 손에 들고 G를 꾹 눌러 겨누고 떼면 쏴요' },
   { id: 'can', tool: 'can', name: '나무 물뿌리개', lv: 1, price: 20, cost: { wood: 3, stone: 2 }, note: '심은 꽃에 하루에 한 번 물을 줘요. 그러면 꽃이 한 단계씩 자라요' },
   // 나무 그물: 가방에 드는 1회용 (stock). 체력이 절반 아래인 몬스터에게 던지면 잡을 수 있다 (shared/ages.js catchChance) → 사육장에 풀어 준다
   { id: 'woodnet', stock: 'woodnet', name: '나무 그물', lv: 1, price: 10, cost: { pine: 2, branch: 3, fluff: 1 }, note: '한 번 쓰면 없어져요. 체력이 절반 아래인 몬스터 가까이에서 써요. 가방(I)에서 눌러 던져요' },

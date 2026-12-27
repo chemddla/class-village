@@ -1,6 +1,6 @@
 // 강타 스킬 퀘스트 검사: node server/quest.check.js
 import assert from 'node:assert/strict';
-import { questKill, questRun, questMana, questDie, checkQuest, questClearAll, tutTo, mainTo, mainTold, setupShop } from './shop.js';
+import { questKill, questHit, questRun, questMana, questDie, checkQuest, questClearAll, tutTo, mainTo, mainTold, setupShop } from './shop.js';
 import { levelOf, SKILL_QUESTS, PASSIVE_QUESTS, TUT_STEPS, TUT_REWARDS, MAIN_QUEST, MAIN_ALL, DESERT_CH, MAIN_STEPS, mainFirst, skillOf, MQ_VER, MQ_INSERTS, mqMigrate, mainTalk, mainTalked, mainXp, toCm } from '../shared/world.js';
 import { cannotMake, RECIPE_BY_ID } from '../shared/shop.js';
 import { DESERT_READY } from '../shared/dungeon.js';
@@ -8,17 +8,18 @@ import { DESERT_READY } from '../shared/dungeon.js';
 const xpAt = (lv) => { let x = 0; while (levelOf(x).lv < lv) x += 10; return x; };
 const q = SKILL_QUESTS.strike;
 const p = { xp: xpAt(4), job: '', own: '', sk: '', qk: 0 };
-questKill(p, 'haak', 5);
+p.own = 'club';
+questHit(p, 'club');
 assert.equal(p.qk, 0, 'Lv4 에는 퀘스트가 아직 안 열림');
 p.xp = xpAt(5);
-questKill(p, 'nalgae', 1);
-assert.equal(p.qk, 0, '레벨이 안 맞는 몬스터는 안 셈');
-for (let i = 0; i < q.n + 3; i++) questKill(p, 'haak', 5);
-assert.equal(p.qk, q.n);
-assert.equal(p.sk, '', '몽둥이가 없으면 아직 못 배움');
-p.own = 'club';
-checkQuest(p);
-assert.equal(p.sk, 'strike');
+for (const t of ['none', 'axe', 'woodSword', undefined]) questHit(p, t);
+questKill(p, 'haak', 5);
+assert.equal(p.qk, 0, '몽둥이로 맞힌 것만 셈 (쓰러뜨린 수는 안 셈)');
+assert.equal(q.n, 50);
+for (let i = 0; i < q.n - 1; i++) questHit(p, 'club');
+assert.deepEqual([p.qk, p.sk], [q.n - 1, ''], '한 번 모자람');
+for (let i = 0; i < 4; i++) questHit(p, 'club');
+assert.deepEqual([p.qk, p.sk], [q.n, 'strike'], '50번째에 바로 배우고 더 세지 않음');
 // 직업 패시브 퀘스트: 전직하고 Lv 15에 열리고, 직업마다 효과에 맞는 것을 쌓는다 (강타는 전직하면 안 셈)
 const w = { xp: xpAt(14), job: 'warrior', own: 'woodSword', sk: '', qk: 0, pk: 0 };
 questKill(w, 'haak', 15, { taken: 100 });
@@ -47,15 +48,13 @@ questDie(w);
 assert.equal(w.pk, 0, '쓰러지면 처음부터');
 for (let i = 0; i < PASSIVE_QUESTS.giantHeart.n; i++) questKill(w, 'chul', 20);
 assert.equal(w.sk, 'ironSkin,giantHeart');
-assert.equal(w.qk, 0, '강타 퀘스트 레벨이 아닌 몬스터는 안 셈');
-// 전직한 뒤에도 강타 퀘스트를 깰 수 있다: 몽둥이가 있어야 강타를 배운다 (강타는 몽둥이로만)
-const wq = { xp: xpAt(10), job: 'warrior', own: 'woodSword', sk: '', qk: 0, pk: 0 };
-for (let i = 0; i < q.n; i++) questKill(wq, 'haak', 5);
-assert.equal(wq.qk, q.n, '전직해도 강타 퀘스트를 셈');
-assert.equal(wq.sk, '', '목검으로는 강타를 못 배움');
-wq.own = 'club';
-checkQuest(wq);
-assert.equal(wq.sk, 'strike', '몽둥이가 있으면 강타를 배움');
+assert.equal(w.qk, 0, '쓰러뜨린 수는 강타 퀘스트에 안 셈');
+// 전직한 뒤에도 강타 퀘스트를 깰 수 있다: 몽둥이로 때려야 센다 (강타는 몽둥이로만)
+const wq = { xp: xpAt(10), job: 'warrior', own: 'woodSword,club', sk: '', qk: 0, pk: 0 };
+for (let i = 0; i < q.n; i++) questHit(wq, 'woodSword');
+assert.equal(wq.qk, 0, '목검으로 때린 것은 안 셈');
+for (let i = 0; i < q.n; i++) questHit(wq, 'club');
+assert.equal(wq.sk, 'strike', '전직해도 몽둥이로 때리면 강타를 배움');
 assert.deepEqual(Object.keys(skillOf('strike', 'archer').weapons), ['club'], '강타는 전직해도 몽둥이로만');
 // 직업 강타: Lv 10 에 전직하면 저절로 배운다 (퀘스트 없음)
 {
@@ -414,7 +413,7 @@ console.log('quest.check: ok');
   village.built.training = 1;
   shopTick();
   assert.equal(me.tq, '', '훈련소가 있으면 저절로 안 받아짐');
-  questKill(me, 'haak', 5);
+  questHit(me, 'club');
   assert.equal(me.qk, 0, '안 받은 퀘스트는 안 쌓임');
   on.questTake(client, 'strike');
   assert.equal(me.tq, '', '훈련소 밖에서는 못 받음');
@@ -423,7 +422,7 @@ console.log('quest.check: ok');
   assert.equal(me.tq, '', '아직 안 열린 것·이상한 값은 못 받음');
   on.questTake(client, 'strike'); on.questTake(client, 'strike');
   assert.equal(me.tq, 'strike', '두 번 받아도 하나');
-  for (let i = 0; i < q.n; i++) questKill(me, 'haak', 5);
+  for (let i = 0; i < q.n; i++) questHit(me, 'club');
   assert.equal(me.sk, 'strike', '받으면 쌓이고 배운다');
 
   me.xp = xpAt(30); me.job = 'warrior';

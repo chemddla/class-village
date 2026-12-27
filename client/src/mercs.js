@@ -18,6 +18,7 @@ import { ZAP_OUT } from './villager/storm-actions.js';
 import { logWalls, gableRoof, moved, woodWindow, barrel } from './build.js';
 import { paint, addOutline, vertexColorToon } from './materials.js';
 import { makeLabel } from './label.js';
+import { makeQuestMark, setQuestMark, floatQuestMark, MARK_LIFT } from './quest-mark.js';
 
 // 제 무기로 치기: 무기에 맞는 동작을 쓴다 (다른 무기의 동작을 쓰면 그 무기로 바꿔 쥔다). 화살·표창·마법 볼·음파는 동작이 맞는 순간 main.js hitFx 가 날린다
 // reach 이만큼(m) 떨어져 친다 · at 맞는(쏘는) 순간 (초, main.js HIT_DELAY 와 같은 뜻) · fly 날아가는 빠르기 (m/초, 닿을 때 피해가 들어가게)
@@ -52,7 +53,6 @@ const SKILL = {
 const W = { SPEED: 1.5, RUN: 3.6, SWING: 2.2, STUCK: 4 }; // 걷기·뛰기 (m/s) · 한 대 사이 (초) · 막혀서 이만큼(초) 못 가면 순찰 자리로
 const LEAVE = 5000; // 사냥터를 떠나기 이만큼(ms) 전에 인사하고 새 몬스터를 쫓지 않는다
 const GREET = 3; // 이만큼(m) 안으로 새로 다가오면 인사
-const MARK = { take: ['!', '#ffd23e', '#5a3a00'], do: ['…', '#e4e0d6', '#5d574c'], done: ['?', '#ffd23e', '#5a3a00'] }; // 머리 위 표시 (main.js QUEST_MARK 와 같은 뜻)
 
 const TALK = {
   captain: { hi: ['고양이 용병단에 잘 왔다냥', '용병 사무소다냥, 무슨 일이냥?'], take: ['가장 어려운 의뢰가 하나 있다냥', '필드보스를 쓰러뜨려 줄 용사를 찾는다냥'], done: ['훌륭하다냥! 용병단의 이름으로 고맙다냥'],
@@ -148,7 +148,7 @@ export function createMercs(env) {
     cat.holder = new THREE.Group(); // 다른 맵이면 통째로 숨긴다
     cat.holder.add(cat.char.root);
     env.scene.add(cat.holder);
-    cat.mark = makeLabel('!', { size: 1.5 });
+    cat.mark = makeQuestMark();
     cat.mark.visible = false;
     cat.char.root.add(cat.mark);
     made.push(cat);
@@ -164,10 +164,10 @@ export function createMercs(env) {
     if (k !== cat.mk) {
       cat.mk = k;
       cat.mark.visible = !!k;
-      cat.char.titleLift = k ? 0.75 : 0; // 말풍선은 표시 위로
-      if (k) { cat.mark.userData.setText(MARK[k][0]); cat.mark.userData.setColors(MARK[k][1], MARK[k][2]); }
+      cat.char.titleLift = k ? MARK_LIFT : 0; // 말풍선은 표시 위로
+      if (k) setQuestMark(cat.mark, k);
     }
-    if (k) cat.mark.position.y = cat.char.label.position.y + 0.56 + Math.sin(performance.now() / 300) * 0.04;
+    if (k) floatQuestMark(cat.mark, cat.char.label);
   }
 
   // 순찰 자리에서 가장 가까운 몬스터 (필드보스·졸개는 이름이 달라 빠진다)

@@ -920,7 +920,7 @@ export const ACTIVE_QUEST = { lv: 20, steps: [
 // 1단계를 다 하면 2단계 (aq: Player.aq)
 export const activeStep = (aq) => (aq >= ACTIVE_QUEST.steps[0].n ? 2 : 1);
 export const SKILL_QUESTS = {
-  strike: { mon: [4, 7], n: 20, need: 'club', needName: '나무 몽둥이' },
+  strike: { by: 'hit', n: 50, need: 'club', needName: '나무 몽둥이' }, // 나무 몽둥이로 몬스터를 n 번 맞히기 (몬스터 레벨은 상관없음. 2026-12-27 전에는 Lv 4~7 몬스터 20마리)
   ...PASSIVE_QUESTS,
   whirl: { active: true }, volley: { active: true }, fireball: { active: true }, gale: { active: true }, bless: { active: true }, // ACTIVE_QUEST (있으면 knowsSkill 이 저절로 배우게 하지 않는다)
 };

@@ -1,6 +1,6 @@
 // 훈련소 접수대 창: 지금 받을 수 있는 직업·스킬 퀘스트를 받는다 (조건은 shared/world.js trainQuests · 받기는 서버 questTake · 진행은 J 퀘스트 창)
 import { SKILLS, SKILL_QUESTS, ACTIVE_QUEST, JOB_LEVEL, JOB2_LEVEL, job2Options, trainQuests } from '../../shared/world.js';
-import { eul, iga } from '../../shared/josa.js';
+import { eul, iga, ro } from '../../shared/josa.js';
 import { ICO } from './icons.js';
 
 export const questName = (id) => (id === 'job' ? '전직 퀘스트' : id === 'job2' ? '2차 전직 퀘스트' : `${SKILLS[id].name} 스킬 퀘스트`);
@@ -11,7 +11,7 @@ function questText(id, job) {
   const s = SKILLS[id], q = SKILL_QUESTS[id];
   if (q.active) return `${ACTIVE_QUEST.steps.map((st, i) => `${i + 1}. ${st.what}`).join('<br>')}<br>마치면 ${eul(s.name)} 배워요.`;
   if (s.type === 'passive') return `${q.mon ? `Lv ${q.mon[0]}~${q.mon[1]} ` : ''}${q.what} ${q.n.toLocaleString()}${q.unit ?? ''}<br>배우면 ${s.effect}`;
-  return `Lv ${q.mon[0]}~${q.mon[1]} 몬스터 ${q.n}마리를 쓰러뜨리고<br>${eul(q.needName)} 가지면 ${eul(s.name)} 배워요.`;
+  return `${ro(q.needName)} 몬스터를 ${q.n}번 때리면<br>${eul(s.name)} 배워요.`;
 }
 
 // me: { lv, job, j2, jq, sk } · tq: 받은 퀘스트 id 목록 · ico: 스킬 그림 · onJob·onJob2: 직업 고르는 창 열기
