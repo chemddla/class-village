@@ -6,7 +6,7 @@ import { DEFS } from './icons.js';
 const INK = '#4a3525', PAPER = '#fffaf0'; // style.css 의 --line · --card
 const VW = 24, VH = 26, PX = 8; // 그림 칸 (꼬리 끝이 아래 가운데) · 한 칸의 픽셀 수
 const TALL = 0.7; // 화면 속 키 (m)
-export const MARK_LIFT = 1.1; // 표시가 있으면 말풍선을 이만큼(m) 올린다 (titleLift). 위에서 내려다보면 높이 차이가 줄어 보여서 키보다 넉넉히
+export const MARK_LIFT = 1; // 표시가 있으면 말풍선을 이만큼(m) 올린다 (titleLift). 위에서 내려다보면 높이 차이가 줄어 보여서 키보다 넉넉히
 
 // 손으로 그은 듯 살짝 찌그러진 말풍선. 점 셋은 덜 급하니 납작하고 작게
 const ROUND = 'M12.2 1.6C18.2 1.4 22.4 5.2 22.3 10.8 22.2 15.6 19.2 19 14.9 19.9L12.1 24.2 9.4 20C4.9 19.2 1.8 15.8 1.7 11 1.6 5.6 6 1.8 12.2 1.6z';
