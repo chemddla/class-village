@@ -59,7 +59,7 @@ import { buildForest } from './forest.js';
 import { buildSwamp } from './swamp.js';
 import { buildRaid } from './raid.js';
 import { buildDesert } from './desert.js';
-import { inDesert, DESERT_ZONES, zoneDepth, DESERT_MOBS } from '../../shared/desert.js';
+import { inDesert, DESERT_ZONES, zoneDepth, DESERT_MOBS, DESERT_BOSSES } from '../../shared/desert.js';
 import { createRaidBoss } from './monsters/raidboss.js';
 import { inRaid, RAID_EXIT, RAID_CAM, RAID_PITCH, RAID_BOSSES, RAID_BOSS_NOW, RAID_PATTERN_KEYS, raidRage } from '../../shared/raid.js';
 import { inSwamp, swampMudAt, SWAMP_MUD_SLOW, SWAMP_MOBS, SWAMP_BOSSES } from '../../shared/swamp.js';
@@ -3014,6 +3014,7 @@ const monsterOpts = {
     const left = hitShake ? hitShake.k * Math.max(0, 1 - hitShake.t / (hitShake.time ?? HIT_SHAKE.time)) : 0;
     if (k > left) hitShake = { t: 0, k, time: 0.55 };
   }, // 보스 상태 이상: 중독 · 출혈 · 어질어질 · 시야 가림
+  onHint: (msg) => toast(msg), // 보스 기믹: 할 일 한 줄
   onPush: (x, z, dist, msg) => { if (me && local.dodge <= 0) { wavePush(x, z, dist); if (msg) toast(msg); } },
 };
 // 구구(비둘기)가 날아가 앉을 만한 곳: 마을 둥근 나무 꼭대기 언저리, 한동안 가만히 서 있는 캐릭터 머리 위
@@ -3632,6 +3633,7 @@ function desertClear() {
 }
 function desertTick(now) {
   if (!onDesert || !me) return;
+  if (!desertMonsters.some((m) => m.id === DESERT_BOSSES[0].id)) for (const b of DESERT_BOSSES) desertMonsters.push(forestBoss(b, desertMonsters, () => onDesert)); // 필드보스는 멀어도 늘 있다 (다시 나타나는 시각을 셈)
   if (now >= desertScanAt) {
     desertScanAt = now + 250;
     desertQueue = [];
@@ -5704,7 +5706,7 @@ function guidePlace(key) {
   if (key === 'monster') { const lv = levelOf(myXp).lv; return nearMob(1, Math.max(3, lv + 2)); }
   if (key === 'hunt') { const lv = levelOf(myXp).lv; return nearMob(Math.max(1, lv - 2), Math.max(3, lv + 2)); } // 'Lv N 되기': 내 레벨 둘레 몬스터
   if (key === 'boss') return { x: FIELD_BOSS.x, z: FIELD_BOSS.z };
-  if (key.startsWith('boss:')) { const b = [...FOREST_BOSSES, ...SWAMP_BOSSES].find((x) => x.id === key.slice(5)); return b && { x: b.x, z: b.z }; } // 숲·늪 필드보스
+  if (key.startsWith('boss:')) { const b = [...FOREST_BOSSES, ...SWAMP_BOSSES, ...DESERT_BOSSES].find((x) => x.id === key.slice(5)); return b && { x: b.x, z: b.z }; } // 숲·늪 필드보스
   if (key.startsWith('dgGate:')) { const k = Number(key.slice(7)); return k > 0 && !forestOpen(myDc) ? null : { x: dgGateOf(k).x, z: dgGateOf(k).z }; } // 던전 포탈 (숲·늪 던전은 숲이 열려야)
   if (key === 'forestGate') return { x: PORTALS[2].x, z: PORTALS[2].z }; // 들판 북동쪽 깊은 숲 포탈
   if (key === 'swampGate') return { x: PORTALS[4].x, z: PORTALS[4].z }; // 들판 서쪽 안개 늪 포탈
@@ -8538,7 +8540,7 @@ function attach(r) {
     for (const [id, ...s] of list) monById(id)?.syncIn(s);
   });
   // 보스가 졸개를 쏟음 (누구 화면의 보스가 쏟으려 했든 서버가 정한 같은 종류·이름으로 모두 같이)
-  r.onMessage('bossSpill', ([id, kinds, ids]) => { if (id === 'b0') boss?.spill(kinds, ids); else if (onForest) forestMonsters.find((m) => m.id === id)?.spill(kinds, ids); else if (onSwamp) swampMonsters.find((m) => m.id === id)?.spill(kinds, ids); }); // 숲 보스(b1·b2)는 숲에 있을 때만 (나가면 치워져 없다)
+  r.onMessage('bossSpill', ([id, kinds, ids]) => { if (id === 'b0') boss?.spill(kinds, ids); else if (onForest) forestMonsters.find((m) => m.id === id)?.spill(kinds, ids); else if (onSwamp) swampMonsters.find((m) => m.id === id)?.spill(kinds, ids); else if (onDesert) desertMonsters.find((m) => m.id === id)?.spill(kinds, ids); }); // 숲 보스(b1·b2)는 숲에 있을 때만 (나가면 치워져 없다)
   // 던전 판 상태: [칸, 열린 길목, 쓰러뜨린 몬스터 차례…] · 문이 막 열림
   r.onMessage('dg', (st) => { if (Array.isArray(st)) { dgDead = dungeon.setState(st); dgFill(); } });
   r.onMessage('dgNo', (text) => toast(text));

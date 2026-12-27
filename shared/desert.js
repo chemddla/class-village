@@ -418,7 +418,8 @@ export function desertBlocked(x, z, radius) {
 
 // ── 필드보스 자리 ── 몬스터 무리가 싸움터를 비켜 가야 하므로 보스를 만들기 전에 자리부터 정해 둔다 (docs/사막_몬스터_설계.md 2장)
 export const DESERT_CRAB = { id: 'b5', kind: 'sorage', lv: 42, x: 687, z: 248, arena: 18, rot: Math.atan2(DESERT_ENTRY.x - 687, DESERT_ENTRY.z - 248) }; // 묻힌 배 남쪽 빈터, 입구 쪽을 봄
-const LAIRS = [DESERT_CRAB]; // 무리가 비켜 갈 싸움터들
+export const DESERT_BOSSES = [DESERT_CRAB];
+const LAIRS = DESERT_BOSSES; // 무리가 비켜 갈 싸움터들
 
 // ── 사막 몬스터 자리 ── 숲·늪과 달리 넓어서 3~5마리씩 무리로 둔다: 무리 하나가 같은 종류, 저마다 제 자리를 작게 빙 돈다
 // 구역마다 종류별 마릿수(n)를 정해 놓고, 입구에서 멀수록 높은 레벨. 레벨이 가장 높은 종류부터 놓는다 (그 레벨이 되는 바깥 띠가 좁아서)

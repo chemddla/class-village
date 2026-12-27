@@ -1,15 +1,16 @@
 // 사막 지도 점검: node shared/desert.check.js
 import assert from 'node:assert/strict';
-import { MONSTERS, isBlocked, inField, PORTALS, portalArrive, FIELD, FIELD_BOSS, FIELD_MOBS, FIELD_MAP, fieldEdge, terrainH, TERRAIN, DESERT_TERRAIN } from './world.js';
+import { MONSTERS, BOSS_KINDS, isBlocked, inField, PORTALS, portalArrive, FIELD, FIELD_BOSS, FIELD_MOBS, FIELD_MAP, fieldEdge, terrainH, TERRAIN, DESERT_TERRAIN } from './world.js';
 import { inDungeon, dgClearBit, desertOpen, DESERT_READY } from './dungeon.js';
-import { inForest } from './forest.js';
-import { inSwamp } from './swamp.js';
+import { inForest, FOREST_BOSSES } from './forest.js';
+import { inSwamp, SWAMP_BOSSES } from './swamp.js';
+import { LOOT } from './loot.js';
 import { inRaid } from './raid.js';
 import { inRace } from './race.js';
 import { mapKey } from './house.js';
 import {
   DESERT, DESERT_ENTRY, DESERT_EDGE, DESERT_MAP, DESERT_PATHS, DESERT_TRAILS, SHIP, BONES, SKULL, CAMP, TEMPLE, SMALL_PYRAMIDS, DESERT_ZONES, OASES, ARCHES, STATUES, DRY_BED, STATUE_PLAZA, PYRAMID, PYRAMID_DOOR,
-  DESERT_ZONE_KINDS, DESERT_MONSTERS, DESERT_MOBS, DESERT_CRAB, inDesert, desertBlocked, desertEdge, desertZone, desertHeight, desertPathDist,
+  DESERT_ZONE_KINDS, DESERT_MONSTERS, DESERT_MOBS, DESERT_CRAB, DESERT_BOSSES, inDesert, desertBlocked, desertEdge, desertZone, desertHeight, desertPathDist,
 } from './desert.js';
 
 // 다른 곳과 겹치지 않음
@@ -106,4 +107,11 @@ for (const h of DESERT_MONSTERS) {
   }
 }
 assert.ok(!desertBlocked(DESERT_CRAB.x, DESERT_CRAB.z, 3.5) && reach(DESERT_CRAB.x, DESERT_CRAB.z), '소라게 자리가 비어 있음');
+// 필드보스: 능력치·부산물이 있고, 번호가 다른 맵 필드보스와 겹치지 않는다
+const otherBoss = new Set(['b0', ...[...FOREST_BOSSES, ...SWAMP_BOSSES].map((b) => b.id)]); // b0: 들판 철이
+for (const b of DESERT_BOSSES) {
+  assert.equal(MONSTERS[b.kind].lv, b.lv, `${b.kind} 레벨`);
+  assert.ok(BOSS_KINDS.has(b.kind) && !otherBoss.has(b.id), `${b.kind} 필드보스 번호 ${b.id}`);
+  assert.ok(LOOT.some((l) => l.mon === b.kind && l.boss), `${b.kind} 부산물`);
+}
 console.log(`desert.check (몬스터): ok — 무리 ${DESERT_MONSTERS.length} · ${DESERT_MOBS.length}마리 · 레벨 ${[40, 41, 42, 43].map((l) => `Lv${l} ${DESERT_MOBS.filter((m) => m.lv === l).length}`).join(' · ')}`);

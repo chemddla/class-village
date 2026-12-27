@@ -2258,6 +2258,13 @@ const LOOT_MODEL = {
     };
     return [...drop(0, 0, 1, 0.06), ...drop(0.078, 0.035, 0.5, -0.2), ...drop(-0.068, 0.045, 0.4, 0.25)];
   },
+  // 나침반 바늘: 빨강·하양 큰 바늘, 가운데 금빛 축 · 놋쇠 테 조각 위에 비스듬히
+  loot_needle(C) {
+    const p = [tint(new THREE.TorusGeometry(0.075, 0.011, 8, 26, Math.PI * 1.2).rotateX(Math.PI / 2).translate(0, 0.012, 0), 0xd9a548, (c, X, Y) => c.multiplyScalar(0.8 + Y * 12))];
+    for (const [s, col] of [[1, C], [-1, 0xf4f6fa]]) p.push(tint(new THREE.ConeGeometry(0.034, 0.15, 4).scale(1, 1, 0.4).rotateX(s * Math.PI / 2).translate(0, 0, s * 0.075).rotateX(-0.12).rotateY(0.5).translate(0, 0.045, 0), col, (c, X, Y) => c.multiplyScalar(0.82 + Y * 4)));
+    p.push(tint(new THREE.SphereGeometry(0.024, 14, 10).scale(1, 0.8, 1).translate(0, 0.05, 0), 0xf4cf6a));
+    return p;
+  },
   // 왕악어 이빨: 휘어진 크림빛 이빨 셋, 뿌리는 누렇게
   loot_crocfang() {
     const fang = (x, z, a, k) => {
@@ -2349,7 +2356,7 @@ const LOOT_LEN = {
   loot_strider: 0.34, loot_snailshell: 0.3, loot_glue: 0.28, loot_snakescale: 0.28, loot_heron: 0.42, loot_ink: 0.24,
   loot_eelskin: 0.38, loot_turtleshell: 0.36, loot_tape: 0.3, loot_crocfang: 0.36, loot_wart: 0.38, loot_nib: 0.42,
   // 모래바람 사막
-  loot_foxear: 0.34, loot_sting: 0.36, loot_cactus: 0.3, loot_droplet: 0.28,
+  loot_foxear: 0.34, loot_sting: 0.36, loot_cactus: 0.3, loot_droplet: 0.28, loot_needle: 0.42,
 };
 // 애기곰 보상 상자: 나무 보물 상자 (둥근 뚜껑 · 금빛 띠 · 자물쇠), 난이도가 높을수록 띠·자물쇠 색이 화려함
 const DG_BOX_LOOK = [[0x9c6b3c, 0xd8d0c0], [0x9c6b3c, 0xffd35a], [0x7d4a2a, 0xffd35a], [0x5c2f6b, 0xffd35a]];

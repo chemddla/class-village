@@ -4,14 +4,14 @@ import {
   WORLD, HALF, COLORS, PLAZA, PLOTS, lakeDist, terrainH, HOUSE_ZONES, onRoad, planRoadIn, BRIDGE, RIVER_HALF_WIDTH, BEACH, islandN, shoreN, riverCenterZ,
   FIELD, FIELD_MAP, FIELD_POND, PORTALS, FIELD_DG_GATE, fieldEdge, inField,
   FOREST_GATHER,
-  MERC_OFFICE,
+  MERC_OFFICE, MONSTERS,
 } from '../../shared/world.js';
 import { MERCS } from '../../shared/mercs.js';
 import { ARENA, CAVE, mapCovers, SLOT_MAP, DUEL_SLOT_X, duelSlot } from '../../shared/duel.js';
 import { FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestPathDist, forestDepth, FOREST_PATH_HALF, inForest, FOREST_BOSSES, onForestPath } from '../../shared/forest.js';
 import { DUNGEONS } from '../../shared/dungeon.js';
 import { SWAMP_MID, SWAMP_MAP, SWAMP_NEST, NEST_WATER, SWAMP_POND, POND_WATER, SWAMP_TOAD, swampEdge, swampPathDist, swampDepth, swampMudAt, inSwampRing, SWAMP_PATH_HALF, SWAMP_RINGS, inSwamp } from '../../shared/swamp.js';
-import { DESERT_MID, DESERT_MAP, DESERT_PATHS, DESERT_TRAILS, SMALL_PYRAMIDS, SHIP, BONES, RIBS, CAMP, TENTS, TEMPLE, OASES, ARCHES, STATUE_PLAZA, PYRAMID, DRY_BED, bedDist, STATUES, desertEdge, desertZone, inDesert } from '../../shared/desert.js';
+import { DESERT_BOSSES, DESERT_MID, DESERT_MAP, DESERT_PATHS, DESERT_TRAILS, SMALL_PYRAMIDS, SHIP, BONES, RIBS, CAMP, TENTS, TEMPLE, OASES, ARCHES, STATUE_PLAZA, PYRAMID, DRY_BED, bedDist, STATUES, desertEdge, desertZone, inDesert } from '../../shared/desert.js';
 import { onNewBridge, NEW_BRIDGES } from '../../shared/ages.js';
 import { PLOT_ICON, spreadMarks, placeNames } from './map-marks.js';
 import { ICO } from './icons.js';
@@ -280,6 +280,7 @@ const MARKS = {
   desert: [
     ...PORTALS.filter((p) => inDesert(p.x, p.z)).map((p) => ({ x: p.x, z: p.z, icon: '🌀', name: '들판 포탈' })),
     ...OASES.map((o) => ({ x: o.x, z: o.z, icon: '🌴', name: o.name })),
+    ...DESERT_BOSSES.map((b) => ({ x: b.x, z: b.z, icon: '👑', name: MONSTERS[b.kind].name })),
     { x: PYRAMID.x, z: PYRAMID.z, icon: '🔺', name: '모래 피라미드' },
     { x: STATUE_PLAZA.x, z: STATUE_PLAZA.z, icon: '🗿', name: '석상 광장' },
     { x: DRY_BED.x, z: DRY_BED.z, icon: '🏜️', name: '마른 강바닥' },

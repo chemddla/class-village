@@ -49,6 +49,7 @@ export const LOOT = [
   { id: 'loot_sting', mon: 'jeongal', name: '전갈 꼬리침', mat: 'sting', icon: '🦂', color: 0xc9702e, use: '사막 재료' },
   { id: 'loot_cactus', mon: 'seonin', name: '선인장 가시', mat: 'cactus', icon: '🌵', color: 0x5fa653, use: '사막 재료' },
   { id: 'loot_droplet', mon: 'ttat', name: '땃쥐 물방울', mat: 'droplet', icon: '💧', color: 0x59b7e8, use: '사막 재료 · 물 속성 무기 손질' },
+  { id: 'loot_needle', mon: 'sorage', name: '나침반 바늘', mat: 'needle', icon: '🧭', color: 0xe5484a, boss: true, use: '사막 필드보스 재료 · 높은 시설' },
 ];
 export const LOOT_BY_ID = Object.fromEntries(LOOT.map((l) => [l.id, l]));
 export const LOOT_OF = Object.fromEntries(LOOT.filter((l) => l.mon).map((l) => [l.mon, l])); // 몬스터 종류 → 부산물

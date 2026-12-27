@@ -39,6 +39,7 @@ import { createYeou, YEOU_MOTIONS } from './monsters/yeou.js';
 import { createJeongal, JEONGAL_MOTIONS } from './monsters/jeongal.js';
 import { createSeonin, SEONIN_MOTIONS } from './monsters/seonin.js';
 import { createTtat, TTAT_MOTIONS } from './monsters/ttat.js';
+import { createSorage, SORAGE_MOTIONS } from './monsters/sorage.js';
 import { createTapeFx } from './monsters/tapefx.js';
 import { createManyeon, MANYEON_MOTIONS } from './monsters/manyeon.js';
 import { createAkeo, AKEO_MOTIONS } from './monsters/akeo.js';
@@ -6227,6 +6228,7 @@ const SETS = {
   seonin: { list: forestRow(createSeonin, SEONIN_MOTIONS, 'bloom'), title: '선인장 연필꽂이 점검 시안', link: '?set=seonin', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 어귀 Lv42
   ttat: { list: forestRow(createTtat, TTAT_MOTIONS, 'sip'), title: '스포이트 땃쥐 점검 시안', link: '?set=ttat', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 어귀 끝 Lv43
   desert: { list: desert, title: '사막 어귀 몬스터 시안', link: '?set=desert', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 },
+  sorage: { list: forestRow(createSorage, SORAGE_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'splat', 'tide', 'howl', 'phase', 'shell', 'burst', 'down', 'hit', 'die']), title: '나침반 소라게 점검 시안', link: '?set=sorage', cols: 4, spacing: 1.0, rowGap: 1.0, dist: 3.8, onlyFront: true, onlySpacing: 0.9 }, // 사막 어귀 필드보스 Lv42
   swampBoss: { list: swampBoss, title: '늪 보스 시안', link: '?set=swampBoss', cols: 11, spacing: 0.6, rowGap: 1.0, dist: 5.2, onlyFront: true, onlySpacing: 0.7 }, // 늪지기 만년필 · 왕악어
   forestGlow: { list: forestGlow, title: '반딧불 숲속 몬스터 시안', link: '?set=forestGlow', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 }, // 반딧불이 · 큰 사슴벌레 · 숲 늑대
   tyrannoHead: { list: tyrannoHeadRow, title: '티라노 머리 형태 시안', link: '?set=tyrannoHead', real: 1 / (1.7 * 3), spacing: 0, dist: 9, lookY: 5.4, onlyFront: true }, // 머리를 화면 가운데에 (spacing 0) · 새 몸에서 머리 가운데 높이
@@ -6284,6 +6286,7 @@ const HUNTS = [
     ['컴퍼스 전갈', ['jeongal']],
     ['선인장 연필꽂이', ['seonin']],
     ['스포이트 땃쥐', ['ttat']],
+    ['나침반 소라게 (필드보스)', ['sorage']],
     ['사막 몬스터 묶음', ['desert']],
   ]],
   ['후보', [
