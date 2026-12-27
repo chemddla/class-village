@@ -2,10 +2,10 @@
 //   학생 → 서버  merc: 내 의뢰 달라 · mercTake: 용병 번호 (의뢰 받기, 하던 의뢰가 있으면 바꾼다) · mercDone: 용병 번호 (다 했다고 알림)
 //               mercHit: [용병 번호, 몬스터 id] 그 몬스터를 맡은 화면에서 용병이 한 대 쳤다
 //   서버 → 학생  merc: [서버 시각, mc] · mercGot: [경험치, 돈]
-import { MERCS, MERC_LEASH, GROUNDS, mercAt, mercDay, mercWhy, mercQuest, mercCounts } from '../shared/mercs.js';
+import { MERCS, MERC_LEASH, GROUNDS, mercAt, mercDay, mercWhy, mercQuest, mercCounts, mercActs } from '../shared/mercs.js';
 import { catDmg } from '../shared/cats.js';
-import { levelOf, fromCm } from '../shared/world.js';
-import { MONEY_MAX } from '../shared/shop.js';
+import { levelOf, pacedXp, fromCm } from '../shared/world.js';
+import { MONEY_MAX, ownList } from '../shared/shop.js';
 import { dailyOpen } from './daily.js';
 import { checkQuest } from './shop.js';
 
@@ -27,13 +27,16 @@ export function setupMercs(room) {
     return [0, 60000, 180000].some((ago) => { const at = mercAt(i, Date.now() - ago); return Math.hypot(fromCm(p.x) - at.x, fromCm(p.z) - at.z) <= TALK + MERC_LEASH; });
   };
 
-  room.mercKill = (sid, kind, id) => {
+  // 맡은 의뢰를 센다: ok(의뢰, 학생) 이면 n 만큼 (server/daily.js 가 부른다)
+  const count = (sid, n, ok) => {
     const client = room.clients.find((c) => c.sessionId === sid);
     const me = client && of(client), q = me?.mc.q;
-    if (!q || q.h >= q.n || !mercCounts(q, kind, id)) return;
-    q.h++;
+    if (!q || q.h >= q.n || !ok(q, me.p)) return;
+    q.h = Math.min(q.n, q.h + n);
     send(client, me.mc);
   };
+  room.mercKill = (sid, kind, id) => count(sid, 1, (q) => mercCounts(q, kind, id));
+  room.mercAct = (sid, act, n) => count(sid, n, (q, p) => mercActs(q, act, fromCm(p.x), fromCm(p.z))); // 생활 의뢰: 선 자리가 그 사냥터여야 한다
   room.onMessage('merc', (client) => {
     const me = of(client);
     client.send('merc', [Date.now(), me?.mc ?? null]); // 튜토리얼 전에도 시각은 준다 (용병 자리)
@@ -42,7 +45,7 @@ export function setupMercs(room) {
     const me = of(client);
     if (!me || !near(me.p, i)) return;
     const lv = levelOf(me.p.xp).lv;
-    if (!mercWhy(me.mc, i, lv)) me.mc.q = mercQuest(i, lv, Date.now());
+    if (!mercWhy(me.mc, i, lv, ownList(me.p.own))) me.mc.q = mercQuest(i, lv, Date.now());
     send(client, me.mc);
   });
   room.onMessage('mercDone', (client, i) => {
@@ -50,10 +53,11 @@ export function setupMercs(room) {
     if (!q || q.h < q.n || !near(me.p, i)) return;
     me.mc.q = null;
     me.mc.ok.push(q.m);
-    me.p.xp += q.xp;
+    const xp = pacedXp(q.xp, me.p);
+    me.p.xp += xp;
     me.p.c = Math.min(MONEY_MAX, (me.p.c ?? 0) + q.c);
     checkQuest(me.p); // 레벨이 올라 스킬 퀘스트가 끝날 수도 있다
-    client.send('mercGot', [q.xp, q.c]);
+    client.send('mercGot', [xp, q.c]);
     send(client, me.mc);
   });
 

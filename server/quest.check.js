@@ -195,13 +195,13 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
     const nx = MAIN_QUEST[k + 1];
     if (nx) assert.ok(levelOf(x).lv < nx.lv, `${k + 1}장 경험치만으로 ${k + 2}장(Lv ${nx.lv})에 닿으면 안 됨`);
   }
-  // 퀘스트로만 레벨이 오르지 않게: 한 장의 경험치는 다음 장까지 드는 경험치의 30% 를 넘지 않는다 (나머지는 사냥·생활·일일 퀘스트)
+  // 퀘스트로만 레벨이 오르지 않게: 한 장의 경험치는 다음 장까지 드는 경험치의 30% (사냥 경험치가 줄어든 9장부터는 40%) 를 넘지 않는다 (나머지는 사냥·생활·일일 퀘스트)
   const cum = (L) => { let t = 0; while (levelOf(t).lv < L) t += 10; return t; };
   for (const [k, c] of MAIN_QUEST.entries()) {
     const nx = MAIN_QUEST[k + 1];
     if (!nx) continue;
     const share = c.xp.reduce((a, b) => a + b, 0) / (cum(nx.lv) - cum(c.lv));
-    assert.ok(share <= 0.3, `${k + 1}장 경험치가 다음 장까지의 ${Math.round(share * 100)}%`);
+    assert.ok(share <= (c.lv >= 22 ? 0.4 : 0.3), `${k + 1}장 경험치가 다음 장까지의 ${Math.round(share * 100)}%`);
   }
   console.log(`메인 퀘스트 ${MAIN_QUEST.length}장 ${MAIN_STEPS.length}단계`);
 }
@@ -287,8 +287,8 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   for (let m = 0; m <= 27; m++) assert.ok(mqMigrate(m) >= m && mqMigrate(m) <= MAIN_STEPS.length);
   // 판 1 → 2: 8장 맨 앞(17)에 돌 무기 단계
   // (판 3 에서 4장에 한 단계가 더 들어가 그 앞을 지난 값은 1 씩 더 밀린다 · 판 4 에서 1·2장에 다섯 단계가 더 들어가 5 씩 더 밀린다)
-  assert.equal(mqMigrate(17, 1), 30, '7장을 막 끝냈으면 돌 무기 단계가 다음 차례');
-  assert.equal(mqMigrate(18, 1), 33, '필드보스를 깼으면 돌 무기 단계는 지나간 것으로');
+  assert.equal(mqMigrate(17, 1), 31, '7장을 막 끝냈으면 돌 무기 단계가 다음 차례');
+  assert.equal(mqMigrate(18, 1), 34, '필드보스를 깼으면 돌 무기 단계는 지나간 것으로');
   assert.equal(mqMigrate(32, 1), MAIN_STEPS.length);
   // 판 2 → 3: 4장 돌 생활 도구 다음(9)에 제련소 강화 단계
   assert.equal(mqMigrate(9, 2), 19, '돌 생활 도구를 막 했으면 강화 단계가 다음 차례');
@@ -298,8 +298,8 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   assert.equal(mqMigrate(1, 3), 1, "'다른 생활'을 하던 중이면 꽃 꺾기부터");
   assert.equal(mqMigrate(2, 3), 6, "'다른 생활'을 했으면 새 생활 단계는 지나간 것으로, 방어구 차례");
   assert.equal(mqMigrate(3, 3), 7, '1장을 막 끝냈으면 2장 낚싯대가 다음 차례');
-  assert.equal(mqMigrate(22, 3), 35, '깊은 숲에 들어갔으면 숲 버섯이 다음 차례');
-  assert.equal(mqMigrate(23, 3), 38, '9장을 마쳤으면 새 9장 단계는 지나간 것으로');
+  assert.equal(mqMigrate(22, 3), 36, '깊은 숲에 들어갔으면 숲 버섯이 다음 차례');
+  assert.equal(mqMigrate(23, 3), 40, '9장을 마쳤으면 새 9장 단계는 지나간 것으로');
   assert.equal(mqMigrate(34, 3), MAIN_STEPS.length);
   // 판 4 → 5: 2장 오두막 짓기 앞(8)에 텐트 키트 받기 (판 5 에서 그 뒤를 지난 값은 1 씩 더 밀린다 · 위 숫자들도 그만큼)
   assert.equal(mqMigrate(8, 4), 8, '오두막 짓기 차례였으면 텐트 키트 받기부터 (이미 집이 있으면 바로 넘어간다)');
@@ -324,14 +324,58 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   // 판 8 → 9: 6·8·10·11·13장 가운데에 생활·마을 단계 다섯
   assert.equal(mqMigrate(26, 8), 26, '6장 어려움 던전 차례였으면 카페부터');
   assert.equal(mqMigrate(27, 8), 28, '6장을 마쳤으면 카페는 지나간 것으로');
-  assert.equal(mqMigrate(30, 8), 31, '8장 필드보스 차례였으면 제련소 공사부터');
-  assert.equal(mqMigrate(38, 8), 40, '10장 숲 방어구 차례였으면 물약부터');
-  assert.equal(mqMigrate(40, 8), 43, '11장 엄마곰 차례였으면 숲 샘 낚시부터');
-  assert.equal(mqMigrate(44, 8), 48, '12장을 막 끝냈으면 13장 마을 공사가 다음 차례');
+  assert.equal(mqMigrate(30, 8), 32, '8장 필드보스 차례였으면 제련소 공사부터');
+  assert.equal(mqMigrate(38, 8), 42, '10장 숲 방어구 차례였으면 물약부터');
+  assert.equal(mqMigrate(40, 8), 45, '11장 엄마곰 차례였으면 숲 샘 낚시부터');
+  assert.equal(mqMigrate(44, 8), 51, '12장을 막 끝냈으면 13장 마을 공사가 다음 차례');
   assert.equal(mqMigrate(47, 8), MAIN_STEPS.length);
+  // 판 9 → 10: 12장 맨 앞에 꽃씨 심기
+  assert.equal(mqMigrate(45, 9), 47, '11장을 막 끝냈으면 꽃씨 심기부터');
+  assert.equal(mqMigrate(46, 9), 49, '12장 던전을 깼으면 꽃씨 심기는 지나간 것으로');
+  assert.equal(mqMigrate(52, 9), MAIN_STEPS.length);
+  // 판 10 → 11: 7장 용병단 의뢰 · 9장 숲 곤충
+  assert.equal(mqMigrate(29, 10), 29, '7장 배낭을 막 만들었으면 용병단 의뢰부터');
+  assert.equal(mqMigrate(30, 10), 31, '7장을 마쳤으면 의뢰는 지나간 것으로');
+  assert.equal(mqMigrate(36, 10), 37, '숲 버섯을 땄으면 숲 곤충이 다음 차례');
+  assert.equal(mqMigrate(37, 10), 39, '안개 늪에 들어갔으면 숲 곤충은 지나간 것으로');
+  assert.equal(mqMigrate(53, 10), MAIN_STEPS.length);
   // 장의 첫 자리는 새 판에서도 같은 장의 첫 자리 (알린 장·받은 장 mt 와 어긋나지 않게)
   { const old = [0, 7, 15, 17, 22, 25, 27, 29, 32, 36, 39, 41, 44, 47];
     for (const [k, at] of old.entries()) assert.equal(mqMigrate(at, 8), mainFirst(k), `${k + 1}장 첫 자리`); }
+}
+// 레벨이 메인 퀘스트를 따라간다: 다음 장 레벨에 닿으면 그 장을 마칠 때까지 다른 경험치를 덜 준다 (xpPace)
+{
+  const { xpPace, pacedXp, XP_PACE } = await import('../shared/world.js');
+  for (const [k, c] of MAIN_QUEST.entries()) {
+    const nx = MAIN_QUEST[k + 1], at = mainFirst(k), last = mainFirst(k + 1) - 1;
+    assert.equal(xpPace(at, c.lv), 1, `${k + 1}장 레벨이면 모두 받는다`);
+    if (!nx) { assert.equal(xpPace(at, 60), 1, '마지막 장은 줄지 않는다'); continue; }
+    assert.equal(xpPace(last, nx.lv - 1), 1);
+    assert.deepEqual([0, 1, 2, 9].map((d) => xpPace(last, nx.lv + d)), [...XP_PACE, XP_PACE.at(-1)], `${k + 1}장에서 앞서간 만큼`);
+    assert.equal(xpPace(last + 1, nx.lv), 1, '장을 마치면 다시 모두');
+  }
+  assert.equal(xpPace(MAIN_STEPS.length, 60), 1);
+  // 안내에 적는 '몇 장까지 마치면' (paceFreeCh): 그 장을 마치면 모두 받고, 그 바로 앞 단계까지는 아직 덜 받는다
+  const { paceFreeCh } = await import('../shared/world.js');
+  for (let mq = 0; mq <= MAIN_STEPS.length; mq++) for (let lv = 1; lv < 50; lv++) {
+    if (xpPace(mq, lv) === 1) continue;
+    const next = MAIN_STEPS.findIndex((s) => s.ch === paceFreeCh(mq, lv));
+    assert.ok(next > mq && xpPace(next, lv) === 1 && xpPace(next - 1, lv) < 1, `${mq}단계 Lv${lv}`);
+  }
+  assert.equal(pacedXp(1, { mq: 0, xp: xpAt(20) }), 1, '적어도 1');
+  assert.equal(pacedXp(1000, { mq: 0, xp: xpAt(5) }), 500);
+}
+// 레벨이 오를수록 서브 퀘스트로: 사냥·채집 경험치는 줄고 서브 보상(레벨업 경험치의 몫)은 그대로 · 스킬 퀘스트도 경험치를 준다
+{
+  const { grindRate, GRIND_XP, huntXp, pacedXp, skillQuestXp, xpNeed, SKILLS } = await import('../shared/world.js');
+  assert.deepEqual([1, 10, 25, 60].map(grindRate), [1, 1, GRIND_XP.min, GRIND_XP.min]);
+  for (let L = 11; L <= 25; L++) assert.ok(grindRate(L) < grindRate(L - 1), `Lv${L} 은 한 레벨 아래보다 덜`);
+  const e = { mq: 255, xp: xpAt(30) };
+  assert.deepEqual([huntXp(1000, e), pacedXp(1000, e)], [400, 1000], '사냥은 줄고 서브 보상은 그대로');
+  for (const id of Object.keys(SKILL_QUESTS)) assert.equal(skillQuestXp(id), Math.round(xpNeed(SKILLS[id].lv) / 2));
+  const s = { xp: xpAt(6), qk: SKILL_QUESTS.strike.n, pk: 0, sk: '', job: '', own: 'club' };
+  checkQuest(s); checkQuest(s);
+  assert.deepEqual([s.sk, s.xp - xpAt(6)], ['strike', skillQuestXp('strike')], '스킬 퀘스트 보상은 한 번만');
 }
 // 레벨업 경험치 (2026-12-20 Lv20~ 2배): Lv20 아래는 그대로, Lv24 부터 2배
 {

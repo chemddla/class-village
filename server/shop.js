@@ -9,7 +9,7 @@
 import { titleOk } from '../shared/title.js';
 import { SMITHY_BENCH, SHOP_IN_COUNTER, FLOWER_COUNTER, FLOWER_LOT, TRAIN_LOT, roomAt } from '../shared/house.js';
 import { CATS } from '../shared/cats.js';
-import { trainQuests, questList, jobActive, SEED_BY_ID, fromCm, levelOf, xpAt, SKILLS, SKILL_QUESTS, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, MAIN_QUEST, mainOpen, mainTalk, mainLimit, mainGain, mainEndXp, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
+import { skillQuestXp, trainQuests, questList, jobActive, SEED_BY_ID, fromCm, levelOf, xpAt, SKILLS, SKILL_QUESTS, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, MAIN_QUEST, mainOpen, mainTalk, mainLimit, mainGain, mainEndXp, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
 import { job2Complete, job2Finish } from './job2.js';
 import { SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, toolSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText, copyBagFree } from '../shared/shop.js';
 import { pickMat, takeMats, buildLevel } from '../shared/ages.js';
@@ -39,7 +39,7 @@ export function takeAllQuests(p) {
   const ids = canTake(p);
   if (ids.length) p.tq = [...questList(p.tq), ...ids].join(',');
 }
-const learn = (p, id) => { p.sk = [...skillList(p.sk), id].join(','); };
+const learn = (p, id) => { p.sk = [...skillList(p.sk), id].join(','); p.xp += skillQuestXp(id); }; // 스킬 퀘스트로 배울 때만 온다
 // 다 했고 필요한 도구도 가졌으면 배운다 (몬스터를 쓰러뜨릴 때와 도구를 만들 때, 경험치가 오를 때 본다)
 export function checkQuest(p) {
   const q = SKILL_QUESTS.strike;
@@ -125,7 +125,7 @@ export function questClearAll(p, becomeJob, pickJob) {
   return done;
 }
 
-const TALK_REACH = 4.5; // 고양이와 이야기: 이만큼(m) 안 (화면은 4m 넘게 멀어지면 대화를 끝낸다 + 자리 어긋남)
+export const TALK_REACH = 4.5; // 고양이와 이야기: 이만큼(m) 안 (화면은 4m 넘게 멀어지면 대화를 끝낸다 + 자리 어긋남)
 // 튜토리얼을 n 단계까지 마쳤다: 새로 마친 단계마다 경험치 (한 번만: 되돌아가지 않으니 같은 단계로 두 번 받을 수 없다)
 // 그 단계의 레벨(TUT_REWARDS)이 안 되면 거기서 멈춘다: 화면을 고쳐 'Lv 20 되기'까지 한꺼번에 넘기지 못하게. 돌려줌: 넘어갔나
 export function tutTo(p, n) {

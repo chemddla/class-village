@@ -59,11 +59,12 @@ export function rollLoot(kind, rand = Math.random) {
 }
 
 // 애기곰의 발톱: 던전 난이도(쉬움·보통·어려움·매우 어려움)마다 함께 싸운 학생마다 이만큼 (어려움부터)
-export const BEAR_CLAW = [0, 0, 1, 2];
+export const BEAR_CLAW = [0, 0, 2, 3];
+export const BEAR_FUR = [0, 1, 3, 5]; // 애기곰의 털도 난이도가 높을수록 더 (기본 BOSS_LOOT 3개에 더해 3·4·6·8개, 2026-12-27: 7장에서 같은 던전을 여섯 판 돌아야 했다)
 export const GOLD_ACORN = [1, 1, 2, 2]; // 엄마곰이 난이도마다 더 떨어뜨리는 황금 도토리 (도토리 굴 대왕 다람쥐 몫을 넘겨받음)
 // 보스를 쓰러뜨렸을 때 기본 부산물 말고 더 떨어지는 것: [[부산물 id, 개수], ...] (diff: 던전 난이도, 던전 밖이면 -1)
 export function bossExtraLoot(kind, diff) {
-  if (kind === 'aegom' && BEAR_CLAW[diff] > 0) return [['loot_bearclaw', BEAR_CLAW[diff]]];
+  if (kind === 'aegom') return [['loot_bearfur', BEAR_FUR[diff]], ['loot_bearclaw', BEAR_CLAW[diff]]].filter(([, n]) => n > 0);
   if (kind === 'eomgom' && GOLD_ACORN[diff] > 0) return [['loot_goldacorn', GOLD_ACORN[diff]]];
   return [];
 }

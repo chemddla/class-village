@@ -225,7 +225,7 @@ export const tutMigrate = (tut, ver = 0) => { for (let v = ver; v < TUT_VER; v++
 export const tutXp = (from, to) => TUT_REWARDS.slice(from, to).reduce((a, [x]) => a + x, 0);
 
 // 메인 퀘스트: 튜토리얼 다음, 학생이 무엇을 할지 따라가며 레벨을 올리는 큰 줄기 (client/src/shop.js 의 MAIN 과 같은 차례·길이)
-// 장(chapter)마다 열리는 레벨 lv 가 있어 쭉 이어지지 않는다: 한 장을 마치면 다음 장 레벨이 될 때까지 사냥하며 기다린다
+// 장(chapter)마다 열리는 레벨 lv 가 있어 쭉 이어지지 않는다: 한 장을 마치면 다음 장 레벨까지 서브 퀘스트를 하며 올린다
 // need: 'job' = 1차 전직(Lv10)을 마쳐야 열림 · 'j2' = 2차 전직(Lv30)을 마쳐야 열림 (전직 퀘스트·스킬 퀘스트는 따로 있다)
 // xp: 그 장의 단계마다 끝내면 받는 경험치 (학생 저장 항목 mq = 모든 장을 이어 센 다 한 단계 수)
 // 한 장의 경험치는 다음 장까지 드는 경험치의 15~27% 쯤: 나머지는 사냥·생활·일일 퀘스트·던전으로 (quest.check.js 가 30% 를 넘지 않게 본다)
@@ -238,14 +238,14 @@ export const MAIN_QUEST = [
   { lv: 10, need: 'job', cat: 'cheese', xp: [60, 180, 90, 180, 90] }, // 4장 또 부러진 도끼 (다음 장까지의 30% 안): 일반 집으로 넓히기(대출, Lv10 부터) · 돌 생활 도구 · 제련소 강화 +1 · 가방 Lv5 · 들판 방어구 세트
   { lv: 12, cat: 'abyssinian', xp: [350, 300, 200] }, // 5장 털에 묻은 이끼: 보통 던전 · 곰털 배낭 · 빚 갚고 집 Lv2 로 넓히기
   { lv: 15, cat: 'mainecoon', xp: [350, 100, 450] }, // 6장 고슴도치를 밟은 날: 곰 방어구 하나 · 카페에서 먹기 · 어려움 던전 (2026-12-15 돌 무기가 Lv20 으로 → 8장)
-  { lv: 18, cat: 'american', xp: [600, 400] }, // 7장 아숏의 준비물 목록: 곰발톱 배낭 · 곰 방어구 세트
+  { lv: 18, cat: 'american', xp: [500, 200, 400] }, // 7장 아숏의 준비물 목록: 곰발톱 배낭 · 용병단 의뢰 · 곰 방어구 세트
   { lv: 20, cat: 'russian', xp: [200, 100, 350, 550] }, // 8장 들판 끝 철필통대장: 돌 무기 · 제련소 공사에 재료 내기 · 필드보스 · 매우 어려움(깊은 숲 열기)
   // 9~13장 (2026-12-20 1.5배): Lv20~ 레벨업 경험치를 2배로 늘리며 장 몫이 반으로 줄어, 숲·늪을 함께 다니는 이 장들을 1.5배로 (다음 장까지의 9~23%)
-  { lv: 22, cat: 'norwegian', xp: [750, 300, 750, 300] }, // 9장 노르가 살던 숲: 깊은 숲 · 숲 버섯 따기 · 안개 늪 · 늪 풀 따기
-  { lv: 25, cat: 'sphynx', xp: [1650, 1650, 300, 1200] }, // 10장 막내를 찾는 엄마곰: 엄마곰의 굴 쉬움 · 왕악어의 연꽃 늪 보통 · 물약 만들기 · 숲 방어구 세트
-  { lv: 30, need: 'j2', cat: 'blackcat', xp: [1300, 400, 1300] }, // 11장 흐려진 물빛: 숲 필드보스(Lv30) · 숲 샘 낚시 · 엄마곰의 굴 보통
-  { lv: 35, cat: 'savannah', xp: [3000, 3000, 2250] }, // 12장 사바가 흘린 조각: 엄마곰의 굴 어려움 · 왕악어의 연꽃 늪 매우 어려움 · 늪 방어구 세트
-  { lv: 40, cat: 'korean', xp: [600, 2800, 2800, 2800] }, // 13장 지도 끄트머리: 마을 공사에 재료 내기 · 숲 우두머리 · 늪 필드보스 · 엄마곰의 굴 매우 어려움
+  { lv: 22, cat: 'norwegian', xp: [1300, 700, 700, 1300, 800] }, // 9장 노르가 살던 숲: 깊은 숲 · 숲 버섯 따기 · 숲 곤충 잡기 · 안개 늪 · 늪 풀 따기
+  { lv: 25, cat: 'sphynx', xp: [1900, 1900, 500, 1300] }, // 10장 막내를 찾는 엄마곰: 엄마곰의 굴 쉬움 · 왕악어의 연꽃 늪 보통 · 물약 만들기 · 숲 방어구 세트
+  { lv: 30, need: 'j2', cat: 'blackcat', xp: [4300, 1700, 5000] }, // 11장 흐려진 물빛: 숲 필드보스(Lv30) · 숲 샘 낚시 · 엄마곰의 굴 보통
+  { lv: 35, cat: 'savannah', xp: [1200, 3200, 3200, 2400] }, // 12장 사바가 흘린 조각: 꽃씨 심기 · 엄마곰의 굴 어려움 · 왕악어의 연꽃 늪 매우 어려움 · 늪 방어구 세트
+  { lv: 40, cat: 'korean', xp: [1200, 3400, 3400, 4000] }, // 13장 지도 끄트머리: 마을 공사에 재료 내기 · 숲 우두머리 · 늪 필드보스 · 엄마곰의 굴 매우 어려움
 ];
 // 모든 장의 단계를 한 줄로: { ch: 장 번호(0~), xp, lv, need }
 // 메인 퀘스트 판(버전): 단계를 끼워 넣으면 올리고, 예전 판의 저장 mq 를 새 차례로 옮긴다 (server/index.js loadInto)
@@ -261,13 +261,36 @@ export const MAIN_QUEST = [
 // 판 8 (2026-12-19): 2장 가방 Lv3 앞(판 7 차례 11)에 텐트 꾸미기 세 단계 (가구 만들기 · 텐트에 가구 3개 · 마당 꾸밈)
 // 판 9 (2026-12-26): 뒤쪽 장이 싸움뿐이라 생활·마을 단계 다섯을 장 가운데에 넣음 (장마다 경험치 합은 그대로)
 //   6장 카페(예전 차례 26) · 8장 제련소 공사(30) · 10장 물약(38) · 11장 숲 샘 낚시(40) · 13장 마을 공사(44)
-export const MQ_VER = 9;
-export const MQ_INSERTS = [[2, 9, 14, 20, 24], [17], [9], [1, 1, 1, 1, 3, 22, 22], [8], [11, 20], (mq) => (mq >= 12 && mq <= 14 ? mq - 1 : mq), [11, 11, 11], [26, 30, 38, 40, 44]];
+// 판 10 (2026-12-27): 12장 맨 앞(판 9 차례 45)에 꽃씨 심기
+// 판 11 (2026-12-27): 7장 곰발톱 배낭 다음(판 10 차례 29)에 용병단 의뢰 · 9장 숲 버섯 다음(36)에 숲 곤충
+export const MQ_VER = 11;
+export const MQ_INSERTS = [[2, 9, 14, 20, 24], [17], [9], [1, 1, 1, 1, 3, 22, 22], [8], [11, 20], (mq) => (mq >= 12 && mq <= 14 ? mq - 1 : mq), [11, 11, 11], [26, 30, 38, 40, 44], [45], [29, 36]];
 // 예전 판(ver)의 mq → 지금 판의 mq: 끼워 넣은 자리가 이미 지나간 단계 앞이면 다 한 것으로 센다 (막 끝낸 장 끝에 들어간 단계는 이제 할 차례). 함수면 옮긴 판 (그 함수로 바꾼다)
 export const mqMigrate = (mq, ver = 0) => { for (let v = ver; v < MQ_VER; v++) { const t = MQ_INSERTS[v]; mq = typeof t === 'function' ? t(mq) : mq + t.filter((at) => at < mq).length; } return mq; };
 export const MAIN_STEPS = MAIN_QUEST.flatMap((c, ch) => c.xp.map((xp) => ({ ch, xp, lv: c.lv, need: c.need ?? '' })));
 // 다 끝낸 장 수 (mq = 다 한 단계 수): 일일 퀘스트가 이 수에 따라 달라진다 (shared/daily.js)
 export const mainChDone = (mq = 0) => MAIN_STEPS[mq]?.ch ?? MAIN_QUEST.length;
+// 레벨이 메인 퀘스트를 따라가게 (2026-12-27): 내 레벨이 다음 장이 열리는 레벨에 닿으면, 지금 장을 마칠 때까지 사냥·던전·생활·일일·용병단 경험치를 덜 준다
+//   던전 한 판이 레벨 2개 몫이라 재료를 모으다 보면 이야기보다 8~10 레벨을 앞서갔다. 닿은 레벨 50% · 하나 더 앞서면 30% · 그 뒤로 20%
+//   메인·튜토리얼·2차 전직·집 꾸미기 퀘스트와 마을 공사 경험치는 그대로 · 마지막 장까지 갔으면 줄지 않는다
+export const XP_PACE = [0.5, 0.3, 0.2];
+export function xpPace(mq, lv) {
+  const next = MAIN_QUEST[mainChDone(mq ?? 0) + 1]?.lv ?? Infinity;
+  return lv < next ? 1 : XP_PACE[Math.min(lv - next, XP_PACE.length - 1)];
+}
+// 경험치를 다시 모두 받으려면 몇 장까지 마쳐야 하나 (1부터 센 장): 여러 장을 앞선 학생은 이번 장만으로는 풀리지 않는다
+export function paceFreeCh(mq, lv) {
+  let ch = mainChDone(mq ?? 0);
+  while (lv >= (MAIN_QUEST[ch + 1]?.lv ?? Infinity)) ch++;
+  return ch;
+}
+export const pacedXp = (xp, p) => Math.max(1, Math.round(xp * xpPace(p.mq, levelOf(p.xp ?? 0).lv)));
+// 레벨이 오를수록 서브 퀘스트로 (2026-12-27): 사냥·던전·상자·채집 경험치는 Lv10 부터 조금씩 줄어 Lv25 부터 40%
+//   메인을 하며 드는 사냥만으로 10장 168% · 12장 192% 가 찼다. 이제 8장까지는 메인만으로도 거의 닿고, 그 뒤로는 다음 장까지의 30~60% 를
+//   일일·용병단·스킬·전직·집 꾸미기로 채운다 (그 보상은 레벨업 경험치의 몫이라 줄지 않는다). 레벨업 경험치 표를 올리지 않은 것은 이미 오른 레벨이 내려가지 않게
+export const GRIND_XP = { from: 10, to: 25, min: 0.4 };
+export const grindRate = (lv) => 1 - (1 - GRIND_XP.min) * Math.min(1, Math.max(0, (lv - GRIND_XP.from) / (GRIND_XP.to - GRIND_XP.from)));
+export const huntXp = (xp, p) => pacedXp(xp * grindRate(levelOf(p.xp ?? 0).lv), p);
 // 그 단계(의 장)가 열렸나: 레벨 · 전직 조건
 export const mainOpen = (s, lv, job, j2) => !!s && lv >= s.lv && (s.need !== 'job' || !!job) && (s.need !== 'j2' || !!j2);
 // 메인 퀘스트 from 단계부터 to 단계 앞까지 받는 경험치
@@ -310,7 +333,7 @@ export function levelOf(total) {
   return { lv, xp, need: xpNeed(lv) };
 }
 // 쓰러지면 이번 레벨 경험치 칸의 DEATH_XP 만큼 잃는다. 레벨은 떨어지지 않는다 (이번 레벨에서 모은 만큼까지만)
-export const DEATH_XP = 0.1;
+export const DEATH_XP = 0.04; // 2026-12-27: 10% → 4%. 사냥 경험치를 줄이니(grindRate) 같은 10% 가 Lv25 부터 2마리 몫에서 4~6마리 몫이 되었다
 export function afterDeath(total) {
   const { xp, need } = levelOf(total);
   return total - Math.min(xp, Math.round(need * DEATH_XP));
@@ -873,6 +896,8 @@ export const SKILL_QUESTS = {
   ...PASSIVE_QUESTS,
   whirl: { active: true }, volley: { active: true }, fireball: { active: true }, gale: { active: true }, bless: { active: true }, // ACTIVE_QUEST (있으면 knowsSkill 이 저절로 배우게 하지 않는다)
 };
+// 스킬 퀘스트 보상: 그 스킬 레벨 레벨업 경험치의 절반 (늘 같은 값. 2026-12-27 전에는 경험치가 없었다)
+export const skillQuestXp = (id) => Math.round(xpNeed(SKILLS[id].lv) * 0.5);
 // Lv 20 직업 액티브 (회전베기·연사·파이어볼·질풍베기·축복): 그 직업의 1차 액티브 스킬 id (모험가는 null · 직업 강타는 빼고)
 export const jobActive = (job) => (job && Object.keys(SKILLS).find((k) => SKILLS[k].type === 'active' && SKILLS[k].job === job && !SKILLS[k].j2 && SKILL_QUESTS[k]?.active)) || null;
 // 직업 강타 (전직하면 저절로 배움): 직업 → 스킬 id
@@ -937,7 +962,7 @@ export const JOB2 = {
     trait: '묵직한 날', traitDesc: '방어력을 30% 뚫고, 맞은 몬스터가 움찔해요 · 대신 조금 느리게 걸어요',
     steps: [
       { by: 'multi', n: 20, min: 3, xp: 1500, what: '한 번에 여럿: 한 번 휘둘러 숲·늪 몬스터 셋 이상 맞히기 20번', tip: '몬스터가 모인 곳에서 휘둘러요' },
-      { by: 'kinds', kinds: ['gosum', 'geobuk'], n: 35, xp: 2500, what: '단단한 껍질 부수기: 가시 고슴도치(숲)·바위 거북(늪) 35마리', tip: '숲 어귀와 늪 안개 수렁에 있어요. 바위 거북은 세니 친구와 함께 가요' },
+      { by: 'kinds', kinds: ['gosum', 'ureong', 'geobuk'], n: 35, xp: 2500, what: '단단한 껍질 부수기: 가시 고슴도치(숲)·우렁이·바위 거북(늪) 35마리', tip: '숲 어귀·늪 갈대 어귀·안개 수렁에 있어요. 바위 거북은 세니 친구와 함께 가요' },
       { by: 'make', n: 1, what: '작업대에서 나무 대검 만들기' },
     ] },
   // 궁사 (docs/2차_전직_궁수_설계.md 2-1): 장궁은 활 동작·화살을 그대로 쓰고(WEAPON_BASE) 아래 숫자만 다르다 (bowSpec)
