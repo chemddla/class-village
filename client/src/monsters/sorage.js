@@ -24,7 +24,7 @@ export const SORAGE_MOTIONS = {
 const R = 0.078, H = 0.054; // 나침반 반지름 · 높이
 
 export function createSorage({ fxParent = null, onDone = null, outlineScale = 1 } = {}) {
-  const C = createCritter({ name: '나침반 소라게', motions: SORAGE_MOTIONS, top: 0.12, fxParent, onDone, outlineScale, lift: 0 });
+  const C = createCritter({ name: '나침반 소라게', motions: SORAGE_MOTIONS, top: 0.12, fxParent, onDone, outlineScale, lift: 0.0014 });
   const { core, add, mat, hooks } = C;
   const CORAL = mat('#ea7f5e', 0.55), DEEP = mat('#c4583c', 0.6), BELLY = mat('#ffd9b8', 0.7), TIP = mat('#fff0dc', 0.6);
   const BRASS = mat('#d9a548', 0.3), GOLD = mat('#f4cf6a', 0.25), DIAL = mat('#fff6df', 0.8), INK = mat('#5a4632', 0.8), RED = mat('#e5484a', 0.45), WHITE = mat('#f4f6fa', 0.4), SHELLY = mat('#cfc7b4', 0.9);
@@ -140,26 +140,28 @@ export function createSorage({ fxParent = null, onDone = null, outlineScale = 1 
     m.position.set(Math.sin(a) * (R - 0.003), y, Math.cos(a) * (R - 0.003)); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(Math.sin(a), 0.1, Math.cos(a)).normalize());
   }
 
-  hooks.lie = 0.045;
+  hooks.lie = 0.078;
+  hooks.back = 0.07;
   hooks.topY = 0.125;
   hooks.bangX = 0;
   hooks.markZ = 0.03;
   hooks.angerX = -0.05;
   hooks.sweatAt = [0.036, 0.08, 0.05];
+  hooks.dust = 'sand';
   hooks.breath = 2.0;
   const bit = new THREE.IcosahedronGeometry(0.006, 0), bubble = sph(0.0065, 14, 10);
   const FOAM = mat('#bfe8ff', 0.2);
   hooks.hitFx = () => C.chips(bit, [CORAL, BRASS], core, 0.05, 5);
   hooks.dieFx = () => { C.chips(bit, [CORAL, BRASS, GOLD], core, 0.05, 10); };
-  const foam = (n, up = 0.06) => { for (let i = 0; i < n; i++) C.drift(bubble, FOAM, C.at(head, (Math.random() - 0.5) * 0.04, 0, 0.03), { life: 1 + Math.random() * 0.6, size: 0.5 + Math.random() * 0.6, v: new THREE.Vector3((Math.random() - 0.5) * 0.06, up, (Math.random() - 0.5) * 0.06) }); };
+  const foam = (n, up = 0.06) => { for (let i = 0; i < n; i++) C.drift(bubble, FOAM, C.at(head, (Math.random() - 0.5) * 0.04, 0, 0.03), { life: 1 + Math.random() * 0.6, size: 0.5 + Math.random() * 0.6, v: C.forward().multiplyScalar(up * (0.2 + 0.5 * Math.random())).add(new THREE.Vector3((Math.random() - 0.5) * 0.08, up * (0.35 + 0.75 * Math.random()), (Math.random() - 0.5) * 0.08)) }); };
 
   // P 에 더하는 것: hide 껍데기 속으로 (0 나옴 ~ 1 쏙) · step 걸음 · claw 집게 벌림 · up 팔 들기 · snap 큰 집게 뻗기 · hx·hy 머리 · edge 껍데기를 모로 세움 · rollA 굴러간 각 · kick 다리 버둥 · hop 껍데기 들썩 · spin 바늘이 도는 빠르기
   let gait = 1; // 실제 걷는 빠르기에 맞춤 (setSpeed)
   let ph = 0;
   hooks.pose = (P, { state, u, t, dt, once }) => {
-    Object.assign(P, { hide: 0, step: 0, claw: 0.35, up: 0, snap: 0, hx: 0, hy: 0, edge: 0, rollA: 0, kick: 0, hop: 0, spin: 0, wag: 0.12 * Math.sin(t * 2.1) });
+    Object.assign(P, { hide: 0, step: ph, gait: 0, claw: 0.35, up: 0, snap: 0, hx: 0, hy: 0, edge: 0, rollA: 0, kick: 0, hop: 0, spin: 0, wag: 0.12 * Math.sin(t * 2.1) });
     if (state === 'idle') { const c = t % 3.4; P.claw = 0.35 - 0.35 * Math.sin(PI * seg(c, 0.5, 0.7)) - 0.35 * Math.sin(PI * seg(c, 0.8, 1.0)); P.hy = 0.25 * Math.sin(PI * 2 * seg(c, 1.4, 3.0)); return false; }
-    if (state === 'walk') { ph += dt * 2.6 * gait; P.step = ph; P.y = Math.abs(Math.sin(ph * PI)) * 0.003; P.rz = Math.sin(ph * PI) * 0.035; return true; }
+    if (state === 'walk') { ph += dt * 2.6 * gait; P.step = ph; P.gait = 1; P.y = Math.abs(Math.sin(ph * PI)) * 0.003; P.rz = Math.sin(ph * PI) * 0.035; return true; }
     if (state === 'sleep') { P.hide = 1; P.hop = 0.02 * Math.sin(t * 1.6); P.eyes = 'closed'; return true; }
     if (state === 'wake') { // 껍데기가 덜컹덜컹 → 쏙 나옴 → 집게를 번쩍
       P.hop = 0.35 * Math.abs(Math.sin(u * 16)) * (1 - seg(u, 0.5, 0.7));
@@ -187,7 +189,7 @@ export function createSorage({ fxParent = null, onDone = null, outlineScale = 1 
     }
     if (state === 'splat') { // 볼록 부풀었다 물거품을 뿜음 (0.8초)
       const w = smooth(seg(u, 0, 0.6)) * (1 - seg(u, 0.72, 0.82)), h = Math.sin(PI * seg(u, 0.74, 1.3));
-      P.rx = -0.22 * w + 0.12 * h; P.hx = -0.25 * w; P.up = 0.4 * w; P.sxz *= 1 + 0.06 * w;
+      P.rx = -0.22 * w + 0.12 * h; P.hx = -0.25 * w; P.up = 0.4 * w; P.sxz *= 1 + 0.06 * w; P.y = 0.09 * Math.sin(0.22 * w);
       P.mouth = u > 0.74 && u < 1.3 ? 'o' : 'grit'; P.eyes = 'angry';
       if (once('f', 0.78)) foam(8, 0.12);
       return true;
@@ -203,7 +205,7 @@ export function createSorage({ fxParent = null, onDone = null, outlineScale = 1 
     }
     if (state === 'howl') { // 집게를 번쩍 들고 딱딱딱
       const h = smooth(seg(u, 0.1, 0.4)) * (1 - smooth(seg(u, 1.6, 1.95)));
-      P.up = 1.1 * h; P.claw = 0.35 + h * (0.35 * Math.sin(u * 24)); P.rx = -0.14 * h; P.mouth = 'wide'; P.eyes = 'angry';
+      P.up = 1.1 * h; P.claw = 0.35 + h * (0.35 * Math.sin(u * 24)); P.rx = -0.14 * h; P.y = 0.07 * Math.sin(0.14 * h); P.mouth = 'gape'; P.eyes = 'angry';
       if (once('f', 1.0)) foam(6);
       return true;
     }
@@ -254,14 +256,14 @@ export function createSorage({ fxParent = null, onDone = null, outlineScale = 1 
     for (const { g, s } of feelers) g.rotation.set(-0.2 * P.up + P.wag * 0.6, 0, s * P.wag - s * 0.5 * P.limp);
     for (const { sh, el, jaw, s } of arms) {
       const big = s > 0 ? P.snap : 0;
-      sh.rotation.set(-P.up + 0.35 * P.limp, s * (0.75 + 0.35 * Math.max(0, P.up) - 0.7 * big), 0, 'YXZ');
+      sh.rotation.set(-P.up + 0.35 * P.limp, s * (0.75 + 0.75 * Math.max(0, P.up) - 0.7 * big), 0, 'YXZ');
       sh.position.z = 0.036 + 0.018 * Math.max(0, big);
       el.rotation.set(-0.3 * P.up, -s * (0.85 - 0.4 * big), 0);
       jaw.rotation.y = -s * P.claw;
     }
     for (const L of legs) {
-      const p = P.step * PI + ((L.k + (L.s > 0 ? 1 : 0)) % 2) * PI, lift = P.step ? Math.max(0, Math.sin(p)) : 0, kick = P.kick * Math.sin(t * 17 + L.k * 2 + L.s);
-      L.hip.rotation.y = L.base + (P.step ? L.s * 0.25 * Math.cos(p) : 0) + 0.3 * kick;
+      const p = P.step * PI + ((L.k + (L.s > 0 ? 1 : 0)) % 2) * PI, lift = Math.max(0, Math.sin(p)) * P.gait, kick = P.kick * Math.sin(t * 17 + L.k * 2 + L.s);
+      L.hip.rotation.y = L.base + L.s * 0.25 * Math.cos(p) * P.gait + 0.3 * kick;
       L.th.rotation.x = -0.4 - 0.35 * lift - 0.3 * P.kick + 0.35 * kick + 0.5 * P.limp;
       L.kn.rotation.x = L.a + 0.2 * lift + 0.45 * kick + 0.6 * P.limp;
     }

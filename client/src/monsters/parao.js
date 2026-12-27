@@ -3,7 +3,7 @@
 // 둘레에 태양 방패(금빛 고리와 햇살)가 돌고, 무너지면 깨진다 (setShield)
 // 동작 이름·닿는 때(hit · hits · at)는 forestboss.js 가 같은 표에서 읽는다
 import * as THREE from 'three';
-import { createCritter, PI, seg, smooth, outBack, bounce, taperTube } from './forestkit.js';
+import { createCritter, PI, seg, smooth, lerp, outBack, bounce, taperTube, stripeMat, stripeUV } from './forestkit.js';
 
 export const PARAO_MOTIONS = {
   sleep: { label: '잠 (옥좌에서 꾸벅꾸벅)', loop: true },
@@ -24,19 +24,14 @@ export const PARAO_MOTIONS = {
 };
 
 export function createParao({ fxParent = null, onDone = null, outlineScale = 1 } = {}) {
-  const C = createCritter({ name: '파라오 고양이', motions: PARAO_MOTIONS, top: 0.2, fxParent, onDone, outlineScale, lift: 0 });
+  const C = createCritter({ name: '파라오 고양이', motions: PARAO_MOTIONS, top: 0.2, fxParent, onDone, outlineScale, lift: 0.0014 });
   const { core, add, mat, hooks } = C;
   const PAINT = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.75, vertexColors: true });
   const FUR = mat('#c98d55', 0.9), PALE = mat('#f7e3bf', 0.9), GOLD = mat('#f2b93a', 0.3), BLUE = mat('#2f6fb0', 0.6), RED = mat('#d2533f', 0.7), CLOTH = mat('#fff6e2', 0.9), ROSE = mat('#e08a86', 0.9), WOOD = mat('#8a5a36', 0.8);
-  const cB = new THREE.Color('#2f6fb0'), cG = new THREE.Color('#f7c64a'), cR = new THREE.Color('#d2533f'), cW = new THREE.Color('#fff6e2');
+  const sB = '#2f6fb0', sG = '#f7c64a', sR = '#d2533f', HALF = stripeMat([[sG, 1], [sB, 1]]), THIRD = stripeMat([[sG, 1.6], [sB, 1]]);
+  const cG = new THREE.Color(sG), cW = new THREE.Color('#fff6e2');
   const ss = THREE.MathUtils.smoothstep, V = (l) => l.map(([r, y]) => new THREE.Vector2(r, y));
   const sph = (x, y, z, w = 24, h = 16) => new THREE.SphereGeometry(1, w, h).scale(x, y, z);
-  const paint = (g, f) => {
-    const p = g.attributes.position, col = [], c = new THREE.Color();
-    for (let i = 0; i < p.count; i++) { f(c, p.getX(i), p.getY(i), p.getZ(i)); col.push(c.r, c.g, c.b); }
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    return g;
-  };
 
   // 옥좌 (잘 때와 진 뒤에만 솟아 있음)
   const throne = new THREE.Group();
@@ -64,23 +59,23 @@ export function createParao({ fxParent = null, onDone = null, outlineScale = 1 }
   hips.position.y = 0.036;
   trunk.add(hips);
   add(new THREE.LatheGeometry(V([[0.0001, 0.084], [0.018, 0.08], [0.032, 0.066], [0.041, 0.044], [0.0425, 0.024], [0.0001, 0.006]]).reverse(), 32), FUR, hips, '몸');
-  add(sph(0.031, 0.03, 0.02), PALE, hips, '배', 0).position.set(0, 0.044, 0.0255);
+  add(sph(0.03, 0.021, 0.0185), PALE, hips, '배', 0).position.set(0, 0.034, 0.0252); // 목걸이 밑까지만 (더 크면 목걸이를 뚫고 나옴)
   add(new THREE.LatheGeometry(V([[0.052, -0.012], [0.05, 0.004], [0.0455, 0.022], [0.042, 0.032]]), 36), new THREE.MeshStandardMaterial({ color: '#fff6e2', roughness: 0.9, side: THREE.DoubleSide }), hips, '치마');
   add(new THREE.TorusGeometry(0.0425, 0.0052, 10, 36).rotateX(PI / 2), GOLD, hips, '허리띠').position.y = 0.031;
-  add(paint(new THREE.BoxGeometry(0.023, 0.046, 0.006, 1, 12, 1), (c, x, y) => c.copy([cB, cG, cR, cG][Math.floor((y + 0.03) * 150) & 3])), PAINT, hips, '앞 드리개', 0.0014).position.set(0, 0.008, 0.0515);
+  add(stripeUV(new THREE.BoxGeometry(0.023, 0.046, 0.006, 1, 12, 1), (x, y) => (y + 0.03) * 37.5), stripeMat([[sB, 1], [sG, 1], [sR, 1], [sG, 1]]), hips, '앞 드리개', 0.0014).position.set(0, 0.008, 0.0515);
   // 넓은 목걸이
-  add(paint(new THREE.LatheGeometry(V([[0.0445, 0.046], [0.041, 0.056], [0.034, 0.066], [0.024, 0.076], [0.016, 0.081]]), 40), (c, x, y) => c.copy(y < 0.05 ? cG : y < 0.058 ? cB : y < 0.068 ? cG : y < 0.077 ? cR : cG)), PAINT, hips, '목걸이', 0.0016);
+  add(stripeUV(new THREE.LatheGeometry(V([[0.0445, 0.046], [0.041, 0.056], [0.034, 0.066], [0.024, 0.076], [0.016, 0.081]]), 40), (x, y) => (y - 0.04) / 0.045), stripeMat([[sG, 10], [sB, 8], [sG, 10], [sR, 9], [sG, 8]]), hips, '목걸이', 0.0016);
   for (let i = -3; i <= 3; i++) add(sph(0.0048, 0.0062, 0.0042, 12, 10), i & 1 ? BLUE : RED, hips, '목걸이 구슬', 0.001).position.set(Math.sin(i * 0.36) * 0.0455, 0.043, Math.cos(i * 0.36) * 0.0455);
   // 꼬리
   const tail = new THREE.Group();
   tail.position.set(0, 0.022, -0.038);
   hips.add(tail);
-  add(taperTube([[0, 0, 0.004], [0.004, -0.004, -0.02], [0.022, 0.004, -0.036], [0.036, 0.024, -0.034], [0.034, 0.044, -0.026]], (t) => 0.0068 - 0.0015 * t, (c, t) => c.set('#c98d55').lerp(cW, 0.7 * seg(t, 0.75, 0.85)), { n: 30, seg: 12 }), PAINT, tail, '꼬리');
+  add(taperTube([[0, 0, 0.004], [0.004, -0.004, -0.02], [0.022, 0.004, -0.036], [0.036, 0.024, -0.034], [0.034, 0.044, -0.026]], (t) => 0.0068 - 0.0015 * t, (c, t) => c.set('#c98d55').lerp(cW, 0.7 * seg(t, 0.75, 0.85)), { n: 36, seg: 14, cap: true }), PAINT, tail, '꼬리');
 
   // 팔: 어깨에서 돎. 오른손(-x)에 지팡이
   const arms = [-1, 1].map((s) => {
     const g = new THREE.Group();
-    g.position.set(s * 0.032, 0.062, 0.004);
+    g.position.set(s * 0.0375, 0.061, 0.004); // 넓은 목걸이 밖으로 어깨가 나와야 팔이 보임
     hips.add(g);
     add(new THREE.CapsuleGeometry(0.0098, 0.028, 5, 14).translate(0, -0.018, 0), FUR, g, '팔');
     add(new THREE.TorusGeometry(0.011, 0.0032, 8, 20).rotateX(PI / 2).translate(0, -0.027, 0), GOLD, g, '팔찌', 0);
@@ -92,8 +87,8 @@ export function createParao({ fxParent = null, onDone = null, outlineScale = 1 }
   });
   const staff = new THREE.Group();
   arms[0].hand.add(staff);
-  add(paint(new THREE.CylinderGeometry(0.0042, 0.0042, 0.15, 12, 30).translate(0, 0.012, 0), (c, x, y) => c.copy(Math.floor((y + 0.1) * 90) & 1 ? cB : cG)), PAINT, staff, '지팡이', 0.0016);
-  add(taperTube([[0, 0.085, 0], [0, 0.112, 0.002], [0, 0.127, 0.018], [0, 0.116, 0.034], [0, 0.1, 0.03]], () => 0.0052, (c) => c.copy(cG), { n: 24, seg: 12 }), PAINT, staff, '지팡이 고리', 0.0016);
+  add(stripeUV(new THREE.CylinderGeometry(0.0042, 0.0042, 0.15, 12, 1).translate(0, 0.012, 0), (x, y) => (y + 0.1) * 45), HALF, staff, '지팡이', 0.0016);
+  add(taperTube([[0, 0.085, 0], [0, 0.112, 0.002], [0, 0.127, 0.018], [0, 0.116, 0.034], [0, 0.1, 0.03]], () => 0.0052, (c) => c.copy(cG), { n: 30, seg: 14, cap: true }), PAINT, staff, '지팡이 고리', 0.0016);
   const GEM = mat('#ffdf5a', 0.2);
   GEM.emissive = new THREE.Color('#ffb52e');
   const gem = add(sph(0.0105, 0.0105, 0.0105, 18, 14), GEM, staff, '지팡이 구슬');
@@ -112,8 +107,8 @@ export function createParao({ fxParent = null, onDone = null, outlineScale = 1 }
       p.setXYZ(i, x * (1 - 0.3 * open), y * (1 - 0.3 * open), z * (1 - 0.45 * open));
     }
     g.computeVertexNormals();
-    add(paint(g, (c, x, y, z) => c.copy(Math.sin(Math.atan2(Math.hypot(x, z + 0.01), y + 0.045) * 24) > -0.35 ? cG : cB)), PAINT, head, '두건');
-    add(new THREE.TorusGeometry(1, 0.075, 8, 48, PI * 1.02).rotateX(PI / 2).scale(0.0445, 0.045, 0.0385).rotateX(-0.1).translate(0, 0.0165, -0.0035), RED, head, '두건 테', 0.0012);
+    add(stripeUV(g, (x, y, z) => (Math.atan2(Math.hypot(x, z + 0.01), y + 0.045) * 24) / (PI * 2)), THIRD, head, '두건');
+    add(new THREE.TorusGeometry(1, 0.075, 10, 64).rotateX(PI / 2).scale(0.0458, 0.045, 0.039).rotateX(-0.1).translate(0, 0.0165, -0.004), RED, head, '두건 테', 0.0012);
   }
   // 이마의 해 장식
   add(new THREE.CylinderGeometry(0.0095, 0.0095, 0.005, 22).rotateX(PI / 2), GOLD, head, '이마 해').position.set(0, 0.026, 0.0385);
@@ -122,7 +117,7 @@ export function createParao({ fxParent = null, onDone = null, outlineScale = 1 }
     const g = new THREE.Group();
     g.position.set(s * 0.043, -0.006, -0.002);
     head.add(g);
-    add(paint(new THREE.CylinderGeometry(0.0125, 0.0175, 0.046, 22, 26).scale(1, 1, 0.62).translate(s * 0.001, -0.02, 0), (c, x, y) => c.copy(Math.floor((y + 0.06) * 170) % 3 ? cG : cB)), PAINT, g, '두건 자락');
+    add(stripeUV(new THREE.CylinderGeometry(0.0125, 0.0175, 0.046, 28, 4).scale(1, 1, 0.62).translate(s * 0.001, -0.02, 0), (x, y) => (y + 0.06) * 57), THIRD, g, '두건 자락');
     return { g, s };
   });
   const ears = [-1, 1].map((s) => {
@@ -140,7 +135,7 @@ export function createParao({ fxParent = null, onDone = null, outlineScale = 1 }
   const beard = new THREE.Group(); // 끈으로 묶은 짧은 가짜 수염
   beard.position.set(0, -0.0265, 0.0265);
   head.add(beard);
-  add(paint(new THREE.CylinderGeometry(0.0062, 0.0088, 0.021, 16, 12).translate(0, -0.009, 0), (c, x, y) => c.copy(Math.floor((y + 0.06) * 260) % 2 ? cB : cG)), PAINT, beard, '수염', 0.0016);
+  add(stripeUV(new THREE.CylinderGeometry(0.0062, 0.0088, 0.021, 18, 2).translate(0, -0.009, 0), (x, y) => (y + 0.06) * 130), HALF, beard, '수염', 0.0016);
 
   // 태양 방패: 몸 둘레를 도는 금빛 고리 둘과 햇살
   const shield = new THREE.Group();
@@ -161,6 +156,7 @@ export function createParao({ fxParent = null, onDone = null, outlineScale = 1 }
   hooks.bangX = 0;
   hooks.angerX = -0.06;
   hooks.sweatAt = [0.052, 0.165, 0.03];
+  hooks.dust = 'sand';
   hooks.breath = 2.2;
   const bit = new THREE.IcosahedronGeometry(0.0065, 0), coin = new THREE.CylinderGeometry(0.0075, 0.0075, 0.002, 14), ray = new THREE.CircleGeometry(0.014, 3);
   hooks.hitFx = () => C.chips(bit, [GOLD, CLOTH, BLUE], core, 0.1, 5);
@@ -183,7 +179,7 @@ export function createParao({ fxParent = null, onDone = null, outlineScale = 1 }
       const w = smooth(seg(u, 0.55, 0.95)), up = smooth(seg(u, 0.95, 1.25)) * (1 - smooth(seg(u, 1.7, 2.0)));
       P.sit = 1 - w; P.thr = 1 - smooth(seg(u, 0.75, 1.15)); P.hx = 0.35 * (1 - seg(u, 0.15, 0.35)) - 0.2 * up; P.hz = 0.1 * Math.sin(u * 30) * seg(u, 0.3, 0.4) * (1 - seg(u, 0.5, 0.6)); P.y = 0.02 * Math.sin(PI * seg(u, 0.55, 0.95)); P.ra = 0.75 + 1.7 * up; P.la = 0.3 * up; P.ls = 0.25 + 0.6 * up; P.lit = up;
       P.eyes = u < 0.25 ? 'closed' : u < 0.7 ? 'wide' : 'open'; P.mouth = u > 1 ? 'grit' : 'o';
-      if (once('p', 0.95)) C.puffs(core, 0.01, 7, { size: 0.7, spread: 0.07, rise: 0.03 }); if (once('c', 1.2)) coins(8, 0.1);
+      if (once('p', 0.95)) C.dust(core, 0.004, 17, { size: 0.6, spread: 0.07, speed: 0.16 }); if (once('c', 1.2)) coins(8, 0.1);
       return true;
     }
     if (state === 'bite') { // 지팡이를 들었다가 앞으로 톡
@@ -199,7 +195,7 @@ export function createParao({ fxParent = null, onDone = null, outlineScale = 1 }
     }
     if (state === 'ball') { // 두 손을 모아 공을 들어 올렸다가 앞발로 톡 굴림 (1.1초)
       const w = smooth(seg(u, 0.1, 0.7)) * (1 - seg(u, 0.98, 1.1)), h = seg(u, 0.98, 1.1) * (1 - smooth(seg(u, 1.35, 1.8)));
-      P.la = 2.3 * w + 0.9 * h; P.ls = 0.1; P.bow = -0.14 * w + 0.3 * h; P.hx = -0.15 * w; P.z = 0.02 * h; P.ear = -0.2 * w; P.tw = 0.8 * Math.sin(u * 14) * w; P.eyes = w > 0.3 ? 'happy' : 'angry'; P.mouth = 'cat';
+      P.la = 2.3 * w + 0.9 * h; P.ls = -0.2; P.bow = -0.14 * w + 0.3 * h; P.hx = -0.15 * w; P.z = 0.02 * h; P.ear = -0.2 * w; P.tw = 0.8 * Math.sin(u * 14) * w; P.eyes = w > 0.3 ? 'happy' : 'angry'; P.mouth = 'cat';
       return true;
     }
     if (state === 'sun' || state === 'sunRage') { // 지팡이를 하늘로: 구슬이 점점 밝아지다 번쩍
@@ -215,16 +211,16 @@ export function createParao({ fxParent = null, onDone = null, outlineScale = 1 }
     }
     if (state === 'howl') { // 지팡이 끝으로 바닥을 쿵 쿵
       const k = smooth(seg(u, 0.05, 0.3)) * (1 - smooth(seg(u, 1.7, 1.95))), b = Math.max(Math.sin(PI * seg(u, 0.3, 0.65)), Math.sin(PI * seg(u, 0.75, 1.1)));
-      P.ra = 0.75 + 0.5 * b * k; P.la = 1.4 * k; P.ls = 0.5 * k + 0.2; P.hx = -0.2 * k; P.lit = b; P.mouth = 'gape'; P.eyes = 'angry';
-      if (once('a', 0.65) || once('b', 1.1)) C.puffs(staff, -0.06, 4, { size: 0.6, spread: 0.03, rise: 0.02 });
+      P.ra = 0.75 + 0.85 * b * k; P.y = 0.004 * b * k; P.la = 1.4 * k; P.ls = 0.5 * k + 0.2; P.hx = -0.2 * k; P.lit = b; P.mouth = 'gape'; P.eyes = 'angry';
+      if (once('a', 0.65) || once('b', 1.1)) C.dust(core, 0.004, 6, { size: 0.45, spread: 0.06 });
       return true;
     }
     if (state === 'phase') { const k = Math.sin(PI * seg(u, 0.1, 1.6)); P.x = Math.sin(u * 52) * 0.003 * (1 - seg(u, 1.2, 1.5)); P.red = P.anger = k; P.ra = 0.75 + 1.2 * k; P.la = 1.2 * k; P.ls = 0.25 + 0.5 * k; P.hx = -0.2 * k; P.ear = 0.8 * k; P.lit = k; P.eyes = 'angry'; P.mouth = 'gape'; return true; }
     if (state === 'down') { // 되돌아온 햇빛에 눈부셔: 두 손으로 눈을 가리고 주저앉음
       const k = Math.min(1, outBack(seg(u, 0, 0.35)));
-      P.sit = 0.9 * k; P.bow = 0.16 * k; P.hx = 0.18 * k; P.hz = 0.12 * Math.sin(t * 3.4) * k; P.la = 2.25 * k + 0.06 * Math.sin(t * 9); P.ls = 0.25 - 0.6 * k; P.ra = 0.75 + 0.2 * k; P.rs = 0.35 + 0.9 * k; P.st = -0.5 * k; P.ear = 0.9 * k; P.eyes = 'dizzy'; P.mouth = 'wavy'; P.lit = 0; P.sy *= 1 - 0.1 * bounce(u - 0.25, 6, 20);
+      P.sit = 0.9 * k; P.bow = 0.16 * k; P.hx = 0.36 * k; P.hz = 0.12 * Math.sin(t * 3.4) * k; P.la = 2.15 * k + 0.06 * Math.sin(t * 9); P.ls = 0.25 - 0.85 * k; P.ra = 0.75 + 0.2 * k; P.rs = 0.35 + 0.9 * k; P.st = -0.5 * k; P.ear = 0.9 * k; P.eyes = 'dizzy'; P.mouth = 'wavy'; P.lit = 0; P.sy *= 1 - 0.1 * bounce(u - 0.25, 6, 20);
       if (once('s', 0.02)) for (let i = 0; i < 12; i++) { const a = (i / 12) * PI * 2; C.fall(ray, GOLD, C.at(core, Math.sin(a) * 0.09, 0.09 + Math.cos(a) * 0.06, -0.02), new THREE.Vector3(Math.sin(a) * 0.4, 0.3 + Math.cos(a) * 0.25, (Math.random() - 0.5) * 0.3), { life: 1.0, outline: 0 }); }
-      if (once('p', 0.25)) C.puffs(core, 0.01, 7, { size: 0.7, spread: 0.07, rise: 0.03 });
+      if (once('p', 0.25)) C.dust(core, 0.004, 17, { size: 0.6, spread: 0.07, speed: 0.16 });
       return true;
     }
     if (state === 'die') { // 휘청 → 껄껄 → 옥좌가 솟아 앉으며 "합격이다" → 금화 반짝이며 사라짐
@@ -234,7 +230,7 @@ export function createParao({ fxParent = null, onDone = null, outlineScale = 1 }
       P.rz = 0.12 * Math.sin(u * 12) * w; P.bow = 0.2 * w; P.ear = w; P.sit = s; P.thr = outBack(seg(u, 0.75, 1.2)); P.y = 0.022 * Math.sin(PI * seg(u, 0.95, 1.35));
       P.la = 1.9 * n; P.ls = 0.25 + 0.15 * n * Math.sin(u * 7); P.hx = 0.14 * n * Math.abs(Math.sin(u * 4)) - 0.05; P.ra = 0.6; P.rs = 0.6; P.lit = 0.2 + 0.6 * n;
       P.eyes = u < 0.75 ? 'squint' : u < 1.3 ? 'open' : 'happy'; P.mouth = u < 0.75 ? 'wavy' : u > 1.6 && u < 2.6 && Math.sin(u * 14) > 0 ? 'o' : 'cat';
-      if (once('p', 0.8)) C.puffs(core, 0.01, 8, { size: 0.7, spread: 0.08, rise: 0.03 }); if (once('c', 1.6)) coins(14, 0.16, 0.42); if (once('c2', 3.9)) coins(10, 0.08, 0.3);
+      if (once('p', 0.8)) C.dust(core, 0.004, 18, { size: 0.6, spread: 0.08, speed: 0.16 }); if (once('c', 1.6)) coins(14, 0.16, 0.42); if (once('c2', 3.9)) coins(10, 0.08, 0.3);
       if (u > 3.9) P.show = 1 - smooth(seg(u, 3.9, 4.35));
       return true;
     }
@@ -249,17 +245,18 @@ export function createParao({ fxParent = null, onDone = null, outlineScale = 1 }
     for (const L of legs) {
       const p = (P.step + (L.s > 0 ? 0 : 0.5)) * PI * 2;
       L.g.rotation.x = -1.3 * sit + Math.sin(p) * 0.55 * P.gait;
-      L.g.position.set(L.s * (0.019 + 0.004 * sit), 0.044 - 0.004 * sit + 0.008 * Math.max(0, Math.cos(p)) * P.gait, 0.002 + 0.02 * sit);
+      L.g.position.set(L.s * (0.019 + 0.004 * sit), 0.044 - 0.004 * sit + 0.008 * Math.max(0, -Math.cos(p)) * P.gait, 0.002 + 0.02 * sit);
     }
     hips.rotation.x = P.bow;
     for (const a of arms) {
-      const f = a.s < 0 ? P.ra : P.la, o = a.s < 0 ? P.rs : P.ls;
+      const f = a.s < 0 ? P.ra : P.la, o = (a.s < 0 ? P.rs : P.ls) + 0.12;
       a.g.rotation.set(-f, 0, a.s * o);
     }
-    staff.rotation.set(P.ra + P.st + 0.0, 0, P.rs * (P.ra > 1.8 ? 0.4 : 1));
+    staff.rotation.set(P.ra + P.st + 0.0, 0, (P.rs + 0.12) * lerp(1, 0.4, smooth(seg(P.ra, 1.3, 2.2)))); // 팔을 높이 들수록 지팡이를 세움 (한순간에 꺾이지 않게)
     GEM.emissiveIntensity = P.lit;
     gem.scale.setScalar(1 + 0.45 * P.lit);
-    tail.rotation.set(0.15 * sit, P.tw, 0);
+    const seat = sit * Math.min(1, Math.max(0, P.thr)); // 옥좌에 앉으면 꼬리를 옆으로 감음 (안 그러면 등받이를 뚫고 나옴)
+    tail.rotation.set(0.15 * sit, P.tw * (1 - 0.7 * seat) - 1.25 * seat, 0);
     head.rotation.set(P.hx - 0.5 * P.bow, P.hy, P.hz);
     for (const { g, s } of ears) g.rotation.set(-0.4 * Math.max(0, P.ear), 0, -s * (0.36 + 0.35 * P.ear));
     for (const { g, s } of lap) g.rotation.set(-0.4 * P.hx, 0, s * 0.08 - 0.5 * P.hz);

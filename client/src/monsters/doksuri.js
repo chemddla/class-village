@@ -16,7 +16,7 @@ export const DOKSURI_MOTIONS = {
 const TOP = 0.135, LEG = 0.02;
 
 export function createDoksuri({ fxParent = null, onDone = null, outlineScale = 1 } = {}) {
-  const C = createCritter({ name: '빙빙 독수리', motions: DOKSURI_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0 });
+  const C = createCritter({ name: '빙빙 독수리', motions: DOKSURI_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0.0016 });
   const { core, add, mat, hooks } = C;
   const PAINT = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, vertexColors: true });
   const BROWN = mat('#5b4636', 0.9), DARK = mat('#3d2f26', 0.9), FLUFF = mat('#fbf5ea', 0.95), PINK = mat('#eda18e', 0.3), BEAK = mat('#efb74c', 0.4), LEGM = mat('#d9a066', 0.7), HAIR = mat('#3a2f2a', 0.8);
@@ -46,7 +46,10 @@ export function createDoksuri({ fxParent = null, onDone = null, outlineScale = 1
   torso.position.y = 0.036;
   core.add(torso);
   add(paint(sph(1, 28, 20).scale(0.0315, 0.0345, 0.0325), (c, x, y, z) => c.copy(cB).lerp(cL, 0.8 * ss(z, 0.008, 0.024))).translate(0, 0.02, -0.004), PAINT, torso, '몸');
-  add(paint(sph(1, 16, 10).scale(0.017, 0.0055, 0.022), (c, x, y, z) => c.copy(cD).lerp(cB, ss(z, 0, 0.02))).rotateX(0.55).translate(0, -0.002, -0.036), PAINT, torso, '꽁지', 0.0016);
+  { // 꽁지: 깃 다섯 장을 부채처럼 (한 덩어리면 뒤에서 까만 구멍처럼 보인다)
+    const parts = [-2, -1, 1, 2, 0].map((k) => paint(sph(1, 14, 10).scale(0.0062, 0.0034, 0.0185), (c, x, y, z) => c.copy(cB).lerp(cL, 0.35 * ss(z, -0.012, 0.004)).lerp(cD, ss(-z, 0.007, 0.012))).translate(0, 0.0012 * (2 - Math.abs(k)), -0.0155).rotateY(k * 0.27));
+    for (const g of parts) add(g.rotateX(-0.75).translate(0, 0.006, -0.0265), PAINT, torso, '꽁지', 0.0014);
+  }
 
   // 털목도리: 목 밑동을 두른 하얀 솜뭉치
   const ruff = new THREE.Group();
@@ -65,6 +68,7 @@ export function createDoksuri({ fxParent = null, onDone = null, outlineScale = 1
   const HEAD = { parent: head, c: [0, 0, 0], r: [0.0245, 0.0225, 0.0235] };
   add(sph(1, 30, 22).scale(...HEAD.r), PINK, head, '대머리');
   C.makeFace(HEAD, { eye: 0.0215, gap: 0.0132, y: 0.0035, mouthY: -0.0145, mouthW: 0.008, blush: [0.0195, -0.0055, 0.0095] });
+  head.children.find((o) => o.name === '입').visible = false; // 부리가 입이라 그린 입은 감춘다 (부리 밑에 입이 하나 더 보임)
   const cK = new THREE.Color('#efb74c'), cT = new THREE.Color('#7a5a30');
   add(taperTube([[0, -0.001, 0.0185], [0, 0.0005, 0.0265], [0, -0.0025, 0.034], [0, -0.0105, 0.0365]], (t) => 0.0072 * (1 - t) ** 0.55 + 0.0008, (c, t) => c.copy(cK).lerp(cT, ss(t, 0.62, 0.85))), PAINT, head, '부리', 0.0016);
   const hairs = [-1, 0, 1].map((k) => { // 머리카락 세 올
@@ -91,11 +95,12 @@ export function createDoksuri({ fxParent = null, onDone = null, outlineScale = 1
     return { g, s };
   });
 
-  hooks.lie = 0.034;
+  hooks.lie = 0.042;
   hooks.topY = 0.15;
   hooks.bangX = 0;
   hooks.angerX = -0.05;
   hooks.sweatAt = [0.026, 0.115, 0.045];
+  hooks.dust = 'red';
   hooks.breath = 2.2;
   const plume = sph(1, 8, 6).scale(0.0035, 0.0012, 0.009);
   hooks.hitFx = () => C.chips(plume, [BROWN, FLUFF], core, 0.06, 5);
@@ -103,6 +108,7 @@ export function createDoksuri({ fxParent = null, onDone = null, outlineScale = 1
 
   // P 에 더하는 것: open 날개 펴기 · flap 날갯짓 (위로 +) · nx 목 내밀기 (+ 앞으로 숙임) · hx·hy·hz 머리 · step·gait 걸음 · tuck 다리 접기 · fluff 털목도리 부풀기 · hair 머리카락 흔들림
   let ph = 0;
+  const G = C.walker(0.09);
   hooks.pose = (P, { state, u, t, dt, once }) => {
     Object.assign(P, { open: 0, flap: 0, nx: 0.04 * Math.sin(t * 1.6), hx: 0, hy: 0, hz: 0, step: ph, gait: 0, tuck: 0, fluff: 0, hair: 0.12 * Math.sin(t * 2.3) });
     if (state === 'idle') { // 목을 까딱이며 두리번 (새처럼 툭툭 끊어서)
@@ -112,8 +118,8 @@ export function createDoksuri({ fxParent = null, onDone = null, outlineScale = 1
       return false;
     }
     if (state === 'walk') { // 어기적: 몸을 좌우로 크게 흔들며
-      ph += dt * 2.3;
-      P.gait = 1; P.rz = Math.sin(ph * PI * 2) * 0.1; P.y = Math.abs(Math.sin(ph * PI * 2)) * 0.0025; P.nx = 0.1 + 0.12 * Math.cos(ph * PI * 4); P.hair = 0.3 * Math.sin(ph * PI * 4);
+      ph += dt * 2.3 * G.rate;
+      P.gait = G.amp; P.rz = Math.sin(ph * PI * 2) * 0.1; P.y = Math.abs(Math.sin(ph * PI * 2)) * 0.0025; P.nx = 0.1 + 0.12 * Math.cos(ph * PI * 4); P.hair = 0.3 * Math.sin(ph * PI * 4);
       return true;
     }
     if (state === 'stretch') { // 날개를 쭉 → 부르르 → 털목도리를 부풀리고 접음
@@ -128,7 +134,7 @@ export function createDoksuri({ fxParent = null, onDone = null, outlineScale = 1
       P.y = 0.03 * Math.sin(PI * seg(u, 0.1, 0.47)); P.z = 0.05 * d * (1 - land); P.rx = lerp(-0.2 * w, 0.4, d) * (1 - land);
       P.nx = lerp(-0.5 * w, 0.65, d) * (1 - land); P.tuck = w * (1 - d) * 0.6; P.sy *= 1 - 0.1 * bounce(u - 0.47, 8, 24);
       P.eyes = 'angry'; P.mouth = 'grit';
-      if (once('hit', 0.47)) C.puffs(tip, 0, 3, { size: 0.5, spread: 0.01, rise: 0.02 });
+      if (once('hit', 0.47)) { C.dust(core, 0.004, 5, { size: 0.45, spread: 0.045 }); C.chips(plume, [BROWN], core, 0.05, 2, 0.2); }
       return true;
     }
     if (state === 'soar') { // 크게 두어 번 퍼덕 → 날개를 편 채 기우뚱 미끄러짐, 아래를 노려봄
@@ -149,7 +155,7 @@ export function createDoksuri({ fxParent = null, onDone = null, outlineScale = 1
   hooks.apply = (P) => {
     const f = 1 - Math.min(1, Math.max(0, P.open)), lay = P.limp;
     for (const { g, s } of wings) { // 접음: 판을 세워 옆구리에 붙이고 끝을 뒤로 · 폄: 옆으로 쭉
-      g.rotation.set(0.75 * f, 0, s * (P.flap * (1 - f) - 1.42 * f + 0.35 * lay));
+      g.rotation.set(0.75 * f, 0, s * (P.flap * (1 - f) - 1.42 * f + (s > 0 ? 0.35 : 0) * lay)); // 아래에 깔린 날개는 접은 채로
       g.scale.x = lerp(1.08, 0.6, f);
     }
     neck.rotation.x = P.nx + 0.35 * lay;

@@ -4,7 +4,7 @@
 // 몸 묶음·얼굴·공통 동작은 forestkit.js
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { createCritter, PI, seg, smooth, bounce, lerp, taperTube } from './forestkit.js';
+import { createCritter, PI, seg, smooth, bounce, lerp, taperTube, furGeo } from './forestkit.js';
 
 export const SANYANG_MOTIONS = {
   walk: { label: '걷기 (또각또각)', loop: true },
@@ -15,7 +15,7 @@ export const SANYANG_MOTIONS = {
 const TOP = 0.15, HIP = 0.036;
 
 export function createSanyang({ fxParent = null, onDone = null, outlineScale = 1 } = {}) {
-  const C = createCritter({ name: '각도기 산양', motions: SANYANG_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0 });
+  const C = createCritter({ name: '각도기 산양', motions: SANYANG_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0.0016 });
   const { core, add, mat, hooks } = C;
   const PAINT = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95, vertexColors: true });
   const WOOL = mat('#efe2cc', 0.95), TAN = mat('#c79a68', 0.9), HOOF = mat('#4a3a32', 0.6), HORN = mat('#f3c94e', 0.35), INKM = mat('#4a3626', 0.8), NOSE = mat('#8a5a4a', 0.5), INNER = mat('#f2b7a4', 0.9);
@@ -31,7 +31,9 @@ export function createSanyang({ fxParent = null, onDone = null, outlineScale = 1
 
   // 몸통: 두툼한 통, 등줄기는 갈색 · 아래로 늘어진 털
   add(paint(sph(1, 30, 20).scale(0.0285, 0.0275, 0.042), (c, x, y) => c.copy(cW).lerp(cT, 0.75 * ss(y, 0.017, 0.0235)).lerp(cL, 1 - ss(y, -0.02, -0.006))).translate(0, 0.057, -0.009), PAINT, core, '몸');
-  { const parts = []; for (let i = 0; i < 10; i++) { const s = i % 2 ? 1 : -1, k = i >> 1; parts.push(new THREE.ConeGeometry(0.0075, 0.02, 8).rotateX(PI).translate(s * 0.0195, 0.0325, 0.017 - k * 0.0125)); } add(mergeGeometries(parts), WOOL, core, '늘어진 털', 0.0014); }
+  // 배 털: 앞뒷다리 사이에만 물방울꼴로 늘어짐 (다리를 덮으면 치마처럼 보인다)
+  { const lock = [[0.0001, -0.0155], [0.0028, -0.0105], [0.0058, -0.004], [0.0068, 0.002], [0.0045, 0.0075], [0.0001, 0.009]].map(([r, y]) => new THREE.Vector2(r, y));
+    const parts = []; for (const s of [-1, 1]) for (let k = 0; k < 3; k++) parts.push(new THREE.LatheGeometry(lock, 12).translate(0, k === 1 ? -0.0015 : 0, 0).rotateZ(s * 0.16).translate(s * 0.0135, 0.0355, 0.001 - k * 0.0095)); add(mergeGeometries(parts), WOOL, core, '늘어진 털', 0.0014); }
   // 다리 넷
   const legs = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([s, f]) => {
     const g = new THREE.Group();
@@ -70,8 +72,12 @@ export function createSanyang({ fxParent = null, onDone = null, outlineScale = 1
   const ears = [-1, 1].map((s) => {
     const g = new THREE.Group();
     g.position.set(s * 0.0225, 0.0085, -0.004);
+    g.rotation.y = s * 0.5; // 뒤로 살짝 젖혀 옆에서도 나뭇잎꼴로 보이게 (똑바로 옆이면 동그라미로 보인다)
     head.add(g);
-    add(sph(1, 16, 10).scale(0.0135, 0.0055, 0.0072).translate(s * 0.0115, 0, 0), WOOL, g, '귀', 0.0016);
+    const leaf = sph(1, 20, 14), lp = leaf.attributes.position;
+    for (let i = 0; i < lp.count; i++) { const k = 1 - 0.45 * ss(lp.getX(i) * s, -0.2, 1); lp.setY(i, lp.getY(i) * k); lp.setZ(i, lp.getZ(i) * k); } // 끝으로 갈수록 갸름하게
+    leaf.computeVertexNormals();
+    add(leaf.scale(0.0148, 0.0055, 0.0082).translate(s * 0.0115, 0, 0), WOOL, g, '귀', 0.0016);
     add(sph(1, 12, 8).scale(0.0095, 0.0028, 0.0045).translate(s * 0.0115, -0.0012, 0.0042), INNER, g, '귀속', 0);
     return { g, s };
   });
@@ -117,22 +123,25 @@ export function createSanyang({ fxParent = null, onDone = null, outlineScale = 1
     return g;
   });
 
-  hooks.lie = 0.03;
+  hooks.lie = 0.032;
+  hooks.back = 0.028;
   hooks.topY = 0.175;
   hooks.bangX = 0;
   hooks.angerX = -0.055;
   hooks.sweatAt = [0.03, 0.115, 0.05];
+  hooks.dust = 'red';
   hooks.breath = 2.4;
-  const tuft = sph(0.0052, 8, 6);
+  const tuft = furGeo(0.0088);
   hooks.hitFx = () => C.chips(tuft, [WOOL, TAN], core, 0.06, 5);
   hooks.dieFx = () => C.chips(tuft, [WOOL, TAN, HORN], core, 0.06, 8);
 
   // P 에 더하는 것: hx·hy·hz 머리 · step·gait 걸음 · fk·hk 앞·뒷다리 젖힘 · paw 오른 앞발로 긁기 · ear 귀 (들기 +) · beard 수염 흔들림
   let ph = 0;
+  const G = C.walker(0.2);
   hooks.pose = (P, { state, u, t, dt, once }) => {
     Object.assign(P, { hx: 0, hy: 0, hz: 0, step: ph, gait: 0, fk: 0, hk: 0, paw: 0, ear: 0.08 * Math.sin(t * 2.1), beard: 0.1 * Math.sin(t * 1.9), tw: 0.2 * Math.sin(t * 3) });
     if (state === 'idle') { const c = t % 4.8; P.ear += 0.5 * Math.sin(PI * seg(c, 0.8, 1.0)) + 0.5 * Math.sin(PI * seg(c, 1.05, 1.25)); P.hy = 0.4 * Math.sin(PI * 2 * seg(c, 2.2, 4.2)); return false; }
-    if (state === 'walk') { ph += dt * 2.4; P.gait = 1; P.y = Math.abs(Math.sin(ph * PI * 2)) * 0.003; P.hx = Math.sin(ph * PI * 4) * 0.06; P.beard = 0.25 * Math.sin(ph * PI * 4); return true; }
+    if (state === 'walk') { ph += dt * 2.4 * G.rate; P.gait = G.amp; P.y = Math.abs(Math.sin(ph * PI * 2)) * 0.003; P.hx = Math.sin(ph * PI * 4) * 0.06; P.beard = 0.25 * Math.sin(ph * PI * 4); return true; }
     if (state === 'chew') { // 우물우물 → 고개를 이쪽저쪽 갸웃 (각도를 재듯 딱딱 멈춤)
       const a = smooth(seg(u, 1.1, 1.25)) - 2 * smooth(seg(u, 1.65, 1.82)) + smooth(seg(u, 2.25, 2.45));
       P.hz = 0.42 * a; P.beard = 0.3 * Math.sin(u * 15) * (u < 1.1 ? 1 : 0.3); P.hx = 0.05 * Math.sin(u * 15) * (u < 1.1 ? 1 : 0);
@@ -142,7 +151,7 @@ export function createSanyang({ fxParent = null, onDone = null, outlineScale = 1
     if (state === 'attack') { // 고개를 젖혔다가 숙이며 쿵 (0.47초)
       const w = smooth(seg(u, 0, 0.26)) * (1 - seg(u, 0.28, 0.42)), h = smooth(seg(u, 0.28, 0.47)) * (1 - smooth(seg(u, 0.65, 1.1)));
       P.z = -0.018 * w + 0.052 * h; P.rx = -0.16 * w + 0.1 * h; P.hx = -0.3 * w + 0.95 * h; P.fk = -0.5 * w + 0.35 * h; P.hk = 0.3 * w - 0.35 * h; P.ear = -0.5 * (w + h);
-      P.sy *= 1 - 0.1 * bounce(u - 0.47, 8, 24); P.eyes = 'angry'; P.mouth = 'grit';
+      P.sy *= 1 - 0.1 * bounce(u - 0.47, 8, 24); P.eyes = 'angry'; P.mouth = 'grit'; if (once('hit', 0.45)) C.dust(core, 0.004, 6, { size: 0.45, spread: 0.045 });
       return true;
     }
     if (state === 'skill') { // 고개를 숙이고 앞발로 땅을 벅벅벅 → 1.1초에 튀어 나가며 뿔을 좌우로 휩쓺 → 푸르르
@@ -150,7 +159,7 @@ export function createSanyang({ fxParent = null, onDone = null, outlineScale = 1
       P.hx = 0.75 * low + 0.15 * go; P.rx = 0.06 * low; P.paw = low * (u < HIT - 0.15 ? Math.max(0, Math.sin(seg(u, 0.25, HIT - 0.15) * PI * 6)) : 0);
       P.z = -0.02 * low * (1 - go) + 0.13 * go; P.y = 0.022 * Math.sin(PI * seg(u, HIT - 0.12, HIT + 0.06));
       P.ry = 0.75 * Math.sin(PI * 2 * seg(u, HIT - 0.06, HIT + 0.34)); P.ear = -0.6 * low; P.fk = -0.4 * go * (1 - seg(u, HIT, HIT + 0.2)); P.hk = 0.4 * go * (1 - seg(u, HIT, HIT + 0.2));
-      for (const [i, at] of [0.32, 0.54, 0.76].entries()) if (once(`p${i}`, at)) C.puffs(legs[1].hoof, 0, 3, { size: 0.55, spread: 0.012, rise: 0.02 });
+      for (const [i, at] of [0.32, 0.54, 0.76].entries()) if (once(`p${i}`, at)) C.dust(legs[1].hoof, 0, 4, { size: 0.42, spread: 0.012 });
       P.eyes = u < 1.6 ? 'angry' : 'happy'; P.mouth = u < 1.6 ? 'grit' : 'cat';
       return true;
     }
@@ -158,7 +167,7 @@ export function createSanyang({ fxParent = null, onDone = null, outlineScale = 1
     return false;
   };
   hooks.apply = (P) => {
-    head.rotation.set(P.hx - 0.4 * P.rx, P.hy, P.hz);
+    head.rotation.set(P.hx - 0.4 * P.rx, P.hy, P.hz - 0.15 * P.limp);
     beard.rotation.set(-0.7 * P.hx, 0, P.beard);
     tail.rotation.set(0.35, P.tw, 0);
     for (const { g, s } of ears) g.rotation.z = s * (-0.35 + P.ear - 0.5 * P.limp);

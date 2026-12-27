@@ -3,7 +3,7 @@
 // 공격: 폴짝 뛰어 콕 물기 (0.47초에 닿음) · 스킬: 뒤돌아 뒷발로 모래를 촥 (1.0초에 닿음, monskill.js SKILL_HIT)
 // 몸 묶음·얼굴·공통 동작은 forestkit.js
 import * as THREE from 'three';
-import { createCritter, PI, seg, smooth, bounce, taperTube } from './forestkit.js';
+import { createCritter, PI, seg, smooth, bounce, taperTube, furGeo } from './forestkit.js';
 
 export const YEOU_MOTIONS = {
   walk: { label: '걷기 (총총)', loop: true },
@@ -17,7 +17,7 @@ const HIP = 0.03; // 다리 축 높이
 const K = { body: '#e9c07f', light: '#fff2d8', dark: '#7a5230', ear: '#f0b09a' };
 
 export function createYeou({ fxParent = null, onDone = null, outlineScale = 1 } = {}) {
-  const C = createCritter({ name: '사막여우', motions: YEOU_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0 });
+  const C = createCritter({ name: '사막여우', motions: YEOU_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0.0022 });
   const { core, add, mat, hooks } = C;
   const PAINT = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, vertexColors: true });
   const LIGHT = mat(K.light, 0.95), BODY = mat(K.body, 0.9), NOSE = mat('#2a2222', 0.25), INNER = mat(K.ear, 0.9), SAND = mat('#ecd29a', 1);
@@ -81,6 +81,7 @@ export function createYeou({ fxParent = null, onDone = null, outlineScale = 1 } 
   }
   add(paint(muzzle, (c, x, y, z) => c.copy(cL).lerp(cB, ss(y, 0.002, 0.0065) * (1 - 0.3 * ss(z, 0.004, 0.016)))).translate(...MUZ.c), PAINT, head, '주둥이');
   const nose = add(sph(1, 14, 10).scale(0.0046, 0.0036, 0.0036), NOSE, head, '코', 0);
+  nose.userData.noRed = true;
   nose.position.set(0, 0.0005, 0.0392);
   const biteAt = new THREE.Object3D();
   biteAt.position.set(0, -0.006, 0.045);
@@ -89,13 +90,13 @@ export function createYeou({ fxParent = null, onDone = null, outlineScale = 1 } 
 
   // 귀: 몸만 한 귀. 접시처럼 앞으로 오목하고, 안쪽은 분홍빛에 크림 솜털
   const EH = 0.062, EW = 0.0215, CUP = 20; // 키 · 반너비 · 오목한 정도
-  const earW = (v) => EW * (0.5 + 0.5 * Math.min(1, v / 0.38) ** 0.8) * Math.sqrt(Math.max(0, 1 - Math.max(0, (v - 0.38) / 0.62) ** 1.6)); // 높이마다 반너비
+  const earW = (v) => EW * (0.5 + 0.5 * Math.sin((PI / 2) * Math.min(1, v / 0.42))) * Math.sqrt(Math.max(0, 1 - Math.max(0, (v - 0.38) / 0.62) ** 1.9)); // 높이마다 반너비
   // 귀 모양의 얇은 판: full 이면 둘레가 닫힌 귀, 아니면 앞면에 얹는 속털 (w·h 는 귀에 대한 비율, off 는 얹는 높이)
   const leaf = (full, w = 1, h = 1, off = 0) => {
-    const N = 18, M = full ? 20 : 10, pos = [], idx = [];
+    const N = 26, M = full ? 20 : 10, pos = [], idx = [];
     for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) {
-      const v = i / N, W = earW(v) * w, a = full ? (j / M) * PI * 2 : 0, x = full ? Math.cos(a) * W : (1 - (2 * j) / M) * W;
-      const th = 0.0028 * Math.sqrt(Math.min(1, W / 0.006));
+      const v = Math.sin((i / N) * (PI / 2)), W = earW(v) * w, a = full ? (j / M) * PI * 2 : 0, x = full ? Math.cos(a) * W : (1 - (2 * j) / M) * W;
+      const th = 0.0028 * Math.sqrt(Math.min(1, W / 0.006)); // 끝으로 갈수록 촘촘히 짚어 귀 끝이 둥글게
       pos.push(x, v * EH * h, (full ? Math.sin(a) * th : th + off) + CUP * x * x);
     }
     for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const q = i * (M + 1) + j; idx.push(q, q + M + 1, q + 1, q + 1, q + M + 1, q + M + 2); }
@@ -126,16 +127,18 @@ export function createYeou({ fxParent = null, onDone = null, outlineScale = 1 } 
   tail.position.set(0, 0.046, -0.038);
   core.add(tail);
   add(taperTube([[0, 0, 0.004], [0, 0.001, -0.014], [0, 0.006, -0.03], [0, 0.016, -0.043], [0, 0.028, -0.05]],
-    (t) => (0.0058 + 0.0075 * Math.sin(PI * Math.min(1, t / 0.95) ** 1.1)) * (1 - ss(t, 0.72, 1)) ** 0.5 + 0.0006,
-    (c, t) => c.copy(cB).lerp(cD, ss(t, 0.7, 0.82))), PAINT, tail, '꼬리');
+    (t) => (0.0058 + 0.0075 * Math.sin(PI * Math.min(1, t / 0.95) ** 1.1)) * (1 - Math.max(0, (t - 0.55) / 0.45) ** 1.9) ** 0.75 + 0.0009,
+    (c, t) => c.copy(cB).lerp(cD, ss(t, 0.7, 0.82)), { n: 40, seg: 16, cap: true }), PAINT, tail, '꼬리');
 
-  hooks.lie = 0.025;
+  hooks.lie = 0.028;
+  hooks.back = 0.012;
   hooks.topY = 0.15;
   hooks.bangX = 0;
   hooks.angerX = -0.05;
   hooks.sweatAt = [0.03, 0.09, 0.035];
+  hooks.dust = 'sand';
   hooks.breath = 3;
-  const fur = sph(0.0045, 8, 6);
+  const fur = furGeo(0.0078);
   hooks.hitFx = () => C.chips(fur, [BODY, LIGHT], core, 0.05, 5);
   hooks.dieFx = () => C.chips(fur, [BODY, LIGHT, INNER], core, 0.05, 7);
   // 모래 한 줌: z 쪽(1 앞 · -1 뒤)으로 부채꼴
@@ -150,8 +153,9 @@ export function createYeou({ fxParent = null, onDone = null, outlineScale = 1 } 
 
   // P 에 더하는 것: hx·hy 머리 · el·er 왼·오른 귀 젖힘 · tw·tx 꼬리 흔들기·들기 · step 걸음 박자 · gait 걷는 정도 · fk·hk 앞·뒷다리 젖힘 · fold 뒷무릎 접기 · turn 몸 돌리기
   let ph = 0;
+  const G = C.walker(0.22);
   hooks.pose = (P, { state, u, t, dt, once }) => {
-    Object.assign(P, { hx: 0, hy: 0, el: 0, er: 0, tw: Math.sin(t * 2.6) * 0.18, tx: 0, step: ph, gait: 0, fk: 0, hk: 0, fold: 0 });
+    Object.assign(P, { hx: 0, hy: 0, el: 0, er: 0, tw: Math.sin(t * 2.6) * 0.18, tx: 0, step: ph, gait: 0, fk: 0, hk: 0, fold: 0, dig: 0 });
     if (state === 'idle') { // 두 귀를 따로따로 쫑긋, 가끔 두리번
       const c = t % 5.2;
       P.el = -0.35 * Math.sin(PI * seg(c, 0.6, 1.0));
@@ -160,8 +164,8 @@ export function createYeou({ fxParent = null, onDone = null, outlineScale = 1 } 
       return false;
     }
     if (state === 'walk') {
-      ph += dt * 3.2;
-      P.gait = 1;
+      ph += dt * 3.2 * G.rate;
+      P.gait = G.amp;
       P.y = Math.abs(Math.sin(ph * PI * 2)) * 0.0022;
       P.hx = Math.sin(ph * PI * 4) * 0.03;
       P.el = P.er = 0.06 * Math.sin(ph * PI * 4);
@@ -193,7 +197,7 @@ export function createYeou({ fxParent = null, onDone = null, outlineScale = 1 } 
       P.eyes = 'angry';
       P.mouth = u > 0.4 && u < 0.75 ? 'grit' : 'frown';
       P.sy *= 1 - 0.12 * bounce(u - 0.47, 8, 24);
-      if (once('bite', 0.47)) C.puffs(biteAt, 0, 3, { size: 0.45, spread: 0.008, rise: 0.02 });
+      if (once('bite', 0.47)) { C.dust(core, 0.004, 5, { size: 0.42, spread: 0.035 }); C.chips(grain, [SAND], biteAt, 0, 3, 0.14, false); } // 폴짝 내려앉으며 모래가 폴폴
       return true;
     }
     if (state === 'skill') { // 홱 뒤돌아 엉덩이를 들고 씰룩 → 1.0초에 뒷발로 모래를 촥촥 → 다시 돌아봄
@@ -220,9 +224,9 @@ export function createYeou({ fxParent = null, onDone = null, outlineScale = 1 } 
     return false;
   };
   hooks.apply = (P, { u }) => {
-    head.rotation.set(P.hx - 0.7 * P.rx, P.hy, 0); // 몸이 기울어도 고개는 앞을 봄
+    head.rotation.set(P.hx - 0.7 * P.rx, P.hy, -0.2 * P.limp); // 몸이 기울어도 고개는 앞을 봄
     tail.rotation.set(P.tx - 0.5 * P.limp, P.tw, 0);
-    for (const { g, s } of ears) { const a = s < 0 ? P.el : P.er; g.rotation.set(-a, 0, -s * (0.12 * Math.max(0, a) + 0.4 * P.limp)); }
+    for (const { g, s } of ears) { const a = s < 0 ? P.el : P.er; g.rotation.set(-a, 0, -s * 0.12 * Math.max(0, a) - 0.4 * P.limp); } // 누우면 두 귀 모두 위쪽으로 (아래 귀가 땅에 안 묻히게)
     for (const L of legs) {
       const p = (P.step + L.diag * 0.5) * PI * 2;
       const swing = Math.max(0, -Math.cos(p)); // 다리를 앞으로 옮기는 동안

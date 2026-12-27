@@ -1,6 +1,7 @@
 // 손맛 연출: 먼지·조각·별빛 파티클, 휘두르기 궤적(잔상), 히트스톱, 맞은 물체 흔들기
 // 파티클은 종류별 InstancedMesh 두 개(불투명 조각·반짝이)로 한 번에 그려 그리기 횟수가 늘지 않는다.
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ELEMENTS } from '../../shared/world.js';
 
 const MAX = 700;
@@ -198,13 +199,26 @@ export class Trail {
 // 파티클 종류: 색 목록과 움직임
 const KINDS = {
   dust: { colors: [0xfff8ea, 0xf3ead6, 0xffffff], puff: true, size: [0.09, 0.16], g: -0.6, drag: 4, life: [0.35, 0.6], speed: [0.6, 1.6], up: [0.2, 0.8] },
-  sand: { colors: [0xecd29a, 0xdcbb7c, 0xf6e4b8], size: [0.035, 0.07], g: 11, drag: 1.6, life: [0.45, 0.75], speed: [1.2, 2.8], up: [1.2, 2.8] }, // 사막 모래 알갱이
+  sand: { colors: [0xbd9760, 0xa8824c, 0xd4b57f, 0xeedcb2], size: [0.04, 0.085], g: 11, drag: 1.6, life: [0.5, 0.85], speed: [1.2, 2.8], up: [1.2, 2.8] }, // 사막 모래 알갱이 (모래 바닥에 묻히지 않게 바닥보다 진한 색을 섞음)
+  sandpuff: { colors: [0xe6d0a4, 0xdabf8c, 0xcdad78], puff: true, lump: true, size: [0.12, 0.24], g: -0.25, drag: 3.6, life: [0.45, 0.85], speed: [0.6, 1.9], up: [0.15, 0.7] }, // 모래먼지 덩이 (사막에서는 하얀 dust 대신)
+  redsand: { colors: [0xb87a4c, 0xa2683e, 0xd39c6c, 0xf0cfa4], size: [0.04, 0.085], g: 11, drag: 1.6, life: [0.5, 0.85], speed: [1.2, 2.8], up: [1.2, 2.8] }, // 붉은 바위 골짜기의 모래
+  redpuff: { colors: [0xe9c08f, 0xdcab78, 0xcd9862], puff: true, lump: true, size: [0.12, 0.24], g: -0.25, drag: 3.6, life: [0.45, 0.85], speed: [0.6, 1.9], up: [0.15, 0.7] },
+  crumb: { colors: [0xffffff, 0xf5a3b2, 0x93cbe4, 0xd9d3c8], size: [0.045, 0.08], g: 11, drag: 1.4, life: [0.55, 0.9], speed: [0.9, 2.4], up: [1.2, 2.8], flat: true }, // 지우개 가루 (쇠똥구리)
+  scrap: { colors: [0xffffff, 0xfbf3e2, 0xe6dac2], size: [0.07, 0.12], g: 2.4, drag: 3, life: [0.8, 1.3], speed: [0.7, 1.8], up: [0.9, 2.2], flat: true }, // 찢어진 휴지 조각 (미라냥)
+  plume: { colors: [0x5a3b28, 0x7f573a, 0xf4ece0], size: [0.07, 0.11], g: 2, drag: 3.2, life: [0.9, 1.4], speed: [0.8, 2], up: [1, 2.4], flat: true }, // 독수리 깃털
+  shave: { colors: [0xff6b5a, 0xffb53a, 0x4f9df0, 0xb06ee0, 0xe7c48f], size: [0.04, 0.075], g: 8, drag: 1.8, life: [0.5, 0.85], speed: [0.8, 2.2], up: [1, 2.4], flat: true }, // 색연필 부스러기 (선인장)
+  lead: { colors: [0x4a4650, 0x68626e], size: [0.03, 0.055], g: 10, drag: 1.6, life: [0.4, 0.7], speed: [0.6, 1.6], up: [0.8, 1.8] }, // 연필심 가루 (컴퍼스 전갈)
+  colorpaper: { colors: [0xe0402e, 0xee8412, 0xeebf12, 0x3fa535, 0x2380cc, 0x8a4fcf], size: [0.06, 0.1], g: 2, drag: 3, life: [0.7, 1.1], speed: [0.8, 2], up: [1, 2.4], flat: true }, // 색종이 조각 (도마뱀)
+  soot: { colors: [0x9c8d7d, 0xb0a292, 0x86776a], puff: true, lump: true, size: [0.06, 0.12], g: -1.6, drag: 2.6, life: [0.6, 1], speed: [0.1, 0.4], up: [0.4, 0.9] }, // 그을린 자리에서 오르는 연기
   wood: { colors: [0xc8925a, 0xa8743f, 0xe2b97f], size: [0.045, 0.08], g: 14, drag: 1, life: [0.6, 0.9], speed: [1.5, 3.2], up: [2.2, 4], flat: true },
   leaf: { colors: [0x7cc35a, 0x9bd66f, 0x5fae4a], size: [0.06, 0.09], g: 2.2, drag: 3.5, life: [0.9, 1.4], speed: [0.8, 2], up: [0.5, 1.8], flat: true },
   stone: { colors: [0xc9c4ba, 0xa9a398, 0xe4e0d8], size: [0.04, 0.08], g: 16, drag: 1, life: [0.5, 0.8], speed: [1.6, 3.4], up: [2, 3.8] },
   petal: { colors: [0xff9fb8, 0xfff07a, 0xffffff, 0xc7a8ff], size: [0.04, 0.06], g: 1.6, drag: 3.5, life: [0.8, 1.2], speed: [0.6, 1.5], up: [1, 2.2], flat: true },
   bleed: { colors: [0xd8323c, 0xa81e2a, 0xff5a5f], size: [0.035, 0.06], g: 12, drag: 1.2, life: [0.4, 0.65], speed: [0.5, 1.4], up: [1, 2] }, // 출혈 핏방울 (어쌔신)
   splash: { colors: [0xbfe8ff, 0xffffff, 0x8fd3f7], size: [0.04, 0.075], g: 12, drag: 1.2, life: [0.45, 0.7], speed: [0.8, 2], up: [2.5, 4.2] },
+  surf: { colors: [0x8fd3f7, 0xbfe8ff, 0x5fb4e4, 0xffffff], size: [0.09, 0.17], g: 12, drag: 1.1, life: [0.55, 0.85], speed: [1.4, 3], up: [2.6, 4.6] }, // 소라게 파도의 굵은 물방울
+  foam: { colors: [0xffffff, 0xeaf8ff, 0xcdeaf8], puff: true, lump: true, size: [0.14, 0.26], g: -0.2, drag: 3.2, life: [0.5, 0.85], speed: [1, 2.2], up: [0.2, 0.7] }, // 물거품
+  sunray: { colors: [0xffd23f, 0xffb52e, 0xfff0a0], glow: true, size: [0.07, 0.13], g: -1.2, drag: 2.6, life: [0.45, 0.8], speed: [0.4, 1.4], up: [0.8, 2.2] }, // 파라오의 햇살
   spark: { colors: [0xfff27a, 0xffd21a, 0xffffff], glow: true, size: [0.035, 0.06], g: 0, drag: 6, life: [0.15, 0.3], speed: [2, 4], up: [-0.5, 0.5] }, // 감전 (STATUS.shock): 몸 둘레에 파직 튀는 짧은 노란 불꽃
   mud: { colors: [0x6b5232, 0x84663e, 0x4f3b22, 0xa8d3e8], size: [0.07, 0.14], g: 14, drag: 0.9, life: [0.6, 0.95], speed: [2, 4.5], up: [3, 6.5] }, // 보스가 쿵 내려앉을 때 높이 튀는 진흙덩이 (물방울 조금)
   miasma: { colors: [0x8fc23a, 0x74a82c, 0xa6d24a, 0x9a72cc], puff: true, size: [0.45, 0.8], g: -0.35, drag: 2.5, life: [1.1, 1.7], speed: [0.1, 0.45], up: [0.15, 0.5] }, // 독 안개 덩어리 (크고 느리게 피어오름)
@@ -305,6 +319,17 @@ class Streaks {
   }
 }
 
+// 뭉게 덩이 (모래먼지·연기): 큰 덩이는 각진 조각이면 돌멩이처럼 보여 매끈하고 울퉁불퉁하게
+function lumpGeo() {
+  const g = mergeVertices(new THREE.IcosahedronGeometry(1, 2).deleteAttribute('normal').deleteAttribute('uv')), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 0.88 + 0.17 * Math.sin(x * 4.1 + 0.7) * Math.sin(y * 3.7 + 1.9) + 0.14 * Math.sin(z * 4.6 + x * 2.2);
+    p.setXYZ(i, x * k, y * k * 0.86, z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 export const FX = {
   pools: null,
   scene: null,
@@ -367,6 +392,7 @@ export const FX = {
       star: new Pool(scene, new THREE.PlaneGeometry(1.4, 1.4), starMat, true, { roll: true, pull: 0.4 }), // 예전 다이아몬드와 비슷한 크기
       flake: new Pool(scene, new THREE.PlaneGeometry(2.6, 2.6), flakeMat, true),
       solid: new Pool(scene, new THREE.IcosahedronGeometry(1, 0), solid),
+      lump: new Pool(scene, lumpGeo(), solid),
       glow: new Pool(scene, glowGeo, glow),
       halo: new Pool(scene, new THREE.PlaneGeometry(2.6, 2.6), haloMat, true),
     };
@@ -378,7 +404,7 @@ export const FX = {
   burst(kind, n, x, y, z, { dir = null, floor = y - 1, spread = Math.PI, power = 1, ring = false, follow = null } = {}) {
     if (!this.pools) return;
     const K = KINDS[kind];
-    const pool = K.flake ? this.pools.flake : K.halo ? this.pools.halo : K.star ? this.pools.star : K.glow ? this.pools.glow : this.pools.solid;
+    const pool = K.flake ? this.pools.flake : K.halo ? this.pools.halo : K.star ? this.pools.star : K.glow ? this.pools.glow : K.lump ? this.pools.lump : this.pools.solid;
     const base = dir ? Math.atan2(dir[0], dir[1]) : 0;
     for (let i = 0; i < n; i++) {
       const a = ring ? (i / n) * Math.PI * 2 + rnd(-0.2, 0.2) : base + rnd(-spread, spread);
@@ -476,6 +502,7 @@ export const FX = {
   update(dt) {
     if (!this.pools) return;
     this.pools.solid.update(dt);
+    this.pools.lump.update(dt);
     this.pools.glow.update(dt);
     this.pools.star.update(dt);
     this.pools.halo.update(dt);

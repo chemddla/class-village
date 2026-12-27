@@ -474,7 +474,7 @@ export function batchRigid(root, skip, { paint = false, ownPaint = false } = {})
     // 표준 외곽선은 두께가 달라도 한 메시로 (두께는 꼭짓점 값 noLine 으로), 그 밖에는 재질이 같은 것끼리
     const line = m.userData.isOutline && m.userData.thickness && mat ===outlineMaterial(m.userData.thickness, m.userData.color);
     const painted = !line && paint && mergeable(m) && paintable(mat);
-    const key = line ? `o${m.userData.color}` : painted ? `p${mat.side}${mat.userData.soft ? 's' : ''}:${m.renderOrder}` : `${mat.id}:${m.renderOrder}`;
+    const key = line ? `o${m.userData.color}` : painted ? `p${mat.side}${mat.userData.soft ? 's' : ''}${m.userData.noRed ? 'n' : ''}:${m.renderOrder}` /* noRed: 번쩍임이 묶음마다 한 값이라, 화나도 안 붉어지는 부품은 따로 */ : `${mat.id}:${m.renderOrder}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(m);
   });

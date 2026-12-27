@@ -25,7 +25,7 @@ export function createGaemi({ fxParent = null, onDone = null, outlineScale = 1 }
   const SKIN = mat('#dcb27a', 0.8), DARK = mat('#b9854e', 0.8), BELLY = mat('#f6dfb4', 0.85), JAW = mat('#7c4a2c', 0.4), TIP = mat('#e9c48e', 0.4), HAIR = mat('#8f6238', 0.8), SAND = mat('#e7c688', 0.95);
   const WOOD = mat('#a5673c', 0.7), GOLD = mat('#f0c558', 0.3), GRAIN = mat('#ffbe2e', 0.8);
   const GLASS = new THREE.MeshStandardMaterial({ color: '#dff4ff', roughness: 0.05, transparent: true, opacity: 0.28, depthWrite: false });
-  const WING = new THREE.MeshStandardMaterial({ color: '#d8f2ff', roughness: 0.2, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
+  const WING = new THREE.MeshBasicMaterial({ color: '#e2f6ff', transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide });
   const sph = (x, y, z, w = 24, h = 16) => new THREE.SphereGeometry(1, w, h).scale(x, y, z);
 
   // 둘레에 쌓인 모래 (늘 땅에)
@@ -64,7 +64,7 @@ export function createGaemi({ fxParent = null, onDone = null, outlineScale = 1 }
     const g = new THREE.Group();
     g.position.set(s * 0.031, -0.012, 0.016);
     head.add(g);
-    add(taperTube([[0, 0, 0], [s * 0.024, 0.002, 0.02], [s * 0.026, 0.006, 0.05], [s * 0.004, 0.009, 0.076], [-s * 0.018, 0.009, 0.082]], (t) => 0.0105 * (1 - t) ** 0.6 + 0.0012, (c, t) => c.copy(c0).lerp(c1, seg(t, 0.55, 1)), { n: 30 }), JAWS, g, '집게턱');
+    add(taperTube([[0, 0, 0], [s * 0.024, 0.002, 0.02], [s * 0.026, 0.006, 0.05], [s * 0.004, 0.009, 0.076], [-s * 0.018, 0.009, 0.082]], (t) => 0.0105 * (1 - t) ** 0.6 + 0.0012, (c, t) => c.copy(c0).lerp(c1, seg(t, 0.55, 1)), { n: 36, cap: true }), JAWS, g, '집게턱');
     for (const [x, z, k] of [[0.018, 0.038, 1], [0.016, 0.057, 0.8]]) { const m = add(new THREE.ConeGeometry(0.0052 * k, 0.02 * k, 9).translate(0, 0.009 * k, 0), TIP, g, '턱 이', 0.001); m.position.set(s * x, 0.005, z); m.rotation.z = s * PI / 2; }
     return { g, s };
   });
@@ -73,11 +73,11 @@ export function createGaemi({ fxParent = null, onDone = null, outlineScale = 1 }
   pack.position.set(0, 0.063, -0.03);
   bug.add(pack);
   const HM = { wood: WOOD, gold: GOLD, glass: GLASS, sand: GRAIN };
-  const hour = createHourglass((geo, key, parent, nm) => { const m = add(geo, HM[key], parent, nm, key === 'wood' ? 0.02 : 0); if (key === 'glass') m.castShadow = false; return m; });
+  const hour = createHourglass((geo, key, parent, nm) => { const m = add(geo, HM[key], parent, nm, key === 'wood' ? 0.02 : key === 'gold' && nm === '기둥' ? 0.014 : 0); if (key === 'glass') m.castShadow = false; return m; });
   hour.group.scale.setScalar(0.092);
   pack.add(hour.group);
   add(new THREE.CylinderGeometry(0.03, 0.036, 0.012, 20).translate(0, -0.003, 0), WOOD, pack, '받침');
-  add(new THREE.TorusGeometry(0.049, 0.0042, 8, 36).scale(1.04, 0.86, 1), WOOD, bug, '멜빵', 0.0012).position.set(0, 0.028, -0.014);
+  add(new THREE.TorusGeometry(0.049, 0.0042, 10, 44).scale(1.115, 0.85, 1.3), WOOD, bug, '멜빵', 0.0014).position.set(0, 0.03, -0.014);
 
   // 명주잠자리 (쓰러진 뒤)
   const fly = new THREE.Group();
@@ -87,14 +87,14 @@ export function createGaemi({ fxParent = null, onDone = null, outlineScale = 1 }
   add(sph(0.021, 0.019, 0.019), mat('#c9efe2', 0.5), fly, '명주잠자리 머리').position.set(0, 0.006, 0.026);
   const INKM = mat('#3a2318', 0.5), ROSE = mat('#ff9fa8', 0.8);
   for (const s of [-1, 1]) {
-    const smile = add(new THREE.TorusGeometry(0.0042, 0.0012, 6, 12, PI), INKM, fly, '눈', 0); smile.position.set(s * 0.009, 0.008, 0.0435);
+    const smile = add(new THREE.TorusGeometry(0.0042, 0.0012, 6, 12, PI), INKM, fly, '눈', 0); smile.position.set(s * 0.009, 0.008, 0.0432); smile.rotation.y = s * 0.42;
     add(sph(0.0034, 0.0022, 0.0015, 10, 8), ROSE, fly, '볼', 0).position.set(s * 0.014, 0.002, 0.041);
   }
   const wings = [-1, 1].flatMap((s) => [[0.004, 0.095, 0.02, 0], [-0.016, 0.08, 0.018, 1]].map(([z, len, w, k]) => {
     const g = new THREE.Group();
     g.position.set(s * 0.005, 0.01, z);
     fly.add(g);
-    const m = add(new THREE.CircleGeometry(1, 28).scale(len / 2, w, 1).rotateX(-PI / 2).translate(s * len / 2, 0, 0), WING, g, '날개', 0); m.castShadow = false;
+    const m = add(new THREE.CircleGeometry(1, 28).scale(len / 2, w, 1).rotateX(-PI / 2).translate(s * len / 2, 0, 0), WING, g, '날개', 0); m.castShadow = false; m.userData.glow = true; // 아래에서 봐도 어두워지지 않게
     m.rotation.y = s * (k ? 0.3 : -0.12);
     return { g, s, k };
   }));
@@ -104,6 +104,7 @@ export function createGaemi({ fxParent = null, onDone = null, outlineScale = 1 }
   hooks.markZ = 0.03;
   hooks.angerX = -0.05;
   hooks.sweatAt = [0.036, 0.08, 0.05];
+  hooks.dust = 'sand';
   hooks.breath = 1.8;
   const bit = new THREE.IcosahedronGeometry(0.006, 0), grain = new THREE.SphereGeometry(0.005, 10, 8);
   const sandUp = (n, r = 0.075, up = 0.09) => { for (let i = 0; i < n; i++) { const a = Math.random() * PI * 2; C.drift(grain, SAND, C.at(core, Math.sin(a) * r, 0.02, Math.cos(a) * r), { life: 0.6 + Math.random() * 0.4, size: 0.6 + Math.random() * 0.8, v: new THREE.Vector3(Math.sin(a) * 0.05, up * (0.6 + Math.random()), Math.cos(a) * 0.05) }); } };
@@ -187,6 +188,7 @@ export function createGaemi({ fxParent = null, onDone = null, outlineScale = 1 }
     return false;
   };
   hooks.apply = (P, { u, t }) => {
+    mound.position.y = -P.y; // 놀라 폴짝할 때도 모래는 땅에 그대로
     bug.visible = P.bug > 0.02;
     bug.scale.setScalar(Math.max(0.02, P.bug ?? 1));
     // 밀려나옴: 모래시계를 깔고 뒤로 발라당 (얼굴과 배가 위로 보임)

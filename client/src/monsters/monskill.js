@@ -55,7 +55,17 @@ export function createSkill(scene, kind, M) {
     prop = new THREE.Group();
     const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, ...o });
     const put = (geo, mat) => { const m = new THREE.Mesh(geo, mat); prop.add(m); return m; };
-    if (kind === 'kobeura') put(new THREE.CylinderGeometry(0.1, SK.r * 0.55, 1, 20, 1, true).translate(0, -0.5, 0).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#ffe27a', transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+    if (kind === 'kobeura') for (const [r0, r1, color] of [[0.27, 0.2, '#ffd34d'], [0.16, 0.09, '#fff3b0']]) { // 돋보기 빛: 알에서 넓게 나와 땅의 한 점으로 모임 (바깥 노란 빛 · 가운데 밝은 심)
+      put(new THREE.CylinderGeometry(r0, r1, 1, 28, 1, true).translate(0, -0.5, 0).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }));
+    }
+    else if (kind === 'ttat') for (let i = 0; i < SK.n; i++) { // 하늘에서 떨어지는 큰 물방울 (위가 뾰족)
+      const w = put(new THREE.SphereGeometry(0.2, 20, 14), new THREE.MeshStandardMaterial({ color: '#9be0f8', emissive: '#2f86a8', emissiveIntensity: 0.45, roughness: 0.25, transparent: true, opacity: 0.88 }));
+      const p = w.geometry.attributes.position;
+      for (let j = 0; j < p.count; j++) if (p.getY(j) > 0) { const q = p.getY(j) / 0.2; p.setXYZ(j, p.getX(j) * (1 - 0.55 * q * q), p.getY(j) * (1 + 1.1 * q), p.getZ(j) * (1 - 0.55 * q * q)); }
+      w.geometry.computeVertexNormals();
+      w.castShadow = true;
+      w.visible = false;
+    }
     else if (kind === 'soettong') put(crumbBall(), std('#ffffff', { vertexColors: true })).castShadow = true;
     else { // 두루마리: 종이 통과 종이 심
       put(new THREE.CylinderGeometry(1, 1, SK.halfW * 2 * 0.82, 26).rotateZ(PI / 2), std('#fbf6ea')).castShadow = true;
@@ -97,10 +107,21 @@ export function createSkill(scene, kind, M) {
     }
     if (t >= EEL_LIFE) bolt = null;
   }
+  // 사포 가오리 '찌릿 스치기': 지나온 길을 따라 번개가 지글거리다 꺼짐
+  function rayTick() {
+    const { t, x, z, a, len, gy } = bolt, RUN = SK.run, L = len(), alpha = Math.max(0, 1 - Math.max(0, t - RUN) / 0.35), s = Math.sin(a), c = Math.cos(a), col = { core: '#fff27a', halo: '#ffe04a', haloA: 0.7 };
+    for (const [i, side] of [-1, 1].entries()) {
+      const n = Math.max(2, Math.round(L * 1.6)), pts = [], from = Math.max(0, L - 4.5);
+      for (let j = 0; j <= n; j++) { const d = from + (L - from) * j / n, o = side * SK.halfW * 0.55 * (j % 2 ? 1.25 : 0.7); pts.push(new THREE.Vector3(x + s * d + c * o, gy(x + s * d, z + c * d) + 0.1, z + c * d - s * o)); }
+      if (L > 0.4 && alpha > 0.02) zaps.set(`run${i}`, pts, { w: 1, alpha, dots: false, ...col });
+    }
+    if (t >= RUN + 0.35) bolt = null;
+  }
   function boltTick(dt) {
     if (!bolt) return;
     bolt.t += dt;
     if (bolt.eel) eelTick();
+    else if (bolt.ray) rayTick();
     else if (bolt.t < BOLT_LIFE) {
       const a = Math.max(0, 1 - bolt.t / BOLT_LIFE) ** 0.6, R = (SK.inner + SK.r) / 2, y = bolt.gy + 0.12, N = 14;
       const ringPts = [];
@@ -115,8 +136,42 @@ export function createSkill(scene, kind, M) {
   const eva0 = M.stats.eva;
   const coolOf = (solo) => ((solo ? SK.soloCool : SK.cool) ?? SK.cool) * (M.elite ? SKILL_ELITE_COOL : 1) + (Math.random() * 2 - 1) * SKILL_JITTER;
   const toward = (x, z) => Math.atan2(x - M.x, z - M.z);
-  const fxAt = (k, n, x, z, o = {}) => { const gy = M.gy(x, z); FX.burst(k, n, x, gy + 0.15, z, { floor: gy, power: 0.8, ...o }); };
+  const RED = kind === 'domabaem' || kind === 'sapo' || kind === 'doksuri' || kind === 'sanyang', EARTH = RED ? '#a8653a' : '#a88148'; // 붉은 바위 골짜기: 모래와 자국도 붉은 흙빛
+  const fxAt = (k0, n, x, z, o = {}) => { const k = RED ? { sand: 'redsand', sandpuff: 'redpuff' }[k0] ?? k0 : k0; const gy = M.gy(x, z); FX.burst(k, n, x, gy + 0.15, z, { floor: gy, power: 0.8, ...o }); };
   const ring = (k, n, r) => { for (let i = 0; i < n; i++) { const a = (i / n) * PI * 2; fxAt(k, 2, M.x + Math.sin(a) * r, M.z + Math.cos(a) * r, { dir: [Math.sin(a), Math.cos(a)], spread: 0.6 }); } };
+  // 조금 뒤에 터질 효과 (tick 이 때를 봄): 부채꼴 물결처럼 차례로 번지게
+  let waits = [];
+  const later = (sec, fn) => { if (sec <= 0) fn(); else waits.push({ sec, fn }); };
+  // 땅에 잠깐 남는 자국 (긁힌 모래 · 젖은 자리 · 색연필 선 · 그을음): draw(지난 시간 비율 0~1, 초) → [x, z, 방향, 가로, 세로, 진하기]. 예고 판과 따로 두어 hideAll 에 지워지지 않는다
+  const stains = {};
+  const stain = (key, shape, color, life, draw, opts) => {
+    const s = stains[key] ??= { w: warning(shape, { color, ...opts }) };
+    if (!s.life) for (const m of s.w.meshes) { m.renderOrder = 1; scene.add(m); }
+    Object.assign(s, { t: 0, life, draw, on: true });
+  };
+  const fxTick = (dt) => {
+    if (waits.length) { const now = waits.filter((w) => (w.sec -= dt) <= 0); if (now.length) { waits = waits.filter((w) => w.sec > 0); for (const w of now) w.fn(); } }
+    for (const s of Object.values(stains)) {
+      if (!s.on) continue;
+      s.t += dt;
+      if (s.t >= s.life) { s.on = false; s.w.hide(); continue; }
+      const [x, z, a, sx, sz, alpha] = s.draw(s.t / s.life, s.t), [back, fill] = s.w.meshes;
+      s.w.show(x, z, a, sx, sz, 1);
+      back.material.opacity = alpha; fill.visible = false;
+    }
+  };
+  const fade = (u, from = 0.35) => (u < from ? 1 : 1 - sm((u - from) / (1 - from))); // 자국이 옅어짐
+  // 앞 부채꼴(반각 half)로 0.24초 동안 번져 나가는 물결: 가까운 데부터 차례로 kinds [[종류, 개수], ...] 가 바깥으로 튐
+  const fanWave = (half, R, kinds) => {
+    const x0 = M.x, z0 = M.z, h = M.heading;
+    for (let j = 1; j <= 5; j++) later((j - 1) * 0.055, () => {
+      const r = R * (j - 0.4) / 5, n = Math.max(2, Math.round(half * r * 1.7));
+      for (let i = 0; i < n; i++) {
+        const q = h + half * 0.92 * (((i + 0.5 + (Math.random() - 0.5) * 0.6) / n) * 2 - 1), x = x0 + Math.sin(q) * r, z = z0 + Math.cos(q) * r;
+        for (const [k, c] of kinds) fxAt(k, c, x, z, { dir: [Math.sin(q), Math.cos(q)], spread: 0.45, power: 1 });
+      }
+    });
+  };
   // 직선 띠 안인지 (가운데 x0,z0 에서 a 쪽으로 len, 반폭 hw · 0.3m 여유)
   const inLane = (me, x0, z0, a, len, hw) => {
     const dx = me.x - x0, dz = me.z - z0;
@@ -196,7 +251,11 @@ export function createSkill(scene, kind, M) {
         M.attackNow(); // 끌려오면 바로 덮치기
       }
     } else if (DIVE) {
-      fxAt(kind === 'doksuri' ? 'sand' : 'leaf', kind === 'doksuri' ? 14 : 8, M.x, M.z, { ring: true });
+      if (kind === 'doksuri') { // 모래 구덩이가 패이고 깃털이 흩날림
+        const x = M.x, z = M.z, a = Math.random() * 6;
+        fxAt('sand', 26, x, z, { ring: true, power: 1.25 }); fxAt('sandpuff', 16, x, z, { ring: true, power: 1.2 }); fxAt('plume', 7, x, z, { power: 1.1 });
+        stain('pit', 'disc', EARTH, 1.3, (u) => [x, z, a, SK.r * 0.8, SK.r * 0.8, 0.42 * fade(u)], { wob: 0.16 });
+      } else fxAt('leaf', 8, M.x, M.z, { ring: true });
       if (d < SK.r + 0.2) hit(SK.mul, SK.critMul);
     } else if (kind === 'bandi') {
       if (!zaps) zaps = createZaps(scene);
@@ -206,20 +265,36 @@ export function createSkill(scene, kind, M) {
       M.stats.eva = 0;
     } else if (kind === 'yeou') { // 뒷발에 차인 모래가 부채꼴로 (시야 가림)
       M.setRate(1);
-      for (let i = 0; i < 9; i++) { const q = M.heading + SK.half * (((i % 3) - 1) * 0.7), r = SK.r * (0.35 + 0.28 * Math.floor(i / 3)); fxAt('sand', 3, M.x + Math.sin(q) * r, M.z + Math.cos(q) * r, { dir: [Math.sin(q), Math.cos(q)], spread: 0.5 }); }
+      fanWave(SK.half, SK.r, [['sand', 5], ['sandpuff', 2]]);
+      { const x = M.x, z = M.z, h = M.heading; stain('fan', 'fan', EARTH, 0.9, (u, t) => { const r = SK.r * sm(t / 0.26); return [x, z, h, r, r, 0.4 * fade(u)]; }, { half: SK.half }); } // 뿌려진 모래가 얇게 덮임
       const ang = Math.abs(wrap(toward(me?.x ?? 0, me?.z ?? 0) - M.heading));
       if (me && ang < SK.half + 0.1 && d < SK.r + 0.3) hit(SK.mul);
     } else if (kind === 'domabaem' || kind === 'sanyang') { // 부채꼴로 불꽃 / 뿔로 휩쓴 모래
       M.setRate(1);
-      const h = cur.half ?? SK.half, fx = kind === 'domabaem' ? 'flame' : 'sand', n = Math.max(3, Math.round(h * 8));
-      for (let k = 1; k <= 3; k++) for (let i = 0; i < n; i++) { const q = M.heading + h * 0.92 * (n > 1 ? (i / (n - 1)) * 2 - 1 : 0), r = SK.r * k / 3.2; fxAt(fx, 2, M.x + Math.sin(q) * r, M.z + Math.cos(q) * r, { dir: [Math.sin(q), Math.cos(q)], spread: 0.4 }); }
+      const h = cur.half ?? SK.half, x = M.x, z = M.z, a0 = M.heading;
+      if (kind === 'domabaem') { // 불길이 입에서 바깥으로 번지고, 목도리에서 떨어진 색종이가 섞여 날림
+        fanWave(h, SK.r, [['flame', 5], ['colorpaper', 1]]);
+        stain('fan', 'fan', '#8a4a22', 1.1, (u, t) => { const r = SK.r * sm(t / 0.26); return [x, z, a0, r, r, 0.28 * fade(u, 0.2)]; }, { half: h }); // 그을린 바닥
+      } else { // 뿔이 왼쪽에서 오른쪽으로 휩쓸고 지나가며 모래를 걷어 올림
+        const n = Math.max(4, Math.round(h * 10));
+        for (let i = 0; i < n; i++) later(0.16 * i / n, () => {
+          const q = a0 + h * 0.94 * (1 - (i + 0.5) / n * 2), s = Math.sin(q), c = Math.cos(q);
+          for (const k of [0.35, 0.65, 0.93]) { fxAt('sand', 4, x + s * SK.r * k, z + c * SK.r * k, { dir: [s - c * 0.9, c + s * 0.9], spread: 0.5 }); if (k > 0.5) fxAt('sandpuff', 2, x + s * SK.r * k, z + c * SK.r * k, { dir: [s - c * 0.9, c + s * 0.9], spread: 0.6 }); }
+        });
+        stain(`fan${cur.deg}`, 'fan', EARTH, 0.9, (u) => [x, z, a0, SK.r, SK.r, 0.4 * fade(u)], { half: h });
+      }
       const ang = Math.abs(wrap(toward(me?.x ?? 0, me?.z ?? 0) - M.heading));
       if (me && ang < h + 0.08 && d < SK.r + 0.3) hit(SK.mul);
     } else if (kind === 'jeongal') { // 컴퍼스로 그은 동그라미: 띠 안만 맞음
-      ring('sand', 14, (SK.inner + SK.r) / 2);
+      ring('sand', 18, (SK.inner + SK.r) / 2); ring('sandpuff', 14, SK.r * 0.86); ring('lead', 22, SK.r * 0.98); // 그은 선에서 연필심 가루가 튐
       if (d > SK.inner - 0.1 && d < SK.r + 0.2) hit(SK.mul);
     } else if (kind === 'seonin') { // 색연필 가시 세 갈래 (날아가는 연필은 스킬 동작이)
-      for (const a of cur.ways) fxAt('sand', 3, cur.x0 + Math.sin(a) * SK.len, cur.z0 + Math.cos(a) * SK.len);
+      const { x0, z0 } = cur, FLY = 0.3; // 색연필이 끝까지 가는 시간 (seonin.js shot)
+      cur.ways.forEach((a, i) => {
+        stain(`pen${i}`, 'lane', ['#ff6b5a', '#4f9df0', '#ff8fc0'][i % 3], 1.3, (u, t) => [x0, z0, a, 0.055, Math.max(0.3, SK.len * Math.min(1, t / FLY)), 0.85 * fade(u, 0.45)]); // 지나간 자리에 색연필 선이 그어짐
+        for (let j = 1; j <= 4; j++) later(FLY * j / 5, () => fxAt('sand', 2, x0 + Math.sin(a) * SK.len * j / 5, z0 + Math.cos(a) * SK.len * j / 5, { power: 0.6 }));
+        later(FLY, () => { const x = x0 + Math.sin(a) * SK.len, z = z0 + Math.cos(a) * SK.len; fxAt('sand', 6, x, z); fxAt('sandpuff', 3, x, z); fxAt('shave', 6, x, z); }); // 꽂히는 순간
+      });
       if (me && cur.ways.some((a) => inLane(me, cur.x0, cur.z0, a, SK.len, SK.halfW))) hit(SK.mul);
     } else if (kind === 'saseum') {
       M.setRate(1); // 집어서 휙 돌려 던지는 건 스킬 동작이 이어서
@@ -238,6 +313,7 @@ export function createSkill(scene, kind, M) {
     // 싸우는 중이면 쿨다운이 줄고, 아니면 다음 싸움을 위해 SKILL_START 로 돌려 둔다
     tick(dt, fighting) {
       if (zaps) boltTick(dt);
+      fxTick(dt);
       tapeFx?.update(dt);
       if (!cur) cool = fighting ? cool - dt : Math.max(cool, SKILL_START);
       if (pools.length) { // 먹물 웅덩이: 남은 시간 동안 검게 남았다가 옅어짐
@@ -337,16 +413,21 @@ export function createSkill(scene, kind, M) {
           if (burn < 0) mark('d', 'disc').show(c.tx, c.tz, 0, SK.r, SK.r, k);
           else { marks.d?.hide(); mark('hot', 'disc', { color: '#ff9d1c' }).show(c.tx, c.tz, 0, SK.r, SK.r, 0.86 + 0.14 * Math.sin(c.t * 16)); }
           if (!prop) makeProp();
-          const on = burn < 0 ? sm((burn + 0.45) / 0.45) : 1, x = M.x + Math.sin(M.heading) * 0.2, z = M.z + Math.cos(M.heading) * 0.2;
+          const on = burn < 0 ? sm((burn + 0.45) / 0.45) : 1, x = M.x + Math.sin(M.heading) * 0.16, z = M.z + Math.cos(M.heading) * 0.16;
           prop.visible = on > 0.02;
-          prop.position.set(x, M.gy(M.x, M.z) + 0.66, z);
+          prop.position.set(x, M.gy(M.x, M.z) + 0.74, z);
           prop.lookAt(c.tx, M.gy(c.tx, c.tz) + 0.04, c.tz);
-          prop.scale.set(0.3 + 0.7 * on, 0.3 + 0.7 * on, Math.hypot(c.tx - x, 0.62, c.tz - z));
-          prop.children[0].material.opacity = (burn < 0 ? 0.1 : 0.22 + 0.05 * Math.sin(c.t * 21)) * on;
+          prop.scale.set(0.3 + 0.7 * on, 0.3 + 0.7 * on, Math.hypot(c.tx - x, 0.7, c.tz - z));
+          prop.children.forEach((m, i) => { m.material.opacity = (burn < 0 ? 0.1 : (i ? 0.3 : 0.24) + 0.05 * Math.sin(c.t * 21 + i)) * on; });
+          if (burn >= 0) { // 빛이 모인 한 점: 하얗게 이글거림 + 지나간 자리가 그을림
+            const w = mark('core', 'disc', { color: '#fffbe0' }), r = 0.3 + 0.05 * Math.sin(c.t * 24);
+            w.show(c.tx, c.tz, 0, r, r, 1); w.meshes[0].material.opacity = 0.9;
+            if ((c.smoke = (c.smoke ?? 0) - dt) <= 0) { c.smoke = 0.16; const x = c.tx, z = c.tz, i = (c.burns = (c.burns ?? 0) + 1) % 8; fxAt('soot', 1, x, z); stain(`burn${i}`, 'disc', '#5a3a1c', 1.25, (u) => [x, z, i, 0.34, 0.34, 0.13 * fade(u, 0.3)], { wob: 0.14 }); }
+          }
           const n = Math.floor(burn / SK.every);
           if (burn >= 0 && n !== c.burnt) { // every 초마다 한 번씩 뎀
             c.burnt = n; M.setRate(1);
-            fxAt('flame', 5, c.tx, c.tz);
+            fxAt('flame', 12, c.tx, c.tz, { ring: true });
             if (me && Math.hypot(me.x - c.tx, me.z - c.tz) < SK.r + 0.15) hit(SK.mul);
           }
         } else { hideAll(); if (prop) prop.visible = false; }
@@ -364,9 +445,10 @@ export function createSkill(scene, kind, M) {
             prop.position.set(b.x, M.gy(b.x, b.z) + b.r * 0.96, b.z);
             prop.rotation.set(dist / 0.42, c.a, 0, 'YXZ');
             prop.scale.setScalar(b.r);
-            if (Math.floor(c.t * 12) !== Math.floor((c.t - dt) * 12)) fxAt('sand', 2, b.x, b.z, { dir: [-Math.sin(c.a), -Math.cos(c.a)], spread: 0.7 });
+            if (Math.floor(c.t * 12) !== Math.floor((c.t - dt) * 12)) { const back = { dir: [-Math.sin(c.a), -Math.cos(c.a)], spread: 0.7 }; fxAt('crumb', 2, b.x, b.z, back); fxAt(Math.floor(c.t * 12) % 2 ? 'sandpuff' : 'sand', 2, b.x, b.z, back); }
+            stain('track', 'lane', EARTH, 1.0, (q) => [c.x0, c.z0, c.a, 0.2 + b.r * 0.5, Math.max(0.3, Math.hypot(b.x - c.x0, b.z - c.z0)), 0.32 * fade(q, 0.1)]); // 공이 눌러 지나간 자국
             if (me && !c.hit && Math.hypot(me.x - b.x, me.z - b.z) < b.r + 0.35) { c.hit = true; hit(SK.mul); }
-          } else if (!c.gone) { c.gone = true; prop.visible = false; fxAt('sand', 12, c.ball.x, c.ball.z, { ring: true }); } // 다 구르면 부스스
+          } else if (!c.gone) { c.gone = true; prop.visible = false; fxAt('crumb', 22, c.ball.x, c.ball.z, { ring: true, power: 1.1 }); fxAt('sandpuff', 8, c.ball.x, c.ball.z, { ring: true }); } // 다 구르면 부스스
         }
         if (c.t >= W + SK.run + 0.5) end();
       } else if (kind === 'mira') { // 두루마리를 쭉 펼치고(한 번) hold 초 뒤 홱 되감음(또 한 번)
@@ -386,20 +468,25 @@ export function createSkill(scene, kind, M) {
           if (u > B - SK.again && u < B) mark('l2', 'lane').show(c.x0, c.z0, c.a, SK.halfW, SK.len, (u - B + SK.again) / SK.again); else marks.l2?.hide(); // 되감기 예고
           for (const [i, at] of [0.06, B + 0.06].entries()) if (u >= at && (c.done ?? 0) === i) {
             c.done = i + 1;
-            for (let j = 1; j <= 5; j++) fxAt('dust', 2, c.x0 + Math.sin(c.a) * SK.len * j / 5, c.z0 + Math.cos(c.a) * SK.len * j / 5);
+            for (let j = 1; j <= 5; j++) later((i ? 5 - j : j) * 0.045, () => { const x = c.x0 + Math.sin(c.a) * SK.len * j / 5, z = c.z0 + Math.cos(c.a) * SK.len * j / 5; fxAt('scrap', 4, x, z); fxAt('sandpuff', 1, x, z); }); // 펼칠 땐 앞으로, 되감을 땐 끝에서부터
             if (me && inLane(me, c.x0, c.z0, c.a, SK.len, SK.halfW)) { hit(SK.mul); M.slow(SK.slow, i ? '되감기는 두루마리에 걸렸어요!' : '두루마리 휴지에 감겼어요! 잠깐 느려져요'); }
           }
         }
         if (u >= B + 0.9) end();
       } else if (kind === 'ttat') { // 물방울 셋이 차례로: 자리마다 warn 초 뒤에 떨어짐 (걸음을 멈추지 않으면 피함)
         if (c.drops.length < SK.n && c.t >= SK.every * c.drops.length) c.drops.push(foe ? { x: foe.x, z: foe.z } : { x: c.tx, z: c.tz });
+        if (!prop) makeProp();
+        prop.visible = true;
         c.drops.forEach((p, i) => {
-          const u = (c.t - SK.every * i) / SK.warn;
+          const u = (c.t - SK.every * i) / SK.warn, q = (u - 0.62) / 0.38, drop = prop.children[i]; // 예고 끝 무렵에 하늘에서 점점 빨라지며 떨어짐
+          drop.visible = q > 0 && q < 1;
+          if (drop.visible) { drop.position.set(p.x, M.gy(p.x, p.z) + 0.2 + 6 * (1 - q * q), p.z); drop.scale.set(1 - 0.15 * q, 1 + 0.35 * q, 1 - 0.15 * q); }
           if (u < 1) { mark(`p${i}`, 'disc').show(p.x, p.z, 0, SK.r, SK.r, u); return; }
           if (p.hit) return;
           p.hit = true;
           marks[`p${i}`]?.hide();
-          fxAt('splash', 8, p.x, p.z);
+          fxAt('splash', 16, p.x, p.z, { ring: true }); fxAt('splash', 6, p.x, p.z, { power: 1.2 });
+          stain(`wet${i}`, 'disc', '#8f6d3f', 2.2, (q, t) => { const r = SK.r * 0.8 * sm(t / 0.12); return [p.x, p.z, i * 2, r, r, 0.42 * fade(q, 0.3)]; }, { wob: 0.13 }); // 모래가 젖음
           if (me && Math.hypot(me.x - p.x, me.z - p.z) < SK.r + 0.2) { hit(SK.mul); M.slow(SK.slow, '물방울에 흠뻑 젖었어요! 잠깐 느려져요'); }
         });
         if (c.t >= SK.every * (SK.n - 1) + W + 0.5) end();
@@ -423,10 +510,18 @@ export function createSkill(scene, kind, M) {
         M.heading = c.a;
         if (c.t < W) mark('l', 'lane').show(c.x0, c.z0, c.a, SK.halfW, SK.len, Math.max(0, (c.t - (W - SK.warn)) / SK.warn) || 0.01);
         if (c.t >= W && c.t < W + SK.run) { // 쏜살같이 달려듦 (막히면 멈춤)
+          if (!c.run && kind === 'jakal') { fxAt('sandpuff', 8, M.x, M.z, { dir: [-Math.sin(c.a), -Math.cos(c.a)], spread: 0.9 }); fxAt('sand', 8, M.x, M.z, { dir: [-Math.sin(c.a), -Math.cos(c.a)], spread: 0.8 }); } // 박차고 나감
+          if (!c.run && kind === 'sapo') { // 사포가 스친 자국 + 번개 줄기
+            const { x0, z0, a } = c, len = () => Math.hypot(M.x - x0, M.z - z0);
+            if (!zaps) zaps = createZaps(scene);
+            bolt = { ray: true, t: 0, x: x0, z: z0, a, len, gy: M.gy };
+            let L = 0;
+            stain('rub', 'lane', EARTH, 1.5, (u, t) => { if (t < SK.run + 0.05) L = len(); return [x0, z0, a, SK.halfW * 0.6, Math.max(0.2, L), 0.36 * fade(u, 0.4)]; });
+          }
           if (!c.run) { c.run = true; hideAll(); M.setRate(1); } // 달리기·헥헥은 스킬 동작이 이어서
           const s = (SK.len / SK.run) * dt;
           M.go(M.x + Math.sin(c.a) * s, M.z + Math.cos(c.a) * s);
-          if (Math.floor(c.t * 20) !== Math.floor((c.t - dt) * 20)) fxAt(kind === 'sapo' ? (Math.floor(c.t * 20) % 2 ? 'spark' : 'sand') : 'dust', kind === 'sapo' ? 4 : 2, M.x, M.z, { dir: [-Math.sin(c.a), -Math.cos(c.a)], spread: 0.6 });
+          if (Math.floor(c.t * 20) !== Math.floor((c.t - dt) * 20)) fxAt(kind === 'sapo' ? (Math.floor(c.t * 20) % 2 ? 'spark' : 'sand') : kind === 'jakal' ? (Math.floor(c.t * 20) % 2 ? 'sandpuff' : 'sand') : 'dust', kind === 'sapo' ? 5 : kind === 'jakal' ? 4 : 2, M.x, M.z, { dir: [-Math.sin(c.a), -Math.cos(c.a)], spread: 0.6 });
           if (me && !c.hit && Math.hypot(me.x - M.x, me.z - M.z) < M.bodyR + 0.6) { c.hit = true; hit(SK.mul); }
         }
         if (c.t >= W + SK.run && !c.pant) c.pant = true;
@@ -448,7 +543,7 @@ export function createSkill(scene, kind, M) {
     hitBall(hits) {
       const b = cur?.ball;
       if (!b || cur.gone || !hits(b.x, b.z, true)) return false;
-      fxAt('stone', 14, b.x, b.z, { ring: true }); fxAt('sand', 10, b.x, b.z);
+      fxAt('crumb', 30, b.x, b.z, { ring: true, power: 1.3 }); fxAt('sandpuff', 8, b.x, b.z, { ring: true });
       M.daze(SK.daze); // 스킬도 여기서 끝남 (cancel)
       return true;
     },
@@ -460,7 +555,8 @@ export function createSkill(scene, kind, M) {
       angleText?.dispose();
       if (prop) { prop.removeFromParent(); for (const m of prop.children) { m.geometry.dispose(); m.material.dispose(); } }
       if (zaps) { bolt = null; zaps.update(0); zaps.update(0); } // 남은 번개 줄기 치움 (두 번: 이번 장면에 그린 것까지)
-      for (const w of Object.values(marks)) for (const m of w.meshes) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
+      waits = [];
+      for (const w of [...Object.values(marks), ...Object.values(stains).map((s) => s.w)]) for (const m of w.meshes) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
     },
   };
 }

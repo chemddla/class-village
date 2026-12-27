@@ -190,7 +190,7 @@ const PUZZLES = {
           const [x, z] = pos(V, list[i][0]), y = -curveDrop(x, z);
           g.userData.t += V.dt;
           g.position.set(x, y + 2.2 * Math.max(0, 1 - g.userData.t / 0.16), z);
-          if (pinFx === i + 1 && g.userData.t > 0.16) { pinFx = 0; FX.burst('star', 10, x, y + 0.6, z, { floor: y, power: 0.9, ring: true }); FX.burst('sand', 10, x, y + 0.1, z, { floor: y, power: 0.8, ring: true }); }
+          if (pinFx === i + 1 && g.userData.t > 0.16) { pinFx = 0; FX.burst('star', 10, x, y + 0.6, z, { floor: y, power: 0.9, ring: true }); FX.burst('redsand', 10, x, y + 0.1, z, { floor: y, power: 0.8, ring: true }); }
         });
       },
       hide(all) { spot.mesh.visible = false; here.hide(); for (const l of nums) l.hide(); if (all) for (const g of pins) g.visible = false; },

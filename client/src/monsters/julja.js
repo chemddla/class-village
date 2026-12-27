@@ -79,14 +79,14 @@ export function createJulja({ fxParent = null, onDone = null, outlineScale = 1, 
   const back = new THREE.Group();
   core.add(back);
   for (const [pts, r0, r1, m0] of [[[[0, -0.045, -0.035], [0, 0.028, -0.07], [0, 0.03, -0.1], [0, -0.045, -0.135]], 0.031, 0.028, 2.1], [[[0, -0.04, -0.15], [0, 0.02, -0.17], [0, 0.055, -0.176], [0, 0.07, -0.2]], 0.024, 0.009, 4.0]]) {
-    const cv = curve(pts), tb = tube(22), len = cv.getLength() / M;
+    const cv = curve(pts), tb = tube(48), len = cv.getLength() / M;
     tb.set((s, o) => { cv.getPointAt(s, Q); cv.getTangentAt(s, T); const r = lerp(r0, r1, s); Object.assign(o, { x: Q.x, y: Q.y, z: Q.z, ty: -T.y, tz: -T.z, w: r, h: r, m: m0 + s * len }); }); // 앞을 보는 쪽이 머리라 방향을 뒤집음
     const ix = tb.g.index.array; for (let i = 0; i < ix.length; i += 3) [ix[i + 1], ix[i + 2]] = [ix[i + 2], ix[i + 1]];
     add(tb.g, TAPE, back, m0 < 3 ? '등' : '꼬리');
   }
   add(sph(0.0095, 14, 10).translate(0, 0.0705, -0.2005), STEEL, back, '꼬리 끝');
   // 모래 둔덕: 몸이 나온 자리마다
-  const mounds = [[0, 0, 0.056], [0, -0.0415, 0.044], [0, -0.128, 0.042], [0, -0.156, 0.036]].map(([x, z, r], i) => {
+  const mounds = [[0, 0, 0.056], [0, -0.0415, 0.044], [0, -0.085, 0.036], [0, -0.128, 0.042], [0, -0.156, 0.036]].map(([x, z, r], i) => {
     const g = new THREE.SphereGeometry(1, 18, 8, 0, PI * 2, 0, PI / 2), p = g.attributes.position;
     for (let k = 0; k < p.count; k++) { const a = Math.atan2(p.getZ(k), p.getX(k)), q = 1 + 0.09 * Math.sin(a * 3 + i) + 0.06 * Math.sin(a * 5 + i * 2); p.setX(k, p.getX(k) * q); p.setZ(k, p.getZ(k) * q); }
     g.computeVertexNormals();
@@ -123,6 +123,7 @@ export function createJulja({ fxParent = null, onDone = null, outlineScale = 1, 
   hooks.bangX = 0;
   hooks.angerX = -0.07;
   hooks.sweatAt = [0.045, 0.16, 0.05];
+  hooks.dust = 'red';
   hooks.breath = 1.8;
   const bit = new THREE.BoxGeometry(0.013, 0.0016, 0.009), grain = new THREE.IcosahedronGeometry(0.0075, 0);
   hooks.hitFx = () => C.chips(bit, [YEL, CREAM], core, 0.08, 5);
@@ -220,6 +221,7 @@ export function createJulja({ fxParent = null, onDone = null, outlineScale = 1, 
     knob.position.y = -0.005 * P.press;
     back.position.y = -0.09 * Math.max(k, Math.max(0, low - 0.65) * 2);
     mounds[0].scale.setScalar(1 + 0.12 * Math.max(0, low));
+    for (const m of mounds) m.position.y = -P.y; // 놀라 폴짝할 때도 모래는 땅에 그대로
   };
   // forestboss.js 가 부름: 뻗을 길이(m) · 걷는 빠르기
   C.api.setReach = (m) => { reach = m; };

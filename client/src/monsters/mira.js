@@ -14,12 +14,11 @@ export const MIRA_MOTIONS = {
 const TOP = 0.142, HIP = 0.022;
 
 export function createMira({ fxParent = null, onDone = null, outlineScale = 1 } = {}) {
-  const C = createCritter({ name: '두루마리 미라냥', motions: MIRA_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0 });
+  const C = createCritter({ name: '두루마리 미라냥', motions: MIRA_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0.0016 });
   const { core, add, mat, hooks } = C;
   const PAINT = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95, vertexColors: true });
   const PAPER = mat('#fbf6ea', 0.95), SHADE = mat('#ded3bd', 0.95), FUR = mat('#e9964a', 0.9), INNER = mat('#f7b9ac', 0.9), CARD = mat('#b98a5c', 0.9);
   const cP = new THREE.Color('#fbf6ea'), cE = new THREE.Color('#c9bb9f'), cF = new THREE.Color('#e9964a'), cD = new THREE.Color('#c06a2a');
-  PAPER.side = THREE.DoubleSide;
   const ss = THREE.MathUtils.smoothstep;
   const sph = (r, w = 18, h = 12) => new THREE.SphereGeometry(r, w, h);
   const paint = (g, f) => {
@@ -34,7 +33,7 @@ export function createMira({ fxParent = null, onDone = null, outlineScale = 1 } 
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i), v = ((y + tilt * x + 0.35 * tilt * z - y0) / (y1 - y0)) * n, w = v - Math.floor(v), k = 1 + amp * (1 - w) - amp * 0.4;
       p.setXYZ(i, x * k, y, z * k);
-      c.copy(cP).lerp(cE, w > 0.84 ? 0.95 : 0.12 * w);
+      c.copy(cP).lerp(cE, 0.12 * w + 0.83 * ss(w, 0.74, 0.9));
       col.push(c.r, c.g, c.b);
     }
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -46,7 +45,7 @@ export function createMira({ fxParent = null, onDone = null, outlineScale = 1 } 
   const trunk = new THREE.Group();
   trunk.position.set(0, 0.045, 0);
   core.add(trunk);
-  add(wrap(sph(1, 40, 60).scale(0.0262, 0.0295, 0.0235), 5, 0.35, 0.07, -0.0295, 0.0295), PAINT, trunk, '몸');
+  add(wrap(sph(1, 48, 84).scale(0.0262, 0.0295, 0.0235), 5, 0.35, 0.07, -0.0295, 0.0295), PAINT, trunk, '몸');
   // 다리 · 팔
   const legs = [-1, 1].map((s) => {
     const g = new THREE.Group();
@@ -65,12 +64,12 @@ export function createMira({ fxParent = null, onDone = null, outlineScale = 1 } 
     return { g, s };
   });
   // 풀린 끝자락 (왼팔에서 늘어짐)
-  const strip = (len, w) => { const g = new THREE.PlaneGeometry(w, len, 1, 8).translate(0, -len / 2, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = -p.getY(i) / len; p.setZ(i, Math.sin(v * 4) * 0.004); p.setX(i, p.getX(i) + Math.sin(v * 3) * 0.002); } g.computeVertexNormals(); return g; };
-  const loose = add(strip(0.03, 0.0105), PAPER, arms[0].g, '끝자락', 0);
+  const strip = (len, w) => { const g = new THREE.BoxGeometry(w, len, 0.0013, 1, 10, 1).translate(0, -len / 2, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = -p.getY(i) / len; p.setZ(i, p.getZ(i) + Math.sin(v * 4) * 0.004); p.setX(i, p.getX(i) + Math.sin(v * 3) * 0.002); } g.computeVertexNormals(); return g; };
+  const loose = add(strip(0.03, 0.0105), PAPER, arms[0].g, '끝자락', 0.0013);
   loose.position.set(-0.004, -0.024, 0.003);
   // 두루마리 (오른손): 하얀 통 + 종이 심
   const rollG = new THREE.Group();
-  rollG.position.set(0.004, -0.032, 0.0085);
+  rollG.position.set(0.0125, -0.03, 0.006); // 손이 심에 안쪽에서 꽂힌 자리 (겹치면 손이 통 겉으로 삐져나옴)
   arms[1].g.add(rollG);
   const roll = new THREE.Group();
   rollG.add(roll);
@@ -86,7 +85,7 @@ export function createMira({ fxParent = null, onDone = null, outlineScale = 1 } 
   head.position.set(0, 0.092, 0.003);
   core.add(head);
   const HEAD = { parent: head, c: [0, 0, 0], r: [0.0365, 0.0305, 0.0305] };
-  const hg = sph(1, 54, 70).scale(...HEAD.r);
+  const hg = sph(1, 60, 96).scale(...HEAD.r);
   {
     const p = hg.attributes.position, col = [], c = new THREE.Color();
     for (let i = 0; i < p.count; i++) {
@@ -94,7 +93,7 @@ export function createMira({ fxParent = null, onDone = null, outlineScale = 1 } 
       const gap = ss(z, 0.004, 0.012) * ss(y, dn - 0.0012, dn + 0.0006) * (1 - ss(y, up - 0.0006, up + 0.0012)); // 눈가 틈
       const k = 1 + (0.06 * (1 - w) + 0.012) * (1 - gap);
       p.setXYZ(i, x * k, y, z * k);
-      c.copy(cP).lerp(cE, w > 0.85 ? 0.95 : 0.12 * w).lerp(cF, gap).lerp(cD, gap * 0.8 * (Math.abs(x) < 0.0022 || (Math.abs(Math.abs(x) - 0.007) < 0.0018) ? ss(y, 0.0135, 0.016) : 0));
+      c.copy(cP).lerp(cE, 0.12 * w + 0.83 * ss(w, 0.74, 0.9)).lerp(cF, gap).lerp(cD, gap * 0.8 * (Math.abs(x) < 0.0022 || (Math.abs(Math.abs(x) - 0.007) < 0.0018) ? ss(y, 0.0135, 0.016) : 0));
       col.push(c.r, c.g, c.b);
     }
     hg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -112,32 +111,34 @@ export function createMira({ fxParent = null, onDone = null, outlineScale = 1 } 
   const bump = add(wrap(sph(1, 24, 24).scale(0.0135, 0.0125, 0.0105), 2.4, 0.3, 0.08, -0.0125, 0.0125), PAINT, head, '감긴 귀');
   bump.position.set(-0.0225, 0.0265, -0.002);
   bump.rotation.z = 0.5;
-  const flag = add(strip(0.026, 0.0085), PAPER, head, '머리 끝자락', 0); // 뒤통수에서 나풀
+  const flag = add(strip(0.026, 0.0085), PAPER, head, '머리 끝자락', 0.0013); // 뒤통수에서 나풀
   flag.position.set(-0.016, 0.012, -0.0285);
-  flag.rotation.set(-0.7, PI + 0.4, 0);
+  flag.rotation.set(0.5, PI + 0.4, 0); // + 라야 머리 바깥으로 나풀 (- 면 머리 속으로 파고듦)
 
   // 꼬리: 종이 밖으로 나온 줄무늬 털 꼬리
   const tail = new THREE.Group();
   tail.position.set(0, 0.031, -0.02);
   core.add(tail);
-  add(taperTube([[0, 0, 0.003], [0, 0.002, -0.014], [0.002, 0.014, -0.026], [0.004, 0.031, -0.028], [0.001, 0.044, -0.021]], (t) => 0.0062 * (1 - 0.15 * t) * Math.min(1, (1 - t) * 7 + 0.35), (c, t) => c.copy(cF).lerp(cD, (t * 6) % 1 > 0.62 ? 1 : 0), { n: 34, seg: 12 }), PAINT, tail, '꼬리');
+  add(taperTube([[0, 0, 0.003], [0, 0.002, -0.014], [0.002, 0.014, -0.026], [0.004, 0.031, -0.028], [0.001, 0.044, -0.021]], (t) => 0.0062 * (1 - 0.15 * t) * Math.min(1, (1 - t) * 7 + 0.35), (c, t) => c.copy(cF).lerp(cD, (t * 6) % 1 > 0.62 ? 1 : 0), { n: 40, seg: 14, cap: true }), PAINT, tail, '꼬리');
 
-  hooks.lie = 0.032;
+  hooks.lie = 0.04;
   hooks.topY = 0.158;
   hooks.bangX = 0;
   hooks.angerX = -0.055;
   hooks.sweatAt = [0.042, 0.115, 0.02];
+  hooks.dust = 'paper';
   hooks.breath = 2.4;
-  const bit = new THREE.BoxGeometry(0.01, 0.0012, 0.0075);
+  const bit = new THREE.BoxGeometry(0.0145, 0.0012, 0.011);
   hooks.hitFx = () => C.chips(bit, [PAPER, SHADE], core, 0.07, 6);
   hooks.dieFx = () => C.chips(bit, [PAPER, SHADE, PAPER], core, 0.07, 12);
 
   // P 에 더하는 것: hx·hy·hz 머리 · step·gait 걸음 · la·ra 팔 들기 (앞으로 +) · lz 팔 벌리기 · roll 두루마리 돌림 · has 손에 두루마리 · tw 꼬리 · ear 귀
   let ph = 0;
+  const G = C.walker(0.04);
   hooks.pose = (P, { state, u, t, dt, once }) => {
     Object.assign(P, { hx: 0, hy: 0, hz: 0, step: ph, gait: 0, la: 0.85 + 0.06 * Math.sin(t * 2), ra: 0.55 + 0.05 * Math.sin(t * 2 + 1), lz: 0.14, roll: 0, has: 1, tw: 0.3 * Math.sin(t * 2.4), ear: 0, flap: Math.sin(t * 3) * 0.2 });
     if (state === 'idle') { const c = t % 5; P.hz = 0.16 * Math.sin(PI * 2 * seg(c, 1.4, 3.4)); P.ear = 0.4 * Math.sin(PI * 2 * seg(c, 3.8, 4.2)); return false; }
-    if (state === 'walk') { ph += dt * 1.9; const w = Math.sin(ph * PI * 2); P.gait = 1; P.rz = 0.09 * w; P.hz = -0.06 * w; P.y = Math.abs(w) * 0.003; P.la = 1.25 + 0.12 * w; P.ra = 0.7 - 0.2 * w; P.flap = 0.45 * w; return true; }
+    if (state === 'walk') { ph += dt * 1.9 * G.rate; const w = Math.sin(ph * PI * 2); P.gait = G.amp; P.rz = 0.09 * w; P.hz = -0.06 * w; P.y = Math.abs(w) * 0.003; P.la = 1.25 + 0.12 * w; P.ra = 0.7 - 0.2 * w; P.flap = 0.45 * w; return true; }
     if (state === 'wrap') { // 끝자락을 보고 갸웃 → 팔을 빙빙 돌려 감음 → 탁탁
       const k = smooth(seg(u, 0.6, 0.85)) * (1 - smooth(seg(u, 1.9, 2.1)));
       P.hx = 0.35 * smooth(seg(u, 0.1, 0.4)) * (1 - smooth(seg(u, 1.9, 2.2))); P.hy = -0.35 * smooth(seg(u, 0.1, 0.4)) * (1 - smooth(seg(u, 1.9, 2.2)));
@@ -147,14 +148,14 @@ export function createMira({ fxParent = null, onDone = null, outlineScale = 1 } 
     }
     if (state === 'attack') { // 두루마리를 번쩍 → 콩 (0.47초)
       const w = smooth(seg(u, 0, 0.28)) * (1 - seg(u, 0.32, 0.45)), h = smooth(seg(u, 0.32, 0.47)) * (1 - smooth(seg(u, 0.65, 1.1)));
-      P.ra = 0.55 + 2.0 * w + 0.75 * h; P.rx = -0.16 * w + 0.26 * h; P.z = -0.008 * w + 0.036 * h; P.hx = 0.05 * h; P.la = 0.85 - 0.5 * h; P.eyes = 'angry'; P.mouth = 'grit'; P.sy *= 1 - 0.1 * bounce(u - 0.47, 8, 24);
+      P.ra = 0.55 + 2.0 * w + 1.0 * h; P.rx = -0.16 * w + 0.26 * h; P.z = -0.008 * w + 0.036 * h; P.hx = 0.05 * h; P.la = 0.85 - 0.5 * h; P.eyes = 'angry'; P.mouth = 'grit'; P.sy *= 1 - 0.1 * bounce(u - 0.47, 8, 24); if (once('hit', 0.47)) { C.dust(core, 0.004, 4, { look: 'sand', size: 0.4, spread: 0.035 }); C.chips(bit, [PAPER, SHADE], core, 0.05, 3, 0.2); }
       return true;
     }
     if (state === 'skill') { // 뒤로 쭉 뺐다가 → 0.9초에 볼링처럼 굴림 → 끝을 잡고 버팀 → 2.3초에 홱 당김 → 툭툭
       const HIT = 0.9, BACK = 2.3, w = smooth(seg(u, 0.05, 0.6)) * (1 - seg(u, HIT - 0.14, HIT)), h = smooth(seg(u, HIT - 0.14, HIT)) * (1 - smooth(seg(u, BACK - 0.05, BACK + 0.15))), pull = Math.sin(PI * seg(u, BACK - 0.1, BACK + 0.45));
-      P.ra = 0.55 - 1.7 * w + 0.75 * h + 1.0 * pull; P.rx = -0.05 * w + 0.32 * h - 0.3 * pull; P.hx = -0.25 * h; P.la = 0.85 + 0.5 * w; P.z = -0.01 * w + 0.014 * h; P.has = u < HIT || u > BACK + 0.35 ? 1 : 0; P.roll = u < HIT ? 0 : -8 * seg(u, BACK + 0.35, BACK + 0.8);
+      P.ra = 0.55 - 1.7 * w + 0.75 * h + 1.0 * pull; P.rx = -0.05 * w + 0.32 * h - 0.3 * pull; P.hx = -0.25 * h; P.la = 0.85 + 0.5 * w; P.z = -0.01 * w + 0.014 * h; P.has = u < HIT ? 1 : smooth(seg(u, BACK + 0.35, BACK + 0.5)); P.roll = u < HIT ? 0 : -8 * seg(u, BACK + 0.35, BACK + 0.8);
       if (u > HIT + 0.3 && u < BACK - 0.1) P.x = Math.sin(u * 32) * 0.0012;
-      if (once('go', HIT)) C.puffs(core, 0.012, 3, { size: 0.8, spread: 0.02, rise: 0.02 });
+      if (once('go', HIT)) { C.dust(core, 0.004, 4, { look: 'sand', size: 0.45, spread: 0.035 }); C.chips(bit, [PAPER, SHADE], core, 0.02, 4, 0.2); }
       P.eyes = u < BACK + 0.4 ? 'angry' : 'happy'; P.mouth = u < BACK + 0.4 ? 'grit' : 'cat';
       return true;
     }
@@ -164,13 +165,14 @@ export function createMira({ fxParent = null, onDone = null, outlineScale = 1 } 
   hooks.apply = (P) => {
     trunk.rotation.z = 0;
     head.rotation.set(P.hx - 0.5 * P.rx, P.hy, P.hz);
-    arms[0].g.rotation.set(-P.la, 0, -P.lz - 0.6 * P.limp);
+    arms[0].g.rotation.set(-P.la, 0, -P.lz + 0.25 * P.limp); // 아래에 깔린 팔은 몸에 붙임
     arms[1].g.rotation.set(-P.ra, 0, P.lz + 0.6 * P.limp);
     rollG.rotation.x = P.ra; // 두루마리는 늘 가로로
     roll.rotation.x = P.roll;
-    rollG.visible = P.has > 0.5;
+    rollG.visible = P.has > 0.05;
+    rollG.scale.setScalar(Math.max(0.05, P.has));
     loose.rotation.set(P.la * 0.95, 0, P.flap * 0.5);
-    flag.rotation.x = -0.7 - P.flap * 0.4;
+    flag.rotation.x = 0.5 + P.flap * 0.4;
     ear.rotation.x = -0.3 * P.ear; ear.rotation.z = -0.42 - 0.35 * P.ear;
     tail.rotation.set(-0.4 * P.limp, 0, P.tw);
     for (const L of legs) { const p = (P.step + (L.s > 0 ? 0.5 : 0)) * PI * 2; L.g.rotation.x = Math.sin(p) * 0.5 * P.gait; L.g.position.y = HIP + 0.005 * Math.max(0, -Math.cos(p)) * P.gait; }
