@@ -2836,8 +2836,8 @@ const TOOL_ICON = { none: '✋', axe: '🪓', rod: '🎣', club: '🏏', woodSwo
 TOOL_ICON.shuriken = STAR_ICON; // 닌자 나무 표창은 직업 그림(🥷) 대신 표창 그림
 for (const j of Object.values(JOB2)) if (j.tool) TOOL_ICON[j.tool] ??= j.icon; // 2차 전직 무기는 그 2차 직업 그림
 for (const t of TOOLS) TOOL_ICON[t] = toolSvg(t) ?? TOOL_ICON[t]; // 도구·무기마다 다른 색연필 그림 (item-icons.js)
-const LIFE_ICON = { none: ICO.gather, axe: ICO.axe, rod: ICO.fish, net: ICO.net, shovel: ICO.shovel, pickaxe: ICO.pickaxe, can: ICO.can, slingshot: ICO.balloon };
-const LIFE_LABEL = { none: '채집', axe: '벌목', rod: '낚시', net: '곤충', shovel: '삽질', pickaxe: '채광', can: '물주기', slingshot: '풍선' };
+const LIFE_ICON = { none: ICO.gather, axe: ICO.axe, rod: ICO.fish, net: ICO.net, shovel: ICO.shovel, pickaxe: ICO.pickaxe, can: ICO.can, slingshot: ICO.shoot };
+const LIFE_LABEL = { none: '채집', axe: '벌목', rod: '낚시', net: '곤충', shovel: '삽질', pickaxe: '채광', can: '물주기', slingshot: '조준' };
 const QUICK_SLOTS = 1; // 장비 창 무기 칸 (2026-12-15 4칸 → 1칸)
 // 과일 먹기·물약 마시기: 가방에서 하나 빼고(서버) 체력·마나를 채운다(화면). 알림 글을 돌려준다. 물약(cd)은 한 병 마시면 POTION_CD 동안 쉰다
 let drinkAt = 0;
@@ -6376,7 +6376,7 @@ function drawBow() {
 }
 
 // ── 새총: G를 누르고 있는 동안 겨누고(SLING_AIM), 떼면 쏜다(SLING_SHOT). 활처럼 화면 가운데 조준점에 풍선을 맞춰 쏴야 터진다 ──
-// 누르는 순간 카메라가 어깨 뒤로 와서 가장 가까운 풍선 쪽을 올려다본다. 그 뒤로는 방향키·마우스 끌기로 겨누는 곳을 옮긴다
+// 누르는 순간 카메라가 어깨 뒤로 와서 화면이 보던 쪽 하늘을 조금 올려다본다. 풍선 쪽으로 저절로 돌려 주지 않으니 방향키·화면 끌기로 직접 겨눈다
 // minDraw: 이만큼(초)은 당겨야 쏜다 · turn: 방향키로 돌리는 빠르기(라디안/초) · drag: 마우스 1px 에 돌아가는 양
 // back·side·lift: 카메라가 눈에서 뒤·오른쪽·위로 떨어진 거리(m) · speed: 돌멩이 빠르기(m/초) · reach: 돌멩이가 날아가는 거리(m)
 // hitR: 풍선 다발 가운데에서 이만큼(m) 안을 지나면 맞음 · camIn/camOut: 카메라가 들어오고 돌아가는 시간(초) · holdCam: 쏜 뒤 조준 시점을 더 두는 시간(초)
@@ -6408,41 +6408,16 @@ function startSlingAim() {
   if (local.actLeft > 0 || local.hurt > 0) return;
   if (local.fishing) stopFishing();
   holdTool(SLING_TOOL);
-  // 가장 가까운 풍선(새총이 닿는 거리 안) 쪽으로 시점을 돌린다. 없으면 바라보던 쪽 하늘을 조금 올려다본다
-  const a = { yaw: me.targetRot, pitch: 0.35, goal: null, t: 0 };
-  let best = BALLOON.range;
-  let near = null;
-  for (const p of balloonSpots.values()) {
-    const d = Math.hypot(p.x - me.x, p.z - me.z);
-    if (d < best) { best = d; near = p; }
-  }
-  if (near) {
-    const v = balloonVis(near);
-    const g = { yaw: Math.atan2(v.x - me.x, v.z - me.z), pitch: 0 };
-    for (let i = 0; i < 3; i++) { // 어깨 위 점이 방향에 따라 조금 옮겨 가므로 두세 번 맞춘다
-      const o = slingPivot(g);
-      g.yaw = Math.atan2(v.x - o.x, v.z - o.z);
-      g.pitch = Math.atan2(v.y - o.y, Math.hypot(v.x - o.x, v.z - o.z));
-    }
-    g.pitch = THREE.MathUtils.clamp(g.pitch, SLING.pitchMin, SLING.pitchMax);
-    a.goal = g;
-  }
-  local.slingAim = a;
+  // 캐릭터가 아니라 화면이 보던 쪽에서 시작한다: 둘러보다 찾은 풍선이 겨누는 순간 화면 밖으로 사라지지 않게
+  local.slingAim = { yaw: wrapAng(cam.yaw + Math.PI), pitch: 0.35 };
   local.slingRay = null;
   local.act = ANIM.SLING_AIM;
   local.actLeft = actTime(ANIM.SLING_AIM);
 }
-// 겨누는 동안: 처음엔 풍선 쪽으로 스르르 돌아가고, 방향키를 누르면 좌우·위아래로 천천히 옮긴다. 캐릭터도 그쪽으로 돌아선다
+// 겨누는 동안: 방향키를 누르면 좌우·위아래로 천천히 옮긴다. 캐릭터도 그쪽으로 돌아선다
 function slingAimTurn(inp, dt) {
   const a = local.slingAim;
   if (!a) return;
-  a.t += dt;
-  if (a.goal && (inp.mag > 0 || a.t > 1)) a.goal = null;
-  if (a.goal) {
-    const k = 1 - Math.exp(-dt * 9);
-    a.yaw += wrapAng(a.goal.yaw - a.yaw) * k;
-    a.pitch += (a.goal.pitch - a.pitch) * k;
-  }
   if (inp.mag > 0 && local.hurt <= 0) {
     a.yaw -= inp.x * SLING.turn * dt;
     a.pitch -= inp.z * SLING.turn * 0.8 * dt;
@@ -7292,7 +7267,6 @@ const input = createInput({
       if (!t) { toast(waterNear(me.x, me.z) ? '물에 조금 더 다가가서 G를 눌러요' : '곤충·나무·바위·물가·꽃 가까이에서 G를 눌러 보세요'); return; }
       if (toolBroken(t.tool)) { toast(`${iga(TOOL_KIND[t.tool] ?? EQUIPMENT[t.tool].label)} 부서졌어요. 작업장 작업대에서 새로 만들어 봐요`); return; }
       if (t.tool === 'net') { swingNet(t); return; }
-      if (t.tool === 'slingshot') { startSlingAim(); return; } // 하늘에 풍선: 새총을 꺼내 그쪽으로 겨눈다 (G를 떼면 쏜다)
       me.setPose(me.x, me.z, Math.atan2(t.x - me.x, t.z - me.z)); // 대상 쪽으로 돌아섬 (낚시도 물 쪽을 보고 던짐)
       if (t.tool === 'rod') { startFishing(); return; }
       if (t.tool === 'can') {
@@ -7308,7 +7282,7 @@ const input = createInput({
     if (local.sitting?.chair !== undefined || clothOpen?.acc) { local.salonYaw = THREE.MathUtils.clamp((local.salonYaw ?? 0) - dx * 0.006, -1.4, 1.4); local.salonPitch = THREE.MathUtils.clamp((local.salonPitch ?? 0.12) + dy * 0.004, -0.2, 0.8); return; } // 미용실 의자: 머리 둘레를 돌려 본다 (뒤로는 거울·벽이라 옆까지만)
     if (fpsOn()) { if (performance.now() - fpsMouseAt > 500) fpsTurn(dx, dy); return; } // 1인칭: 마우스는 움직임으로 (위 mousemove), 터치는 끌어서
     const sa = local.act === ANIM.SLING_AIM && local.actLeft > 0 && local.slingAim;
-    if (sa) { sa.goal = null; sa.yaw -= dx * SLING.drag; sa.pitch = THREE.MathUtils.clamp(sa.pitch - dy * SLING.drag, SLING.pitchMin, SLING.pitchMax); return; }
+    if (sa) { sa.yaw -= dx * SLING.drag; sa.pitch = THREE.MathUtils.clamp(sa.pitch - dy * SLING.drag, SLING.pitchMin, SLING.pitchMax); return; }
     local.recenter = null; // 손으로 돌리면 V 로 돌아가던 것은 그만
     local.yawVel = 0; // V 의 남은 회전이 매 장면 목표를 덮어써 끌기가 안 먹던 것
     camGoal.yaw -= dx * 0.006;
@@ -8407,8 +8381,8 @@ function attach(r) {
     const path = { x0: fromCm(b.x0), z0: fromCm(b.z0), x1: fromCm(b.x1), z1: fromCm(b.z1) };
     village.balloons.add(id, path, b.u / 10000, b.g ?? 0);
     $(b).listen('u', (u) => village.balloons.sync(id, u / 10000));
-    if (dropsReady) toast(b.g === 3 ? '황금 상자 풍선이 떴어요! 아주 드문 기회예요. 새총을 들고 G를 꾹 눌렀다 떼면 쏴요'
-      : `하늘에 ${GIFT_TIERS[b.g ?? 0].name}를 매단 선물 풍선이 떴어요! 새총을 들고 G를 꾹 눌렀다 떼면 쏴요`);
+    if (dropsReady) toast(b.g === 3 ? '황금 상자 풍선이 떴어요! 아주 드문 기회예요. 하늘에서 찾아 새총으로 맞혀 봐요'
+      : `하늘에 ${GIFT_TIERS[b.g ?? 0].name}를 매단 선물 풍선이 떴어요! 하늘에서 찾아 새총으로 맞혀 봐요`);
   });
   $(r.state).balloons.onRemove((_, id) => { village.balloons.remove(id, popped.has(id)); balloonSpots.delete(id); });
   r.onMessage('ate', ([sid, item]) => { const o = others.get(sid); if (o) o.char.eatIcon = itemIcon(item).icon; }); // 친구가 먹는 것 (손에 든 그림)
@@ -9641,7 +9615,7 @@ function updateMe(dt) {
   local.lifeTimer -= dt;
   if (local.lifeTimer <= 0) {
     local.lifeTimer = 0.2;
-    showLife(onRace ? null : TOOLS[local.equip] === 'net' || TOOLS[local.equip] === 'shovel' ? TOOLS[local.equip] : findLife(me.x, me.z, lifeSpots, hasLifeTool)?.tool ?? null); // 잠자리채를 들면 G = 휘두르기
+    showLife(onRace ? null : ['net', 'shovel', 'slingshot'].includes(TOOLS[local.equip]) ? TOOLS[local.equip] : findLife(me.x, me.z, lifeSpots, hasLifeTool)?.tool ?? null); // 잠자리채를 들면 G = 휘두르기, 새총을 들면 G = 조준
     const dodgeName = canTeleport(myJob, myJ2) ? '텔레포트' : '구르기';
     if (dodgeLabel.textContent !== dodgeName) dodgeLabel.textContent = dodgeName;
     const grab = nearDrop(me.x, me.z);

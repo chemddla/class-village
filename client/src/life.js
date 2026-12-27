@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { FOREST_SPRINGS } from '../../shared/forest.js';
 import { SWAMP_MAP } from '../../shared/swamp.js';
-import { BALLOON, WORLD, TREES_DOWN, LIFE_SPOTS, RIVER_HALF_WIDTH, riverCenterZ, ANIM, waterNear, waterAt, BOB_AHEAD, inField, FIELD_POND, ROCKS_GONE, FLOWERS_GONE, MINE_REACH } from '../../shared/world.js';
+import { WORLD, TREES_DOWN, LIFE_SPOTS, RIVER_HALF_WIDTH, riverCenterZ, ANIM, waterNear, waterAt, BOB_AHEAD, inField, FIELD_POND, ROCKS_GONE, FLOWERS_GONE, MINE_REACH } from '../../shared/world.js';
 import { toon, swayToon, addOutline } from './materials.js';
 import { roundCanopy, trunkGeometry, seasonLeaves } from './village.js';
 
@@ -15,8 +15,8 @@ export const LIFE = {
   pickaxe: { anim: ANIM.MINE, what: '바위' },
   rod: { anim: ANIM.FISH, what: '물가' },
   can: { anim: ANIM.WATER, what: '심은 꽃' },
-  slingshot: { anim: ANIM.SLING, what: '선물 풍선' },
 };
+// 새총은 여기에 없다: 풍선이 가까이 있어도 알려 주지 않고, 학생이 직접 찾아 새총을 들고 겨눈다 (main.js startSlingAim)
 
 // 과일나무마다 남은 과일 수 (서버 상태를 main.js 가 채움, WORLD.fruitTrees 순서)
 export const fruitLeft = [];
@@ -24,7 +24,7 @@ export const fruitLeft = [];
 export const bugSpots = new Map();
 // 심은 꽃: 번호 → { x, z, w: 오늘 물을 줬으면 1 } (서버 상태를 main.js 가 채움). 물뿌리개(G)의 대상
 export const flowerPlants = new Map();
-// 하늘의 선물 풍선: 번호 → { x, y, z } (main.js 가 매 장면 채움). 새총(G)의 대상
+// 하늘의 선물 풍선: 번호 → { x, y, z } (main.js 가 매 장면 채움). 쏜 돌멩이가 맞았는지 볼 때 쓴다
 export const balloonSpots = new Map();
 const NET_NOTICE = 2.4; // 이만큼 안에 곤충이 있으면 G가 잠자리채 휘두르기가 된다 (m)
 
@@ -61,12 +61,6 @@ export function findTarget(tool, x, z, spots) {
     for (const t of of('tree')) near(t.x, t.z, 0.3);
   } else if (tool === 'pickaxe') {
     WORLD.rocks.forEach((r, i) => { if (!ROCKS_GONE.has(i) && Math.hypot(r.x - x, r.z - z) - r.r < MINE_REACH - 0.2) near(r.x, r.z, r.r); }); // 깨진 바위는 빼고
-  } else if (tool === 'slingshot') {
-    // 풍선이 하늘(BALLOON.range 안)에 있으면 새총으로 쏜다. 가까이 다른 할 일(꽃·나무 등, 1.7m 안)이 있으면 그쪽이 먼저
-    for (const [id, b] of balloonSpots) {
-      const d = Math.hypot(b.x - x, b.z - z);
-      if (d < BALLOON.range && 1.7 < bestD) { bestD = 1.7; best = { x: b.x, z: b.z, d: 1.7, id }; }
-    }
   } else if (tool === 'can') {
     // 아직 물을 안 준 꽃이 먼저 (0.5m 더 가까운 셈)
     for (const [id, f] of flowerPlants) {
