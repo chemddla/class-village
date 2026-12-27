@@ -61,7 +61,7 @@ export function createQuestTrack({ store, onOpen }) {
       rows.forEach((r, i) => r.classList.toggle('hidden', i >= n));
       if (!more) return;
       more.textContent = `외 ${rows.length - n}개`;
-      more.classList.toggle('hidden', n >= rows.length);
+      more.classList.toggle('hidden', !n || n >= rows.length); // 제목만 남으면 개수는 제목에 있다
     };
     el.classList.remove('side');
     let at;
@@ -73,7 +73,10 @@ export function createQuestTrack({ store, onOpen }) {
       if (el.offsetHeight > at.end - at.top && innerWidth > 1000 && innerHeight > 500) { el.classList.add('side'); at = room(); } // 한 줄도 안 들어가면 메뉴 왼쪽으로
       el.style.top = `${at.top}px`;
     }
-    for (let n = rows.length; n >= 1; n--) { only(n); if (el.offsetHeight <= at.end - at.top) break; }
+    for (let n = rows.length; n >= 0; n--) { // 한 줄도 안 들어가면 제목만: 이야기 단추를 덮으면 태블릿에서 말을 못 건다
+      only(n);
+      if (el.offsetHeight <= at.end - at.top) break;
+    }
   }
 
   el.addEventListener('click', (e) => {
@@ -82,6 +85,10 @@ export function createQuestTrack({ store, onOpen }) {
   });
   const again = new ResizeObserver(() => place());
   for (const id of ['menu', 'party-hud', 'actions', 'minimap']) if ($id(id)) again.observe($id(id));
+  // 고양이 곁에 가면 나타나는 이야기 단추처럼, 행동 단추가 나타나거나 사라지면 자리를 다시 잰다
+  if ($id('actions')) new MutationObserver((ms) => {
+    if (ms.some((m) => /\bhidden\b/.test(m.oldValue ?? '') !== m.target.classList.contains('hidden'))) place();
+  }).observe($id('actions'), { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
   addEventListener('resize', place);
 
   return {
