@@ -11,6 +11,7 @@ import { buildDecor } from './dungeon-decor.js';
 import { buildPortal } from './portal.js';
 import { swampTrees, putReeds, putPads, MUD, DEEP, DEEP_IN } from './swamp.js';
 import { buildRocks, buildStoneGate, buildRockBlock, buildCaveDecor, chasmIn } from './dungeon-cave.js';
+import { buildWalls, buildTombGate, buildPillar, buildTombDecor } from './dungeon-tomb.js';
 import { createTraps } from './dungeon-traps.js';
 import { ICO } from './icons.js';
 import { eul, iga, ro } from '../../shared/josa.js';
@@ -25,6 +26,8 @@ const LOOKS = {
   akeo: { grassA: 0x9cbf86, grassB: 0x85ab76, forest: 0x3f5a3e, dirt: 0x8e7a5a, sun: 0xb3d4b0, cave: 0x6a5d45, tint: [0xa5c98e, 0xa9b86a, 0x8fbfa4, 0x86a87a, 0x7f8f7c, 0x86a87a, 0x86a87a, 0xb0cf9a], autumn: 0, dark: 0.15 },
   // 모래시계 굴: 모래 바닥 · 둘레는 어두운 바위 · 방마다 모래빛이 조금씩 (금 간 바닥은 잿빛, 모래폭포는 노랑, 낙석 방은 붉은 흙, 벼랑길은 바랜 돌)
   gaemi: { grassA: 0xe8cc90, grassB: 0xd9b877, forest: 0x7d5a3e, dirt: 0xc79f64, sun: 0xf3dda6, cave: 0xc79452, tint: [0xe8cc90, 0xc9b392, 0xf2d488, 0xd9a878, 0xe6c47c, 0xf2d488, 0xd2bc98, 0xdcb06a], autumn: 0 },
+  // 모래 피라미드: 다듬은 사암 바닥 · 붉은 돌길 · 서쪽 무덤은 달빛(푸른 잿빛), 동쪽 무덤은 햇빛(노랑), 보물 방은 금빛
+  parao: { grassA: 0xe9cf9c, grassB: 0xdcbd86, forest: 0x8a6842, dirt: 0xcf9f6a, sun: 0xf6e2b0, cave: 0xd9a24a, tint: [0xe9cf9c, 0xcdb084, 0xe6d2a8, 0xa9b4c8, 0xf6dc94, 0xf0cc6a, 0xe6bd78], autumn: 0 },
   eomgom: { grassA: 0x86b48e, grassB: 0x6f9f80, forest: 0x35513f, dirt: 0xa08c68, sun: 0xa9d6b2, cave: 0x6e5a45, tint: [0x8fbf98, 0x7aae8c, 0x7cbaa8, 0x8a9e7a, 0x93a87a, 0x5f8468, 0x5f8468, 0x5f8468, 0x6f9172], autumn: 0, dark: 0.2 },
 };
 const lookOf = (D) => {
@@ -97,6 +100,15 @@ function buildGround(sx, D) {
     }
     const wob = Math.sin(x * 0.83 + z * 0.37) * 0.28 + Math.sin(z * 1.31 - x * 0.52 + 1.3) * 0.18; // 흙길 가장자리가 굽이굽이 (칸보다 굵은 물결이어야 계단처럼 안 보인다)
     if (D.rock) { // 굴: 길목은 다져진 흙길, 보스방은 가운데로 갈수록 짙어지는 깔때기 물결, 벼랑 아래는 어둠
+      if (D.tomb) { // 피라미드: 곧은 돌길 · 큰 돌판 바닥 · 보스방은 가운데 둥근 금빛 무늬
+        const d = Math.hypot(lx - cave.dx, lz - cave.dz);
+        c.lerp(CAVE, smooth(cave.r - d, 0, 1) * (0.35 + 0.3 * Math.sin(d * 1.3)));
+        c.multiplyScalar(((Math.floor(lx / 3) + Math.floor(lz / 3)) & 1) ? 1 : 0.94);
+        road(i, DIRT, path - 0.9 - (open > path + 0.3 ? 9 : 0));
+        c.lerp(FOREST, smooth(-open, -0.4, 1.2));
+        colors.set([c.r, c.g, c.b], i * 3);
+        continue;
+      }
       const d = Math.hypot(lx - cave.dx, lz - cave.dz), pit = smooth(cave.r - d, 0, 2);
       if (pit) c.lerp(CAVE, pit * (0.25 + 0.75 * (1 - d / cave.r)) + pit * 0.1 * Math.sin(d * 2.1)).multiplyScalar(1 - 0.22 * pit * smooth(5 - d, 0, 5));
       road(i, pc.copy(DIRT), path + wob - (open > path + 0.3 ? 9 : 0));
@@ -449,17 +461,17 @@ function buildSlot(scene, k, kind) {
   const group = new THREE.Group();
   group.add(buildGround(sx, D));
   const open = (lx, lz) => openness(lx, lz, D).open;
-  const cull = D.water ? buildLagoon(group, sx, D) : D.rock ? buildRocks(group, sx, D, open) : buildTrees(group, sx, D);
-  if (D.rock) buildCaveDecor(group, sx, D, open);
+  const cull = D.water ? buildLagoon(group, sx, D) : D.rock ? (D.tomb ? buildWalls : buildRocks)(group, sx, D, open) : buildTrees(group, sx, D);
+  if (D.rock) (D.tomb ? buildTombDecor : buildCaveDecor)(group, sx, D, open);
   const traps = createTraps(group, sx, D);
   if (D.key === 'aegom') buildDecor(group, sx, (lx, lz) => openness(lx, lz, D));
   if (D.key === 'eomgom') buildForestDecor(group, sx, D, { cap: [0x7fe3e0, 0x7fe3e0, 0xa6f0c8, 0x7fe3e0, 0x9ad0ff], back: 'cave', glow: true });
   const clues = D.links.filter((L) => D.ways.includes(L.b)).map((L) => buildClue(L, sx));
   for (const c of clues) group.add(c.group);
-  for (const b of D.blocks ?? []) if (b.look !== 'glass') group.add((b.look === 'rock' ? buildRockBlock : buildStump)(sx + b.dx, DG.z + b.dz, b.r)); // 큰 모래시계(glass)는 dungeon-traps.js 가
+  for (const b of D.blocks ?? []) if (b.look !== 'glass' && b.look !== 'mirror') group.add((b.look === 'rock' ? buildRockBlock : b.look === 'pillar' ? buildPillar : buildStump)(sx + b.dx, DG.z + b.dz, b.r)); // 큰 모래시계(glass)·거울(mirror)은 dungeon-traps.js 가
   const gates = D.links.map((L) => {
     if (!L.need && !L.way) return null; // 문이 없는 길
-    const m = D.water ? buildBridge(L, sx, L.b === D.bossZone, group) : L.way ? buildLog(L, sx) : D.rock ? buildStoneGate(L, sx) : buildGate(L, sx);
+    const m = D.water ? buildBridge(L, sx, L.b === D.bossZone, group) : L.way ? buildLog(L, sx) : D.rock ? (D.tomb ? buildTombGate : buildStoneGate)(L, sx) : buildGate(L, sx);
     group.add(m);
     return { m, open: false, t: 0, rise: !!D.water }; // 0번 문(입구 → 1구역)도 출발 전에는 닫혀 있다
   });
@@ -660,7 +672,7 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
       s.cull?.();
       if (s.traps && ctx) {
         const st = mine(), DN = DUNGEONS[s.kind], near = st && dgReach(DN, st[1]);
-        s.traps.update(dt, { ...ctx, me, here: me ? dgZoneAt(me.x, me.z) : -1, lv: dgLvRange(DN, Math.max(0, st?.[3] ?? 0))[0], live: (g) => !!st?.[5] && near.has(g) && zoneLeft(DN, g, st[2]) > 0 });
+        s.traps.update(dt, { ...ctx, me, here: me ? dgZoneAt(me.x, me.z) : -1, lv: dgLvRange(DN, Math.max(0, st?.[3] ?? 0))[0], live: (g) => !!st?.[5] && near.has(g) && zoneLeft(DN, g, st[2]) > 0, left: (g) => (st ? zoneLeft(DN, g, st[2]) : 1) });
       }
       s.exit.update(t);
       if (s.clear.group.visible) {

@@ -1,5 +1,6 @@
 // 사막 지도 점검: node shared/desert.check.js
 import assert from 'node:assert/strict';
+import { DUNGEONS } from './dungeon.js';
 import { MONSTERS, BOSS_KINDS, isBlocked, inField, PORTALS, portalArrive, FIELD, FIELD_BOSS, FIELD_MOBS, FIELD_MAP, fieldEdge, terrainH, TERRAIN, DESERT_TERRAIN } from './world.js';
 import { inDungeon, dgClearBit, desertOpen, DESERT_READY } from './dungeon.js';
 import { inForest, FOREST_BOSSES } from './forest.js';
@@ -68,6 +69,7 @@ for (const o of OASES) {
 for (const a of ARCHES) assert.ok(reach(a.x, a.z), '아치 밑을 지나감');
 for (const p of [DRY_BED, STATUE_PLAZA]) for (let a = 0; a < 24; a++) for (const r of [0, p.r * 0.5, p.r - 8]) assert.ok(!desertBlocked(p.x + Math.cos(a * Math.PI / 12) * r, p.z + Math.sin(a * Math.PI / 12) * r, 1.2), '필드보스 자리가 비어 있음');
 assert.ok(reach(PYRAMID_DOOR.x, PYRAMID_DOOR.z) && isBlocked(PYRAMID.x, PYRAMID.z), '피라미드 문 앞까지');
+{ const g = DUNGEONS[4].gate; assert.ok(g.map === 'desert' && reach(g.x, g.z + 2) && Math.hypot(g.x - PYRAMID_DOOR.x, g.z - PYRAMID_DOOR.z) < PYRAMID_DOOR.r, '모래 피라미드 포탈 앞'); }
 assert.deepEqual(OASES.map((o) => desertZone(o.x, o.z)), [0, 1, 2], '오아시스는 구역마다 하나');
 // 갇히는 빈터가 거의 없음
 let open = 0; const area = DESERT_ZONES.map(() => 0);

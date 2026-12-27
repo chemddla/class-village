@@ -91,7 +91,7 @@ add('life', [
 ]);
 
 // ── 모험: 던전 (던전마다 매우 어려움 · 모두 · 파티 · 혼자) · 높은 방어구 세트 ──
-const DG_FX = [{ hp: 30, def: 2 }, { hp: 40, def: 3 }, { resist: { water: 0.06 }, elemAtk: { electric: 0.04 } }, { resist: { ground: 0.06 }, hp: 30 }];
+const DG_FX = [{ hp: 30, def: 2 }, { hp: 40, def: 3 }, { resist: { water: 0.06 }, elemAtk: { electric: 0.04 } }, { resist: { ground: 0.06 }, hp: 30 }, { resist: { fire: 0.06 }, hp: 40 }];
 const HARD = DG_DIFFS.length - 1;
 add('adv', [
   ...dgOpenKinds().map((i) => [DUNGEONS[i], i]).map(([d, i]) => [ // 아직 닫힌 사막 던전은 빼고 (열리면 저절로 생김)

@@ -1,4 +1,4 @@
-// 던전 방 기믹 (shared/dungeon.js 구역의 trap): 모래시계 굴의 금 간 바닥 · 흐르는 모래와 모래시계 발판 · 큰 모래시계 · 낙석 · 바람
+// 던전 방 기믹 (shared/dungeon.js 구역의 trap): 모래시계 굴의 금 간 바닥 · 흐르는 모래와 모래시계 발판 · 큰 모래시계 · 낙석 · 바람 / 모래 피라미드의 횃불 · 거울 · 햇빛
 // 서버는 모른다. 화면마다 스스로 세고(때는 시계로 정해 모두 같게, 발판은 모두의 자리로), 아픔·끌림·밀림은 저마다 자기 캐릭터만
 // 그 구역에 산 몬스터가 있고 그 구역까지 길이 열린 동안만 움직인다 → 못 풀어도 던전이 막히지 않고, 다 잡으면 멈춘다
 import * as THREE from 'three';
@@ -10,6 +10,7 @@ import { createSandFlow, flowPull } from './monsters/sandflow.js';
 import { floatText } from './monsters/bossgimmick.js';
 import { propHourglass } from './hourglass.js';
 import { stoneGeometry } from './props.js';
+import { propMirror, createShades, createFlash, createBeam, inShade } from './sunlight.js';
 import { FX } from './fx.js';
 
 const PI = Math.PI;
@@ -17,9 +18,13 @@ const HINT = {
   crack: '바닥에 금이 가 있어요! 한자리에 오래 서 있지 말아요',
   rocks: '위에서 바위가 떨어져요! 빨간 그림자를 피해요 (몬스터도 맞아요)',
   glass: '큰 모래시계를 봐요! 위에 모래가 많으면 안으로, 적으면 밖으로 흘러요',
+  torch: '깜깜해요! 몬스터를 잡을 때마다 횃불이 하나씩 켜져요',
+  sun: '햇빛이 번쩍이면 아파요! 기둥 그림자 안으로 숨어요',
+  sunMirror: '거울 발판에 서면 거울이 돌아가요. 그리고 그림자에 숨으면 햇빛이 몬스터를 눈부시게 해요',
   wind: '휘파람 소리가 나면 큰 바위 뒤로 숨어요! 바람에 밀려나요',
 };
 const flowHint = (n) => `모래가 가운데로 흘러요! 모래시계 ${n > 1 ? `${n}개를 모두` : '앞에 서서'} 뒤집으면 멈춰요`;
+const mirrorHint = (n) => `거울${n > 1 ? ` ${n}개를 모두` : ' 앞 발판에 서서'} 돌리면 빛이 비쳐 몬스터가 눈부셔 멈춰요`;
 const rnd = (s) => { const v = Math.sin(s * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 
 // 큰 모래시계: 시각 → { up 위에 남은 모래 0~1, spin 뒤집는 각, v 흐름 (+ 밖으로) }. every 초마다 뒤집혀 절반 동안은 안으로, 절반 동안은 밖으로
@@ -44,8 +49,67 @@ export function createTraps(group, sx, D) {
   const flow = createSandFlow(group), label = floatText(group, 3.4);
   const mark = (kind, color, opacity, opt) => { const [l, i] = shape(kind, opt); const m = groundMark(l, i, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide })); group.add(m.mesh); return m; };
 
+  // 거울 발판 (거울 · 햇빛 방): 발판 바깥쪽에 거울. 가운데 거울(beams 가 있는 방)은 발판 안쪽 방 한가운데에 크게
+  for (const q of Z) if (q.T.pads && q.T.kind !== 'flow') {
+    q.off = 0; // 다시 쓸 수 있을 때까지
+    q.beam = createBeam(group, q.zn.dx < 0 && q.T.kind === 'mirror' ? '#bfe0ff' : '#ffe58a', 0.22);
+    q.mirrors = q.T.pads.map(([dx, dz]) => {
+      const x = sx + dx, z = DG.z + dz, a = Math.atan2(x - q.x, z - q.z), big = !!q.T.beams, m = propMirror(big ? 3.4 : 2.5);
+      const mx = big ? q.x : x + Math.sin(a) * 1.75, mz = big ? q.z : z + Math.cos(a) * 1.75;
+      m.group.position.set(mx, 0, mz);
+      group.add(m.group);
+      return { x, z, mx, mz, m, top: big ? 2.2 : 1.6, home: Math.atan2(x - mx, z - mz) + (big ? 0 : 0.9), to: big ? PI : Math.atan2(q.x - mx, q.z - mz), k: 0, on: false, stay: 0, rim: mark('ring', '#ffe37a', 0.8, { inner: 0.84 }), fill: mark('disc', '#7be08a', 0.55) };
+    });
+    if (q.T.beams) q.lights = ['#bfe0ff', '#ffd76a', '#fff6cf'].map((c) => createBeam(group, c, 0.24)); // 달빛 · 햇빛 · 모여서 문으로
+  }
+  for (const q of Z) if (q.T.kind === 'sun') {
+    q.shades = createShades(group, q.T.pillars.length);
+    q.flash = createFlash(group);
+    q.glare = warning('disc', { color: '#ffd23e' });
+    for (const e of q.glare.meshes) group.add(e);
+    q.pil = q.T.pillars.map((i) => ({ x: sx + D.blocks[i].dx, z: DG.z + D.blocks[i].dz, r: D.blocks[i].r, a: 0 }));
+    q.shone = -1;
+  }
+  // 횃불: 잡은 만큼 켜진다. 꺼진 만큼 방이 어둡다
+  for (const q of Z) if (q.T.kind === 'torch') {
+    q.dark = mark('disc', '#1b1636', 0);
+    q.total = D.zoneMobs[q.i].length;
+    q.torch = Array.from({ length: q.total }, (_, i) => {
+      const a = [-2.2, 2.2, -1.05, 1.05, PI, 0.4][i], r = q.zn.r + 0.2, x = q.x + Math.sin(a) * r, z = q.z + Math.cos(a) * r, g = new THREE.Group();
+      g.position.set(x, 0, z);
+      const put = (geo, color, opt) => { const m = addOutline(new THREE.Mesh(geo, noSnow(toon(color, opt))), 0.02); m.frustumCulled = false; g.add(m); return m; };
+      put(new THREE.CylinderGeometry(0.11, 0.16, 1.7, 8).translate(0, 0.85, 0), 0x8a5a36);
+      put(new THREE.CylinderGeometry(0.36, 0.2, 0.3, 14).translate(0, 1.8, 0), 0xe8b23c);
+      const fire = put(new THREE.SphereGeometry(0.3, 14, 10).scale(1, 1.7, 1).translate(0, 2.3, 0), 0xffa62e, { emissive: 0xff8a1a, emissiveIntensity: 0.8 }), core = put(new THREE.SphereGeometry(0.16, 12, 8).scale(1, 1.6, 1).translate(0, 2.2, 0.17), 0xfff0a0, { emissive: 0xffe07a, emissiveIntensity: 0.9 });
+      group.add(g);
+      return { x, z, fire, core, k: 0, lit: false, pool: mark('disc', '#ffc45a', 0) };
+    });
+  }
+  const sunAt = (q, n) => { const a = Math.floor(rnd(n * 17 + q.i) * 4) * PI / 2; for (const p of q.pil) p.a = a; return q.pil; }; // n 번째 번쩍임의 그림자 쪽 (시계로 정해 모두 같게)
+  const dazzle = (q, monsters, sec) => { for (const m of monsters) if (m.stun && m.kind !== 'parao' && Math.hypot(m.root.position.x - q.x, m.root.position.z - q.z) < q.zn.r + 1.5) { m.stun(sec); const p = m.root.position, gy = -curveDrop(p.x, p.z); FX.burst('star', 5, p.x, gy + 1.3, p.z, { floor: gy, power: 0.7 }); } };
+  const setMirrors = (q, on) => { for (const p of q.mirrors) { p.on = on; p.stay = 0; } };
+  // 거울 발판: 서 있으면 차오르고 다 차면 돌아감. 돌려줌: 방금 마지막 것까지 돌렸나
+  const mirrorPads = (q, dt, on, people, sec) => {
+    let turned = false;
+    q.mirrors.forEach((p, i) => {
+      const step = on && !p.on && !q.off && people.some((e) => Math.hypot(e.x - p.x, e.z - p.z) < 1.35);
+      p.stay = step ? p.stay + dt : Math.max(0, p.stay - dt * 2);
+      if (p.stay >= q.T.stay) { p.on = turned = true; p.stay = 0; const gy = -curveDrop(p.mx, p.mz); FX.burst('sparkle', 10, p.mx, gy + p.top, p.mz, { floor: gy, power: 0.8, ring: true }); }
+      p.k += ((p.on ? 1 : 0) - p.k) * Math.min(1, dt * 5);
+      let d = p.to - p.home; d = Math.atan2(Math.sin(d), Math.cos(d));
+      p.m.turn(p.home + d * p.k); p.m.glow(p.k * 0.6 + 0.1 * (0.5 + 0.5 * Math.sin(sec * 2 + i)));
+      const show = q.k > 0.05, rest = q.off > 0;
+      p.rim.mesh.visible = show;
+      if (show) { p.rim.place(p.x, p.z, 0, 1.35); p.rim.fit(0.05); p.rim.mesh.material.color.set(p.on ? '#7be08a' : rest ? '#b9b2a4' : '#ffe37a'); p.rim.mesh.material.opacity = q.k * (p.on ? 0.95 : rest ? 0.4 : 0.6 + 0.25 * Math.sin(sec * 4 + i)); }
+      const f = p.on ? 1 : p.stay / q.T.stay;
+      p.fill.mesh.visible = show && f > 0.02;
+      if (p.fill.mesh.visible) { p.fill.place(p.x, p.z, 0, 1.15 * f); p.fill.fit(0.045); p.fill.mesh.material.opacity = p.on ? 0.3 : 0.55; }
+    });
+    return turned && q.mirrors.every((p) => p.on);
+  };
+
   // 모래시계 발판
-  for (const q of Z) if (q.T.pads) {
+  for (const q of Z) if (q.T.pads && q.T.kind === 'flow') {
     q.off = 0; // 남은 멈춤 시간
     q.pads = q.T.pads.map(([dx, dz]) => {
       const x = sx + dx, z = DG.z + dz, a = Math.atan2(x - q.x, z - q.z), glass = propHourglass(1.5);
@@ -103,14 +167,14 @@ export function createTraps(group, sx, D) {
   const sheltered = (p) => { const dx = p.x - (sx + block.dx), dz = p.z - (DG.z + block.dz); return dx > 0 && dx < 4.5 && Math.abs(dz) < block.r + 0.35; };
 
   return {
-    zones: Z, sheltered, // (점검용)
-    // live(구역): 산 몬스터가 있고 길이 열렸는지 · here: 내가 있는 구역 · C: { me, sid, people, monsters, lvOf(종류 → 레벨), onAttack, onSlow, onPush, onDrag, onHint, onQuake }
-    update(dt, { live, here, me, sid, people = [], monsters = [], lv = 45, onAttack, onSlow, onPush, onDrag, onHint, onQuake }) {
+    zones: Z, sheltered, sunAt, // (점검용)
+    // live(구역): 산 몬스터가 있고 길이 열렸는지 · left(구역): 남은 몬스터 수 · here: 내가 있는 구역 · C: { me, sid, people, monsters, lvOf(종류 → 레벨), onAttack, onSlow, onPush, onDrag, onHint, onQuake }
+    update(dt, { live, left = () => 0, here, me, sid, people = [], monsters = [], lv = 45, onAttack, onSlow, onPush, onDrag, onHint, onQuake }) {
       const sec = Date.now() / 1000;
       let flowing = false, text = null;
       for (const q of Z) {
         const T = q.T, on = live(q.i), mine = !!me && here === q.i && Math.hypot(me.x - q.x, me.z - q.z) < q.zn.r + 1;
-        if (on && mine && !q.hinted) { q.hinted = true; onHint?.(T.kind === 'flow' ? flowHint(T.pads.length) : HINT[T.kind]); }
+        if (on && mine && !q.hinted) { q.hinted = true; onHint?.(T.kind === 'flow' ? flowHint(T.pads.length) : T.kind === 'mirror' ? mirrorHint(T.pads.length) : HINT[T.kind === 'sun' && T.pads ? 'sunMirror' : T.kind]); }
         q.k = Math.max(0, Math.min(1, q.k + (on ? dt : -dt) * 1.5)); // 살아 있는 정도 (멈출 때 스르르)
 
         if (T.kind === 'flow') {
@@ -137,6 +201,66 @@ export function createTraps(group, sx, D) {
           const run = on && !q.off;
           if (mine && (run || q.k > 0.05)) { flowing = true; q.v = (q.v ?? 0) + ((run ? 1 : 0) - (q.v ?? 0)) * Math.min(1, dt * 4); flow.show(q.x, q.z, q.zn.r, T.v * 1.3, dt * q.v, q.v * q.k); }
           if (mine && run) { const [vx, vz] = flowPull(me, q.x, q.z, T.v); if (vx || vz) onDrag?.(vx * dt, vz * dt); }
+        } else if (T.kind === 'torch') {
+          const lit = q.total - left(q.i);
+          let bright = 0;
+          q.torch.forEach((c, i) => {
+            const was = c.lit;
+            c.lit = i < lit;
+            if (c.lit && !was && here === q.i) { const gy = -curveDrop(c.x, c.z); FX.burst('flame', 14, c.x, gy + 2.2, c.z, { floor: gy, power: 1, ring: true }); }
+            c.k += ((c.lit ? 1 : 0) - c.k) * Math.min(1, dt * 3);
+            bright += c.k / q.total;
+            const w = c.k * (1 + 0.1 * Math.sin(sec * 9 + i * 2));
+            c.fire.visible = c.core.visible = c.k > 0.03;
+            c.fire.scale.set(c.k, w, c.k); c.core.scale.set(c.k, w, c.k);
+            c.pool.mesh.visible = c.k > 0.03;
+            if (c.k > 0.03) { c.pool.place(c.x + (q.x - c.x) * 0.2, c.z + (q.z - c.z) * 0.2, 0, 3.2 * w); c.pool.fit(0.06); c.pool.mesh.material.opacity = 0.32 * c.k; }
+          });
+          q.dark.mesh.visible = bright < 0.98;
+          if (q.dark.mesh.visible) { q.dark.place(q.x, q.z, 0, q.zn.r + 1); q.dark.fit(0.04); q.dark.mesh.material.opacity = 0.66 * (1 - bright); }
+        } else if (T.kind === 'mirror') {
+          q.off = Math.max(0, q.off - dt);
+          if (mirrorPads(q, dt, on, people, sec)) { // 모두 돌림: 빛이 방을 훑어 몬스터가 멈춤 → cool 초 뒤 거울이 제자리로
+            q.off = T.cool; q.shot = 0;
+            dazzle(q, monsters, T.stun);
+            if (mine) onHint?.('거울이 빛을 비췄어요! 몬스터가 눈부셔 멈췄어요');
+          }
+          if (q.off && q.off < T.cool - T.stun) setMirrors(q, false);
+          q.shot = (q.shot ?? 9) + dt;
+          const p = q.mirrors[0], sk = q.shot < T.stun ? Math.min(1, q.shot * 5, (T.stun - q.shot) * 3) : 0, sweep = 1.0 * Math.sin(q.shot * 2.6);
+          q.beam.show([p.mx, p.top, p.mz], [q.x + Math.sin(p.to + sweep) * q.zn.r * 0.7, 0.4, q.z + Math.cos(p.to + sweep) * q.zn.r * 0.7], sk, 1.8);
+          if (q.lights) { // 두 무덤을 비우면 달빛·햇빛이 가운데 거울로, 모이면 북쪽 문으로
+            let got = 0;
+            T.beams.forEach((g, i) => {
+              const done = !left(g), zt = D.zones[g];
+              q.lk ??= [0, 0]; q.lk[i] += ((done ? 1 : 0) - q.lk[i]) * Math.min(1, dt * 2);
+              got += q.lk[i] / 2;
+              const X = sx + zt.dx, Zz = DG.z + zt.dz, d = Math.hypot(q.x - X, q.z - Zz), f = zt.r / d;
+              q.lights[i].show([X + (q.x - X) * f, 3.4, Zz + (q.z - Zz) * f], [p.mx, p.top, p.mz], q.lk[i] * (0.85 + 0.15 * Math.sin(sec * 2 + i)));
+            });
+            const L = D.links.find((e) => e.a === q.i && e.need?.length > 1);
+            q.lights[2].show([p.mx, p.top, p.mz], [sx + L.gx, 1.2, DG.z + L.gz], got > 0.9 ? (got - 0.9) * 10 : 0, 1.4);
+            if (got > 0.9) { p.m.turn(PI); p.m.glow(1); }
+          }
+        } else if (T.kind === 'sun') {
+          const n = Math.floor(sec / T.every), u = sec % T.every, show = on && here === q.i, warn = show && u < T.warn;
+          if (q.mirrors) mirrorPads(q, dt, on, people, sec);
+          const pil = sunAt(q, n), safe = me ? pil.findIndex((p) => inShade(me, p.x, p.z, p.r, p.a, T.len)) : -1;
+          if (warn) {
+            q.glare.show(q.x, q.z, 0, q.zn.r, q.zn.r, u / T.warn * 0.8 + 0.02);
+            q.shades.show(pil, T.len, Math.min(1, u / 0.35), safe);
+            if (mine) text = [q.x, 3.6, q.z, safe >= 0 ? '좋아요! 그대로' : `그림자로! ${Math.ceil(T.warn - u)}`, safe >= 0 ? '#8df09a' : '#ffe37a', 0.95];
+          } else { q.glare.hide(); if (show && u < T.warn + 0.35) q.shades.show(pil, T.len, 1 - (u - T.warn) / 0.35, safe); else q.shades.hide(); }
+          if (show && u >= T.warn && q.shone !== n) {
+            q.shone = n;
+            if (u < T.warn + 0.6) { // (화면이 멈췄다 돌아온 늦은 것은 버림)
+              q.flash.start();
+              if (mine && safe < 0) { const s = monsterStats('kobeura', lv); onAttack?.(q.x, q.z, { ...s, atk: Math.round(s.atk * T.mul), hitEl: 'fire' }, null); }
+              if (q.mirrors?.every((p) => p.on)) { dazzle(q, monsters, T.stun); q.shot = 0; setMirrors(q, false); if (mine) onHint?.('햇빛이 거울에 되비쳤어요! 몬스터가 눈부셔 멈췄어요'); }
+            }
+          }
+          q.flash.tick(dt, q.x, q.z, q.zn.r);
+          if (q.beam) { q.shot = (q.shot ?? 9) + dt; const p = q.mirrors[0], sk = Math.max(0, 1 - q.shot / 0.9); q.beam.show([p.mx, p.top, p.mz], [q.x, 0.6, q.z], sk, 2.4); }
         } else if (T.kind === 'glass') {
           const G = glassAt(T, sec);
           if (on || q.k > 0) q.glass.set(G.up, true, G.spin); else q.glass.set(0.04, false, 0);
@@ -216,7 +340,7 @@ export function createTraps(group, sx, D) {
     },
     // 새 판: 도움말을 다시 보여 주고 발판을 처음으로
     reset() {
-      for (const q of Z) { q.hinted = false; q.k = 0; q.off = 0; for (const p of q.pads ?? []) Object.assign(p, { on: 0, stay: 0, flip: 9 }); }
+      for (const q of Z) { q.hinted = false; q.k = 0; q.off = 0; for (const p of q.pads ?? []) Object.assign(p, { on: 0, stay: 0, flip: 9 }); if (q.mirrors) { setMirrors(q, false); q.shot = 9; q.lk = null; } for (const c of q.torch ?? []) c.k = 0; }
       for (const c of cracks) { c.sid = null; c.sunk = -1; c.t = 0; c.seen = 0; }
     },
   };

@@ -4,7 +4,7 @@
 // 이 파일은 forest.js·swamp.js·desert.js(world.js 를 부르지 않음) 말고는 다른 shared 파일을 불러오지 않는다 (world.js 가 isBlocked 에서 이 파일을 쓰므로, 서로 부르면 순서가 꼬인다)
 import { FOREST_DG } from './forest.js';
 import { SWAMP_DG } from './swamp.js';
-import { DESERT_CAVE } from './desert.js';
+import { DESERT_CAVE, PYRAMID, PYRAMID_DOOR } from './desert.js';
 //
 // ── 규칙 (1단계: 길과 구역) ──
 // 1. 들판 가운데 공터 곁의 '애기곰의 숲길' 포탈(DG_GATE)로 들어가면 던전 0구역(입구)에 선다
@@ -46,7 +46,7 @@ export const DG_DIFFS = [
 ];
 export const dgDiffOk = (d) => Number.isInteger(d) && d >= 0 && d < DG_DIFFS.length;
 // 클리어 기록 (학생 저장 항목 dc, uint32): 던전마다 4비트, 깬 난이도마다 비트 하나 (docs/숲_사냥터_설계.md 3장)
-//   던전 0 = 애기곰의 숲길 (비트 0~3) · 1 = 엄마곰의 굴 (4~7) · 2 = 왕악어의 연꽃 늪 (8~11) · 3 = 모래시계 굴 (12~15). 도토리 굴(옛 1)을 없애며 엄마곰의 굴이 2 → 1 로 당겨졌다 (예전 4~11 비트는 아직 아무 데도 안 써서 옮기지 않음)
+//   던전 0 = 애기곰의 숲길 (비트 0~3) · 1 = 엄마곰의 굴 (4~7) · 2 = 왕악어의 연꽃 늪 (8~11) · 3 = 모래시계 굴 (12~15) · 4 = 모래 피라미드 (16~19). 도토리 굴(옛 1)을 없애며 엄마곰의 굴이 2 → 1 로 당겨졌다 (예전 4~11 비트는 아직 아무 데도 안 써서 옮기지 않음)
 export const DC_MAX = 0xffffffff; // 저장을 읽을 때의 한도 (server/index.js): 이보다 좁으면 잘려 나가며 다른 던전까지 깬 것으로 바뀐다
 export const dgClearBit = (dungeon, diff) => 1 << (dungeon * DG_DIFFS.length + diff);
 export const dgCleared = (dc, dungeon, diff) => ((dc ?? 0) & dgClearBit(dungeon, diff)) !== 0;
@@ -67,12 +67,15 @@ export const desertOpen = (dc) => DESERT_READY && dgCleared(dc, 1, DG_DIFFS.leng
 //   half: 길목 반폭 (없으면 DG_PATH) · mud: 진흙 둑길
 // water: 구역이 물 위의 섬. need 길목은 가시덤불 대신 물속에서 떠오르는 다리다 (닫혀 있으면 길 전체가 물)
 // mud · dry: 진흙 땅 · 그 안의 마른 둔덕 [[dx, dz, r], …] (칸 가운데에서). 진흙에서는 학생이 느려진다 (swamp.js SWAMP_MUD_SLOW)
-// blocks: 빈터 안에 부딪히는 것 { dx, dz, r, look } (칸 가운데에서 · look: 'stump' 그루터기(기본) · 'rock' 바위 · 'glass' 큰 모래시계)
+// blocks: 빈터 안에 부딪히는 것 { dx, dz, r, look } (칸 가운데에서 · look: 'stump' 그루터기(기본) · 'rock' 바위 · 'glass' 큰 모래시계 · 'pillar' 돌기둥 · 'mirror' 큰 거울)
 // trap: 구역의 방 기믹 (client/src/dungeon-traps.js 가 화면마다 셈: 서버는 모른다). 그 구역에 산 몬스터가 있는 동안만 움직이고, 못 풀어도 던전이 막히지 않는다
 //   crack 금 간 바닥 { still 초 서 있으면 금, sink 초 뒤 빠짐, slow 초 느려짐 }
 //   flow 흐르는 모래 { v m/초 (+ 밖으로 · - 안으로), pads 모래시계 발판 [[dx, dz], …] (칸 가운데에서), stay 초 서면 뒤집힘, off 초 멈춤 }
 //   glass 큰 모래시계 { every 초마다 뒤집힘, v } : 위에 모래가 많으면 안으로, 적으면 밖으로
 //   rocks 낙석 { every 초마다 n 개, warn 초 예고, r 반지름, mul 아픔, stun 몬스터가 멍해지는 초 }
+//   torch 어두운 복도 { } : 한 마리 잡을 때마다 횃불이 하나씩 켜짐
+//   mirror 거울 { pads 거울 발판 [[dx, dz], …], stay 초 서면 돌아감, 모두 돌리면 방의 몬스터가 stun 초 멈춤, cool 초 뒤 다시, beams 비우면 가운데 거울로 빛이 오는 구역들 [달빛, 햇빛] }
+//   sun 햇빛 { every 초마다, warn 초 예고, mul 아픔, pillars 그림자가 생기는 blocks 번호들, len 그림자 길이, pads·stay·stun 거울을 돌려놓으면 번쩍일 때 몬스터가 멈춤 }
 //   wind 바람 { every 초마다, warn 초 예고, dist m 밀림 } : 동쪽으로 붊. rock 번째 blocks 뒤(동쪽)가 안전
 // den: 보스가 자는 굴 속이 있음 (애기곰 곰굴 DG_DEN) · creek: 3구역 개울 (DG_CREEK) — 둘 다 애기곰의 숲길만
 function makeDungeon(id, def) {
@@ -103,6 +106,8 @@ function makeDungeon(id, def) {
   };
 }
 export const DG_PORTAL = { reach: 0.7, arrive: 2.0, half: 0.85, pillar: 0.22 }; // world.js PORTAL 과 같은 값
+// 파라오의 방 (칸 가운데가 아니라 방 가운데에서 잰 자리): 기둥 넷 · 거울 발판 둘. 방(blocks)과 보스 기믹(client/src/monsters/sungimmick.js)이 같이 쓴다
+export const PARAO_ROOM = { pillars: [[-7, 6], [7, 6], [-7, -6], [7, -6]], r: 1.1, pads: [[-11, 0], [11, 0]], padR: 1.5 };
 export const DUNGEONS = [
   makeDungeon(0, {
     key: 'aegom', name: '애기곰의 숲길', icon: '🐻', bossName: '애기곰', out: '들판', lv: [5, 10, 15, 20], den: true, creek: true,
@@ -228,6 +233,39 @@ export const DUNGEONS = [
     ],
     blocks: [{ dx: 0, dz: 2, r: 1.6, look: 'glass' }, { dx: 22.5, dz: -18, r: 1, look: 'rock' }],
   }),
+  // 모래 피라미드: 모래바람 사막 잠든 유적의 큰 피라미드 남쪽 문. 유적 몬스터 · 보스 파라오 고양이 (docs/사막_몬스터_설계.md 3-2)
+  // 거울 방에서 두 무덤이 함께 열리고(차례 자유), 둘을 모두 비우면 달빛·햇빛이 모여 보물 방 문이 열린다. 방 기믹(거울 돌리기 · 그림자에 숨기)은 보스 기믹의 연습
+  // (몸·싸움은 client/src/monsters/parao.js · forestboss.js · sungimmick.js: 한낮의 해가 뜰 때 거울을 모두 돌려놓으면 무너짐)
+  makeDungeon(4, {
+    key: 'parao', name: '모래 피라미드', icon: '🔺', bossName: '파라오 고양이', out: '모래바람 사막', lv: [44, 46, 48, 50],
+    gate: { map: 'desert', x: PYRAMID_DOOR.x, z: PYRAMID.z + PYRAMID.half + 2, rot: 0, front: true },
+    rock: true, tomb: true, door: '돌문이 열렸어요!',
+    zones: [
+      { name: '피라미드 입구', dx: 0, dz: 64, r: 7, mobs: [] },
+      { name: '횃불 복도', dx: 0, dz: 43, r: 9, trap: { kind: 'torch' }, mobs: [
+        [-3.5, -2, 1.6, ['kobeura', 0]], [3.5, -2, 1.6, ['kobeura', 0]], [-2, 3, 1.4, ['soettong', 0]], [3, 3.2, 1.4, ['kobeura', 1]],
+      ] },
+      { name: '거울 방', dx: 0, dz: 18, r: 10, trap: { kind: 'mirror', pads: [[0, 21.5]], stay: 1.5, stun: 3, cool: 12, beams: [3, 4] }, mobs: [
+        [-4.6, -3.6, 1.6, ['jakal', 1]], [4.6, -3.6, 1.6, ['jakal', 1]],
+      ] },
+      { name: '서쪽 무덤', dx: -20, dz: -4, r: 8, trap: { kind: 'mirror', pads: [[-25.7, -4], [-14.3, -4.6]], stay: 1.5, stun: 3, cool: 12 }, mobs: [ // 달빛
+        [-1.6, -3.4, 1.4, ['mira', 2]], [2, -2.6, 1.4, ['mira', 2]], [-2.2, 3, 1.4, ['soettong', 2]], [1.8, 2.6, 1.2, ['soettong', 3, 'elite']],
+      ] },
+      { name: '동쪽 무덤', dx: 20, dz: -4, r: 8, trap: { kind: 'sun', every: 12, warn: 3, mul: 0.6, pillars: [1, 2], len: 4 }, mobs: [ // 햇빛
+        [-4, -2.4, 1.4, ['kobeura', 2]], [4, -2.8, 1.4, ['kobeura', 3]], [0, -5, 1.2, ['kobeura', 3]], [0, 1.2, 1.3, ['jakal', 3], ['jakal', 3]],
+      ] },
+      { name: '보물 방', dx: 0, dz: -26, r: 9, trap: { kind: 'sun', every: 12, warn: 3, mul: 0.6, pillars: [3, 4], len: 4, pads: [[-6.4, -28.4]], stay: 1.5, stun: 3 }, mobs: [
+        [0, -4.8, 1.5, ['mira', 4], ['mira', 4]], [4.6, -2.6, 1.4, ['mira', 4]], [0, 0.6, 1.5, ['jakal', 4], ['jakal', 4]],
+      ] },
+      { name: '파라오의 방', dx: 0, dz: -57, r: 14, mobs: [[0, 0, 0, ['parao', 5, 'boss']]] }, // 보스방: 옥좌에 앉아 존다
+    ],
+    links: [
+      [0, 1, { need: [] }], [1, 2, { need: [1] }], [2, 3, { need: [2] }], [2, 4, { need: [2] }], [2, 5, { need: [3, 4] }], [5, 6, { need: [5] }],
+    ],
+    blocks: [{ dx: 0, dz: 18, r: 1.4, look: 'mirror' }, { dx: 16, dz: -1.5, r: 0.8, look: 'pillar' }, { dx: 24, dz: -2, r: 0.8, look: 'pillar' }, { dx: -4, dz: -23.5, r: 0.8, look: 'pillar' }, { dx: 4, dz: -23.5, r: 0.8, look: 'pillar' },
+      ...PARAO_ROOM.pillars.map(([x, z]) => ({ dx: x, dz: -57 + z, r: PARAO_ROOM.r, look: 'pillar' }))],
+    clear: { dx: 0, dz: -67.5, rot: 0 }, // 옥좌 뒤 북쪽 벽 앞
+  }),
 ];
 // 학생에게 열린 던전만 (칭호 '모든 던전'처럼 다 모아야 하는 것이 아직 닫힌 사막 던전 때문에 막히지 않게)
 export const dgOpenKinds = () => DUNGEONS.filter((D) => D.gate.map !== 'desert' || DESERT_READY).map((D) => D.id);
@@ -244,6 +282,7 @@ export const DG_FEE = [
   [450, 700, 1000, 1500], // 엄마곰의 굴
   [300, 500, 800, 1200], // 왕악어의 연꽃 늪
   [650, 950, 1400, 2000], // 모래시계 굴
+  [900, 1300, 1900, 2750], // 모래 피라미드
 ];
 export const dgFee = (kind, d, shopLv = 1) => (shopLv >= 1 ? DG_FEE[kind]?.[d] ?? 0 : 0);
 export const dgMobLv = (D, i, d) => D.lv[d] + D.mobs[i].up;

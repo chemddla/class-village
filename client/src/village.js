@@ -2378,6 +2378,18 @@ const LOOT_MODEL = {
     for (const [x, z, r, c] of [[0.15, 0.03, 0.024, 0xf3dfb8], [-0.15, -0.02, 0.029, C], [0.12, -0.1, 0.02, 0x3f7fb8], [-0.12, 0.09, 0.017, 0xe8b23c]]) p.push(tint(new THREE.IcosahedronGeometry(r, 0).translate(x, r * 0.75, z), c));
     return p;
   },
+  // 황금 수염: 끈 고리가 달린 짧은 가짜 수염. 파랑·금 줄무늬, 끝이 살짝 말려 앞으로
+  loot_goldbeard(C) {
+    const p = [], B = 0x2f6fb0, lean = (g) => g.rotateX(-0.95).translate(0, 0.045, 0.02);
+    for (let i = 0; i < 6; i++) { // 위(뒤)로 갈수록 넓은 마디 여섯
+      const y = i * 0.036, r = 0.036 + i * 0.0085;
+      p.push(tint(lean(new THREE.CylinderGeometry(r + 0.006, r, 0.037, 20).scale(1, 1, 0.72).translate(0, y, 0)), i % 2 ? B : C));
+    }
+    p.push(tint(lean(new THREE.SphereGeometry(0.036, 16, 12).scale(1, 0.8, 0.8).translate(0, -0.02, 0.008)), C));
+    p.push(tint(lean(new THREE.CylinderGeometry(0.094, 0.094, 0.022, 22).scale(1, 1, 0.72).translate(0, 0.21, 0)), 0xd2533f));
+    for (const s of [-1, 1]) p.push(tint(lean(new THREE.TorusGeometry(0.052, 0.0085, 8, 22).translate(s * 0.098, 0.255, 0)), 0x8a5a36));
+    return p;
+  },
   // 시간의 모래: 나무 마개로 막은 둥근 유리병, 속에 금빛 모래
   loot_timesand(C) {
     const V = (l) => l.map(([r, y]) => new THREE.Vector2(r, y));
@@ -2480,7 +2492,7 @@ const LOOT_LEN = {
   loot_strider: 0.34, loot_snailshell: 0.3, loot_glue: 0.28, loot_snakescale: 0.28, loot_heron: 0.42, loot_ink: 0.24,
   loot_eelskin: 0.38, loot_turtleshell: 0.36, loot_tape: 0.3, loot_crocfang: 0.36, loot_wart: 0.38, loot_nib: 0.42,
   // 모래바람 사막
-  loot_foxear: 0.34, loot_sting: 0.36, loot_cactus: 0.3, loot_droplet: 0.28, loot_needle: 0.42, loot_tapelink: 0.42, loot_timesand: 0.4, loot_sphinxnose: 0.38,
+  loot_foxear: 0.34, loot_sting: 0.36, loot_cactus: 0.3, loot_droplet: 0.28, loot_needle: 0.42, loot_tapelink: 0.42, loot_timesand: 0.4, loot_goldbeard: 0.4, loot_sphinxnose: 0.38,
   loot_frill: 0.36, loot_sandpaper: 0.34, loot_vulture: 0.4, loot_goathorn: 0.36, loot_lens: 0.4, loot_scarab: 0.34, loot_statue: 0.36, loot_wrap: 0.36,
 };
 // 애기곰 보상 상자: 나무 보물 상자 (둥근 뚜껑 · 금빛 띠 · 자물쇠), 난이도가 높을수록 띠·자물쇠 색이 화려함

@@ -4,7 +4,7 @@ import { isBlocked, inField, FIELD_DG_GATE, FIELD_MONSTERS, FIELD_MAP, portalArr
 import { inRace } from './race.js';
 import {
   DG, DG_SLOTS, DG_LONG, DG_ZONES, DG_LINKS, DG_MOBS, DG_OPEN, dgSlot, inDungeon, dgWorld, dgZoneAt, dgMobId, dgMobOf, DUNGEONS,
-  dgOpenMask, dgReach, dgExitPortal, dgArrive, dgMudAt, dgBridgeAt,
+  dgOpenMask, dgReach, dgExitPortal, dgArrive, dgMudAt, dgBridgeAt, PARAO_ROOM,
 } from './dungeon.js';
 
 const AG = DUNGEONS[0]; // 애기곰의 숲길
@@ -213,7 +213,7 @@ assert.deepEqual(bossExtraLoot('chul', 3), [], '철필통대장은 발톱 없음
 assert.ok(LOOT_BY_ID.loot_bearclaw && LOOT_BY_ID.loot_bearfur);
 assert.equal(new Set(LOOT.map((l) => l.id)).size, LOOT.length, '부산물 id 겹침');
 for (const k of Object.keys(MONSTERS)) assert.ok(LOOT_OF[k], `${k} 부산물 없음`); // 몬스터마다 부산물이 하나씩
-for (const k of ['mulgam', 'udu', 'daram', 'eomgom', 'manyeon', 'akeo', 'gaemi']) assert.deepEqual(rollLoot(k), [LOOT_OF[k].id, 3], `${k} 보스 부산물`);
+for (const k of ['mulgam', 'udu', 'daram', 'eomgom', 'manyeon', 'akeo', 'gaemi', 'parao']) assert.deepEqual(rollLoot(k), [LOOT_OF[k].id, 3], `${k} 보스 부산물`);
 assert.ok(DG_DIFFS.every((_, d) => bossExtraLoot('eomgom', d)[0]?.[0] === 'loot_goldacorn'), '엄마곰이 황금 도토리도 (도토리 굴 몫)');
 assert.equal(DG_BOXES.length, ALL_DG.length, '던전마다 보상 상자');
 assert.equal(dgBoxId(2), 'dgbox2', '애기곰 상자 이름은 저장된 것 그대로');
@@ -415,6 +415,33 @@ console.log('dungeon.check (던전마다): ok');
     if (T?.kind === 'wind') { const b = D.blocks[T.rock]; assert.ok(!dungeonBlocked(sx + b.dx + b.r + 0.8, DG.z + b.dz) && !dungeonBlocked(sx + b.dx + b.r + 1.8, DG.z + b.dz), '바위 뒤에 설 자리'); }
   }
   for (const m of D.mobs) if (!m.boss) for (let i = 0; i < 8; i++) assert.ok(!dungeonBlocked(sx + m.dx + Math.sin(i * Math.PI / 4) * m.r, DG.z + m.dz + Math.cos(i * Math.PI / 4) * m.r, 0.5), `모래시계 굴 ${m.kind} 도는 길`);
+  // 모래 피라미드: 두 무덤은 차례가 자유롭지만 둘 다 비워야 보물 방 문이 열린다
+  D = ALL_DG[4];
+  DG_KIND[0] = 4;
+  D.zones.forEach((p, i) => D.zones.forEach((q, j) => { if (j > i) assert.ok(Math.hypot(p.dx - q.dx, p.dz - q.dz) > p.r + q.r + 1, `${p.name}·${q.name} 떨어짐`); }));
+  for (const [a, b] of [[3, 4], [4, 3]]) {
+    const dead = new Set();
+    const at = (started = true) => { const m = dgOpenMask(D, dead, started); assert.deepEqual(walk(m), reach(m), '모래 피라미드: 걸어서 닿는 곳 = dgReach'); return reach(m); };
+    assert.deepEqual(at(false), [0], '출발 전에는 입구에 갇힘');
+    [[0, 1], [0, 1, 2], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5, 6]].forEach((w, n) => {
+      if (n) for (const i of D.zoneMobs[[1, 2, a, b, 5][n - 1]]) dead.add(i);
+      assert.deepEqual(at(), w, `모래 피라미드 ${a}→${b} 가운데 ${n}곳 비움`);
+    });
+  }
+  DG_OPEN[0] = first(D.links.length);
+  const round = (x, z, r, pad, msg) => { for (let i = 0; i < 8; i++) assert.ok(!dungeonBlocked(sx + x + Math.sin(i * Math.PI / 4) * r, DG.z + z + Math.cos(i * Math.PI / 4) * r, pad), msg); };
+  for (const zn of D.zones) {
+    const T = zn.trap;
+    for (const [x, z] of T?.pads ?? []) round(x, z, 1.2, 0, `${zn.name} 거울 발판`);
+    for (const k of T?.pillars ?? []) for (let i = 0; i < 4; i++) { // 그림자가 어느 쪽으로 뻗어도 서 있을 자리가 있음
+      const b = D.blocks[k], a = i * Math.PI / 2, d = b.r + 1.2;
+      assert.ok(Math.hypot(b.dx - zn.dx, b.dz - zn.dz) < zn.r && !dungeonBlocked(sx + b.dx + Math.sin(a) * d, DG.z + b.dz + Math.cos(a) * d), `${zn.name} 기둥 그림자`);
+    }
+  }
+  const room = D.zones[D.bossZone];
+  for (const [x, z] of PARAO_ROOM.pads) round(room.dx + x, room.dz + z, 1.2, 0, '파라오의 방 거울 발판');
+  for (const [x, z] of PARAO_ROOM.pillars) { round(room.dx + x, room.dz + z, PARAO_ROOM.r + 1.2, 0, '파라오의 방 기둥 둘레'); assert.ok(dungeonBlocked(sx + room.dx + x, DG.z + room.dz + z), '기둥은 막힘'); }
+  for (const m of D.mobs) if (!m.boss) round(m.dx, m.dz, m.r, 0.5, `모래 피라미드 ${m.kind} 도는 길 (${m.dx}, ${m.dz})`);
   [DG_KIND[0], DG_OPEN[0]] = keep;
 }
 console.log('dungeon.check (갈라지는 던전): ok');

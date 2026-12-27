@@ -71,7 +71,7 @@ button, input, textarea, select { font-family: inherit; }
 #hud .hud-right .pill { padding: 4px 12px 5px; border: 0 solid; border-image: var(--ink-box); border-radius: 12px; background: var(--card); box-shadow: var(--lift); font-size: 14px; font-weight: 800; color: var(--line); }
 /* 창·알림·표시판 공통: 손그림 테두리 종이. 창마다의 규칙은 자리와 크기만 정한다 (특이도 0 이라 언제든 덮인다).
    넘치면 스크롤되는 창이라 이름표를 가장자리에 걸치지 못하고 안쪽 맨 위에 붙인다 */
-:where(.card, .dg-box, #dgPick, #toast, #down-hud, #race-hud, #duel-hud, #duel-win, #dgHud, #cafe-bar, #people-list, #progress-list, .bigmap-card, .buff, .jp-frame, .bg-card, .claw-card, .talk-box) {
+:where(.card, .dg-box, #dgPick, #toast, #down-hud, #race-hud, #duel-hud, #duel-win, #dgHud, #quizHud, #cafe-bar, #people-list, #progress-list, .bigmap-card, .buff, .jp-frame, .bg-card, .claw-card, .talk-box) {
   border: 3px solid transparent; border-image: var(--ink-box); border-radius: 13px; background: var(--card); box-shadow: var(--shadow); color: var(--line);
 }
 /* 제목: 노란 색연필 딱지 */
@@ -367,6 +367,16 @@ body:has(#dgHud:not(.hidden)) #toast { top: 70px; } /* 던전에서는 안내 �
 }
 #dgHud b { color: #a8620a; font-size: 17px; }
 #dgHud i { font-style: normal; background: #f3e4c2; border-radius: 999px; padding: 1px 8px; margin-right: 6px; }
+/* 잠든 스핑크스의 수수께끼: 문제 · 남은 시간 · 답 셋 (발판과 같은 색) (client/src/monsters/bossgimmick.js) */
+#quizHud { position: fixed; left: 50%; top: calc(max(12px, env(safe-area-inset-top)) + 44px); transform: translateX(-50%); z-index: 5; pointer-events: none;
+  box-sizing: border-box; width: max-content; max-width: min(560px, calc(100% - 24px)); padding: 10px 18px 12px; text-align: center; font-weight: 700; }
+#quizHud b { font-size: 21px; line-height: 1.35; word-break: keep-all; }
+#quizHud i { font-style: normal; font-size: 16px; background: #f3e4c2; border-radius: 999px; padding: 2px 10px; margin-right: 8px; }
+#quizHud i.soon { background: #ffd2c4; color: #b3341c; }
+#quizHud div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+#quizHud span { font-size: 17px; padding: 3px 14px; border-radius: 999px; border: 3px solid var(--pad); background: #fffdf6; }
+#quizHud span.on { background: var(--pad); }
+body:has(#quizHud:not(.hidden)) #toast { top: calc(max(12px, env(safe-area-inset-top)) + 176px); } /* 문제 카드 아래로 */
 /* 들판 던전 난이도 고르기 창 (들판 포탈 앞) */
 #dgPick { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 12; width: min(340px, calc(100% - 32px)); padding: 16px; text-align: center; }
 #dgPick h3 { margin: 0 0 4px; font-size: 18px; }
