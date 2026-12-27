@@ -5,6 +5,8 @@ import { blobGeometry, curveDrop } from './materials.js';
 import { makeLabel, makeBubble } from './label.js';
 import { createVillager, PRESETS } from './villager/villager.js';
 import { ACTIONS, SHAKE, BOBBER, MOVE, bowDrawn, DIVE, EAT_MOUTH, eatReach } from './villager/actions.js';
+import { RIDE } from './villager/camel-actions.js';
+import { makeCamel } from './camel.js';
 import { NINJA_JUMP, NINJA_DIVE } from './villager/ninja-actions.js';
 import { GREAT_SLASH3C } from './villager/great-actions.js';
 import { syncToon, mergeOutlines, mergeMeshes, mergeSkinned, batchRigid, addOutline, lodGeometry } from './villager/toon.js';
@@ -120,7 +122,7 @@ function lerpAngle(a, b, t) {
   return a + d * t;
 }
 
-const BASE = { [ANIM.IDLE]: 'idle', [ANIM.WALK]: 'walk', [ANIM.RUN]: 'run', [ANIM.CROUCH]: 'crouch', [ANIM.CROUCH_WALK]: 'crouchWalk', [ANIM.SIT_STRETCH]: 'sit', [ANIM.SIT_YAWN]: 'sit', [ANIM.SIT_DOZE]: 'sit' }; // 앉은 기지개·하품·졸기가 끝나면 걸터앉은 채로 (일어서지 않게)
+const BASE = { [ANIM.CAMEL]: 'camelRide', [ANIM.IDLE]: 'idle', [ANIM.WALK]: 'walk', [ANIM.RUN]: 'run', [ANIM.CROUCH]: 'crouch', [ANIM.CROUCH_WALK]: 'crouchWalk', [ANIM.SIT_STRETCH]: 'sit', [ANIM.SIT_YAWN]: 'sit', [ANIM.SIT_DOZE]: 'sit' }; // 앉은 기지개·하품·졸기가 끝나면 걸터앉은 채로 (일어서지 않게)
 // 잠깐 하는 동작: 번호 → 주민 액션 이름. 길이는 일회성은 액션 길이, 반복형은 정해 둔 시간
 const ACTS = {
   [ANIM.WAVE]: 'wave', [ANIM.JUMP]: 'jump', [ANIM.FLIP]: 'flip', [ANIM.CHEER]: 'cheer', [ANIM.SURPRISE]: 'hit', [ANIM.HURT]: 'hurt', [ANIM.DIG]: 'dig', [ANIM.FILL]: 'fill', [ANIM.ANGRY]: 'angry', [ANIM.FAINT]: 'faint', [ANIM.CUFFED]: 'cuffed', [ANIM.FOSSIL_SHOW]: 'fossilShow', [ANIM.EAT]: 'eat', [ANIM.DRINK]: 'drink', [ANIM.SIT]: 'sit', [ANIM.SIT_DOWN]: 'sitDown', [ANIM.SIT_EAT]: 'sitEat', [ANIM.SIT_DRINK]: 'sitDrink', [ANIM.WATER]: 'water', [ANIM.SLING]: 'slingshot', [ANIM.SLING_AIM]: 'slingAim', [ANIM.SLING_SHOT]: 'slingRelease',
@@ -486,6 +488,7 @@ export class Character {
     // (풀지 않으면 점프 도약처럼 1.15배로 확 늘어나는 순간 팔과 칼이 한 장면에 십몇 도씩 휙 돈다)
     this.body.scale.set(1, 1, 1);
     this.body.updateMatrixWorld(true);
+    this.ride(dt);
     this.villager.update(this.time, dt);
     this.aura.update(this.villager.rig, this.en[this.villager.state.equipment] ?? 0, this.time); // 강화한 무기의 빛 (client/src/enh-aura.js)
     this.body.scale.copy(this.sq);
@@ -521,6 +524,25 @@ export class Character {
     this.updateCuffs(this.current === 'cuffed');
     this.updateFossilStone(this.current === 'fossilShow' ? this.actSec / ACTIONS.fossilShow.duration : -1);
     this.updateEatProp(this.current === 'eat' || this.current === 'drink' ? this.actSec / ACTIONS.eat.duration : -1);
+  }
+
+  // 사막 낙타를 타고 있는 동안(ANIM.CAMEL) 발밑에 낙타를 둔다. 내리면 낙타는 모래 먼지를 남기고 간다
+  ride(dt) {
+    const on = this.anim === ANIM.CAMEL;
+    if (on !== !!this.camel?.group.parent) {
+      if (on) { this.camel ??= makeCamel(true); this.camel.k = 0; this.root.add(this.camel.group); } else this.camel.group.removeFromParent();
+      this.shadow.visible = !on;
+      if (this.root.visible) FX.burst('dust', 14, this.x, this.groundY + 0.1, this.z, { floor: this.groundY, ring: true, power: 1.1 });
+    }
+    if (!on) return;
+    this.camel.step(this.speed, dt);
+    RIDE.k = this.camel.k;
+    RIDE.ph = this.camel.ph;
+    if (this.speed > 3 && this.root.visible && (this.camelDust = (this.camelDust ?? 0) - dt) <= 0) {
+      this.camelDust = 0.16;
+      const r = this.root.rotation.y;
+      FX.burst('dust', 2, this.x - Math.sin(r) * 0.5, this.groundY + 0.05, this.z - Math.cos(r) * 0.5, { floor: this.groundY, power: 0.7, dir: [-Math.sin(r), -Math.cos(r)], spread: 0.7 });
+    }
   }
 
   // 먹기·마시기 동작 중에는 오른손에 먹는 것 그림(eatIcon: main.js 가 정함, 모르면 동작에 맞는 그림)을 든다. 다 먹을 즈음 사라진다

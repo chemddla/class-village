@@ -59,7 +59,8 @@ import { buildForest } from './forest.js';
 import { buildSwamp } from './swamp.js';
 import { buildRaid } from './raid.js';
 import { buildDesert } from './desert.js';
-import { inDesert, DESERT_ZONES, zoneDepth, DESERT_MOBS, DESERT_BOSSES, DESERT_SPOTS, DESERT_MAP, FIND_NEAR } from '../../shared/desert.js';
+import { STOPS, CAMEL, stopNear, stopMenu } from './oasis.js';
+import { inDesert, DESERT_ZONES, zoneDepth, DESERT_MOBS, DESERT_BOSSES, DESERT_SPOTS, DESERT_MAP, FIND_NEAR, OASES } from '../../shared/desert.js';
 import { createRaidBoss } from './monsters/raidboss.js';
 import { inRaid, RAID_EXIT, RAID_CAM, RAID_PITCH, RAID_BOSSES, RAID_BOSS_NOW, RAID_PATTERN_KEYS, raidRage } from '../../shared/raid.js';
 import { inSwamp, swampMudAt, SWAMP_MUD_SLOW, SWAMP_MOBS, SWAMP_BOSSES } from '../../shared/swamp.js';
@@ -352,6 +353,26 @@ function talkMerc(i) { // 용병과 이야기 (대화창·카메라는 고양이
   aimTalkCam(char);
   talk.open(mercName(i), mercs.greeting(i), mercs.items(i));
 }
+// 사막 이정표와 낙타 (client/src/oasis.js · 서버 server/oasis.js): H 로 갈 곳을 고르거나 낙타를 타고, 타고 있을 때 H 는 내리기
+let oasisSeen = 0; // 가 본 오아시스 비트 (서버가 알려 준다)
+const stopHere = () => (onDesert && !onDungeon && me ? stopNear(me.x, me.z) : -1);
+function talkStop(k) {
+  const s = STOPS[k];
+  closeShop();
+  closeBuild();
+  const at = { x: s.x, z: s.z }; // 카메라가 볼 곳
+  me.setPose(me.x, me.z, Math.atan2(at.x - me.x, at.z - me.z));
+  holdTool(0);
+  local.talk = { stop: k, char: { ...at, groundY: me.groundY, unsay() {} } };
+  aimTalkCam(local.talk.char);
+  const m = stopMenu(k, oasisSeen, { go: (i) => room?.send('oasisGo', i), ride: () => room?.send('camel', 1) });
+  talk.open(m.name, m.line, m.items);
+}
+function camelOff() {
+  if (!local.camel) return;
+  local.camel = false;
+  room?.send('camel', 0);
+}
 // 고양이와 이야기하기 (H): 서로 마주 보고 멈춰 서면 카메라가 다가가고(talkCamera) 대화창이 뜬다 (client/src/talk.js)
 // 멈추는 것은 나(updateMe · onAction)와 그 고양이(서버 catGreet → 고양이를 맡은 화면)뿐. 맞거나 멀어지면 끝난다
 const canTalk = () => !local.talk && local.actLeft <= 0 && local.hurt <= 0 && !local.push && !local.slip && !local.fishing && !local.sitting && !local.fitting && !local.cuffed && !room?.state.players.get(room.sessionId)?.sb;
@@ -405,8 +426,9 @@ function taleItem(i) {
   ] }];
 }
 const talk = createTalk({
-  line: () => (local.talk.merc >= 0 ? mercs.gesture(local.talk.merc) : catNpcs.gesture(local.talk.cat)),
+  line: () => (local.talk.stop >= 0 ? 0 : local.talk.merc >= 0 ? mercs.gesture(local.talk.merc) : catNpcs.gesture(local.talk.cat)),
   end: () => {
+    if (local.talk.stop >= 0) { local.talk = null; return; }
     if (local.talk.merc >= 0) { mercs.talkWith(-1); local.talk = null; return; }
     room?.send('catGreet', [local.talk.cat, 'bye']);
     catNpcs.talkWith(-1, null);
@@ -7322,7 +7344,10 @@ const input = createInput({
     if (name === 'skills') { toggleSkillPanel(); return; } // K: 스킬 창
     if (name === 'quests') { toggleQuestPanel(); return; } // J: 퀘스트 창
     if (name === 'talk') { // H: 가까운 고양이와 이야기
+      if (local.camel) { camelOff(); return; }
       if (onArena || onRace || !canTalk()) return;
+      const stop = stopHere();
+      if (stop >= 0) { talkStop(stop); return; }
       const merc = mercs.near(me.x, me.z, CAT_GREET_REACH);
       if (merc >= 0) { talkMerc(merc); return; }
       const cat = catNpcs.nearCat(me.x, me.z, CAT_GREET_REACH);
@@ -8966,6 +8991,19 @@ function attach(r) {
   r.onMessage('aura', onAura);
   r.onMessage('song', onSong);
   r.onMessage('mercAid', onMercAid);
+  local.camel = false;
+  r.onMessage('camel', (on) => {
+    if (!on) { local.camel = false; return; }
+    if (!me || !onDesert || local.actLeft > 0 || local.hurt > 0) { r.send('camel', 0); return; }
+    local.camel = true;
+    local.act = ANIM.IDLE;
+    toast('낙타를 탔어요! H를 누르면 내려요');
+  });
+  r.onMessage('oasis', ([seen, k]) => {
+    oasisSeen = seen;
+    if (k >= 0) toast(`${OASES[k].name}를 찾았어요! 이제 사막 이정표에서 여기로 바로 올 수 있어요`);
+  });
+  r.send('oasisGet');
   r.onMessage('tune', onTune);
   r.onMessage('job2No', (why) => toast(why));
   // 2차 무기를 받았다 (지금은 시험 명령 /dual 등. 나중에는 작업대 제작): 새것으로, 손에 쥔다
@@ -9186,6 +9224,11 @@ function attach(r) {
       const into = inDesert(nx, nz);
       landAt(nx, nz, (into ? DESERT_GATE : PORTALS[DESERT_GATE.to]).rot);
       if (!local.revive) toast(into ? '사막에 왔어요! 아주 넓으니 다져진 길과 바위 아치를 따라가요' : '들판에 왔어요!');
+    } else if (onDesert && inDesert(nx, nz) && !onDungeon && Math.hypot(nx - me.x, nz - me.z) > 20) { // 이정표로 다른 오아시스에 (또는 입구에서 깨어남): 카메라도 바로
+      if (local.fishing) stopFishing();
+      landAt(nx, nz, 0, 0);
+      const k = local.revive ? -1 : stopNear(nx, nz);
+      if (k >= 0) toast(`${STOPS[k].name}에 왔어요!`);
     } else if (warp) {
       const to = PORTALS.find((p) => inField(p.x, p.z) !== inField(me.x, me.z));
       if (local.fishing) stopFishing();
@@ -9424,11 +9467,12 @@ function updateMe(dt) {
   const C2 = STRIKE_CHARGE[local.act]?.stage2; // 차지샷 2단계: 더 큰 기 모으기
   if (C2 && local.actLeft > 0 && !local.charged2 && actTime(local.act) - local.actLeft >= C2.at) { local.charged2 = true; chargeFx(me, local.act, C2); }
   local.dodge -= dt; // 0 아래로 내려간 만큼이 쿨타임이 지난 시간
+  if (local.camel && (local.actLeft > 0 || local.hurt > 0 || local.push || local.slip || local.fishing || local.cuffed || !onDesert || onDungeon)) camelOff(); // 공격·점프 같은 동작을 하거나 맞으면 낙타에서 내린다
   if (local.talk) { // 고양이와 이야기하는 동안: 마주 보고 서서 듣는다 (말하는 중이면 끄덕임)
-    if (local.hurt > 0 || local.push || local.cuffed || (local.talk.merc >= 0 ? Math.hypot(local.talk.char.x - me.x, local.talk.char.z - me.z) : catNpcs.apart(local.talk.cat, me.x, me.z)) > TALK_AWAY) talk.end();
+    if (local.hurt > 0 || local.push || local.cuffed || (local.talk.merc >= 0 || local.talk.stop >= 0 ? Math.hypot(local.talk.char.x - me.x, local.talk.char.z - me.z) : catNpcs.apart(local.talk.cat, me.x, me.z)) > TALK_AWAY) talk.end();
     else {
-      if (!(local.talk.merc >= 0) && (local.talk.hold -= dt) <= 0) { local.talk.hold = 4; room?.send('catGreet', [local.talk.cat, 'hold']); }
-      const a = talk.typing ? ANIM.NOD : ANIM.IDLE;
+      if (local.talk.cat >= 0 && (local.talk.hold -= dt) <= 0) { local.talk.hold = 4; room?.send('catGreet', [local.talk.cat, 'hold']); }
+      const a = talk.typing && !(local.talk.stop >= 0) ? ANIM.NOD : ANIM.IDLE;
       local.act = a;
       local.actLeft = 0;
       me.setAnim(a);
@@ -9615,7 +9659,7 @@ function updateMe(dt) {
     const ix = inp.x * Math.cos(tw) + inp.z * Math.sin(tw), iz = -inp.x * Math.sin(tw) + inp.z * Math.cos(tw);
     const wx = ix * c + iz * sn;
     const wz = -ix * sn + iz * c;
-    const speed = local.crouch ? WALK_SPEED * FPS.crouchSpeed : (inp.run ? RUN_SPEED : WALK_SPEED * Math.max(0.45, inp.mag)) * race.slow() * (onRace || onArena ? 1 : ab.move * (JOB2_TOOL[TOOLS[local.tool]]?.move ?? 1) * rogueMove()) * (local.slowUntil > performance.now() ? HONEY_SLOW : hasStatus('shock') ? STATUS.shock.move : 1) ; // 안개 늪 진흙물 느림은 frame 의 mudK 가 시간째 늦춘다 (걷기·동작 모두) · 경주장에서 친구에게 잡히면 느려진다 · 도적 패시브(바람 걸음)는 경주장·대결장 밖에서만
+    const speed = local.crouch ? WALK_SPEED * FPS.crouchSpeed : (local.camel ? RUN_SPEED * CAMEL.speed * Math.max(0.45, inp.mag) : inp.run ? RUN_SPEED : WALK_SPEED * Math.max(0.45, inp.mag)) * race.slow() * (onRace || onArena || local.camel ? 1 : ab.move * (JOB2_TOOL[TOOLS[local.tool]]?.move ?? 1) * rogueMove()) * (local.slowUntil > performance.now() ? HONEY_SLOW : hasStatus('shock') ? STATUS.shock.move : 1) ; // 안개 늪 진흙물 느림은 frame 의 mudK 가 시간째 늦춘다 (걷기·동작 모두) · 경주장에서 친구에게 잡히면 느려진다 · 도적 패시브(바람 걸음)는 경주장·대결장 밖에서만
     const extra = blockers(true, true); // 날개콩은 지나갈 수 없음
     // 삽으로 판 구덩이는 걸어서 못 지나간다 (뛰어오른 동안에는 넘어간다)
     const airborne = AIRBORNE.has(local.act) && local.actLeft > 0;
@@ -9915,7 +9959,10 @@ function updateMe(dt) {
     const shake = !grab && !site && !shopNear && (findFruit(me.x, me.z) || plantTreeNear(me.x, me.z));
     const catchable = onRace && race.catchable(me, others); // 경주장: 곁의 친구 잡기
     ui.pickBtn.classList.toggle('hidden', !grab && !shake && !site && !shopNear && !door && !catchable && !pitch);
-    $id('talk-btn').classList.toggle('hidden', onArena || onRace || !!local.fishing || !!local.sitting || (mercs.near(me.x, me.z, CAT_GREET_REACH) < 0 && catNpcs.nearCat(me.x, me.z, CAT_GREET_REACH) < 0)); // 고양이 가까이: 이야기 단추
+    const stopK = stopHere(), talkText = local.camel ? 'H 내리기' : stopK >= 0 ? (STOPS[stopK].sign ? 'H 이정표' : 'H 낙타') : 'H 이야기';
+    const talkSpan = $id('talk-btn').querySelector('span');
+    if ((talkSpan.dataset.text ?? 'H 이야기') !== talkText) talkSpan.textContent = talkSpan.dataset.text = talkText;
+    $id('talk-btn').classList.toggle('hidden', onArena || onRace || !!local.fishing || !!local.sitting || (!local.camel && stopK < 0 && mercs.near(me.x, me.z, CAT_GREET_REACH) < 0 && catNpcs.nearCat(me.x, me.z, CAT_GREET_REACH) < 0)); // 고양이 가까이: 이야기 단추
     if (shopOpen && (onField || (shopOpen === 'deco' ? inRoom !== myLot : shopOpen === 'home' ? !nearAt(myHome()?.at, me.x, me.z, 3) && !inMyYard(me.x, me.z, 2) : ({ museum: { dist: (x, z) => (inRoom === MUSEUM_LOT && !roomFloor(x, z) ? 0 : Infinity) }, flower: { dist: () => (inRoom === FLOWER_LOT ? 0 : Infinity) }, hall: hallDesk, job: hallDesk, shop: counter, make: bench, furn: furnBench, pharm: pharmBench, orchard: orchardBench, ranch: ranchBench, forge: forgeBench, cafe: cafeBench, gacha: gachaBench, train: trainBench, art: easel, town: hallDesk, board: boardSpot, store: storeChest, donate: { dist: (x, z) => Math.hypot(x - DONATE.x, z - DONATE.z) } }[shopOpen]).dist(me.x, me.z) > SHOP_REACH + 1.5))) closeShop(); // 계산대·작업대에서 멀어지면 닫는다
     const shut = door?.in && door.in !== myLot && homeList.get(door.in).home.door; // 남의 집 문 표지
     const chairNear = !grab && !door && inRoom === SALON_LOT && !local.sitting && salonChairNear(me.x, me.z) >= 0;
@@ -9938,6 +9985,7 @@ function updateMe(dt) {
     if (ui.pickBtn.dataset.label !== label) { ui.pickBtn.dataset.label = label; ui.pickBtn.innerHTML = label; }
   }
   if (local.crouch && anim === ANIM.IDLE) anim = ANIM.CROUCH;
+  if (local.camel) anim = ANIM.CAMEL;
   if (local.actLeft > 0) {
     local.actLeft -= dt * swingRate(me, local.act); // 공격 속도 (Character 와 같은 배)
     anim = local.act;
