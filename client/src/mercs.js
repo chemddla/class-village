@@ -4,7 +4,7 @@
 // 때린 피해는 그 몬스터를 맡은 화면(env.owns)만 서버에 알리고(mercHit), 서버가 모두에게 전한다
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { MERCS, GROUNDS, MERC_ACTS, MERC_DAY, MERC_LEASH, mercAt, mercGround, mercNo, mercDay, mercWhy, mercQuest } from '../../shared/mercs.js';
+import { MERCS, GROUNDS, MERC_ACTS, MERC_DAY, MERC_LEASH, mercAt, mercGround, mercNo, mercDay, mercWhy, mercQuest, mercLv, mercNext, mercSees } from '../../shared/mercs.js';
 import { ANIM, TOOLS, MERC_OFFICE, MONSTERS, isBlocked } from '../../shared/world.js';
 import { MERC_IN } from '../../shared/house.js';
 import { fmtC } from './shop.js';
@@ -30,7 +30,7 @@ const MARK = { take: ['!', '#ffd23e', '#5a3a00'], do: ['…', '#e4e0d6', '#5d574
 
 const TALK = {
   captain: { hi: ['고양이 용병단에 잘 왔다냥', '용병 사무소다냥, 무슨 일이냥?'], take: ['가장 어려운 의뢰가 하나 있다냥', '필드보스를 쓰러뜨려 줄 용사를 찾는다냥'], done: ['훌륭하다냥! 용병단의 이름으로 고맙다냥'],
-    story: [['우리 용병단은 여덟 마리다냥', '들판과 숲과 늪에 두 마리씩 나가 있다냥', '부단장은 세 곳을 돌며 모두를 살핀다냥'], ['가끔 한 마리씩 보고하러 들른다냥', '벽난로 앞 방석은 다들 제일 좋아한다냥']] },
+    story: [[`우리 용병단은 ${MERCS.length > 8 ? '열' : '여덟'} 마리다냥`, `들판과 숲과 늪${MERCS.length > 8 ? '과 사막' : ''}에 두 마리씩 나가 있다냥`, `부단장은 ${MERCS.length > 8 ? '네' : '세'} 곳을 돌며 모두를 살핀다냥`], ['가끔 한 마리씩 보고하러 들른다냥', '벽난로 앞 방석은 다들 제일 좋아한다냥']] },
   vice: { hi: ['순찰 중이다냥, 이상 없냥?', '부단장 은비다냥'], take: ['마침 손이 모자랐다냥', '이 사냥터를 한 바퀴 정리해 주겠냥?'], done: ['빈틈없는 솜씨다냥, 단장님께도 전하겠다냥'],
     story: [['나는 10분마다 사냥터를 옮긴다냥', '못 찾겠으면 사무소의 단장님께 물어봐라냥']] },
   field1: { hi: ['안녕냥! 신입 용병 콩이다냥!'], take: ['내가 벽난로 장작 당번인데 깜빡했다냥!', '단장님이 아시기 전에 나무 좀 베어 주겠냥?'], done: ['우와, 장작이 산더미다냥!', '단장님께는 비밀이다냥, 쉿!'],
@@ -45,6 +45,10 @@ const TALK = {
     story: [['진흙물에서는 걸음이 느려진다냥', '싸울 때는 흙길 위가 좋다냥']] },
   swamp2: { hi: ['안개 속에서 용케 찾아왔다냥'], take: ['버들 웅덩이가 온통 몬스터 차지다냥', '힘 좀 빌려주겠냥?'], done: ['든든하다냥, 다음에도 부탁한다냥'],
     story: [['안개가 짙은 날엔 소리로 길을 찾는다냥', '너도 귀를 쫑긋 세워 봐라냥']] },
+  desert1: { hi: ['천막촌에 온 걸 환영한다냥', '모래바람 속을 걸어왔냥? 물부터 마셔라냥'], take: ['모래바람이 불면 길 잃는 여행자가 꼭 생긴다냥', '나 대신 한 바퀴 돌며 살펴봐 주겠냥?'], done: ['다들 무사하다니 다행이다냥', '덕분에 오늘은 해 지는 걸 볼 수 있겠다냥'],
+    story: [['내 이름은 해 질 때 태어나서 노을이다냥', '사막은 그때가 제일 예쁘다냥'], ['길을 잃으면 물가부터 찾아라냥', '오아시스 물은 마셔도 된다냥']] },
+  desert2: { hi: ['덥다냥… 양산 그늘로 들어와라냥'], take: ['돋보기 코브라가 햇볕을 모아 내 수염을 그을렸다냥!', '지우개 쇠똥구리는 내 발자국을 자꾸 지운다냥, 좀 말려 주겠냥?'], done: ['속이 다 시원하다냥!', '이제 낮잠을 잘 수 있겠다냥'],
+    story: [['사막은 낮엔 뜨겁고 밤엔 춥다냥', '그래서 양산이랑 담요를 둘 다 챙긴다냥']] },
 };
 // 사무소에 들른 용병: 인사 · 단장에게 하는 보고 · 단장의 대답
 const VISIT = { hi: ['잠깐 들렀다냥, 금방 다시 나간다냥', '사무소에 오니 마음이 놓인다냥'], go: ['사무소에 들렀다 온다냥!', '단장님께 보고하러 간다냥!'], move: ['다음 사냥터로 간다냥!'],
@@ -58,8 +62,9 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 // 무엇을 얼마나 (받기 전에는 mercQuest 로 만든 것을 넣는다)
 export function mercText(q) {
-  const { kinds, boss, act } = MERCS[mercNo(q.m)].q;
+  const { kinds, boss, act, stops } = MERCS[mercNo(q.m)].q;
   if (boss) return `필드보스 ${q.n}마리 쓰러뜨리기`;
+  if (stops) return `${GROUNDS[q.g].name}에서 ${stops.map((s) => s.name).join(' → ')} 차례로 둘러보기`;
   if (act) return `${GROUNDS[q.g].name}에서 ${MERC_ACTS[act].text(q.n)}`;
   return `${GROUNDS[q.g].name}에서 ${kinds ? kinds.map((k) => MONSTERS[k].name).join('·') : '몬스터'} ${q.n}마리 쓰러뜨리기`;
 }
@@ -110,7 +115,7 @@ export function createMercs(env) {
   const mine = () => mercDay(mc, new Date(now() + 9 * 3600e3).toISOString().slice(0, 10));
   const cats = MERCS.map((def, i) => ({ def, i, char: null, g: '', step: 0, cool: 0, hitT: 0, target: null, stuck: 0, near: false }));
 
-  function make(cat) { // 그 맵에 처음 들어갔을 때 만든다 (들어올 때 여덟 마리를 한꺼번에 만들지 않게)
+  function make(cat) { // 그 맵에 처음 들어갔을 때 만든다 (들어올 때 모두를 한꺼번에 만들지 않게)
     const { def } = cat;
     cat.char = makeCat({ name: mercName(cat.i), coat: MERC_COATS[def.id], size: def.size, dress: (rig) => buildMercWear(rig, def.id) });
     armMerc(cat.char, def.id, TOOLS.indexOf(def.tool));
@@ -125,7 +130,7 @@ export function createMercs(env) {
   // 그 용병 머리 위 표시: done 다 한 의뢰를 알릴 수 있다 · do 이 용병의 의뢰를 하는 중 · take 받을 의뢰가 있다 (다른 의뢰를 하는 중이면 없음)
   function markOf(i) {
     if (!env.ready()) return null;
-    const m = mine(), why = mercWhy(m, i, env.lv(), env.own());
+    const m = mine(), why = mercWhy(m, i, env.lv(), env.own(), now());
     return why === 'done' ? 'done' : why === 'mine' ? 'do' : !why && !m.q ? 'take' : null;
   }
   function showMark(cat) {
@@ -189,9 +194,10 @@ export function createMercs(env) {
 
   // 손짓·끄덕임은 스스로 끝나지 않는 동작이라 secs 뒤에 멈춘다 (안 멈추면 그 자리에 굳는다)
   const pose = (cat, anim, secs) => { cat.char?.setAnim(anim); cat.poseT = secs; };
-  let slow = 0;
+  let slow = 0, seeT = 0;
   function update(dt) {
     const here = env.here(), t = now(), me = env.me();
+    if ((seeT -= dt) <= 0) { seeT = 0.5; if (me && env.ready() && mercSees(mine().q, me.x, me.z)) env.send('mercSee'); } // 둘러볼 곳에 왔다
     let one = false;
     for (const cat of cats) {
       const p = talking === cat.i ? cat.p : (cat.p = mercAt(cat.i, t)), on = p.g === here; // 이야기하는 동안은 떠나지 않는다
@@ -239,12 +245,12 @@ export function createMercs(env) {
   };
   // 대화창 고르기 (client/src/talk.js 의 items)
   function items(i) {
-    const m = mine(), why = env.ready() ? mercWhy(m, i, env.lv(), env.own()) : 'tut', T = TALK[MERCS[i].id];
+    const m = mine(), why = env.ready() ? mercWhy(m, i, env.lv(), env.own(), now()) : 'tut', T = TALK[MERCS[i].id];
     const bye = { label: '다음에 또 올게' };
     const quest = () => {
       if (why === 'done') return { label: '의뢰를 마쳤어요!', run: () => env.send('mercDone', i), say: () => (m.q.m === MERCS[i].id ? T.done : ['오, 의뢰를 마쳤냥? 내가 대신 전하겠다냥', '수고했다냥, 보상을 받아라냥!']), then: [bye] };
-      if (why === 'mine') return { label: '의뢰가 뭐였더라?', say: () => [`${mercText(m.q)}다냥`, `지금까지 ${m.q.h}${mercUnit(m.q)}, ${m.q.n - m.q.h}${mercUnit(m.q)} 남았다냥`] };
-      if (why) return { label: '의뢰 있어요?', say: () => [why === 'lv' ? `내 의뢰는 Lv ${MERCS[i].q.lv}부터 맡길 수 있다냥` : why === 'tut' ? '마을 생활부터 익히고 오라냥 (튜토리얼)' : WHY[why]] };
+      if (why === 'mine') return { label: '의뢰가 뭐였더라?', say: () => [`${mercText(m.q)}다냥`, `지금까지 ${m.q.h}${mercUnit(m.q)}, ${m.q.n - m.q.h}${mercUnit(m.q)} 남았다냥`, ...(mercNext(m.q) ? [`다음은 ${mercNext(m.q).name}다냥, 지도를 펴 봐라냥`] : [])] };
+      if (why) return { label: '의뢰 있어요?', say: () => [why === 'lv' ? `${mercLv(i, now()) > MERCS[i].q.lv ? '이번' : '내'} 의뢰는 Lv ${mercLv(i, now())}부터 맡길 수 있다냥` : why === 'tut' ? '마을 생활부터 익히고 오라냥 (튜토리얼)' : WHY[why]] };
       const q = mercQuest(i, env.lv(), now());
       return { label: m.q ? '다른 의뢰로 바꾸기' : '의뢰 받기', say: () => [...T.take, `${mercText(q)}! 보상은 경험치 ${env.paced(q.xp)}, ${fmtC(q.c)}이다냥`, ...(m.q ? ['지금 하던 의뢰는 그만두게 된다냥, 괜찮냥?'] : [])], then: [
         { label: '좋아, 맡을게!', run: () => env.send('mercTake', i), say: () => ['부탁한다냥! 다 하면 용병단 누구에게나 알려 달라냥'], then: [{ label: '다녀올게!' }] },
@@ -262,12 +268,12 @@ export function createMercs(env) {
     greeting: (i) => pick(hello(cats[i])),
     gesture: (i) => pose(cats[i], ANIM.TALK, 2.5),
     talkWith: (i) => { talking = i; if (i >= 0) { cats[i].hitT = 0; cats[i].char.setAnim(ANIM.IDLE); } },
-    // 서버가 보낸 내 의뢰: 막 다 했으면 그 의뢰를 돌려준다 (알림)
+    // 서버가 보낸 내 의뢰: 막 다 했거나 둘러볼 곳 하나를 봤으면 그 의뢰를 돌려준다 (알림)
     onState([t, next]) {
       const was = mc?.q;
       off = t - Date.now();
       mc = next;
-      return was && next?.q && was.m === next.q.m && was.h < was.n && next.q.h >= next.q.n ? next.q : null;
+      return was && next?.q && was.m === next.q.m && was.h < next.q.h && (next.q.h >= next.q.n || mercNext(next.q)) ? next.q : null;
     },
     quest: () => (env.ready() ? mine().q : null),
     today: () => mine().ok.length,

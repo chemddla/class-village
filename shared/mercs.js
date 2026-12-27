@@ -4,41 +4,51 @@
 import { xpNeed, isBlocked, inField } from './world.js';
 import { inForest } from './forest.js';
 import { inSwamp } from './swamp.js';
+import { inDesert, SHIP, BONES, OASES } from './desert.js';
+import { DESERT_READY } from './dungeon.js';
 import { MERC_IN, MERC_DESK, MERC_REPORT, MERC_RESTS } from './house.js';
 import { dailyDay } from './daily.js';
 
-// 사냥터: id 는 그 맵 몬스터 이름 (client/src/main.js: 들판 f · 숲 s · 늪 n) · top 의뢰 보상을 셈하는 가장 높은 레벨 (센 학생이 약한 사냥터에서 큰 보상을 받지 않게)
+// 사냥터: id 는 그 맵 몬스터 이름 (client/src/main.js: 들판 f · 숲 s · 늪 n · 사막 e) · top 의뢰 보상을 셈하는 가장 높은 레벨 (센 학생이 약한 사냥터에서 큰 보상을 받지 않게)
 //   in(x, z): 그 사냥터 안인가 (생활 의뢰는 학생이 서 있는 자리로 센다)
-// 사막은 아직 몬스터가 없고 학생이 못 들어가 뺐다. 열리면 여기에 한 줄, 아래 MERCS 에 둘을 더한다
+//   lv: 이 사냥터 의뢰를 받을 수 있는 가장 낮은 레벨 (부단장이 사무소에 들렀을 때, 사막에 못 가는 학생이 사막 의뢰를 받지 않게)
+// 사막은 열렸을 때만 (dungeon.js DESERT_READY): 닫혀 있으면 부단장도 가지 않고 아래 두 용병도 없다
 export const GROUNDS = {
-  field: { name: '들판', id: /^f\d+$/, top: 20, in: (x, z) => inField(x, z) && !inForest(x, z) && !inSwamp(x, z) },
+  field: { name: '들판', id: /^f\d+$/, top: 20, in: (x, z) => inField(x, z) && !inForest(x, z) && !inSwamp(x, z) && !inDesert(x, z) },
   forest: { name: '깊은 숲', id: /^s\d+$/, top: 40, in: inForest },
   swamp: { name: '안개 늪', id: /^n\d+$/, top: 40, in: inSwamp },
+  ...(DESERT_READY ? { desert: { name: '모래바람 사막', id: /^e\d+$/, top: 50, lv: 40, in: inDesert } } : {}),
 };
 const GROUND_IDS = Object.keys(GROUNDS);
-const BOSS_ID = /^b\d$/; // 필드보스 (들판 · 숲 · 늪)
+const BOSS_ID = /^b\d$/; // 필드보스 (들판 · 숲 · 늪 · 사막)
 
 // weapon: 공격 동작 (cat-npcs.js HUNT) · tool: 들고 있는 무기 · lv: 몬스터를 때리는 세기 (cats.js catDmg)
 // at: 근무 자리 (둘레를 순찰한다) · 부단장은 사냥터마다 하나, 단장은 at 없이 사무소 안
-// q: 의뢰 { lv 받을 수 있는 레벨, n 마리, kinds 몬스터 종류(없으면 그 사냥터 아무나), boss 필드보스, act 생활 의뢰 (아래 MERC_ACTS), mul 레벨업 경험치의 몫 }
+// q: 의뢰 { lv 받을 수 있는 레벨, n 마리, kinds 몬스터 종류(없으면 그 사냥터 아무나), boss 필드보스, act 생활 의뢰 (아래 MERC_ACTS), stops 둘러볼 곳, mul 레벨업 경험치의 몫 }
 // 2026-12-27: 여덟 건이 모두 사냥이라 넷(콩이·밤톨·달래·물결)을 생활 의뢰로 바꿨다
 // act 는 일일 퀘스트와 같은 이름 (server/daily.js room.daily 가 세는 것) · need 있어야 하는 도구 · unit 세는 말
+// see: 정해 둔 곳(q.stops)을 차례로 찾아간다. 사막에는 나무·바위·버섯·물고기가 없어서 둔 것 (일일 퀘스트에는 없다 · server/mercs.js mercSee)
 export const MERC_ACTS = {
   chop: { need: 'axe', unit: '번', text: (n) => `도끼로 나무 ${n}번 찍기` },
   mine: { need: 'pickaxe', unit: '번', text: (n) => `곡괭이로 바위 ${n}번 캐기` },
   flower: { unit: '개', text: (n) => `버섯 ${n}개 따기` }, // 깊은 숲에서 꺾이는 것은 모두 버섯이다
   fish: { need: 'rod', unit: '마리', text: (n) => `물고기 ${n}마리 낚기` },
+  see: { unit: '곳', text: (n) => `${n}곳 둘러보기` },
 };
-export const MERCS = [
+export const MERC_ALL = [ // 사막 용병은 맨 뒤에 (닫혀 있으면 아래 MERCS 가 잘라 낸다)
   { id: 'captain', rank: '단장', name: '백호', weapon: 'club', tool: 'greatSword', lv: 40, size: 1.15, q: { lv: 20, n: 1, boss: true, mul: 0.4 } },
-  { id: 'vice', rank: '부단장', name: '은비', weapon: 'woodSword', tool: 'twinSword', lv: 40, size: 1.05, at: { field: [41, 236], forest: [-182, 307], swamp: [-404, 277] }, q: { lv: 10, n: 15, mul: 0.3 } },
+  { id: 'vice', rank: '부단장', name: '은비', weapon: 'woodSword', tool: 'twinSword', lv: 40, size: 1.05, at: { field: [41, 236], forest: [-182, 307], swamp: [-404, 277], desert: [846, 508] }, q: { lv: 10, n: 15, mul: 0.3 } },
   { id: 'field1', rank: '용병', name: '콩이', weapon: 'club', tool: 'club', lv: 5, size: 0.9, at: { field: [-7, 270] }, q: { lv: 1, n: 20, act: 'chop', mul: 0.2 } },
   { id: 'field2', rank: '용병', name: '번개', weapon: 'dagger', tool: 'windDagger', lv: 18, at: { field: [11, 158] }, q: { lv: 12, n: 8, kinds: ['haak', 'kkakkak'], mul: 0.2 } },
   { id: 'forest1', rank: '용병', name: '밤톨', weapon: 'woodSword', tool: 'knightSword', lv: 24, size: 0.95, at: { forest: [-146, 317] }, q: { lv: 18, n: 30, act: 'mine', mul: 0.2 } },
   { id: 'forest2', rank: '용병', name: '달래', weapon: 'dagger', tool: 'woodKnife', lv: 33, size: 0.92, at: { forest: [-184, 197] }, q: { lv: 25, n: 5, act: 'flower', mul: 0.2 } },
   { id: 'swamp1', rank: '용병', name: '물결', weapon: 'woodSword', tool: 'knightSword', lv: 24, at: { swamp: [-398, 241] }, q: { lv: 18, n: 4, act: 'fish', mul: 0.2 } },
   { id: 'swamp2', rank: '용병', name: '먹구름', weapon: 'club', tool: 'greatSword', lv: 33, size: 1.12, at: { swamp: [-462, 181] }, q: { lv: 25, n: 8, kinds: ['gamul', 'waegari', 'meok'], mul: 0.2 } },
+  { id: 'desert1', rank: '용병', name: '노을', weapon: 'woodSword', tool: 'twinSword', lv: 42, size: 0.97, at: { desert: [684, 426] }, q: { lv: 40, n: 3, act: 'see', mul: 0.2, stops: [ // 천막촌에서 한 바퀴 (지도에 이름이 있는 곳)
+    { name: '큰 뼈', x: BONES.x, z: BONES.z, r: BONES.r }, { name: OASES[0].name, x: OASES[0].x, z: OASES[0].z, r: OASES[0].r }, { name: '모래에 묻힌 배', x: SHIP.x, z: SHIP.z, r: 16 }] } },
+  { id: 'desert2', rank: '용병', name: '땡볕', weapon: 'club', tool: 'club', lv: 48, size: 1.08, at: { desert: [988, 272] }, q: { lv: 45, n: 8, kinds: ['kobeura', 'soettong'], mul: 0.2 } },
 ];
+export const MERCS = MERC_ALL.filter((m) => !m.at || Object.keys(m.at).some((g) => GROUNDS[g]));
 export const mercNo = (id) => MERCS.findIndex((m) => m.id === id);
 export const MERC_DAY = 3; // 하루에 마칠 수 있는 의뢰 수
 export const VICE_STAY = 10 * 60000; // 부단장이 한 사냥터에 머무는 시간 (ms)
@@ -65,7 +75,7 @@ export function mercGround(i, now) {
   const list = GROUND_IDS.filter((g) => at[g]);
   return list[Math.floor(now / VICE_STAY) % list.length];
 }
-// 사무소에 들르기: 아주 가끔. 단장을 뺀 일곱이 VISIT_SLOT 씩 돌아가며 한 번, VISIT_STAY 동안만 (한 마리는 70분에 한 번 · 둘이 겹치지 않는다)
+// 사무소에 들르기: 아주 가끔. 단장을 뺀 모두가 VISIT_SLOT 씩 돌아가며 한 번, VISIT_STAY 동안만 (한 마리는 70분, 사막까지 열리면 90분에 한 번 · 둘이 겹치지 않는다)
 // 문에서 단장 앞으로 걸어가 보고하고, 쉬는 자리에 있다가 문으로 나간다
 export const VISIT_SLOT = VICE_STAY, VISIT_STAY = 4 * 60000; // 부단장은 사냥터를 옮기는 길에 들르게 된다
 const VISIT_WALK = 1.3, REPORT_MS = 35000; // 걷기 (m/s) · 보고하는 시간
@@ -104,11 +114,12 @@ export function mercDay(mc, day = dailyDay()) {
 }
 // 이 용병의 의뢰를 못 받는 까닭: '' 받을 수 있음 · 'lv' 레벨 · 'tool' 도구가 없음 · 'ok' 오늘 이미 마침 · 'day' 오늘 몫을 다 함 · 'mine' 지금 하는 중 · 'done' 다 한 의뢰를 먼저 알리기
 // own: 가진 도구 목록
-export function mercWhy(mc, i, lv, own) {
+export const mercLv = (i, now = Date.now()) => Math.max(MERCS[i].q.lv, GROUNDS[mercGround(i, now)]?.lv ?? 0);
+export function mercWhy(mc, i, lv, own, now = Date.now()) {
   const { q, id } = MERCS[i];
   if (mc.q && mc.q.h >= mc.q.n) return 'done';
   if (mc.q?.m === id) return 'mine';
-  if (lv < q.lv) return 'lv';
+  if (lv < mercLv(i, now)) return 'lv';
   if (mc.ok.includes(id)) return 'ok';
   if (mc.ok.length >= MERC_DAY) return 'day';
   const need = MERC_ACTS[q.act]?.need;
@@ -132,11 +143,17 @@ export function mercActs(q, act, x, z) {
   const def = MERCS[mercNo(q?.m)];
   return !!def?.q.act && def.q.act === act && !!GROUNDS[q.g]?.in(x, z);
 }
+// 둘러보기: 다음에 갈 곳 (다 봤거나 다른 의뢰면 undefined) · 그 자리가 다음 갈 곳인가
+export const mercNext = (q) => MERCS[mercNo(q?.m)]?.q.stops?.[q.h];
+export function mercSees(q, x, z) {
+  const s = mercNext(q);
+  return !!s && Math.hypot(x - s.x, z - s.z) <= s.r;
+}
 // 저장한 것을 다시 검사 (이상하면 처음부터)
 export function cleanMerc(mc) {
   if (!mc || typeof mc.d !== 'string' || !Array.isArray(mc.ok)) return mercDay(null);
   const n = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0));
   const def = MERCS[mercNo(mc.q?.m)], q = mc.q;
-  const good = def && (def.q.boss ? q.g === '' : !!def.at[q.g]);
+  const good = def && (def.q.boss ? q.g === '' : !!def.at?.[q.g] && !!GROUNDS[q.g]);
   return { d: mc.d.slice(0, 10), ok: [...new Set(mc.ok)].filter((id) => mercNo(id) >= 0), q: good ? { m: q.m, g: q.g, n: def.q.n, h: n(q.h, def.q.n), xp: n(q.xp, 1e6), c: n(q.c, 1e6) } : null };
 }

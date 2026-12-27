@@ -279,6 +279,7 @@ const MARKS = {
   ],
   desert: [
     ...gates('desert'),
+    ...mercPosts('desert'),
     ...PORTALS.filter((p) => inDesert(p.x, p.z)).map((p) => ({ x: p.x, z: p.z, icon: '🌀', name: '들판 포탈' })),
     ...OASES.map((o) => ({ x: o.x, z: o.z, icon: '🌴', name: o.name })),
     ...DESERT_BOSSES.map((b) => ({ x: b.x, z: b.z, icon: '👑', name: MONSTERS[b.kind].name })),

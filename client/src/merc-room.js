@@ -1,10 +1,10 @@
 // 고양이 용병 사무소 안 (화면): 바깥(mercs.js office)과 같은 통나무 벽 · 남색과 금색 · 붉은 방패
-// 뒤 가운데: 단장 책상과 의자, 그 위 발바닥 방패와 깃발 둘 · 뒤 왼쪽: 의뢰판 · 뒤 오른쪽: 용병 여덟의 얼굴 명패
+// 뒤 가운데: 단장 책상과 의자, 그 위 발바닥 방패와 깃발 둘 · 뒤 왼쪽: 의뢰판 · 뒤 오른쪽: 용병 모두의 얼굴 명패
 // 왼쪽: 무기 걸이와 사냥터 지도 탁자 · 오른쪽: 벽난로와 차 탁자 (들른 용병이 쉬는 곳) · 앞 구석: 무기 통과 짐 상자. 자리·막힘은 shared/house.js MERC_*
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MERC_ROOM, MERC_COUNTER } from '../../shared/house.js';
-import { MERCS } from '../../shared/mercs.js';
+import { MERCS, GROUNDS } from '../../shared/mercs.js';
 import { CAT_COATS } from './villager/animal-head.js';
 import { MERC_COATS } from './villager/merc-wear.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
@@ -92,14 +92,16 @@ function roomGeometry() {
       for (let j = 0; j <= k % 3; j++) parts.push(paint(new THREE.OctahedronGeometry(0.036).scale(1, 1, 0.3).translate(X + (j - (k % 3) / 2) * 0.09, Y - 0.11, z + 0.072), GOLD));
     });
   }
-  // ── 뒤 오른쪽 용병 명패: 여덟 마리의 얼굴 (제 털 색 · 귀) ── 단장과 부단장은 윗줄 금테
+  // ── 뒤 오른쪽 용병 명패: 두 줄, 모두의 얼굴 (제 털 색 · 귀) ── 단장과 부단장은 윗줄 금테
   { const x = R - 1.55, z = B + LOG_R + 0.04, y = 1.72;
     parts.push(box(2.5, 1.36, 0.06, x, y, z, WOOD_D), box(2.36, 1.22, 0.03, x, y, z + 0.03, NAVY));
+    const cols = Math.ceil(MERCS.length / 2), gap = 2.28 / cols, q = Math.min(1, gap / 0.57); // 한 줄에 다섯이면 조금 작게
     MERCS.forEach((m, k) => {
-      const X = x - 0.855 + (k % 4) * 0.57, Y = y + (k < 4 ? 0.3 : -0.3), c = CAT_COATS[MERC_COATS[m.id]], ink = 0x3a2e28;
+      const at = parts.length, X = x + (k % cols - (cols - 1) / 2) * gap, Y = y + (k < cols ? 0.3 : -0.3), c = CAT_COATS[MERC_COATS[m.id]], ink = 0x3a2e28;
       parts.push(rod(0.25, 0.03, 'z', X, Y, z + 0.055, k < 2 ? GOLD : WOOD, 24), rod(0.215, 0.03, 'z', X, Y, z + 0.066, CREAM, 24));
       for (const s of [-1, 1]) parts.push(paint(new THREE.ConeGeometry(0.06, 0.12, 4).rotateY(Math.PI / 4).scale(1, 1, 0.35).rotateZ(-s * 0.3).translate(X + s * 0.085, Y + 0.115, z + 0.09), m.id === 'captain' ? c.stripe : c.fur), ball(0.018, X + s * 0.055, Y + 0.005, z + 0.128, ink, 1, 1.25, 0.4));
       parts.push(ball(0.14, X, Y - 0.01, z + 0.085, c.fur, 1.08, 0.92, 0.3), ball(0.05, X, Y - 0.05, z + 0.118, c.white ?? CREAM, 1.3, 0.8, 0.3), ball(0.014, X, Y - 0.03, z + 0.135, 0xd98a86, 1.2, 0.8, 0.4), box(0.018, 0.06, 0.01, X, Y + 0.085, z + 0.122, c.stripe));
+      if (q < 1) for (const g of parts.slice(at)) g.translate(-X, -Y, 0).scale(q, q, 1).translate(X, Y, 0);
     });
   }
   // ── 왼쪽 벽 무기 걸이: 큰 검 · 기사 검 · 쌍검 · 방망이 · 둥근 방패 ──
@@ -111,15 +113,15 @@ function roomGeometry() {
     parts.push(cyl(0.06, 1.0, x, y + 0.5, z0 + 0.66, WOOD_D, 0.12)); // 방망이
     for (const [r, c, k] of [[0.3, WOOD_D, 0], [0.26, RED, 1], [0.1, GOLD, 2]]) parts.push(rod(r, 0.06, 'x', x + 0.02 + k * 0.02, y + 0.32, z0 + 0.96, c, 22));
   }
-  // ── 사냥터 지도 탁자: 양피지 지도 (들판·숲·늪) · 깃발 핀 · 나침반 · 두루마리 ──
+  // ── 사냥터 지도 탁자: 양피지 지도 (들판·숲·늪, 열리면 사막) · 깃발 핀 · 나침반 · 두루마리 ──
   { const x = -26.9, z = oz + 0.4, top = FLOOR + 0.66;
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(box(0.12, top - FLOOR, 0.12, x + sx * 0.7, (top + FLOOR) / 2, z + sz * 0.44, WOOD_D));
     parts.push(box(1.7, 0.09, 1.2, x, top + 0.02, z, WOOD), box(1.6, 0.06, 0.06, x, FLOOR + 0.2, z, WOOD_D));
     const y = top + 0.075;
     parts.push(box(1.36, 0.015, 0.92, x, y, z, 0xf3dfb0), rod(0.035, 0.96, 'z', x - 0.68, y + 0.02, z, 0xe2c78e), rod(0.035, 0.96, 'z', x + 0.68, y + 0.02, z, 0xe2c78e));
-    [[-0.36, 0.12, 0.27, 0xa8c86a], [0.08, -0.14, 0.25, 0x5f8f4e], [0.42, 0.16, 0.2, 0x6fa8a0]].forEach(([dx, dz, r, c], k) => {
+    [[-0.36, 0.12, 0.27, 0xa8c86a], [0.08, -0.14, 0.25, 0x5f8f4e], [0.42, 0.16, 0.2, 0x6fa8a0], ...(GROUNDS.desert ? [[0.47, -0.25, 0.16, 0xe6bd72]] : [])].forEach(([dx, dz, r, c], k) => {
       parts.push(paint(new THREE.CylinderGeometry(r, r, 0.012, 20).scale(1.05, 1, 0.85).translate(x + dx, y + 0.012, z + dz), c));
-      parts.push(cyl(0.012, 0.24, x + dx, y + 0.13, z + dz, WOOD_D), box(0.13, 0.08, 0.012, x + dx + 0.07, y + 0.21, z + dz, [RED, NAVY, GOLD][k])); // 깃발 핀
+      parts.push(cyl(0.012, 0.24, x + dx, y + 0.13, z + dz, WOOD_D), box(0.13, 0.08, 0.012, x + dx + 0.07, y + 0.21, z + dz, [RED, NAVY, GOLD, RED][k])); // 깃발 핀
     });
     for (const [dx, dz] of [[-0.02, -0.26], [0.16, -0.2], [0.05, -0.04]]) parts.push(cyl(0.05, 0.12, x + dx, y + 0.07, z + dz, 0x3f6e3c, 0.005, 7)); // 숲의 작은 나무
     parts.push(cyl(0.085, 0.04, x - 0.5, y + 0.03, z - 0.3, GOLD), cyl(0.065, 0.045, x - 0.5, y + 0.032, z - 0.3, CREAM), box(0.02, 0.012, 0.1, x - 0.5, y + 0.06, z - 0.3, RED, 0, 0.6)); // 나침반

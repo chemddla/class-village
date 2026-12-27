@@ -1,8 +1,8 @@
 // 고양이 용병단 의뢰 (서버): 상태는 room.who 의 mc 에 두고 저장한다 (일일 퀘스트 dq 처럼 · shared/mercs.js)
 //   학생 → 서버  merc: 내 의뢰 달라 · mercTake: 용병 번호 (의뢰 받기, 하던 의뢰가 있으면 바꾼다) · mercDone: 용병 번호 (다 했다고 알림)
-//               mercHit: [용병 번호, 몬스터 id] 그 몬스터를 맡은 화면에서 용병이 한 대 쳤다
+//               mercSee: 둘러볼 곳에 왔다 · mercHit: [용병 번호, 몬스터 id] 그 몬스터를 맡은 화면에서 용병이 한 대 쳤다
 //   서버 → 학생  merc: [서버 시각, mc] · mercGot: [경험치, 돈]
-import { MERCS, MERC_LEASH, GROUNDS, mercAt, mercDay, mercWhy, mercQuest, mercCounts, mercActs } from '../shared/mercs.js';
+import { MERCS, MERC_LEASH, GROUNDS, mercAt, mercDay, mercWhy, mercQuest, mercCounts, mercActs, mercSees } from '../shared/mercs.js';
 import { catDmg } from '../shared/cats.js';
 import { levelOf, pacedXp, fromCm } from '../shared/world.js';
 import { MONEY_MAX, ownList } from '../shared/shop.js';
@@ -37,6 +37,7 @@ export function setupMercs(room) {
   };
   room.mercKill = (sid, kind, id) => count(sid, 1, (q) => mercCounts(q, kind, id));
   room.mercAct = (sid, act, n) => count(sid, n, (q, p) => mercActs(q, act, fromCm(p.x), fromCm(p.z))); // 생활 의뢰: 선 자리가 그 사냥터여야 한다
+  room.onMessage('mercSee', (client) => count(client.sessionId, 1, (q, p) => mercSees(q, fromCm(p.x), fromCm(p.z)))); // 자리는 서버가 다시 잰다
   room.onMessage('merc', (client) => {
     const me = of(client);
     client.send('merc', [Date.now(), me?.mc ?? null]); // 튜토리얼 전에도 시각은 준다 (용병 자리)
