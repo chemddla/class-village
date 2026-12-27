@@ -239,6 +239,9 @@ const questionMark = () => {
 const SHADOW_MAT = new THREE.MeshBasicMaterial({
   color: 0x2a3b1a, transparent: true, opacity: 0.24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
 });
+const SAND_SHADOW = SHADOW_MAT.clone(); // 사막 몬스터: 풀밭용 초록빛 그림자 대신 갈색
+SAND_SHADOW.color.set(0x5a3c18);
+const SAND_KINDS = new Set(['yeou', 'jeongal', 'seonin', 'ttat', 'domabaem', 'sapo', 'doksuri', 'sanyang', 'kobeura', 'soettong', 'jakal', 'mira']);
 const BLOB_R = 0.45; // blobGeometry 반지름 (m)
 const BLEND = 0.18; // 동작이 바뀔 때 앞 자세에서 새 동작으로 이만큼(초)에 걸쳐 스르륵 넘어감 (물구나무 → 맞음처럼 자세가 툭 튀지 않게)
 const TURN_MAX = 9; // 몸이 보이게 도는 가장 빠른 빠르기 (라디안/초): 방향을 홱 틀어도 한 프레임에 확 돌아 보이지 않게
@@ -671,7 +674,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   let shownH = 0; // 보이는 방향 (heading 을 TURN_MAX 빠르기 넘지 않게 따라감)
   scene.add(mon.root);
   // 발밑 그림자: 몬스터와 함께 숨고 함께 돈다 (root 가 S배 커져 있으므로 그만큼 나눠서)
-  const shadow = new THREE.Mesh(blobGeometry, SHADOW_MAT);
+  const shadow = new THREE.Mesh(blobGeometry, SAND_KINDS.has(kind) ? SAND_SHADOW : SHADOW_MAT);
   shadow.name = '그림자';
   shadow.renderOrder = 1;
   shadow.position.y = 0.004 / S;

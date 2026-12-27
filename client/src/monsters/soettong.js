@@ -12,7 +12,7 @@ export const SOETTONG_MOTIONS = {
   attack: { label: '공격 (뿔 쿵)', dur: 1.4 },
   skill: { label: '스킬 (가루 공 굴리기)', dur: 3.1 }, // 공이 떠나는 순간 0.9초
 };
-const TOP = 0.082, HIP = 0.021, BR = 0.037, BZ = -0.078; // BR·BZ: 공 반지름 · 공 자리
+const TOP = 0.082, HIP = 0.021, BR = 0.037, BZ = -0.09; // BR·BZ: 공 반지름 · 공 자리
 
 // 지우개 가루 공 (반지름 1): 하얀 공에 분홍·하늘·회색 가루가 숭숭. 굴러가는 공(monskill.js)도 같은 모양을 쓴다
 export function crumbBall() {
@@ -29,7 +29,7 @@ export function crumbBall() {
 }
 
 export function createSoettong({ fxParent = null, onDone = null, outlineScale = 1 } = {}) {
-  const C = createCritter({ name: '지우개 쇠똥구리', motions: SOETTONG_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0 });
+  const C = createCritter({ name: '지우개 쇠똥구리', motions: SOETTONG_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0.0014 });
   const { core, add, mat, hooks } = C;
   const PAINT = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, vertexColors: true });
   const SHELL = mat('#34569b', 0.25), DARK = mat('#22386a', 0.4), FACE = mat('#5f86c9', 0.45), GOLD = mat('#f0b93a', 0.3), LEG = mat('#2b437c', 0.5), CR = [mat('#f29bb0', 0.9), mat('#fffdf6', 0.9), mat('#8cc7e8', 0.9)];
@@ -40,7 +40,7 @@ export function createSoettong({ fxParent = null, onDone = null, outlineScale = 
   // 등딱지: 둥근 돔 · 가운데 갈라진 줄 · 금빛 테 / 앞가슴
   add(sph(1, 34, 20).scale(0.0325, 0.0125, 0.0375).translate(0, 0.021, -0.012), DARK, bug, '배');
   add(new THREE.SphereGeometry(1, 36, 18, 0, PI * 2, 0, PI / 2).scale(0.036, 0.034, 0.04).translate(0, 0.0215, -0.013), SHELL, bug, '등딱지');
-  add(new THREE.TorusGeometry(1, 0.055, 8, 44).rotateX(PI / 2).scale(0.0362, 0.036, 0.0402).translate(0, 0.0215, -0.013), GOLD, bug, '등딱지 테', 0.0012);
+  add(new THREE.TorusGeometry(1, 0.085, 10, 48).rotateX(PI / 2).scale(0.0362, 0.036, 0.0402).translate(0, 0.0215, -0.013), GOLD, bug, '등딱지 테', 0.0012);
   { const pts = []; for (let i = 0; i <= 12; i++) { const a = 0.12 + (i / 12) * (PI * 0.72); pts.push([0, 0.0215 + Math.sin(a) * 0.0342, -0.013 - Math.cos(PI - a) * -0.0402]); } add(taperTube(pts.map(([x, y, z]) => [x, y, z]), () => 0.0012, (c) => c.set('#1b2c55'), { n: 30, seg: 6 }), PAINT, bug, '갈라진 줄', 0); }
   for (const s of [-1, 1]) for (const [y, z, r] of [[0.044, -0.004, 0.0052], [0.04, -0.028, 0.0042]]) { const m = add(sph(1, 12, 8).scale(r, 0.0024, r), GOLD, bug, '금점', 0); m.position.set(s * 0.0215, y + 0.0045, z); m.rotation.z = -s * 0.72; m.rotation.x = z < -0.02 ? -0.35 : 0.15; }
   add(sph(1, 28, 18).scale(0.0275, 0.0205, 0.0165).translate(0, 0.0285, 0.0225), SHELL, bug, '앞가슴');
@@ -85,12 +85,14 @@ export function createSoettong({ fxParent = null, onDone = null, outlineScale = 
   ball.add(roll);
   add(crumbBall().scale(BR, BR, BR), PAINT, roll, '가루 공', 0.0018);
 
-  hooks.lie = 0.03;
+  hooks.lie = 0.04;
+  hooks.back = 0.07;
   hooks.topY = 0.1;
   hooks.bangX = 0;
   hooks.angerX = -0.045;
   hooks.markZ = 0.03;
   hooks.sweatAt = [0.03, 0.055, 0.045];
+  hooks.dust = 'sand';
   hooks.breath = 2.4;
   const crumb = new THREE.CapsuleGeometry(0.0028, 0.006, 3, 6);
   hooks.hitFx = () => C.chips(crumb, CR, core, 0.04, 5);
@@ -98,13 +100,14 @@ export function createSoettong({ fxParent = null, onDone = null, outlineScale = 
 
   // P 에 더하는 것: hx·hy 머리 · step·gait 걸음 · roll 공 구른 각 · ball 공 크기 · bz 공 앞뒤 · kick 뒷다리 차기 · lift 엉덩이 들기 · ant 더듬이
   let ph = 0, turn = 0;
+  const G = C.walker(0.055);
   hooks.pose = (P, { state, u, t, dt, once }) => {
-    Object.assign(P, { hx: 0, hy: 0, step: ph, gait: 0, roll: turn, ball: 1, bz: 0, kick: 0, lift: 0, ant: 0.15 * Math.sin(t * 3.1) });
+    Object.assign(P, { hx: 0, hy: 0, step: ph, gait: 0, roll: turn, ball: 1, bz: 0, kick: 0, lift: 0, spin: 0, bugZ: 0, pat: 0, hz: 0, ant: 0.15 * Math.sin(t * 3.1) });
     if (state === 'idle') { const c = t % 5; P.hy = 0.45 * Math.sin(PI * 2 * seg(c, 2, 4)); P.ant += 0.4 * Math.sin(PI * 3 * seg(c, 0.6, 1.4)); return false; }
-    if (state === 'walk') { ph += dt * 2.6; turn += dt * 1.5; P.gait = 1; P.lift = 0.1; P.y = Math.abs(Math.sin(ph * PI * 2)) * 0.0016; P.hx = 0.05 * Math.sin(ph * PI * 4); return true; }
+    if (state === 'walk') { ph += dt * 2.6 * G.rate; turn += dt * 1.3 * G.rate * G.amp; P.gait = G.amp; P.lift = 0.1; P.y = Math.abs(Math.sin(ph * PI * 2)) * 0.0016; P.hx = 0.05 * Math.sin(ph * PI * 4); return true; }
     if (state === 'polish') { // 뒤돌아 앞발로 공을 톡톡 → 갸웃 → 만족
       const k = smooth(seg(u, 0.05, 0.45)) * (1 - smooth(seg(u, 2.25, 2.7)));
-      P.spin = PI * k; P.hx = 0.12 * k + 0.12 * Math.abs(Math.sin(u * 13)) * (u > 0.5 && u < 1.5 ? 1 : 0); P.pat = u > 0.5 && u < 1.5 ? Math.sin(u * 13) : 0;
+      P.spin = PI * k; P.bugZ = 0.013 * k; P.hx = 0.12 * k + 0.12 * Math.abs(Math.sin(u * 13)) * (u > 0.5 && u < 1.5 ? 1 : 0); P.pat = u > 0.5 && u < 1.5 ? Math.sin(u * 13) : 0;
       P.roll = turn + 1.2 * smooth(seg(u, 0.5, 1.5)); P.hz = 0.3 * Math.sin(PI * 2 * seg(u, 1.55, 2.2));
       if (u > 1.5) { P.eyes = 'happy'; P.mouth = 'cat'; }
       if (once('p1', 0.7) || once('p2', 1.1)) C.fall(crumb, CR[Math.floor(Math.random() * 3)], C.at(ball, 0, 0.02, 0.02), new THREE.Vector3((Math.random() - 0.5) * 0.2, 0.3, 0.1), { life: 0.8, outline: false });
@@ -112,7 +115,7 @@ export function createSoettong({ fxParent = null, onDone = null, outlineScale = 
     }
     if (state === 'attack') { // 몸을 낮춰 뒤로 → 뿔로 퍼올리듯 쿵 (0.47초)
       const w = smooth(seg(u, 0, 0.27)) * (1 - seg(u, 0.3, 0.42)), h = smooth(seg(u, 0.3, 0.47)) * (1 - smooth(seg(u, 0.65, 1.1)));
-      P.bugZ = -0.012 * w + 0.045 * h; P.hx = 0.5 * w - 0.55 * h; P.lift = 0.14 * w - 0.12 * h; P.eyes = 'angry'; P.mouth = 'grit'; P.sy *= 1 - 0.1 * bounce(u - 0.47, 8, 24);
+      P.bugZ = -0.012 * w + 0.045 * h; P.hx = 0.5 * w - 0.55 * h; P.lift = 0.14 * w - 0.12 * h; P.eyes = 'angry'; P.mouth = 'grit'; P.sy *= 1 - 0.1 * bounce(u - 0.47, 8, 24); if (once('hit', 0.47)) { C.dust(core, 0.004, 4, { size: 0.4, spread: 0.045 }); C.chips(crumb, CR, core, 0.03, 3, 0.2); }
       return true;
     }
     if (state === 'skill') { // 뒤돎(공이 앞으로) → 엉덩이를 들고 → 0.9초에 뻥 → 돌아봄 → 가루를 다시 뭉침
@@ -120,7 +123,7 @@ export function createSoettong({ fxParent = null, onDone = null, outlineScale = 
       P.ry = PI * t1; const aim = smooth(seg(u, 0.4, 0.75)) * (1 - smooth(seg(u, 1.2, 1.5)));
       P.lift = 0.3 * aim; P.kick = -0.5 * aim * (1 - seg(u, HIT - 0.12, HIT)) + 1.2 * Math.sin(PI * seg(u, HIT - 0.1, HIT + 0.3)); P.bugZ = 0.014 * aim; P.x = Math.sin(u * 36) * 0.002 * aim * (u < HIT ? 1 : 0);
       P.ball = u < HIT ? 1 + 0.06 * aim : smooth(seg(u, 2.2, 2.75)) + 0.12 * Math.sin(PI * seg(u, 2.6, 2.9)); P.roll = turn + 6 * seg(u, 2.2, 2.9);
-      if (once('go', HIT)) C.puffs(core, 0.02, 5, { size: 1, spread: 0.03, rise: 0.03 });
+      if (once('go', HIT)) { C.dust(core, 0.004, 5, { size: 0.5, spread: 0.04 }); C.chips(crumb, CR, core, 0.02, 6, 0.25); } // 뒷발에 차인 모래와 지우개 가루
       P.eyes = u < 1.5 ? 'angry' : u > 2.7 ? 'happy' : 'open'; P.mouth = u < 1.5 ? 'grit' : 'cat';
       return true;
     }
@@ -135,13 +138,14 @@ export function createSoettong({ fxParent = null, onDone = null, outlineScale = 
     for (const { g, s } of ants) g.rotation.set(-P.ant, 0, s * (0.2 * P.ant - 0.5 * P.limp));
     for (const L of legs) {
       const p = (P.step + L.ph * 0.5) * PI * 2;
-      L.g.rotation.y = -L.s * Math.sin(p) * 0.32 * P.gait;
+      L.g.rotation.y = L.s * Math.sin(p) * 0.32 * P.gait;
       L.g.rotation.z = L.s * (0.3 * Math.max(0, -Math.cos(p)) * P.gait - 0.5 * P.limp);
       L.g.rotation.x = L.i === 2 ? P.kick : L.i === 0 ? -0.7 * Math.abs(P.pat ?? 0) * (L.s * (P.pat ?? 0) > 0 ? 1 : 0.2) : 0;
     }
-    ball.visible = P.ball > 0.02 && P.limp < 0.5;
-    ball.scale.setScalar(Math.max(0.02, P.ball));
-    ball.position.set(0, BR * Math.max(0.02, P.ball), BZ - 0.0 + lerp(0, 0.02, 1 - Math.min(1, P.ball)));
+    const bk = P.ball * (1 - smooth(seg(P.limp, 0.1, 0.8))); // 쓰러지면 공이 바스러지듯 작아짐
+    ball.visible = bk > 0.02;
+    ball.scale.setScalar(Math.max(0.02, bk));
+    ball.position.set(0, BR * Math.max(0.02, bk), BZ + lerp(0, 0.02, 1 - Math.min(1, bk)));
     roll.rotation.x = P.roll;
   };
   return C.api;

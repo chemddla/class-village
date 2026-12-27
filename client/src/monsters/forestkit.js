@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { canvasTexture, disposeTree } from '../villager/textures.js';
 import { syncToon } from '../villager/toon.js';
 import { angerMark, angerPulse } from './anger.js';
-import { deathPoof, stepPoof } from './poof.js';
+import { deathPoof, stepPoof, DUSTS, LUMPS } from './poof.js';
 
 export const PI = Math.PI;
 export const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -80,7 +80,8 @@ export function loft(st, paint, { sub = 5, n = 2.6, seg: S = 26 } = {}) {
   return geo;
 }
 // 굵기가 바뀌는 관 (꼬리·긴 코): pts 를 지나는 곡선을 따라 자리 t(0 밑동 → 1 끝)마다 반지름 rOf(t) · 색 colorOf(c, t, 둘레각)
-export function taperTube(pts, rOf, colorOf, { n = 32, seg: S = 12 } = {}) {
+// cap: 끝을 둥글게 막음 (안 막으면 뚫린 구멍으로 외곽선 안쪽이 까맣게 보인다)
+export function taperTube(pts, rOf, colorOf, { n = 32, seg: S = 12, cap = false } = {}) {
   const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
   const geo = new THREE.TubeGeometry(curve, n, 0.01, S);
   const p = geo.attributes.position, col = [], c = new THREE.Color(), q = new THREE.Vector3();
@@ -94,8 +95,43 @@ export function taperTube(pts, rOf, colorOf, { n = 32, seg: S = 12 } = {}) {
       col.push(c.r, c.g, c.b);
     }
   }
+  if (cap) { // 마지막 고리를 반구 모양으로 오므려 잇는다
+    const CAP = 4, W = S + 1, pos = [...p.array], idx = [...geo.index.array], end = curve.getPointAt(1), dir = curve.getTangentAt(1), r = rOf(1);
+    for (let k = 1; k <= CAP; k++) {
+      const a = (k / CAP) * (PI / 2);
+      for (let j = 0; j <= S; j++) {
+        q.fromBufferAttribute(p, n * W + j).sub(end).multiplyScalar(Math.cos(a)).add(end).addScaledVector(dir, r * Math.sin(a));
+        pos.push(q.x, q.y, q.z);
+        col.push(...col.slice((n * W + j) * 3, (n * W + j) * 3 + 3));
+      }
+      for (let j = 1; j <= S; j++) {
+        const v = (n + k - 1) * W + j - 1;
+        idx.push(v, v + W, v + 1, v + W, v + W + 1, v + 1);
+      }
+    }
+    geo.deleteAttribute('uv');
+    geo.deleteAttribute('normal');
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+  }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geo.computeVertexNormals();
+  return geo;
+}
+// 또렷한 줄무늬: 꼭짓점 색으로 칠하면 경계가 톱니처럼 들쭉날쭉해서, 띠 그림을 한 줄로 만들어 입힌다
+// bands: [[색, 너비 몫], ...] 한 벌이 되풀이됨 · stripeUV 의 f(x, y, z) 가 1 늘 때마다 한 벌
+export function stripeMat(bands, roughness = 0.75) {
+  const all = bands.reduce((s, b) => s + b[1], 0);
+  const map = canvasTexture(`forestStripe:${bands.join('/')}`, 512, 4, (g, w, h) => {
+    let x = 0;
+    for (const [c, k] of bands) { g.fillStyle = c; g.fillRect(x, 0, w, h); x += (k / all) * w; }
+  });
+  return new THREE.MeshStandardMaterial({ map, roughness });
+}
+export function stripeUV(geo, f) {
+  const p = geo.attributes.position, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) { uv[i * 2] = f(p.getX(i), p.getY(i), p.getZ(i)); uv[i * 2 + 1] = 0.5; }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   return geo;
 }
 // z 자리의 단면 (단면 사이를 곧게 이어 어림)
@@ -207,6 +243,18 @@ const Z_AXIS = new THREE.Vector3(0, 0, 1);
 const PUFF_GEO = new THREE.SphereGeometry(0.02, 12, 9);
 const PUFF_MAT = new THREE.MeshStandardMaterial({ color: '#fffaf0', roughness: 1 });
 
+// 맞으면 빠지는 조각 모양: 털 뭉치(끝이 휘는 한 줌) · 비늘(납작한 물방울). r: 길이의 반쯤. 동그란 공을 쓰면 구슬이 튀는 것처럼 보인다
+export function furGeo(r = 0.006) {
+  const g = new THREE.SphereGeometry(1, 14, 12), p = g.attributes.position; // 통통한 뿌리에서 끝이 뾰족하게 휘는 털 한 줌
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i), w = y > -0.2 ? 1 - 0.95 * ((y + 0.2) / 1.2) ** 1.3 : 1;
+    p.setXYZ(i, (p.getX(i) * w * 0.62 + 0.42 * (y + 1) * (y + 1) * 0.5) * r, y * 1.45 * r, p.getZ(i) * w * 0.42 * r);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+export const scaleGeo = (r = 0.006) => new THREE.SphereGeometry(1, 12, 8).scale(r, r * 0.28, r * 1.25);
+
 // name: 이름 (root 이름) · motions: 이 몬스터 동작 표 (COMMON_MOTIONS 위에 덮어씀) · top: 머리 꼭대기 높이 (느낌표·화남 표시 자리)
 export function createCritter({ name, motions, top, fxParent = null, onDone = null, outlineScale = 1, lift = 0.0025 }) {
   const MOTIONS = { ...COMMON_MOTIONS, ...motions };
@@ -312,11 +360,11 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
     return o;
   }
   // 몸 둘레에서 사방으로 튀는 조각 n 개
-  function chips(geo, mats, obj, y, n, speed = 0.3) {
+  function chips(geo, mats, obj, y, n, speed = 0.3, outline = true) {
     const c = at(obj, 0, y, 0);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * PI * 2;
-      fall(geo, mats[i % mats.length], c, new THREE.Vector3(Math.cos(a) * speed, 0.4 + Math.random() * 0.35, Math.sin(a) * speed).multiplyScalar(0.6 + Math.random() * 0.5));
+      fall(geo, mats[i % mats.length], c, new THREE.Vector3(Math.cos(a) * speed, 0.4 + Math.random() * 0.35, Math.sin(a) * speed).multiplyScalar(0.6 + Math.random() * 0.5), { outline });
     }
   }
   // 몽글 연기: 둘레로 퍼졌다 사라짐
@@ -331,9 +379,23 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
       parts.push({ m: o, v, kind: 'puff', age: 0, life: 0.6, size: size * k() * (0.8 + Math.random() * 0.5) });
     }
   }
+  // 흙먼지: 울퉁불퉁한 먼지 덩이가 둘레로 굴러 나가 사그라짐 (테두리 없음). look: 먼지 색 (poof.js DUSTS) · size 1 이 반지름 0.02 · speed 퍼지는 빠르기
+  function dust(obj, y, n, { look = hooks.dust ?? 'sand', size = 0.7, spread = 0.03, rise = 0.03, speed = 0.13 } = {}) {
+    const c = at(obj, 0, y, 0), s = k(), D = DUSTS[look], mats = [...D.dirt, D.cloud[2]], a0 = Math.random() * PI * 2;
+    for (let i = 0; i < n; i++) {
+      const o = add(LUMPS[i % LUMPS.length], mats[Math.floor(Math.random() * mats.length)], fx, '먼지');
+      o.castShadow = false;
+      o.userData.noOutline = true;
+      const a = a0 + ((i + Math.random() * 0.7) / n) * PI * 2, r = spread * (0.6 + Math.random() * 0.6), v = speed * (0.5 + Math.random() * 0.9), z = size * (0.6 + Math.random() * 0.7) * s;
+      o.position.set(c.x + Math.cos(a) * r * s, Math.max(c.y + (Math.random() - 0.3) * r * s * 0.5, floorY() + 0.008 * z), c.z + Math.sin(a) * r * s);
+      o.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      o.scale.setScalar(0);
+      parts.push({ m: o, v: new THREE.Vector3(Math.cos(a) * v, rise * (0.5 + Math.random()), Math.sin(a) * v).multiplyScalar(s), kind: 'poof', age: -Math.random() * 0.05, life: 0.4 + Math.random() * 0.3, size: z, flat: 0.75, drag: 4.5, lift: 0.02 * s, floor: floorY() + 0.006 * z, ph: Math.random() * 6, spin: Math.random() * 2 - 1 });
+    }
+  }
   // 쓰러질 때 펑 (poof.js: 가운데 구름 · 바닥 먼지 띠 · 꼬리 김)
   function poof(obj, y, { size = Math.min(1.6, Math.max(0.75, top / 0.11)) } = {}) { // 몸 높이에 맞춘 크기
-    parts.push(...deathPoof(fx, at(obj, 0, y, 0), k(), floorY(), { size }));
+    parts.push(...deathPoof(fx, at(obj, 0, y, 0), k(), floorY(), { size, look: hooks.dust }));
   }
   // 천천히 떠오르며 흔들리는 가루 (버섯 포자 등)
   function drift(geo, m, pos, { life = 1.8, size = 1, v = new THREE.Vector3(0, 0.05, 0) } = {}) {
@@ -395,12 +457,13 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
       const b = P[key];
       if (typeof b === 'number' && typeof a === 'number') {
         const per = PERIOD[key];
-        if (per) a = b + (((a - b) % per) + per * 1.5) % per - per / 2;
+        if (per && !A.turned) A[key] = a = b + (((a - b) % per) + per * 1.5) % per - per / 2; // 도는 쪽은 처음 한 번만 정함 (섞는 도중에 바뀌면 반대로 홱 돈다)
         P[key] = lerp(a, b, k);
       } else if (Array.isArray(b) && Array.isArray(a) && a.length === b.length) {
         P[key] = b.map((v, i) => lerp(a[i], v, k));
       }
     }
+    A.turned = true;
   }
   function play(nm) {
     if (!MOTIONS[nm] && nm !== 'gone') return;
@@ -412,7 +475,7 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
   }
 
   // 몬스터 파일이 채우는 것: pose(P, ctx) 저만의 동작 (처리했으면 true) · apply(P) 부품 움직임 · onHit/onDie 맞을 때·쓰러질 때 효과
-  const hooks = { pose: () => false, apply: () => {}, hitFx: () => {}, dieFx: () => {}, breath: 2.4, topY: top, bangX: 0.04, angerX: -0.045, markZ: 0 }; // markZ: 느낌표·화남 표시를 머리 쪽으로 (몸이 긴 몬스터)
+  const hooks = { pose: () => false, apply: () => {}, hitFx: () => {}, dieFx: () => {}, breath: 2.4, topY: top, bangX: 0.04, angerX: -0.045, markZ: 0, dust: null }; // markZ: 느낌표·화남 표시를 머리 쪽으로 (몸이 긴 몬스터) · dust: 쓰러질 때 펑 먼지 색 (poof.js DUSTS)
 
   // 여러 몬스터가 똑같이 하는 동작
   function commonPose(P) {
@@ -456,6 +519,7 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
       P.flash = u < 0.12 ? 1 - u / 0.12 : 0;
       P.z = -0.03 * Math.sin(Math.min(1, u / 0.7) * PI);
       P.rx = -0.4 * Math.exp(-5 * u);
+      P.y = hooks.back * Math.sin(-P.rx); // 뒤로 젖혀질 때 엉덩이가 땅에 안 박히게
       P.eyes = u < 0.6 ? 'squint' : 'open';
       P.mouth = u < 0.5 ? 'o' : 'frown';
     } else if (state === 'die') {
@@ -540,23 +604,41 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
     syncToon(root, true, outlineScale);
     if (fxParent) syncToon(fx, true, outlineScale);
     core.traverse((o) => {
-      if (o.isMesh && !o.userData.isOutline && !o.userData.glow && !o.material.transparent && o.material.emissive) o.material.emissive.setRGB(P.flash + P.red * 0.32, P.flash + P.red * 0.02, P.flash * 0.9);
+      if (o.isMesh && !o.userData.isOutline && !o.userData.glow && !o.material.transparent && o.material.emissive) {
+        const red = o.userData.noRed ? 0 : P.red; // 까만 코처럼 화나도 안 붉어지는 부품
+        o.material.emissive.setRGB(P.flash + red * 0.32, P.flash + red * 0.02, P.flash * 0.9);
+      }
     });
   }
   hooks.lie = 0.03; // 옆으로 누웠을 때 몸 가운데가 뜨는 높이 (몬스터마다)
+  hooks.back = 0; // 몸 가운데에서 뒤 끝까지 길이 (맞아서 젖혀질 때 그만큼 듦)
   hooks.sweatAt = [0.03, top * 0.75, 0.02];
+
+  const api = {
+    root,
+    play,
+    update,
+    setMood(m) { if (m !== mood) { mood = m; moodT = 0; } },
+    get state() { return state; },
+    get time() { return u; },
+    dispose() { fx.removeFromParent(); disposeTree(fx); }, // 바깥(fxParent)에 둔 효과 조각까지 치움 (몸은 부른 쪽이)
+  };
+
+  // 실제로 움직이는 빠르기에 맞춰 걷기: 느리면 보폭을 줄여 천천히, 빠르면 박자를 올려 발이 땅에서 덜 미끄러진다
+  // v0: rate·amp 가 1일 때 땅을 짚은 발이 뒤로 가는 빠르기 (몸 도안 단위/초). 부르는 쪽이 api.setSpeed 로 실제 빠르기를 알려 준다
+  function walker(v0) {
+    const G = { rate: 1, amp: 1 };
+    api.setSpeed = (v) => {
+      const r = v / v0;
+      G.rate = Math.min(2.4, Math.max(0.45, r / 1.15, Math.sqrt(r)));
+      G.amp = Math.min(1.15, Math.max(0.35, r / G.rate));
+    };
+    return G;
+  }
 
   return {
     root, body, core, fx, add, mat, makeFace, onShape, hooks, MOTIONS,
-    at, forward, fall, chips, puffs, poof, drift,
-    api: {
-      root,
-      play,
-      update,
-      setMood(m) { if (m !== mood) { mood = m; moodT = 0; } },
-      get state() { return state; },
-      get time() { return u; },
-      dispose() { fx.removeFromParent(); disposeTree(fx); }, // 바깥(fxParent)에 둔 효과 조각까지 치움 (몸은 부른 쪽이)
-    },
+    at, forward, fall, chips, puffs, dust, poof, drift, walker,
+    api,
   };
 }

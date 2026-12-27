@@ -4,7 +4,7 @@
 // 동작 이름·닿는 때(hit)는 forestboss.js 가 같은 표에서 읽는다
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { createCritter, PI, seg, smooth, lerp, outBack, bounce, taperTube } from './forestkit.js';
+import { createCritter, PI, seg, smooth, lerp, outBack, bounce, taperTube, stripeMat, stripeUV } from './forestkit.js';
 
 export const SPHINX_MOTIONS = {
   sleep: { label: '잠 (앞발에 턱을 괴고)', loop: true },
@@ -24,11 +24,11 @@ export const SPHINX_MOTIONS = {
 const TOP = 0.2, RISE = 0.044, LEG = 0.074; // RISE: 일어서면 몸이 올라가는 높이 · LEG: 앞다리 길이
 
 export function createSphinx({ fxParent = null, onDone = null, outlineScale = 1 } = {}) {
-  const C = createCritter({ name: '수수께끼 스핑크스', motions: SPHINX_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0 });
+  const C = createCritter({ name: '수수께끼 스핑크스', motions: SPHINX_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0.0014 });
   const { core, add, mat, hooks } = C;
   const PAINT = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95, vertexColors: true });
   const STONE = mat('#dcb987', 0.95), DARK = mat('#b48b5a', 0.95), PALE = mat('#f3dfb8', 0.95), GOLD = mat('#e8b23c', 0.45), BLUE = mat('#3f7fb8', 0.7), ROSE = mat('#c98a6a', 0.9), INK = mat('#7c5a38', 1);
-  const cS = new THREE.Color('#dcb987'), cD = new THREE.Color('#b48b5a'), cP = new THREE.Color('#f3dfb8'), cB = new THREE.Color('#3f7fb8'), cG = new THREE.Color('#efbe4c');
+  const cS = new THREE.Color('#dcb987'), cD = new THREE.Color('#b48b5a'), cP = new THREE.Color('#f3dfb8'), STRIPE = stripeMat([['#3f7fb8', 1], ['#efbe4c', 1]], 0.95);
   const ss = THREE.MathUtils.smoothstep;
   const sph = (r, w = 22, h = 16) => new THREE.SphereGeometry(r, w, h);
   const paint = (g, f) => {
@@ -71,7 +71,7 @@ export function createSphinx({ fxParent = null, onDone = null, outlineScale = 1 
   const tail = new THREE.Group();
   tail.position.set(0, 0.03, -0.105);
   trunk.add(tail);
-  add(taperTube([[0, 0, 0.004], [0.006, 0, -0.022], [0.03, 0.003, -0.036], [0.052, 0.01, -0.024], [0.058, 0.02, -0.004]], (t) => 0.0068 - 0.002 * t, (c, t) => c.copy(cS).lerp(cD, 0.3 * t), { n: 30, seg: 12 }), PAINT, tail, '꼬리');
+  add(taperTube([[0, 0, 0.004], [0.006, 0, -0.022], [0.03, 0.003, -0.036], [0.052, 0.01, -0.024], [0.058, 0.02, -0.004]], (t) => 0.0068 - 0.002 * t, (c, t) => c.copy(cS).lerp(cD, 0.3 * t), { n: 36, seg: 14 }), PAINT, tail, '꼬리');
   add(sph(1, 16, 12).scale(0.0105, 0.015, 0.0105).translate(0.058, 0.03, 0.001), DARK, tail, '꼬리 술');
 
   // 날개: 옆구리에 접은 돌 깃 다섯 장씩. 끝 토막(tips)은 첫 문제를 맞히면 떨어진다
@@ -110,14 +110,14 @@ export function createSphinx({ fxParent = null, onDone = null, outlineScale = 1 
       p.setXYZ(i, x * (1 - 0.3 * open), y * (1 - 0.3 * open), z * (1 - 0.45 * open));
     }
     g.computeVertexNormals();
-    add(paint(g, (c, x, y, z) => c.copy(Math.sin(Math.atan2(Math.hypot(x, z + 0.01), y + 0.045) * 26) > 0 ? cB : cG)), PAINT, head, '두건');
-    add(new THREE.TorusGeometry(1, 0.07, 8, 48, PI * 1.02).rotateX(PI / 2).scale(0.0425, 0.045, 0.037).rotateX(-0.1).translate(0, 0.0165, -0.0035), GOLD, head, '두건 테', 0.0012);
+    add(stripeUV(g, (x, y, z) => (Math.atan2(Math.hypot(x, z + 0.01), y + 0.045) * 26) / (PI * 2)), STRIPE, head, '두건');
+    add(new THREE.TorusGeometry(1, 0.07, 10, 64).rotateX(PI / 2).scale(0.0438, 0.045, 0.038).rotateX(-0.1).translate(0, 0.0165, -0.0035), GOLD, head, '두건 테', 0.0012);
   }
   const lap = [-1, 1].map((s) => {
     const g = new THREE.Group();
     g.position.set(s * 0.0415, -0.006, -0.002);
     head.add(g);
-    add(paint(new THREE.CylinderGeometry(0.0125, 0.0185, 0.054, 22, 26).scale(1, 1, 0.62).translate(s * 0.001, -0.024, 0), (c, x, y) => c.copy(Math.floor((y + 0.06) * 190) % 2 ? cB : cG)), PAINT, g, '두건 자락');
+    add(stripeUV(new THREE.CylinderGeometry(0.0125, 0.0185, 0.054, 28, 4).scale(1, 1, 0.62).translate(s * 0.001, -0.024, 0), (x, y) => (y + 0.06) * 95), STRIPE, g, '두건 자락');
     return { g, s };
   });
   const ears = [-1, 1].map((s) => {
@@ -141,16 +141,18 @@ export function createSphinx({ fxParent = null, onDone = null, outlineScale = 1 
   const beard = new THREE.Group(); // 턱수염: 가늘게 땋은 네모 수염
   beard.position.set(0, -0.026, 0.026);
   head.add(beard);
-  add(paint(new THREE.CylinderGeometry(0.0072, 0.0098, 0.034, 6, 14).translate(0, -0.014, 0), (c, x, y) => c.copy(Math.floor((y + 0.06) * 260) % 2 ? cB : cG)), PAINT, beard, '수염', 0.0016);
+  add(stripeUV(new THREE.CylinderGeometry(0.0072, 0.0098, 0.034, 6, 2).translate(0, -0.014, 0), (x, y) => (y + 0.06) * 130), STRIPE, beard, '수염', 0.0016);
   const spots = { 1: wings.map((w) => w.tip), 2: [beard], 4: [nose] };
 
   hooks.lie = 0.0;
+  hooks.back = 0.05;
   hooks.topY = 0.205;
   hooks.bangX = 0;
   hooks.angerX = -0.075;
   hooks.sweatAt = [0.05, 0.16, 0.06];
+  hooks.dust = 'stone';
   hooks.breath = 2.6;
-  const chip = new THREE.IcosahedronGeometry(0.0085, 0), slab = new THREE.CapsuleGeometry(0.0062, 0.022, 4, 8);
+  const chip = new THREE.IcosahedronGeometry(0.0085, 0), slab = new THREE.CapsuleGeometry(0.0062, 0.022, 4, 8), yawn = sph(0.012, 14, 10);
   hooks.hitFx = () => C.chips(chip, [STONE, PALE, DARK], core, 0.1, 5);
   hooks.dieFx = () => C.chips(chip, [STONE, PALE, DARK, BLUE, GOLD], core, 0.1, 14);
   const dust = (from, n = 6, v = 0.3) => { for (let i = 0; i < n; i++) { const a = (i / n) * PI * 2; C.fall(chip, i % 2 ? PALE : DARK, C.at(from, Math.cos(a) * 0.02, 0.004, Math.sin(a) * 0.02), new THREE.Vector3(Math.cos(a) * v, v * (0.7 + Math.random() * 0.6), Math.sin(a) * v), { life: 0.9, outline: false }); } };
@@ -166,7 +168,7 @@ export function createSphinx({ fxParent = null, onDone = null, outlineScale = 1 
       const w = smooth(seg(u, 0.75, 1.35));
       P.up = w; P.nd = 1 - smooth(seg(u, 0.35, 0.8)); P.hz = Math.sin(u * 34) * 0.14 * smooth(seg(u, 0.45, 0.6)) * (1 - seg(u, 0.85, 1.0)); P.wing = Math.sin(PI * seg(u, 1.2, 2.1)); P.hx = -0.25 * Math.sin(PI * seg(u, 1.2, 2.1));
       P.eyes = u < 0.3 ? 'closed' : u < 1.1 ? 'open' : 'angry'; if (u > 1.25) P.mouth = 'gape';
-      if (once('a', 0.5)) dust(head, 8); if (once('b', 1.3)) C.puffs(core, 0.01, 8, { size: 0.83, spread: 0.08, rise: 0.04 });
+      if (once('a', 0.5)) dust(head, 8); if (once('b', 1.3)) C.dust(core, 0.004, 12, { look: 'stone', size: 0.75, spread: 0.09, speed: 0.18 });
       return true;
     }
     if (state === 'bite') { // 오른 앞발을 들었다가 톡 (0.55초)
@@ -176,14 +178,14 @@ export function createSphinx({ fxParent = null, onDone = null, outlineScale = 1 
     }
     if (state === 'spray') { // 앞몸을 번쩍 → 두 앞발로 쾅 (1.15초)
       const w = smooth(seg(u, 0.1, 0.8)) * (1 - seg(u, 1.0, 1.15)), h = seg(u, 1.0, 1.15) * (1 - smooth(seg(u, 1.45, 1.9)));
-      P.rear = 0.62 * w - 0.08 * h; P.lf = P.rf = 1.1 * w + 0.3 * h; P.hx = 0.25 * w + 0.12 * h; P.wing = 0.6 * w; P.ear = w; P.eyes = 'angry'; P.mouth = w > 0.4 ? 'gape' : 'grit'; P.sy *= 1 - 0.12 * bounce(u - 1.15, 7, 24);
-      if (once('q', 1.15)) { C.puffs(front[0].paw, 0.01, 5, { size: 0.88, spread: 0.05, rise: 0.04 }); C.puffs(front[1].paw, 0.01, 5, { size: 0.88, spread: 0.05, rise: 0.04 }); }
+      P.rear = 0.62 * w - 0.08 * h; P.lf = P.rf = 1.1 * w + 0.3 * h; P.hx = 0.06 * w + 0.12 * h; P.wing = 0.6 * w; P.ear = w; P.eyes = 'angry'; P.mouth = w > 0.4 ? 'gape' : 'grit'; P.sy *= 1 - 0.12 * bounce(u - 1.15, 7, 24);
+      if (once('q', 1.15)) { C.dust(front[0].paw, 0, 8, { look: 'stone', size: 0.7, spread: 0.04, speed: 0.2 }); C.dust(front[1].paw, 0, 8, { look: 'stone', size: 0.7, spread: 0.04, speed: 0.2 }); }
       return true;
     }
     if (state === 'roar') { // 숨을 들이켜고 → 하아아암 (1.2초부터 모래가 뿜어짐)
       const inh = smooth(seg(u, 0.1, 0.9)) * (1 - seg(u, 1.05, 1.2)), out = smooth(seg(u, 1.05, 1.25)) * (1 - smooth(seg(u, 1.9, 2.3)));
       P.hx = -0.42 * inh + 0.1 * out; P.rear = 0.14 * inh; P.nd = 0.12 * out; P.sxz *= 1 + 0.05 * inh; P.ear = out; P.eyes = u < 2 ? 'closed' : 'open'; P.mouth = u > 0.3 && u < 2.1 ? 'gape' : 'smile';
-      for (let i = 0; i < 5; i++) if (once(`y${i}`, 1.15 + i * 0.12)) C.puffs(head, -0.012, 2, { size: 0.72, spread: 0.04, rise: 0.02 });
+      for (let i = 0; i < 5; i++) if (once(`y${i}`, 1.15 + i * 0.12)) for (const s of [-1, 1]) C.drift(yawn, PALE, C.at(head, s * 0.009, -0.014, 0.046), { life: 0.75, size: 0.7 + 0.12 * i, v: C.forward().multiplyScalar(0.3).add(new THREE.Vector3(0, 0.02 + 0.02 * s, 0)) }); // 입에서 앞으로
       return true;
     }
     if (state === 'splat') { // 날개를 활짝 펴고 두 번 퍼덕 → 돌 깃털이 하늘로 (0.95초)
@@ -194,7 +196,7 @@ export function createSphinx({ fxParent = null, onDone = null, outlineScale = 1 
     if (state === 'quake') { // 오른발·왼발·두 발로 쿵 쿵 쾅
       const H = SPHINX_MOTIONS.quake.hits, lift = (at, d = 0.42) => smooth(seg(u, at - d, at - 0.12)) * (1 - seg(u, at - 0.12, at));
       const a = lift(H[0], 0.7), b = lift(H[1]), c = lift(H[2]); P.rf = 1.25 * (a + c); P.lf = 1.25 * (b + c); P.rear = 0.15 * (a + b) + 0.5 * c; P.rz = 0.06 * (a - b); P.hx = 0.15 * c; P.eyes = 'angry'; P.mouth = 'grit';
-      H.forEach((at, i) => { P.sy *= 1 - 0.09 * bounce(u - at, 8, 24); if (once(`q${i}`, at)) C.puffs(front[i === 1 ? 0 : 1].paw, 0.01, 5, { size: 0.83, spread: 0.05, rise: 0.04 }); });
+      H.forEach((at, i) => { P.sy *= 1 - 0.09 * bounce(u - at, 8, 24); if (once(`q${i}`, at)) C.dust(front[i === 1 ? 0 : 1].paw, 0, 8, { look: 'stone', size: 0.7, spread: 0.04, speed: 0.2 }); });
       return true;
     }
     if (state === 'phase') { const k = Math.sin(PI * seg(u, 0.1, 1.7)); P.x = Math.sin(u * 52) * 0.003 * (1 - seg(u, 1.3, 1.6)); P.red = P.anger = k; P.wing = k; P.rear = 0.2 * k; P.hx = -0.25 * k; P.ear = k; P.eyes = 'angry'; P.mouth = 'gape'; if (once('d', 0.4) || once('d2', 0.9)) dust(neck, 8, 0.4); return true; }
@@ -208,7 +210,7 @@ export function createSphinx({ fxParent = null, onDone = null, outlineScale = 1 
     }
     if (state === 'down') { // 돌이 떨어져 어질어질, 앞발을 뻗고 털썩
       const k = outBack(seg(u, 0, 0.35)); P.up = 1 - Math.min(1, k); P.nd = 0.55 * smooth(seg(u, 0.1, 0.5)); P.hz = 0.16 * Math.sin(t * 3.2); P.hy = 0.14 * Math.sin(t * 2.1); P.ear = 0.8; P.wing = 0.25 + 0.05 * Math.sin(t * 4); P.eyes = 'dizzy'; P.mouth = 'wavy'; P.sy *= 1 - 0.12 * bounce(u - 0.2, 6, 22);
-      if (once('s', 0.2)) { C.puffs(core, 0.01, 10, { size: 0.94, spread: 0.1, rise: 0.05 }); dust(neck, 8, 0.4); }
+      if (once('s', 0.2)) { C.dust(core, 0.004, 16, { look: 'stone', size: 0.85, spread: 0.1, speed: 0.22 }); dust(neck, 8, 0.4); }
       return true;
     }
     if (state === 'notice' || state === 'angry') { P.wing = 0.6 * Math.sin(PI * seg(u, 0.1, 1)); P.ear = state === 'angry' ? 0.7 : 0; }
@@ -227,13 +229,15 @@ export function createSphinx({ fxParent = null, onDone = null, outlineScale = 1 
       L.g.position.set(L.s * lerp(0.026, 0.0235, k), lerp(0.0155, 0.03, k), lerp(0.042, 0.04, k));
       const a = lerp(-PI / 2, 0, k) - raise * lerp(0.5, 1, k) + Math.sin(p) * 0.32 * P.gait + rear * 0.45;
       L.g.rotation.x = a;
-      L.g.position.y += 0.012 * Math.max(0, -Math.cos(p)) * P.gait;
+      L.g.position.y += 0.012 * Math.max(0, -Math.cos(p)) * P.gait + 0.013 * Math.sin(PI * Math.min(1, Math.max(0, k))); // 엎드렸다 일어나는 동안 앞발이 땅에 안 박히게
       L.paw.rotation.x = -a * (raise > 0.05 ? 0.55 : 1);
     }
     for (const L of hind) {
       const p = (P.step + (L.s > 0 ? 0.5 : 0)) * PI * 2, up = Math.max(0, -Math.cos(p)) * P.gait;
-      L.g.position.set(L.s * 0.0375, lerp(0.009, 0.0095 - RISE, k) + 0.012 * up - 0.02 * rear, lerp(-0.034, -0.066, k) + Math.sin(p) * -0.016 * P.gait);
-      L.g.rotation.x = rear * 0.5;
+      // 앞몸을 들어 몸통이 기울어도 뒷발은 땅에 그대로: 놓일 자리를 몸통 기준으로 되돌려 셈함
+      const y = lerp(0.009, 0.0095, k) + 0.012 * up - trunk.position.y, z = lerp(-0.034, -0.066, k) + Math.sin(p) * -0.016 * P.gait - trunk.position.z, c = Math.cos(trunk.rotation.x), n = Math.sin(trunk.rotation.x);
+      L.g.position.set(L.s * 0.0375, y * c + z * n, z * c - y * n);
+      L.g.rotation.x = -trunk.rotation.x;
     }
     tail.rotation.set(-0.35 * k, P.tw, 0);
     neck.rotation.x = 0.62 * P.nd + 0.5 * lim + 0.3 * rear;
@@ -244,7 +248,7 @@ export function createSphinx({ fxParent = null, onDone = null, outlineScale = 1 
     for (const { g, s } of lap) g.rotation.set(-0.4 * P.hx, 0, s * 0.08 - 0.5 * P.hz);
     for (const { g, s } of wings) g.rotation.set(0.25 * P.wing, -s * 1.05 * P.wing, s * 0.35 * P.wing);
     for (const w of wings) w.tip.visible = !(broken & 1);
-    beard.visible = !(broken & 2); beard.rotation.x = -0.3 * P.hx;
+    beard.visible = !(broken & 2); beard.rotation.x = -0.3 * P.hx - 0.55 * Math.max(0, rear); // 앞몸을 들 때 수염이 가슴에 묻히지 않게
     nose.visible = !(broken & 4); scar.visible = !!(broken & 4);
   };
   // forestboss.js 가 부름: 떨어진 돌 (비트) · 걷는 빠르기
@@ -253,10 +257,10 @@ export function createSphinx({ fxParent = null, onDone = null, outlineScale = 1 
     for (const bit of [1, 2, 4]) if ((b & bit) && !(broken & bit) && C.api.root.parent) for (const at of spots[bit]) { // 툭 떨어져 구름
       const big = bit === 1 ? 4 : 2;
       for (let i = 0; i < big; i++) C.fall(bit === 4 ? chip : slab, bit === 4 ? ROSE : i % 2 ? GOLD : BLUE, C.at(at, 0, -0.004 * i, bit === 1 ? -0.05 : 0), new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.25 + 0.1 * i, bit === 1 ? -0.1 : 0.25), { life: 1.6 });
-      C.puffs(at, 0, 4, { size: 0.61, spread: 0.02, rise: 0.02 });
+      C.dust(at, 0, 5, { look: 'stone', size: 0.45, spread: 0.02 });
     }
     broken = b;
   };
-  C.api.setSpeed = (v) => { gaitV = Math.max(0.6, Math.min(2, v / 0.06)); };
+  C.api.setSpeed = (v) => { gaitV = Math.max(0.4, Math.min(2, v / 0.15)); };
   return C.api;
 }

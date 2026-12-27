@@ -3,7 +3,7 @@
 // 특기: 꽃이 활짝 피었다 오므림 · 공격: 온몸으로 콕 박치기 (0.47초에 닿음) · 스킬: 색연필 가시 셋을 세 갈래로 쏨 (1.0초)
 // 몸 묶음·얼굴·공통 동작은 forestkit.js
 import * as THREE from 'three';
-import { createCritter, PI, seg, smooth, bounce, outBack } from './forestkit.js';
+import { createCritter, PI, seg, smooth, bounce, outBack, taperTube } from './forestkit.js';
 import { MON_SKILLS } from '../../../shared/monskill.js';
 
 export const SEONIN_MOTIONS = {
@@ -30,11 +30,11 @@ export function createSeonin({ fxParent = null, onDone = null, outlineScale = 1 
   add(new THREE.CylinderGeometry(CUP.r, CUP.r2, CUP.h, 32).translate(0, CUP.h / 2, 0), TIN, core, '연필꽂이');
   for (const y of [0.004, CUP.h]) add(new THREE.TorusGeometry(y > 0.01 ? CUP.r : CUP.r2 + 0.0008, 0.0026, 8, 32).rotateX(PI / 2).translate(0, y, 0), RIM, core, '연필꽂이 테', 0.0014);
   { // 겉에 두른 흰 종이띠와 별: 학용품 티가 나게
-    const band = add(new THREE.CylinderGeometry(CUP.r * 0.972 + 0.0008, CUP.r2 * 1.03 + 0.0008, CUP.h * 0.36, 32, 1, true).translate(0, CUP.h * 0.5, 0), mat('#fff6e2', 0.9), core, '종이띠', 0);
+    const band = add(new THREE.CylinderGeometry(CUP.r * 0.972 + 0.0013, CUP.r2 * 1.03 + 0.0013, CUP.h * 0.36, 32, 1, true).translate(0, CUP.h * 0.5, 0), mat('#fff6e2', 0.9), core, '종이띠', 0);
     band.castShadow = false;
     const s = new THREE.Shape();
     for (let i = 0; i < 10; i++) { const a = (i / 10) * PI * 2 + PI / 2, r = i % 2 ? 0.0032 : 0.0072; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
-    for (const a of [-0.9, 0, 0.9]) add(new THREE.ShapeGeometry(s), INKS[a ? 2 : 0], core, '별', 0).position.set(Math.sin(a) * 0.0312, CUP.h * 0.5, Math.cos(a) * 0.0312);
+    for (const a of [-0.9, 0, 0.9]) add(new THREE.ShapeGeometry(s), INKS[a ? 2 : 0], core, '별', 0).position.set(Math.sin(a) * 0.0317, CUP.h * 0.5, Math.cos(a) * 0.0317);
     core.children.filter((o) => o.name === '별').forEach((o) => { o.rotation.y = Math.atan2(o.position.x, o.position.z); });
   }
   add(sph(1, 24, 8).scale(CUP.r * 0.94, 0.006, CUP.r * 0.94).translate(0, CUP.h - 0.001, 0), SAND, core, '모래', 0.0012);
@@ -62,12 +62,15 @@ export function createSeonin({ fxParent = null, onDone = null, outlineScale = 1 
   const FACE = { parent: cactus, c: [0, BY, 0], r: BODY.r };
   C.makeFace(FACE, { eye: 0.0245, gap: 0.0135, y: BY + 0.005, mouthY: BY - 0.0095, mouthW: 0.013, blush: [0.0225, BY - 0.004, 0.0125] });
   // 두 팔: 옆으로 나와 위로 꺾임
+  const armDark = new THREE.Color('#3f8443'), armLite = new THREE.Color('#86cc6a');
   const arms = [-1, 1].map((s) => {
     const g = new THREE.Group();
     g.position.set(s * 0.031, BY - 0.002, 0);
     cactus.add(g);
-    add(new THREE.CapsuleGeometry(0.0078, 0.01, 5, 14).rotateZ(PI / 2).translate(s * 0.007, 0, 0), LEAFY, g, '팔');
-    add(ribbed(0.0092, 0.0165, 0.0092, 6, 0.08).translate(s * 0.0155, 0.0105, 0), GREEN, g, '팔');
+    // 옆으로 나와 위로 꺾이는 한 줄기 (몸과 같은 골 무늬, 끝은 둥글게)
+    add(taperTube([[-0.002 * s, 0, 0], [0.007 * s, 0, 0], [0.0145 * s, 0.0035, 0], [0.0172 * s, 0.0115, 0], [0.0175 * s, 0.0205, 0]],
+      (t) => 0.0072 + 0.0022 * THREE.MathUtils.smoothstep(t, 0.25, 0.75),
+      (c, t, a) => c.copy(armLite).lerp(armDark, 0.8 * (0.5 + 0.5 * Math.cos(a * 6)) ** 2), { n: 22, seg: 36, cap: true }), GREEN, g, '팔');
     return { g, s };
   });
   // 색연필 한 자루 (뾰족한 끝이 +y 를 봄, 밑동이 0)
@@ -112,15 +115,17 @@ export function createSeonin({ fxParent = null, onDone = null, outlineScale = 1 
     return { turn, g };
   });
 
-  hooks.lie = 0.034;
+  hooks.lie = 0.036;
+  hooks.back = 0.02;
   hooks.topY = 0.14;
   hooks.bangX = 0;
   hooks.angerX = -0.045;
   hooks.sweatAt = [0.034, 0.095, 0.02];
+  hooks.dust = 'sand';
   hooks.breath = 2.2;
-  const chip = new THREE.IcosahedronGeometry(0.005, 0);
-  hooks.hitFx = () => C.chips(chip, [LEAFY, SAND], core, 0.07, 5);
-  hooks.dieFx = () => { C.chips(chip, [LEAFY, SAND], core, 0.06, 5); C.chips(PEN[0][0], INKS, core, 0.08, 6); };
+  const chip = new THREE.ConeGeometry(0.0034, 0.014, 6), petal = new THREE.SphereGeometry(1, 10, 6).scale(0.0045, 0.001, 0.0062); // 빠지는 색연필 가시 · 꽃잎
+  hooks.hitFx = () => C.chips(chip, INKS, core, 0.07, 5);
+  hooks.dieFx = () => { C.chips(chip, INKS, core, 0.06, 6); C.chips(PEN[0][0], INKS, core, 0.08, 6); C.chips(petal, [PINK], core, 0.1, 4, 0.18); };
 
   // P 에 더하는 것: open 꽃 벌어짐 (0 오므림 ~ 1 활짝) · arm 팔 들기 · lean 선인장만 기울기 (앞 +) · puff 부풂 · shot 날아간 거리 (0~1, 음수면 숨김) · bare 가시 줄어듦
   hooks.pose = (P, { state, u, t, once }) => {
@@ -141,7 +146,7 @@ export function createSeonin({ fxParent = null, onDone = null, outlineScale = 1 
       P.arm = 0.6 * smooth(seg(u, 0.4, 0.7)) * (1 - off);
       P.tilt = 0.12 * Math.sin(u * 6) * smooth(seg(u, 0.7, 0.9)) * (1 - off);
       if (u > 0.45) { P.eyes = 'happy'; P.mouth = 'cat'; }
-      if (once('p', 0.6)) for (let i = 0; i < 3; i++) C.drift(PEN[0][0], PINK, C.at(flower, (i - 1) * 0.012, 0.01, 0), { life: 1.2, size: 0.4, v: new THREE.Vector3(0, 0.05, 0) });
+      if (once('p', 0.6)) for (let i = 0; i < 3; i++) C.drift(petal, PINK, C.at(flower, (i - 1) * 0.012, 0.01, 0), { life: 1.2, size: 0.8, v: new THREE.Vector3(0, 0.05, 0) });
       return true;
     }
     if (state === 'attack') { // 뒤로 젖혔다가 앞으로 콕 박치기 (0.47초)
@@ -154,7 +159,7 @@ export function createSeonin({ fxParent = null, onDone = null, outlineScale = 1 
       P.eyes = 'angry';
       P.mouth = 'grit';
       P.sy *= 1 - 0.1 * bounce(u - 0.47, 8, 24);
-      if (once('hit', 0.47)) C.puffs(core, 0.05, 3, { size: 0.55, spread: 0.02, rise: 0.02 });
+      if (once('hit', 0.47)) { C.dust(core, 0.004, 5, { size: 0.42, spread: 0.04 }); C.chips(chip, INKS, core, 0.09, 2, 0.2); }
       return true;
     }
     if (state === 'skill') { // 숨을 들이마셔 빵빵 → 부들부들 → 1.0초에 푸슝 (색연필 셋) → 홀쭉해져 휴
@@ -167,7 +172,7 @@ export function createSeonin({ fxParent = null, onDone = null, outlineScale = 1 
       P.open = 0.35 - 0.3 * puff + 0.4 * Math.sin(PI * seg(u, HIT, HIT + 0.5));
       P.shot = u >= HIT && u < HIT + 0.3 ? seg(u, HIT, HIT + 0.3) : -1;
       P.bare = u >= HIT ? 1 - smooth(seg(u, HIT + 0.35, HIT + 0.8)) : 0; // 쏘고 나면 가시가 쏙 들어갔다 다시 돋음
-      if (once('shoot', HIT)) C.puffs(core, 0.06, 6, { size: 0.7, spread: 0.035, rise: 0.02 });
+      if (once('shoot', HIT)) C.dust(core, 0.004, 7, { size: 0.55, spread: 0.045 }); // 쏘는 힘에 통 둘레 모래가 밀려남
       P.eyes = u < HIT ? (u > 0.5 ? 'squint' : 'open') : u < HIT + 0.35 ? 'angry' : 'closed';
       P.mouth = u < HIT ? 'frown' : 'o';
       return true;
@@ -176,9 +181,9 @@ export function createSeonin({ fxParent = null, onDone = null, outlineScale = 1 
   };
   const S = 5.1 * 1.2; // 게임 배율(plaza-monsters SCALE) × KINDS.seonin.size — 색연필이 예고 띠 끝까지 날아가게
   hooks.apply = (P) => {
-    cactus.rotation.set(P.lean + 0.1 * P.limp, 0, P.tilt);
+    cactus.rotation.set(P.lean + 0.1 * P.limp, 0, P.tilt - 0.3 * P.limp); // 쓰러지면 아래쪽 팔에 기대어 살짝 들림
     cactus.scale.set(1 + P.puff, 1 + P.puff * 0.7, 1 + P.puff);
-    for (const { g, s } of arms) g.rotation.z = s * (P.arm - 0.7 * P.limp);
+    for (const { g, s } of arms) g.rotation.z = s * P.arm - (s > 0 ? 0.7 : 0.35) * P.limp;
     for (const q of petals) q.rotation.x = -1.15 + 1.05 * P.open; // 0 이면 오므려 위로, 1 이면 옆으로 활짝
     thorns.scale.setScalar(1 - 0.22 * P.bare);
     for (const { turn, g } of shots) {

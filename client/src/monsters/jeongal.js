@@ -16,11 +16,11 @@ export const JEONGAL_MOTIONS = {
 const TOP = 0.13;
 // 꼬리 마디: 밑동에서 위로 말려 올라가 머리 위에서 앞을 본다 (마디마다 앞으로 굽는 각)
 const TAIL = [-0.62, 0.5, 0.52, 0.5, 0.42];
-const REACH = [0.75, -0.05, -0.07, 0, 0]; // 앞으로 콕 뻗을 때 더하는 각: 밑동이 숙어 머리 너머로 (머리에 박히지 않게)
+const REACH = [1.17, -0.1, -0.12, -0.1, 0.23]; // 앞으로 콕 뻗을 때 더하는 각: 머리를 타고 넘어 집게 앞 바닥에 컴퍼스 끝이 닿는다
 const SEG_L = 0.027;
 
 export function createJeongal({ fxParent = null, onDone = null, outlineScale = 1 } = {}) {
-  const C = createCritter({ name: '컴퍼스 전갈', motions: JEONGAL_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0 });
+  const C = createCritter({ name: '컴퍼스 전갈', motions: JEONGAL_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0.0014 });
   const { core, add, mat, hooks } = C;
   const SHELL = mat('#cf7a34', 0.5), DARK = mat('#8a4a22', 0.6), BELLY = mat('#f0b878', 0.7), CLAW = mat('#b85f28', 0.45);
   const STEEL = mat('#cfd5de', 0.25), WOOD = mat('#ffd04a', 0.6), CONE = mat('#f3d9a8', 0.8), LEAD = mat('#3a3a42', 0.5), RED = mat('#e0574a', 0.6);
@@ -31,7 +31,7 @@ export function createJeongal({ fxParent = null, onDone = null, outlineScale = 1
     const m = add(sph(1, 24, 14).scale(w, h, d), i % 2 ? DARK : SHELL, core, '등딱지');
     m.position.set(0, 0.024, z);
   });
-  const under = add(sph(1, 20, 10).scale(0.027, 0.009, 0.045), BELLY, core, '배', 0);
+  const under = add(sph(1, 20, 10).scale(0.027, 0.009, 0.045), BELLY, core, '배', 0.0014);
   under.position.set(0, 0.0125, -0.006);
 
   // 머리: 앞마디 위에 얹힌 둥근 얼굴
@@ -129,25 +129,33 @@ export function createJeongal({ fxParent = null, onDone = null, outlineScale = 1
   ring.castShadow = false;
   ring.visible = false;
 
-  hooks.lie = 0.03;
+  hooks.lie = 0.05;
+  hooks.back = 0.035;
   hooks.topY = 0.14;
   hooks.bangX = 0;
   hooks.sweatAt = [0.024, 0.05, 0.045];
+  hooks.dust = 'sand';
   hooks.breath = 2.6;
-  const bit = new THREE.IcosahedronGeometry(0.0055, 0);
+  const bit = new THREE.IcosahedronGeometry(0.0055, 0), leadBit = new THREE.IcosahedronGeometry(0.0032, 0), pecked = new THREE.Object3D(); // 연필심 가루 · 침이 찍는 자리
+  pecked.position.set(0, 0.01, 0.062);
+  core.add(pecked);
   hooks.hitFx = () => C.chips(bit, [SHELL, DARK], core, 0.03, 5);
   hooks.dieFx = () => C.chips(bit, [SHELL, DARK, WOOD, STEEL], core, 0.03, 8);
 
   // P 에 더하는 것: step 걸음 · tail 꼬리 뻗기 (1 앞으로 콕 · -1 뒤로 젖힘) · side 꼬리 옆으로 · open 컴퍼스 벌리기 · spin 컴퍼스 돌리기 · claw 집게 벌리기 · up 팔 들기 · line 그은 만큼(0~1) · lineR 반지름 · fade 선 옅어짐
-  hooks.pose = (P, { state, u, t, once }) => {
-    Object.assign(P, { step: 0, tail: 0.05 * Math.sin(t * 1.8), side: 0.1 * Math.sin(t * 1.3), open: 0.24, spin: 0, claw: 0.42, up: 0, line: 0, lineR: 0.05, fade: 1 });
+  let ph = 0;
+  const G = C.walker(0.055);
+  hooks.pose = (P, { state, u, t, dt, once }) => {
+    Object.assign(P, { step: ph, gait: 0, hx: 0, tail: 0.05 * Math.sin(t * 1.8), side: 0.1 * Math.sin(t * 1.3), open: 0.24, spin: 0, claw: 0.42, up: 0, line: 0, lineR: 0.05, fade: 0 });
     if (state === 'idle') { // 집게를 번갈아 딸깍
       const c = t % 3;
       P.claw = 0.42 - 0.42 * Math.sin(PI * seg(c, 0.4, 0.62)) - 0.42 * Math.sin(PI * seg(c, 0.7, 0.92));
       return false;
     }
     if (state === 'walk') {
-      P.step = u * 4.2;
+      ph += dt * 4.2 * G.rate;
+      P.step = ph;
+      P.gait = G.amp;
       P.y = Math.abs(Math.sin(P.step * PI)) * 0.0015;
       P.rz = Math.sin(P.step * PI) * 0.02;
       return true;
@@ -164,7 +172,7 @@ export function createJeongal({ fxParent = null, onDone = null, outlineScale = 1
     }
     if (state === 'attack') { // 꼬리를 뒤로 젖혔다가 머리 너머 콕 (0.47초)
       const wind = smooth(seg(u, 0, 0.3)) * (1 - seg(u, 0.3, 0.44)), hit = smooth(seg(u, 0.32, 0.47)) * (1 - smooth(seg(u, 0.7, 1.1)));
-      P.tail = -0.4 * wind + 1 * hit;
+      P.tail = -0.4 * wind + 0.88 * hit;
       P.open = 0.24 - 0.2 * hit;
       P.z = 0.018 * hit;
       P.rx = -0.08 * wind + 0.12 * hit;
@@ -173,13 +181,14 @@ export function createJeongal({ fxParent = null, onDone = null, outlineScale = 1
       P.eyes = 'angry';
       P.mouth = 'grit';
       P.sy *= 1 - 0.1 * bounce(u - 0.47, 8, 24);
+      if (once('hit', 0.47)) { C.chips(leadBit, [LEAD], pecked, 0, 5, 0.16, false); C.dust(pecked, 0, 3, { size: 0.32, spread: 0.012 }); } // 콕 찍힌 자리에서 연필심 가루가 튐
       return true;
     }
     if (state === 'skill') { // 꼬리를 번쩍 들어 겨눔 (부들부들) → 바늘을 바닥에 콱 → 몸이 한 바퀴 핑 돌며 둘레에 선이 그어짐 (1.2초에 다 돎)
       const HIT = 1.2;
       const aim = smooth(seg(u, 0.05, 0.4)), stab = smooth(seg(u, 0.55, 0.72)), end = 1 - smooth(seg(u, HIT + 0.35, HIT + 0.75));
-      P.tail = (-0.35 * aim * (1 - stab) + 0.25 * stab) * end;
-      P.side = 0.9 * stab * end;
+      P.tail = (-0.35 * aim * (1 - stab) + 0.9 * stab) * end; // 바늘 끝이 앞쪽 바닥에 닿게 뻗는다
+      P.side = 0.3 * stab * end;
       P.open = 0.24 + 0.55 * stab * end;
       const sp = smooth(seg(u, 0.72, HIT));
       P.ry = sp < 1 ? PI * 2 * sp : 0;
@@ -189,7 +198,7 @@ export function createJeongal({ fxParent = null, onDone = null, outlineScale = 1
       P.line = seg(u, 0.72, HIT);
       P.lineR = 0.49; // 게임에서 바깥 반지름 3m (shared/monskill.js jeongal.r ÷ 배율 5.1 × 크기 1.2)
       P.fade = 1 - smooth(seg(u, HIT + 0.2, HIT + 0.7));
-      if (once('pin', 0.68)) C.puffs(core, 0.005, 5, { size: 0.7, spread: 0.05, rise: 0.02 });
+      if (once('pin', 0.68)) C.dust(core, 0.004, 6, { size: 0.55, spread: 0.05 });
       P.eyes = u < HIT + 0.35 ? 'angry' : 'happy';
       P.mouth = u < HIT + 0.35 ? 'grit' : 'cat';
       return true;
@@ -214,8 +223,8 @@ export function createJeongal({ fxParent = null, onDone = null, outlineScale = 1
     }
     for (const L of legs) {
       const ph = P.step * PI + ((L.k + (L.s > 0 ? 1 : 0)) % 2) * PI;
-      const lift = P.step ? Math.max(0, Math.sin(ph)) : 0;
-      L.hip.rotation.y = L.base + (P.step ? L.s * 0.22 * Math.cos(ph) : 0);
+      const lift = Math.max(0, Math.sin(ph)) * P.gait;
+      L.hip.rotation.y = L.base + L.s * 0.22 * Math.cos(ph) * P.gait;
       L.th.rotation.x = -0.5 - 0.3 * lift + 0.6 * P.limp;
       L.kn.rotation.x = L.a + 0.15 * lift + 0.8 * P.limp;
     }

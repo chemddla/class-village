@@ -3,7 +3,7 @@
 // 특기: 코를 바닥에 박고 물을 쭉 빨아들임 · 공격: 코끝으로 콕콕 (0.47초에 닿음) · 스킬: 고개를 쳐들고 물방울을 톡·톡·톡 (1.0초부터 0.55초마다)
 // 몸 묶음·얼굴·공통 동작은 forestkit.js
 import * as THREE from 'three';
-import { createCritter, PI, seg, smooth, bounce, taperTube, loft } from './forestkit.js';
+import { createCritter, PI, seg, smooth, bounce, taperTube, loft, furGeo } from './forestkit.js';
 import { MON_SKILLS } from '../../../shared/monskill.js';
 
 export const TTAT_MOTIONS = {
@@ -16,11 +16,12 @@ export const TTAT_MOTIONS = {
 const TOP = 0.098;
 
 export function createTtat({ fxParent = null, onDone = null, outlineScale = 1 } = {}) {
-  const C = createCritter({ name: '스포이트 땃쥐', motions: TTAT_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0 });
+  const C = createCritter({ name: '스포이트 땃쥐', motions: TTAT_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0.0018 });
   const { core, add, mat, hooks } = C;
   const PAINT = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, vertexColors: true });
   const FUR = mat('#8f8398', 0.9), LIGHT = mat('#f4ecf2', 0.95), PINK = mat('#f3b3b8', 0.85), RUBBER = mat('#f08a3c', 0.55), WATER = mat('#4fb4ee', 0.25), CHEEK = mat('#8ed3f5', 0.6);
-  const GLASS = new THREE.MeshStandardMaterial({ color: '#e4f6ff', roughness: 0.05, transparent: true, opacity: 0.42, depthWrite: false });
+  const GLASS = new THREE.MeshStandardMaterial({ color: '#e4f6ff', roughness: 0.05, transparent: true, opacity: 0.5, depthWrite: false });
+  const TIP = mat('#bfe4f2', 0.2);
   const SHINE = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8 });
   const cF = new THREE.Color('#8f8398'), cL = new THREE.Color('#f4ecf2'), cP = new THREE.Color('#f3b3b8');
   const ss = THREE.MathUtils.smoothstep;
@@ -66,7 +67,8 @@ export function createTtat({ fxParent = null, onDone = null, outlineScale = 1 } 
   add(new THREE.TorusGeometry(0.0074, 0.0019, 8, 20).translate(0, 0, 0.0108), RUBBER, spout, '고무 테', 0.0012);
   const water = add(lathe([[0.0001, 0], [0.0039, 0], [0.0039, 0.024], [0.0014, 0.034], [0.0001, 0.034]]), WATER, spout, '물', 0);
   water.position.z = 0.0115;
-  const glass = add(lathe([[0.0056, 0.011], [0.0056, 0.0355], [0.0026, 0.046], [0.0024, 0.052], [0.0001, 0.0525]]), GLASS, spout, '유리관', 0);
+  const glass = add(lathe([[0.0056, 0.011], [0.0056, 0.0355], [0.003, 0.0445]]), GLASS, spout, '유리관', 0);
+  add(lathe([[0.0001, 0.0425], [0.0034, 0.043], [0.0026, 0.0475], [0.0022, 0.052], [0.0001, 0.0528]]), TIP, spout, '유리 끝', 0.0012); // 맑은 유리만으로는 모래에 묻혀 코끝이 안 보인다
   glass.renderOrder = 3;
   glass.castShadow = false;
   for (const z of [0.018, 0.0245, 0.031]) add(new THREE.TorusGeometry(0.0057, 0.00055, 6, 18).translate(0, 0, z), LIGHT, spout, '눈금', 0); // 스포이트 눈금
@@ -90,16 +92,18 @@ export function createTtat({ fxParent = null, onDone = null, outlineScale = 1 } 
   const tail = new THREE.Group();
   tail.position.set(0, 0.026, -0.044);
   core.add(tail);
-  add(taperTube([[0, 0, 0.004], [0.002, -0.004, -0.012], [0, -0.009, -0.027], [-0.004, -0.006, -0.042], [0, 0.004, -0.054]], (t) => 0.0036 * (1 - 0.72 * t), (c) => c.copy(cP), { n: 22, seg: 8 }), PAINT, tail, '꼬리', 0.0014);
+  add(taperTube([[0, 0, 0.004], [0.002, -0.004, -0.012], [0, -0.009, -0.027], [-0.004, -0.006, -0.042], [0, 0.004, -0.054]], (t) => 0.0036 * (1 - 0.72 * t), (c) => c.copy(cP), { n: 22, seg: 10, cap: true }), PAINT, tail, '꼬리', 0.0014);
 
   hooks.lie = 0.03;
+  hooks.back = 0.012;
   hooks.topY = 0.1;
   hooks.bangX = 0;
   hooks.markZ = 0.02;
   hooks.angerX = -0.04;
   hooks.sweatAt = [0.03, 0.075, 0.03];
+  hooks.dust = 'sand';
   hooks.breath = 3.6;
-  const fur = sph(0.0042, 8, 6);
+  const fur = furGeo(0.0072);
   hooks.hitFx = () => C.chips(fur, [FUR, LIGHT], core, 0.045, 4);
   hooks.dieFx = () => { C.chips(fur, [FUR, LIGHT], core, 0.04, 5); C.chips(dropGeo, [WATER], core, 0.05, 5); };
   const drip = (speed, up) => {
@@ -109,17 +113,21 @@ export function createTtat({ fxParent = null, onDone = null, outlineScale = 1 } 
 
   // P 에 더하는 것: hx 고개 (- 위) · hy · full 관에 찬 물 (0~1) · squeeze 꼭지 누름 · cheek 볼 부풂 · drop 코끝에 맺힌 방울 · step 걸음 · tw 꼬리
   const E = MON_SKILLS.ttat.every;
-  hooks.pose = (P, { state, u, t, once }) => {
-    Object.assign(P, { hx: 0, hy: 0, full: 0.55 + 0.06 * Math.sin(t * 2.2), squeeze: 0, cheek: 0.72, drop: 0, step: 0, tw: 0.2 * Math.sin(t * 2) });
+  let ph = 0;
+  const G = C.walker(0.05);
+  hooks.pose = (P, { state, u, t, dt, once }) => {
+    Object.assign(P, { hx: 0, hy: 0, full: 0.55 + 0.06 * Math.sin(t * 2.2), squeeze: 0, cheek: 0.72, drop: 0, step: ph, gait: 0, tw: 0.2 * Math.sin(t * 2) });
     if (state === 'idle') { // 코를 킁킁, 코끝에 방울이 맺혔다 똑
       const c = t % 4;
       P.hx = 0.06 * Math.sin(t * 9) * Math.sin(PI * seg(c, 0.4, 1.4));
       P.hy = 0.4 * Math.sin(PI * 2 * seg(c, 1.6, 3.2));
-      P.drop = smooth(seg(c, 2.4, 3.5)) * (c < 3.6 ? 1 : 0);
+      P.drop = smooth(seg(c, 2.4, 3.5)) * (1 - seg(c, 3.6, 3.68));
       return false;
     }
     if (state === 'walk') {
-      P.step = u * 5;
+      ph += dt * 5 * G.rate;
+      P.step = ph;
+      P.gait = G.amp;
       P.y = Math.abs(Math.sin(P.step * PI)) * 0.0025;
       P.rz = Math.sin(P.step * PI) * 0.035;
       P.hx = 0.04 * Math.sin(P.step * PI * 2);
@@ -156,7 +164,7 @@ export function createTtat({ fxParent = null, onDone = null, outlineScale = 1 } 
       P.rx = -0.1 * up;
       P.squeeze = 0.55 * puff;
       const n = [0, 1, 2].filter((k) => u >= 0.35 + k * E).length;
-      P.full = 1 - 0.28 * n;
+      P.full = 1 - 0.28 * [0, 1, 2].reduce((a, k) => a + seg(u, 0.33 + k * E, 0.45 + k * E), 0);
       P.cheek = 0.72 + (0.75 - 0.25 * n) * up;
       P.sy *= 1 - 0.07 * puff;
       for (const k of [0, 1, 2]) if (once(`s${k}`, 0.35 + k * E)) drip(0.42, 1.0);
@@ -177,9 +185,9 @@ export function createTtat({ fxParent = null, onDone = null, outlineScale = 1 } 
     hang.position.y = -0.004 * P.drop;
     tail.rotation.set(0.35 * P.limp, P.tw, 0);
     for (const f of feet) {
-      const a = P.step ? Math.sin(P.step * PI + f.ph) : 0;
+      const a = Math.sin(P.step * PI + f.ph) * P.gait;
       f.g.rotation.x = 0.55 * a + 0.5 * P.limp;
-      f.g.position.y = f.y + (P.step ? Math.max(0, Math.cos(P.step * PI + f.ph)) * 0.004 : 0);
+      f.g.position.y = f.y + Math.max(0, -Math.cos(P.step * PI + f.ph)) * 0.004 * P.gait; // 발은 앞으로 옮길 때 든다
     }
   };
   return C.api;

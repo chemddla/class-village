@@ -40,9 +40,11 @@ export function createSapo({ fxParent = null, onDone = null, outlineScale = 1 } 
   add(topUv(sph(1, 32, 20).scale(...BODY.r)), GRIT, ray, '몸');
   add(sph(1, 24, 14).scale(0.0295, 0.0125, 0.0395).translate(0, -0.0058, 0.0022), CREAM, ray, '배', 0);
   // 눈: 등 위로 볼록 솟은 눈두덩 (모래에 숨어도 이것만 나옴)
+  const lids = new THREE.Group(); // 숨을 때 눈두덩만 잠망경처럼 쏙 올라온다 (안 올리면 눈동자까지 모래에 묻힘)
+  ray.add(lids);
   const eyes = [-1, 1].map((s) => {
-    const E = { parent: ray, c: [s * 0.0172, 0.0168, 0.0205], r: [0.0118, 0.0118, 0.0112] };
-    add(topUv(sph(1, 20, 14).scale(...E.r).translate(...E.c)), GRIT, ray, '눈두덩');
+    const E = { parent: lids, c: [s * 0.0172, 0.0168, 0.0205], r: [0.0118, 0.0118, 0.0112] };
+    add(topUv(sph(1, 20, 14).scale(...E.r).translate(...E.c)), GRIT, lids, '눈두덩');
     return E;
   });
   C.makeFace(BODY, { eye: 0.0205, gap: 0.0172, y: 0.0185, eyeShapes: eyes, mouthY: 0.0005, mouthW: 0.0225, blush: [0.0215, 0.003, 0.0115] });
@@ -77,7 +79,7 @@ export function createSapo({ fxParent = null, onDone = null, outlineScale = 1 } 
   tail.position.set(0, 0.002, -0.038);
   ray.add(tail);
   const TP = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, vertexColors: true }), cE = new THREE.Color('#8f5636');
-  add(taperTube([[0, 0, 0.006], [0, 0.002, -0.02], [0, 0.008, -0.042], [0, 0.018, -0.058]], (t) => lerp(0.0062, 0.0021, t), (c) => c.copy(cE)), TP, tail, '꼬리');
+  add(taperTube([[0, 0, 0.006], [0, 0.002, -0.02], [0, 0.008, -0.042], [0, 0.018, -0.058]], (t) => lerp(0.0062, 0.0021, t), (c) => c.copy(cE), { cap: true }), TP, tail, '꼬리');
   const bolt = new THREE.Group();
   bolt.position.set(0, 0.018, -0.058);
   tail.add(bolt);
@@ -90,18 +92,19 @@ export function createSapo({ fxParent = null, onDone = null, outlineScale = 1 } 
   hooks.topY = 0.09;
   hooks.bangX = 0;
   hooks.angerX = -0.05;
-  hooks.sweatAt = [0.03, 0.05, 0.035];
+  hooks.sweatAt = [0.036, 0.05, 0.016];
+  hooks.dust = 'red';
   hooks.breath = 2.2;
-  const bit = new THREE.IcosahedronGeometry(0.0052, 0), spark = new THREE.OctahedronGeometry(0.0046, 0);
-  hooks.hitFx = () => C.chips(bit, [EDGE, SAND], core, 0.03, 5);
-  hooks.dieFx = () => C.chips(bit, [EDGE, SAND, BOLT], core, 0.03, 8);
+  const bit = new THREE.CylinderGeometry(0.0075, 0.0068, 0.0016, 5), grit = new THREE.IcosahedronGeometry(0.0048, 0), spark = new THREE.OctahedronGeometry(0.0046, 0);
+  hooks.hitFx = () => { C.chips(bit, [EDGE], core, 0.03, 3); C.chips(grit, [SAND, EDGE], core, 0.03, 4); }; // 사포 쪼가리와 모래알
+  hooks.dieFx = () => { C.chips(bit, [EDGE], core, 0.03, 5); C.chips(grit, [SAND, EDGE, BOLT], core, 0.03, 6); };
   const sparks = (n) => { for (let i = 0; i < n; i++) { const a = Math.random() * PI * 2; C.drift(spark, BOLT, C.at(core, Math.cos(a) * 0.05, 0.012, Math.sin(a) * 0.04), { life: 0.35, size: 0.7 + Math.random() * 0.7, v: new THREE.Vector3(Math.cos(a) * 0.12, 0.14 + Math.random() * 0.1, Math.sin(a) * 0.12) }); } };
-  const spray = (n) => { for (let i = 0; i < n; i++) { const a = (i / n) * PI * 2; C.fall(bit, SAND, C.at(core, Math.cos(a) * 0.05, 0.004, Math.sin(a) * 0.04), new THREE.Vector3(Math.cos(a) * 0.16, 0.22 + Math.random() * 0.2, Math.sin(a) * 0.16), { outline: false, life: 0.8 }); } };
+  const spray = (n) => { for (let i = 0; i < n; i++) { const a = (i / n) * PI * 2; C.fall(grit, SAND, C.at(core, Math.cos(a) * 0.05, 0.004, Math.sin(a) * 0.04), new THREE.Vector3(Math.cos(a) * 0.16, 0.22 + Math.random() * 0.2, Math.sin(a) * 0.16), { outline: false, life: 0.8 }); } };
 
   // P 에 더하는 것: lift 떠 있는 높이 (0 숨음 ~ 1 떠 있음) · flap 날갯짓 각 · curl 날개 끝 각 · tw·tx 꼬리 · hz 몸 기울기
   let ph = 0;
   hooks.pose = (P, { state, u, t, dt, once }) => {
-    Object.assign(P, { lift: 1, flap: 0.12 * Math.sin(t * 2.4), curl: 0.2 * Math.sin(t * 2.4 - 0.9), tw: 0.2 * Math.sin(t * 1.7), tx: 0 });
+    Object.assign(P, { lift: 1, flap: 0.12 * Math.sin(t * 2.4), curl: 0.2 * Math.sin(t * 2.4 - 0.9), tw: 0.2 * Math.sin(t * 1.7), tx: 0, bob: 0 });
     P.sy = 1 + 0.02 * Math.sin(t * 2.2);
     P.bob = 0.003 * Math.sin(t * 2.4 + 0.6);
     if (state === 'idle') return false;
@@ -117,14 +120,15 @@ export function createSapo({ fxParent = null, onDone = null, outlineScale = 1 } 
       const w = smooth(seg(u, 0, 0.26)) * (1 - seg(u, 0.28, 0.4)), h = smooth(seg(u, 0.28, 0.47)) * (1 - smooth(seg(u, 0.62, 1.1)));
       P.z = -0.02 * w + 0.06 * h; P.rx = -0.2 * w + 0.18 * h; P.flap = 0.5 * w - 0.35 * h; P.curl = 0.4 * w - 0.4 * h; P.tx = 0.7 * w; P.bob = 0.012 * w;
       P.eyes = 'angry'; P.mouth = 'grit';
+      if (once('hit', 0.45)) { sparks(5); C.dust(core, 0.004, 4, { size: 0.4, spread: 0.05 }); }
       return true;
     }
     if (state === 'skill') { // 쏙 숨음 → 모래 속에서 찌릿찌릿 (눈만) → 1.2초에 튀어나와 스침 → 납작 엎드려 헥헥
       const HIT = 1.2, RUN = 0.4, PANT = HIT + RUN;
       const h = smooth(seg(u, 0.05, 0.4)) * (1 - seg(u, HIT - 0.06, HIT + 0.04)), run = smooth(seg(u, HIT - 0.04, HIT + 0.05)) * (1 - smooth(seg(u, PANT - 0.05, PANT + 0.12)));
       const pant = smooth(seg(u, PANT, PANT + 0.2)) * (1 - smooth(seg(u, PANT + 1.0, PANT + 1.25)));
-      P.lift = (1 - h) * (1 - 0.8 * pant);
-      P.flap = 0.5 * Math.sin(u * 30) * Math.sin(PI * seg(u, 0.05, 0.4)) - 0.3 * run - 0.12 * pant; P.curl = -0.45 * run - 0.15 * pant;
+      P.lift = (1 - h) * (1 - 0.3 * pant); // 헥헥거릴 때는 바닥에 납작 엎드림 (묻히지 않게)
+      P.flap = 0.5 * Math.sin(u * 30) * Math.sin(PI * seg(u, 0.05, 0.4)) - 0.3 * run - 0.04 * pant; P.curl = -0.45 * run - 0.08 * pant;
       P.x = Math.sin(u * 62) * 0.002 * h; P.rx = 0.12 * run; P.tx = 0.5 * h; P.sy *= 1 + 0.12 * Math.sin(u * 24) * pant;
       if (once('in', 0.3)) spray(8); if (once('out', HIT)) spray(10);
       for (const [i, at] of [0.45, 0.62, 0.78, 0.92, 1.05].entries()) if (once(`z${i}`, at)) sparks(3 + i);
@@ -138,8 +142,11 @@ export function createSapo({ fxParent = null, onDone = null, outlineScale = 1 } 
   };
   hooks.apply = (P, { state }) => {
     const lay = P.limp;
+    core.position.y = state === 'die' ? 0.05 * Math.sin(P.rz * 2) : 0; // 뒤집히는 동안 날개 끝이 땅을 안 긁게
     if (state === 'die') core.rotation.z = P.rz * 2; // 납작해서 옆으로 서면 이상함: 발라당 뒤집힘
-    ray.position.y = lerp(lerp(HIDE, HOVER, P.lift) + (P.bob ?? 0) * Math.min(1, P.lift), -0.018, lay);
+    ray.position.y = lerp(lerp(HIDE, HOVER, P.lift) + (P.bob ?? 0) * Math.min(1, P.lift), -0.03, lay);
+    lids.position.y = 0.0105 * Math.max(0, 1 - Math.max(0, P.lift) * 2) * (1 - lay);
+    hooks.sweatAt[1] = ray.position.y + 0.034; // 땀은 엎드린 몸을 따라 내려감
     for (const { a, b, s } of wings) { a.rotation.z = s * (P.flap * (1 - lay) - 0.15 * lay); b.rotation.z = s * (P.curl * (1 - lay) - 0.25 * lay); }
     tail.rotation.set(P.tx - 0.2 * lay, P.tw, 0);
   };

@@ -3,7 +3,7 @@
 // 스킬: 돋보기로 햇빛을 모아 땅의 빛점으로 쏜다 (0.9초부터 2.4초 동안, 빛점·빛기둥은 monskill.js)
 // 몸 묶음·얼굴·공통 동작은 forestkit.js
 import * as THREE from 'three';
-import { createCritter, PI, seg, smooth, bounce, lerp, taperTube } from './forestkit.js';
+import { createCritter, PI, seg, smooth, bounce, lerp, taperTube, scaleGeo } from './forestkit.js';
 
 export const KOBEURA_MOTIONS = {
   walk: { label: '걷기 (스르르)', loop: true },
@@ -14,7 +14,7 @@ export const KOBEURA_MOTIONS = {
 const TOP = 0.135, NECK = [0, 0.03, -0.006];
 
 export function createKobeura({ fxParent = null, onDone = null, outlineScale = 1 } = {}) {
-  const C = createCritter({ name: '돋보기 코브라', motions: KOBEURA_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0 });
+  const C = createCritter({ name: '돋보기 코브라', motions: KOBEURA_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0.0016 });
   const { core, add, mat, hooks } = C;
   const PAINT = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, vertexColors: true });
   const SKIN = mat('#3f9d8c', 0.6), BELLY = mat('#fbe7b8', 0.8), GOLD = mat('#f0b93a', 0.3), TONGUE = mat('#e2485a', 0.6), WOOD = mat('#8a5535', 0.7);
@@ -36,7 +36,7 @@ export function createKobeura({ fxParent = null, onDone = null, outlineScale = 1
     const k = i / 30, a = 0.5 + k * PI * 4.1, R = k < 0.55 ? lerp(0.041, 0.035, k / 0.55) : lerp(0.035, 0.004, smooth(seg(k, 0.55, 1)));
     pts.push([Math.sin(a) * R, 0.0098 + 0.0185 * smooth(seg(k, 0.44, 0.68)) + 0.006 * seg(k, 0.85, 1), Math.cos(a) * R - 0.004]);
   }
-  add(taperTube(pts, (t) => 0.0022 + 0.0088 * smooth(Math.min(1, t / 0.3)), (c, t) => { const w = (t * 24) % 1; c.copy(w > 0.72 ? cG : cS).lerp(cD, w > 0.62 && w <= 0.72 ? 1 : 0); }, { n: 130, seg: 12 }), PAINT, coil, '똬리');
+  add(taperTube(pts, (t) => 0.0022 + 0.0088 * smooth(Math.min(1, t / 0.3)), (c, t) => { const w = (t * 24) % 1; c.copy(w > 0.72 ? cG : cS).lerp(cD, w > 0.62 && w <= 0.72 ? 1 : 0); }, { n: 170, seg: 16, cap: true }), PAINT, coil, '똬리');
   const tail = new THREE.Group(); // 꼬리 끝 살랑
   tail.position.set(...pts[0]);
   core.add(tail);
@@ -47,16 +47,29 @@ export function createKobeura({ fxParent = null, onDone = null, outlineScale = 1
   neck.position.set(...NECK);
   core.add(neck);
   const nk = [[0, -0.008, 0.002], [0, 0.012, -0.007], [0, 0.03, -0.008], [0, 0.044, -0.002]];
-  add(taperTube(nk, (t) => lerp(0.0118, 0.0088, t), (c, t) => c.copy(cS).lerp(cD, 0.35 * (1 - t)), { n: 16 }), PAINT, neck, '목', 0.0012);
-  add(taperTube(nk.map(([x, y, z]) => [x, y, z + 0.0054]), (t) => lerp(0.0092, 0.0068, t), (c, t) => c.set((t * 7) % 1 > 0.78 ? '#d9b878' : '#fbe7b8'), { n: 28 }), PAINT, neck, '배', 0);
+  { // 등과 배를 한 관에 색으로 나눔 (배를 따로 겹치면 목 옆에 얼룩이 짐)
+    const g = taperTube(nk, (t) => lerp(0.0128, 0.0098, t), (c) => c.copy(cS), { n: 48, seg: 36, cap: true });
+    const nrm = g.attributes.normal, pos = g.attributes.position, col = g.attributes.color, c = new THREE.Color(), b = new THREE.Color();
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i);
+      b.set((((y + 0.01) / 0.0078) % 1 + 1) % 1 > 0.76 ? '#d9b878' : '#fbe7b8');
+      c.copy(cS).lerp(cD, 0.35 * (1 - Math.min(1, Math.max(0, (y + 0.008) / 0.05)))).lerp(b, ss(nrm.getZ(i), 0.5, 0.62));
+      col.setXYZ(i, c.r, c.g, c.b);
+    }
+    add(g, PAINT, neck, '목', 0.0014);
+    add(sph(0.0126, 20, 14).translate(...nk[0]), SKIN, neck, '목 밑', 0); // 쓰러져 뒤집힐 때 뚫린 밑이 보이지 않게
+  }
   const top = new THREE.Group();
   top.position.set(0, 0.042, -0.002);
   neck.add(top);
 
   // 돋보기 목덜미: 금테 · 유리 · 손잡이 이음매
   const R = 0.036, lens = new THREE.Group();
-  lens.position.set(0, 0.027, -0.006);
-  top.add(lens);
+  const hinge = new THREE.Group(); // 돋보기는 목에 물린 아래 끝을 축으로 커지고 기울어짐
+  hinge.position.set(0, 0.027 - R, -0.006);
+  top.add(hinge);
+  lens.position.y = R;
+  hinge.add(lens);
   add(new THREE.TorusGeometry(R, 0.0052, 12, 48), GOLD, lens, '금테');
   add(new THREE.TorusGeometry(R + 0.0048, 0.0032, 8, 48).translate(0, 0, -0.0025), SKIN, lens, '목덜미 살', 0.0016);
   const GLASS = new THREE.MeshStandardMaterial({ color: '#bfeaff', roughness: 0.1, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false });
@@ -64,13 +77,13 @@ export function createKobeura({ fxParent = null, onDone = null, outlineScale = 1
   glass.castShadow = false;
   const shine = add(new THREE.RingGeometry(R * 0.68, R * 0.82, 16, 1, 0.5, 0.95).translate(0, 0, 0.0012), new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }), lens, '반짝', 0);
   shine.castShadow = false;
-  add(new THREE.CylinderGeometry(0.0095, 0.0105, 0.011, 18).translate(0, -R - 0.003, 0), WOOD, lens, '손잡이 이음매', 0.0016);
+  add(new THREE.TorusGeometry(0.0098, 0.0046, 12, 28).rotateX(PI / 2).scale(1, 1.25, 1).translate(0, 0.027 - R - 0.001, -0.005), WOOD, top, '손잡이 이음매', 0.0014); // 목을 넉넉히 감싸는 고리
 
   // 머리: 돋보기 앞 아래쪽에 (유리가 머리 뒤로 후광처럼 보이게)
   const head = new THREE.Group();
   head.position.set(0, 0.012, 0.014);
   top.add(head);
-  add(taperTube([[0, -0.012, -0.013], [0, -0.004, -0.007], [0, 0.002, 0]], () => 0.0095, (c) => c.copy(cS), { n: 8 }), PAINT, head, '턱밑');
+  add(taperTube([[0, -0.012, -0.013], [0, -0.004, -0.007], [0, 0.002, 0]], () => 0.0095, (c) => c.copy(cS), { n: 10, seg: 20 }), PAINT, head, '턱밑', 0.0014);
   const HEAD = { parent: head, c: [0, 0.004, 0.006], r: [0.0255, 0.0195, 0.0245] };
   add(paint(sph(1, 34, 24).scale(...HEAD.r), (c, x, y, z) => c.copy(cS).lerp(new THREE.Color('#fbe7b8'), ss(-y, 0.0025, 0.008)).lerp(cG, 0.9 * Math.exp(-((x / 0.0045) ** 2)) * ss(y, 0.009, 0.0125))).translate(...HEAD.c), PAINT, head, '머리');
   C.makeFace(HEAD, { eye: 0.0225, gap: 0.0142, y: 0.0085, mouthY: -0.0045, mouthW: 0.014, blush: [0.0195, 0.0005, 0.0105] });
@@ -82,13 +95,15 @@ export function createKobeura({ fxParent = null, onDone = null, outlineScale = 1
   const glowAt = new THREE.Object3D();
   lens.add(glowAt);
 
-  hooks.lie = 0.03;
+  hooks.lie = 0.046;
+  hooks.back = 0.026;
   hooks.topY = 0.15;
   hooks.bangX = 0;
   hooks.angerX = -0.055;
   hooks.sweatAt = [0.034, 0.1, 0.03];
+  hooks.dust = 'sand';
   hooks.breath = 2.2;
-  const scale = sph(0.0048, 8, 6);
+  const scale = scaleGeo(0.0058);
   hooks.hitFx = () => C.chips(scale, [SKIN, GOLD], core, 0.06, 5);
   hooks.dieFx = () => C.chips(scale, [SKIN, GOLD, BELLY], core, 0.06, 8);
   const SPARK = mat('#ffd94a', 0.4);
@@ -112,6 +127,7 @@ export function createKobeura({ fxParent = null, onDone = null, outlineScale = 1
       const w = smooth(seg(u, 0, 0.28)) * (1 - seg(u, 0.3, 0.44)), h = smooth(seg(u, 0.32, 0.47)) * (1 - smooth(seg(u, 0.65, 1.1)));
       P.nx = -0.5 * w + 1.0 * h; P.tx = 0.35 * w - 0.75 * h; P.z = 0.022 * h; P.hood = 1 + 0.12 * w; P.eyes = 'angry'; P.mouth = u > 0.36 && u < 0.8 ? 'gape' : 'frown';
       P.sy *= 1 - 0.1 * bounce(u - 0.47, 8, 24);
+      if (once('hit', 0.47)) C.dust(core, 0.004, 4, { size: 0.36, spread: 0.05 });
       return true;
     }
     if (state === 'skill') { // 몸을 세우고 돋보기를 활짝 → 앞으로 기울여 빛을 모음(0.9~3.3초) → 휴
@@ -132,12 +148,12 @@ export function createKobeura({ fxParent = null, onDone = null, outlineScale = 1
     neck.rotation.set(P.nx + 0.5 * P.limp, 0, P.nz);
     top.rotation.set(P.tx, P.ty * 0.6, P.tz);
     head.rotation.y = P.ty * 0.5;
-    lens.scale.setScalar(P.hood);
-    lens.rotation.x = P.lt;
+    hinge.scale.setScalar(P.hood);
+    hinge.rotation.x = P.lt;
     GLASS.color.copy(cGl).lerp(cHot, P.glow);
     GLASS.opacity = 0.5 + 0.42 * P.glow;
-    tongue.visible = P.lick > 0.05;
-    tongue.scale.z = Math.max(0.05, P.lick);
+    tongue.visible = P.lick > 0.3; // 조금만 나왔을 때는 갈라진 끝이 입에 걸린 막대처럼 보여서 감춤
+    tongue.scale.set(0.6 + 0.4 * Math.min(1, P.lick), 1, Math.max(0.05, P.lick));
   };
   return C.api;
 }

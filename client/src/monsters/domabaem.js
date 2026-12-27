@@ -15,10 +15,10 @@ const TOP = 0.125, HIP = 0.03;
 const PAPER = ['#e0402e', '#ee8412', '#eebf12', '#3fa535', '#2380cc', '#8a4fcf']; // 색종이 여섯 색
 
 export function createDomabaem({ fxParent = null, onDone = null, outlineScale = 1 } = {}) {
-  const C = createCritter({ name: '색종이 도마뱀', motions: DOMABAEM_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0 });
+  const C = createCritter({ name: '색종이 도마뱀', motions: DOMABAEM_MOTIONS, top: TOP, fxParent, onDone, outlineScale, lift: 0.0022 });
   const { core, add, mat, hooks } = C;
   const PAINT = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.75, vertexColors: true });
-  const FRILL = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, vertexColors: true, side: THREE.DoubleSide });
+  const FRILL = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, vertexColors: true });
   const SKIN = mat('#dd9550', 0.7), DARK = mat('#a8602c', 0.75), CREAM = mat('#ffe9c4', 0.8), FIRE = mat('#ff9a3c', 0.5), FIRE2 = mat('#ffd75a', 0.5);
   const cS = new THREE.Color('#dd9550'), cD = new THREE.Color('#a8602c'), cC = new THREE.Color('#ffe9c4');
   const ss = THREE.MathUtils.smoothstep;
@@ -57,7 +57,7 @@ export function createDomabaem({ fxParent = null, onDone = null, outlineScale = 
   tail.position.set(0, 0.034, -0.014);
   core.add(tail);
   add(taperTube([[0, 0.004, 0.006], [0, -0.008, -0.018], [0, -0.019, -0.042], [0, -0.022, -0.068], [0, -0.012, -0.09]], (t) => lerp(0.0142, 0.0022, t ** 0.85),
-    (c, t) => c.copy(cS).lerp(cD, Math.sin(t * 34) > 0.25 ? 0.75 : 0)), PAINT, tail, '꼬리');
+    (c, t) => c.copy(cS).lerp(cD, Math.sin(t * 34) > 0.25 ? 0.75 : 0), { n: 40, seg: 16, cap: true }), PAINT, tail, '꼬리');
 
   // 머리: 옆으로 넓은 머리 + 넓적한 주둥이
   const head = new THREE.Group();
@@ -80,23 +80,33 @@ export function createDomabaem({ fxParent = null, onDone = null, outlineScale = 
   core.add(frill);
   {
     const N = 36, R0 = 0.014, R1 = 0.074, GAP = 0.6, pos = [], col = [], c = new THREE.Color(), w = new THREE.Color('#ffffff');
-    const at = (i, k) => { const a = GAP / 2 + (i / N) * (PI * 2 - GAP), r = lerp(R0, R1 * (i % 2 ? 1 : 0.95), k), z = -0.05 * k + (i % 2 ? 0.0062 : -0.0062) * k; return [Math.sin(a) * r, Math.cos(a) * r, z]; };
+    const TH = 0.0011; // 종이 두께의 반: 얇은 상자처럼 앞뒤를 막아야 외곽선이 둘레에 고르게 둘린다
+    const at = (i, k, d = 0) => { const a = GAP / 2 + (i / N) * (PI * 2 - GAP), r = lerp(R0, R1 * (i % 2 ? 1 : 0.95), k), z = -0.05 * k + (i % 2 ? 0.0062 : -0.0062) * k + d; return [Math.sin(a) * r, Math.cos(a) * r, z]; };
     for (let i = 0; i < N; i++) {
       c.set(PAPER[(i >> 1) % 6]).lerp(w, i % 2 ? 0.16 : 0);
-      for (const [a, b] of [[0, 0.5], [0.5, 1]]) for (const q of [at(i, a), at(i, b), at(i + 1, a), at(i + 1, a), at(i, b), at(i + 1, b)]) { pos.push(...q); col.push(c.r, c.g, c.b); }
+      const face = (...qs) => { for (const q of qs) { pos.push(...q); col.push(c.r, c.g, c.b); } };
+      for (const [a, b] of [[0, 0.5], [0.5, 1]]) {
+        face(at(i, a, -TH), at(i, b, -TH), at(i + 1, a, -TH), at(i + 1, a, -TH), at(i, b, -TH), at(i + 1, b, -TH)); // 뒷면
+        face(at(i, a, TH), at(i + 1, a, TH), at(i, b, TH), at(i + 1, a, TH), at(i + 1, b, TH), at(i, b, TH)); // 앞면
+      }
+      face(at(i, 1, -TH), at(i, 1, TH), at(i + 1, 1, -TH), at(i, 1, TH), at(i + 1, 1, TH), at(i + 1, 1, -TH)); // 둘레
+      if (i === 0) face(at(0, 0, -TH), at(0, 0, TH), at(0, 1, -TH), at(0, 0, TH), at(0, 1, TH), at(0, 1, -TH)); // 트인 두 끝
+      if (i === N - 1) face(at(N, 0, -TH), at(N, 1, -TH), at(N, 0, TH), at(N, 0, TH), at(N, 1, -TH), at(N, 1, TH));
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.computeVertexNormals();
-    add(g, FRILL, frill, '색종이 목도리', 0.0016);
+    add(g, FRILL, frill, '색종이 목도리', 0.0024);
   }
 
-  hooks.lie = 0.026;
+  hooks.lie = 0.028;
+  hooks.back = 0.036;
   hooks.topY = 0.14;
   hooks.bangX = 0;
   hooks.angerX = -0.05;
   hooks.sweatAt = [0.03, 0.1, 0.03];
+  hooks.dust = 'red';
   hooks.breath = 3;
   const bit = new THREE.BoxGeometry(0.009, 0.0012, 0.009), SCRAPS = PAPER.map((c) => mat(c, 0.9)), flame = sph(0.0075, 10, 8);
   hooks.hitFx = () => C.chips(bit, SCRAPS, core, 0.06, 5);
@@ -108,12 +118,13 @@ export function createDomabaem({ fxParent = null, onDone = null, outlineScale = 
 
   // P 에 더하는 것: open 목도리 펴기 (0 접음 ~ 1 활짝) · hx·hy 머리 · tw 꼬리 흔들기 · tx 꼬리 들기 · step·gait 걸음 · arm 팔 벌리기 · lean 다리 앞뒤로 짚기
   let ph = 0;
+  const G = C.walker(0.3);
   hooks.pose = (P, { state, u, t, dt, once }) => {
     Object.assign(P, { open: 0.03 + 0.03 * Math.sin(t * 2.2), hx: 0, hy: 0, tw: 0.16 * Math.sin(t * 1.9), tx: 0, step: ph, gait: 0, arm: 0 });
     if (state === 'idle') { const c = t % 4.6; P.hy = 0.5 * Math.sin(PI * 2 * seg(c, 1.6, 3.6)); P.open += 0.16 * Math.sin(PI * seg(c, 0.4, 1.0)); return false; }
     if (state === 'walk') { // 두 발로 종종종, 팔을 덜렁덜렁
-      ph += dt * 3.4;
-      P.gait = 1; P.y = Math.abs(Math.sin(ph * PI * 2)) * 0.004; P.rz = Math.sin(ph * PI * 2) * 0.05; P.rx = 0.12; P.hx = -0.08; P.arm = 0.35; P.tx = 0.18;
+      ph += dt * 3.4 * G.rate;
+      P.gait = G.amp; P.y = Math.abs(Math.sin(ph * PI * 2)) * 0.004; P.rz = Math.sin(ph * PI * 2) * 0.05; P.rx = 0.12; P.hx = -0.08; P.arm = 0.35; P.tx = 0.18;
       P.tw = -Math.sin(ph * PI * 2) * 0.22; P.open = 0.08;
       return true;
     }
@@ -129,8 +140,9 @@ export function createDomabaem({ fxParent = null, onDone = null, outlineScale = 
       P.sy *= (1 - 0.18 * low) * (1 - 0.12 * bounce(u - 0.47, 8, 24));
       P.y = Math.sin(j * PI) * 0.028; P.z = 0.05 * smooth(j) * (1 - back);
       P.rx = -0.18 * low + 0.34 * smooth(j) * (1 - back); P.hx = -0.2 * Math.sin(j * PI);
-      P.open = 0.05 + 0.5 * Math.sin(PI * seg(u, 0.2, 0.9)); P.arm = 0.9 * Math.sin(PI * seg(u, 0.15, 0.8)); P.tx = 0.4 * smooth(j) * (1 - back);
+      P.open = 0.05 + 0.5 * Math.sin(PI * seg(u, 0.2, 0.9)); P.arm = 0.9 * Math.sin(PI * seg(u, 0.15, 0.8)); P.tx = 0.4 * smooth(j) * (1 - back) - 0.25 * low; // tx 는 - 가 위: 몸을 젖혀도 꼬리가 땅에 안 박히게
       P.eyes = 'angry'; P.mouth = u > 0.28 && u < 0.46 ? 'wide' : 'grit';
+      if (once('hit', 0.47)) { C.dust(core, 0.004, 5, { size: 0.42, spread: 0.035 }); C.chips(bit, SCRAPS, core, 0.07, 3, 0.2); } // 내려앉는 바람에 색종이 몇 장이 팔랑
       return true;
     }
     if (state === 'skill') { // 목도리를 확 폄 (이것이 신호) → 몸을 젖혀 숨을 들이켬, 부르르 → 0.9초에 화르륵 → 접음
@@ -138,7 +150,7 @@ export function createDomabaem({ fxParent = null, onDone = null, outlineScale = 
       const o = outBack(seg(u, 0.08, 0.32)), draw = smooth(seg(u, 0.3, 0.7)) * (1 - seg(u, HIT - 0.12, HIT)), blow = smooth(seg(u, HIT - 0.1, HIT)) * (1 - smooth(seg(u, 1.45, 1.75)));
       P.open = Math.max(0.03, (o + 0.06 * Math.sin(u * 48) * draw + 0.08 * blow) * end);
       P.rx = -0.24 * draw + 0.2 * blow; P.hx = -0.22 * draw + 0.05 * blow; P.sxz *= 1 + 0.07 * draw; P.arm = 0.8 * o * end;
-      P.red = 0.35 * draw; P.z = -0.01 * draw + 0.012 * blow; P.x = Math.sin(u * 60) * 0.0012 * blow;
+      P.tx = -0.32 * draw; P.red = 0.35 * draw; P.z = -0.01 * draw + 0.012 * blow; P.x = Math.sin(u * 60) * 0.0012 * blow;
       P.eyes = u < 1.6 ? 'angry' : 'happy'; P.mouth = blow > 0.2 ? 'wide' : draw > 0.2 ? 'grit' : 'cat';
       for (const [i, at] of [0.9, 1.0, 1.1, 1.2, 1.3].entries()) if (once(`f${i}`, at)) spit(6);
       return true;
