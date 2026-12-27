@@ -355,6 +355,13 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
     assert.equal(xpPace(last + 1, nx.lv), 1, '장을 마치면 다시 모두');
   }
   assert.equal(xpPace(MAIN_STEPS.length, 60), 1);
+  // 안내에 적는 '몇 장까지 마치면' (paceFreeCh): 그 장을 마치면 모두 받고, 그 바로 앞 단계까지는 아직 덜 받는다
+  const { paceFreeCh } = await import('../shared/world.js');
+  for (let mq = 0; mq <= MAIN_STEPS.length; mq++) for (let lv = 1; lv < 50; lv++) {
+    if (xpPace(mq, lv) === 1) continue;
+    const next = MAIN_STEPS.findIndex((s) => s.ch === paceFreeCh(mq, lv));
+    assert.ok(next > mq && xpPace(next, lv) === 1 && xpPace(next - 1, lv) < 1, `${mq}단계 Lv${lv}`);
+  }
   assert.equal(pacedXp(1, { mq: 0, xp: xpAt(20) }), 1, '적어도 1');
   assert.equal(pacedXp(1000, { mq: 0, xp: xpAt(5) }), 500);
 }

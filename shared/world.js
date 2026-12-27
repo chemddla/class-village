@@ -278,6 +278,12 @@ export function xpPace(mq, lv) {
   const next = MAIN_QUEST[mainChDone(mq ?? 0) + 1]?.lv ?? Infinity;
   return lv < next ? 1 : XP_PACE[Math.min(lv - next, XP_PACE.length - 1)];
 }
+// 경험치를 다시 모두 받으려면 몇 장까지 마쳐야 하나 (1부터 센 장): 여러 장을 앞선 학생은 이번 장만으로는 풀리지 않는다
+export function paceFreeCh(mq, lv) {
+  let ch = mainChDone(mq ?? 0);
+  while (lv >= (MAIN_QUEST[ch + 1]?.lv ?? Infinity)) ch++;
+  return ch;
+}
 export const pacedXp = (xp, p) => Math.max(1, Math.round(xp * xpPace(p.mq, levelOf(p.xp ?? 0).lv)));
 // 레벨이 오를수록 서브 퀘스트로 (2026-12-27): 사냥·던전·상자·채집 경험치는 Lv10 부터 조금씩 줄어 Lv25 부터 40%
 //   메인을 하며 드는 사냥만으로 10장 168% · 12장 192% 가 찼다. 이제 8장까지는 메인만으로도 거의 닿고, 그 뒤로는 다음 장까지의 30~60% 를

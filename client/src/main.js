@@ -34,7 +34,7 @@ import { createTrainView } from './train-room.js';
 import { renderTrainPanel, questName } from './train.js';
 import { TRAIN_LOT, MERC_LOT, MERC_ROOM, visitOpen } from '../../shared/house.js';
 import { createMercRoomView } from './merc-room.js';
-import { TRAIN_BENCH, jobActive, trainQuests, questList, xpPace, pacedXp, skillQuestXp, xpAt, mainChDone } from '../../shared/world.js';
+import { TRAIN_BENCH, jobActive, trainQuests, questList, xpPace, paceFreeCh, pacedXp, skillQuestXp, xpAt, mainChDone } from '../../shared/world.js';
 import { renderCafePanel, createCafeTables, createCafeBar, bookTitle } from './cafe.js';
 import { CAFE_BY_ID, CAFE_EAT_TIME } from '../../shared/cafe.js';
 import { createGalleryView } from './gallery-room.js';
@@ -4812,7 +4812,7 @@ function renderTut() {
     if (mqLock && mqLock !== 'end' && !lock) { const ch = MAIN_STEPS[mqStep].ch; questPopup(`메인 퀘스트 ${ch + 1}장 「${MAIN[ch].title}」${questNow.say === 'take' ? ` · ${questNow.name}에게 말을 걸어요` : ''}`); }
     mqLock = lock;
     const pace = xpPace(mqStep, c.lv);
-    if (pace < 1 && paceWas === 1) toast('레벨이 이야기를 앞질렀어요! 메인 퀘스트 이번 장을 마치면 경험치를 다시 모두 받아요');
+    if (pace < 1 && paceWas === 1) toast(`레벨이 이야기를 앞질렀어요! 메인 퀘스트를 ${paceFreeCh(mqStep, c.lv)}장까지 마치면 경험치를 다시 모두 받아요`);
     paceWas = pace;
   }
   tut.show(tutStep, mqStep, c, tutSkipped || onRace || onArena); // 경주장에서는 안내를 숨긴다
@@ -5523,7 +5523,7 @@ function renderQuests() {
       const st = ch.steps[mqStep - first]; // 지금 할 단계 하나만 보인다
       return `<li><span class="q-chap">${k + 1}장 · ${ch.title}</span><p class="q-tale">${ch.intro}</p><div class="q-head"><span>▶ <b>${st.title}</b></span><span class="q-num q-xp">경험치 +${MAIN_STEPS[mqStep].xp}</span></div></li>`;
     }).join('')}${mqDone ? `<li>▶ <b>${MAIN.length + 1}장</b><small>${ei('🔒')} 새 지역과 함께 열려요 · 조금만 기다려 줘요!</small></li>` : ''}</ul>`
-      + `<p class="inv-help">${mqDone ? `${MAIN.length}장까지 모두 마쳤어요! 다음 장을 기다리는 동안 사냥·던전·일일 퀘스트로 더 강해져요.` : xpPace(mqStep, lv) < 1 ? `레벨이 이야기보다 앞서 있어 사냥·생활·일일 경험치를 <b>${Math.round(xpPace(mqStep, lv) * 100)}%</b>만 받아요. 이번 장을 마치면 다시 모두 받아요.` : mqCh < 6 ? '한 장을 마치면 다음 장 레벨까지 서브 퀘스트도 하며 레벨을 올려요.' : '이제 메인 퀘스트만으로는 다음 장 레벨이 모자라요.<br>서브 퀘스트를 함께 하며 레벨을 올려요.'}</p>`
+      + `<p class="inv-help">${mqDone ? `${MAIN.length}장까지 모두 마쳤어요! 다음 장을 기다리는 동안 사냥·던전·일일 퀘스트로 더 강해져요.` : xpPace(mqStep, lv) < 1 ? `레벨이 이야기보다 앞서 있어 사냥·생활·일일·용병단 경험치를 <b>${Math.round(xpPace(mqStep, lv) * 100)}%</b>만 받아요. <b>${paceFreeCh(mqStep, lv)}장</b>까지 마치면 다시 모두 받아요.` : mqCh < 6 ? '한 장을 마치면 다음 장 레벨까지 서브 퀘스트도 하며 레벨을 올려요.' : '이제 메인 퀘스트만으로는 다음 장 레벨이 모자라요.<br>서브 퀘스트를 함께 하며 레벨을 올려요.'}</p>`
       + (tutDone && xpPace(mqStep, lv) === 1 ? subListHtml() : '')
       + (tutSkipped && tutDone && !mqDone ? '<button type="button" data-tut-again>안내 다시 보기</button>' : ''), 'main');
   // 강타 스킬 퀘스트
