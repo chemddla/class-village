@@ -2351,6 +2351,8 @@ class VillageRoom extends Room {
         meter(back);
         watchClose(back);
         this.last.set(client.sessionId, { x: fromCm(p.x), z: fromCm(p.z), t: Date.now() });
+        this.cats.back(client.sessionId); // 다시 붙은 화면은 맡은 고양이·몬스터를 잊었다: 풀어 두면 곧 다시 맡긴다
+        this.freeMonsters?.(client.sessionId);
         console.log(`재접속: ${p.name} · ${why} · ${((Date.now() - gone) / 1000).toFixed(1)}초 만에`);
         return;
       } catch {
