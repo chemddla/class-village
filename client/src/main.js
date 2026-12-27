@@ -34,7 +34,7 @@ import { createTrainView } from './train-room.js';
 import { renderTrainPanel, questName } from './train.js';
 import { TRAIN_LOT, MERC_LOT, MERC_ROOM, visitOpen } from '../../shared/house.js';
 import { createMercRoomView } from './merc-room.js';
-import { TRAIN_BENCH, jobActive, trainQuests, questList, xpPace, pacedXp, skillQuestXp, xpAt } from '../../shared/world.js';
+import { TRAIN_BENCH, jobActive, trainQuests, questList, xpPace, pacedXp, skillQuestXp, xpAt, mainChDone } from '../../shared/world.js';
 import { renderCafePanel, createCafeTables, createCafeBar, bookTitle } from './cafe.js';
 import { CAFE_BY_ID, CAFE_EAT_TIME } from '../../shared/cafe.js';
 import { createGalleryView } from './gallery-room.js';
@@ -90,6 +90,9 @@ import { openJobPick, openJob2Pick, getJobPick, JOB_INFO } from './job-pick.js';
 import { createMinimap } from './minimap.js';
 import { makeLabel } from './label.js';
 import { QUEST_TALKS } from './talks.js';
+import { TALE_TALKS, taleStepText, taleTitle } from './cat-tales.js';
+import { TALES, TALE_BY_ID, taleNew, taleOf, taleSay, taleXp, taleCoins } from '../../shared/tales.js';
+import { CATS } from '../../shared/cats.js';
 import { createGuide } from './guide.js';
 import { brText, brHtml, TIP_BTN } from './lines.js';
 import { createParty } from './party.js';
@@ -126,7 +129,7 @@ import { canvasTexture, setMaxAnisotropy } from './villager/textures.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
 import { createCatNpcs, CAT_RADIUS } from './cat-npcs.js';
 import { createMercs, mercText, mercName } from './mercs.js';
-import { MERC_DAY, MERCS, mercNo, mercQuest, mercWhy } from '../../shared/mercs.js';
+import { MERC_DAY, MERCS, GROUNDS, mercNo, mercQuest, mercWhy } from '../../shared/mercs.js';
 import { createTalk, OPEN_LABEL } from './talk.js';
 import { askBox } from './ask.js';
 import { renderBoardPanel } from './board.js';
@@ -362,6 +365,7 @@ function talkCat(i) {
   aimTalkCam(char, duty && (duty.home === 'museum' ? TALK_CAM.highPitch : TALK_CAM.deskPitch));
   talk.open(def.name, catNpcs.greeting(i), [
     ...questItem(i),
+    ...taleItem(i),
     ...(duty && OPEN_LABEL[duty.open] ? [{ label: OPEN_LABEL[duty.open], run: () => openDuty(duty.open) }] : []),
     ...(duty ? [{ label: '건물 키우기', run: () => openBuild(duty.home, { x: me.x, z: me.z }) }] : []),
     { label: '이야기 나누기', say: () => catNpcs.story(i) },
@@ -383,6 +387,18 @@ function questItem(i) {
   };
   return [{ label: '부탁 듣기', say: () => lines.take, then: [
     { label: '좋아, 해 볼게!', say: () => { const l = first(); tell(); return l; }, then: [{ label: '다녀올게!' }] },
+    { label: '조금 있다가' },
+  ] }];
+}
+// 이 고양이의 이야기 (shared/tales.js) 를 받거나 물어보거나 알리는 고르기 한 칸
+function taleItem(i) {
+  const t = taleOf(myTales, CATS[i].coat), say = taleNow(t);
+  if (!say) return [];
+  const L = TALE_TALKS[t.id], tell = () => room?.send('taleTalk', t.id);
+  if (say === 'done') return [{ label: `「${L.title}」 다 했어!`, run: tell, say: () => L.done, then: [{ label: '다음에 또 올게' }] }];
+  if (say === 'do') return [{ label: `「${L.title}」 어떻게 하더라?`, say: () => { const st = t.steps[myTales.q[t.id]?.[0]]; return [...L.wait, ...(st ? [`${taleStepText(st)}, 부탁한다냥`] : [])]; } }];
+  return [{ label: `「${L.title}」 부탁 듣기`, say: () => L.take, then: [
+    { label: '좋아, 해 볼게!', run: tell, say: () => ['고맙다냥!', `${taleStepText(t.steps[0])}, 부탁한다냥`], then: [{ label: '다녀올게!' }] },
     { label: '조금 있다가' },
   ] }];
 }
@@ -4747,6 +4763,8 @@ let mqStep = 0; // 메인 퀘스트에서 다 한 단계 수
 let mqSaved = -1; // 서버가 알려 준 값 (-1 = 아직 모름)
 let mtSaved = -1; // 메인 퀘스트로 고양이와 나눈 이야기 수 (서버 Player.mt, -1 = 아직 모름)
 let questNow = { ch: 0, say: '', who: -1, name: '' }; // 지금 고양이와 할 메인 퀘스트 이야기 (shop.js mainTalkOf · renderTut 이 정한다)
+let myTales = taleNew(); // 고양이 이야기 진행 (서버 who.tl)
+let talesIn = false; // 서버가 알려 주었나
 let paceWas = 1; // 지난번에 본 경험치 몫 (xpPace, 1 = 모두 받음)
 let mqLock = null; // 지난번에 본 잠김 상태 (잠김 → 열림이 되면 '새 장이 열렸어요' 알림)
 let myDc = 0; // 던전 클리어 기록 (서버 Player.dc, shared/dungeon.js dgCleared)
@@ -5278,6 +5296,10 @@ equipPanel.addEventListener('drop', (e) => {
 $id('equip-btn').addEventListener('click', toggleEquipPanel);
 
 const questPanel = $id('quest-panel');
+// 고양이 이야기: 지금 할 말 ('' · take · do · done) · 부탁한 고양이 번호와 이름
+const taleNow = (t) => (t && talesIn && dailyOpen() && mqSaved >= 0 ? taleSay(myTales, t, { lv: levelOf(myXp).lv, ch: mainChDone(mqStep), bag }) : '');
+const taleCat = (t) => CATS.findIndex((c) => c.coat === t.cat);
+const catName = (t) => CATS[taleCat(t)].name;
 // 지금 할 수 있는 서브 퀘스트: [이름, 할 일, 받을 경험치] (퀘스트 창의 메인 퀘스트 칸. 뒤쪽 장일수록 다음 장 레벨까지 서브로 채운다)
 function subQuests() {
   const lv = levelOf(myXp).lv, out = [];
@@ -5294,6 +5316,8 @@ function subQuests() {
     const xp = id === 'job2' ? (JOB2[myJq] ? st?.xp ?? 0 : 1500) : skillQuestXp(id);
     out.push([id === 'job2' ? '2차 전직 퀘스트' : `${SKILLS[id].name} 스킬 퀘스트`, myTq.includes(id) ? (st ? st.what : '아래 카드를 봐요') : '훈련소에서 받아요', xp]);
   }
+  const tales = TALES.filter(taleNow);
+  if (tales.length) out.push(['고양이의 부탁', `${tales.length > 2 ? `${tales.slice(0, 2).map(catName).join('·')} 등 ${tales.length}마리` : tales.map(catName).join('·')} · 아래 카드를 봐요`, tales.reduce((a, t) => a + taleXp(t), 0)]);
   const home = homeList.get(myLot)?.home;
   if (home && homeQuestOpen(home)) {
     const i = HOME_QUESTS.findIndex((q, k) => !(myHq & (1 << k)) && !q.done(home) && buildLevel(villageBuild, 'workshop') >= q.lv);
@@ -5573,10 +5597,23 @@ function renderQuests() {
   // 고양이 용병단 의뢰: 맡은 것이 있을 때만
   const mq0 = mercs.quest();
   const mercHtml = !mq0 ? '' : card(false, '용병단 의뢰', `${mq0.h} / ${mq0.n}`, `<p>${mercText(mq0)}</p>${bar(mq0.h, mq0.n)}<p>${mq0.h >= mq0.n ? '<b>다 했어요!</b> 용병단 고양이 누구에게나 알려 주세요.<br>' : ''}보상: 경험치 +${pacedNow(mq0.xp).toLocaleString()} · ${fmtC(mq0.c)}<br>오늘 마친 의뢰 ${mercs.today()} / ${MERC_DAY}</p>`);
+  // 고양이 이야기: 하는 중인 것은 하나씩, 아직 안 들은 부탁은 한 칸에 모아서, 마친 것은 완료 탭에
+  const says = TALES.map((t) => [t, taleNow(t)]);
+  const xpTag = (t) => `<span class="q-num q-xp">경험치 +${taleXp(t).toLocaleString()}</span>`;
+  const taleCards = says.filter(([, s]) => s === 'do' || s === 'done').map(([t, s]) => {
+    const [at, h] = myTales.q[t.id], st = t.steps[at], L = TALE_TALKS[t.id];
+    const give = st?.give ? Object.entries(st.give).map(([id, n]) => `<div class="q-head"><span>${itemName(id)}</span><b class="q-num">${Math.min(bag.get(id) ?? 0, n)} / ${n}</b></div>`).join('') : '';
+    return card(false, L.title, catName(t), s === 'done' ? `<p><b>다 했어요!</b> ${catName(t)}에게 알려 줘요.</p><p>보상: 경험치 +${taleXp(t).toLocaleString()} · ${fmtC(taleCoins(t))}</p>`
+      : `<p class="q-tale">${L.steps[at]}</p><div class="q-head"><span>▶ <b>${taleStepText(st)}</b></span>${st.n ? `<b class="q-num">${h} / ${st.n}</b>` : ''}</div>${st.n ? bar(h, st.n) : give}<p>보상: 경험치 +${taleXp(t).toLocaleString()} · ${fmtC(taleCoins(t))}</p>`, me && talePlace(t) ? `tale:${t.id}` : null); // 가리킬 곳이 없으면 (어디서나 낚시) 길 안내 단추도 없다
+  }).join('');
+  const asks = says.filter(([, s]) => s === 'take').map(([t]) => t);
+  const askHtml = !asks.length ? '' : card(false, '고양이의 부탁', `${asks.length}개`, `<ul class="quest-steps">${asks.map((t) => `<li><div class="q-head"><span>${catName(t)} · ${taleTitle(t.id)}</span>${xpTag(t)}</div></li>`).join('')}</ul><p class="inv-help">머리 위에 ! 가 뜬 고양이에게 말을 걸어요.</p>`, `tale:${asks[0].id}`);
+  const okHtml = !myTales.ok.length ? '' : card(true, '고양이 이야기', `${myTales.ok.length} / ${TALES.length}`, `<ul class="quest-steps">${myTales.ok.map((id) => `<li class="ok">✔ ${catName(TALE_BY_ID[id])} · ${taleTitle(id)}</li>`).join('')}</ul>`);
+  const talesHtml = taleCards + askHtml + okHtml;
   // 일일 퀘스트는 이 창에 없다: 오른쪽 일일 단추의 창 (renderDaily)
   // 진행중 / 완료 탭: 카드를 한 번 그린 뒤 done 표시로 나눈다
   const box = document.createElement('div');
-  box.innerHTML = `${tutDone ? mainHtml + tutHtml : tutHtml /* 튜토리얼 중에는 메인 퀘스트를 숨김 */}${mercHtml}${homeHtml}${skillHtml}${jobHtml}${activeHtml}${job2Html}${passiveHtml}`;
+  box.innerHTML = `${tutDone ? mainHtml + tutHtml : tutHtml /* 튜토리얼 중에는 메인 퀘스트를 숨김 */}${talesHtml}${mercHtml}${homeHtml}${skillHtml}${jobHtml}${activeHtml}${job2Html}${passiveHtml}`;
   const cards = [...box.children];
   const doneCards = cards.filter((c) => c.classList.contains('done'));
   const lockCards = cards.filter((c) => c.querySelector('[data-lock]')); // 아직 안 열린 퀘스트: 맨 아래에 접어 둔다
@@ -5617,7 +5654,7 @@ const QUEST_ORDER = ['tut', 'main', 'home', 'strike', 'job', 'active', 'passive'
 // 길 안내 이름의 퀘스트를 아직 훈련소에서 안 받았나 (열렸는데 받지 않음): 훈련소로 안내한다
 function notTaken(key) { const id = { strike: 'strike', job: 'job', active: jobActive(myJob), passive: myPassive(), job2: 'job2' }[key]; return !!id && !myTq.includes(id) && trainQuests({ lv: levelOf(myXp).lv, job: myJob, j2: myJ2, sk: mySkills }).includes(id); }
 let guideQuest = store.get(localStorage, 'guideQuest') ?? '';
-if (!QUEST_ORDER.includes(guideQuest)) guideQuest = '';
+if (!QUEST_ORDER.includes(guideQuest) && !TALE_BY_ID[guideQuest.slice(5)]) guideQuest = ''; // 고양이 이야기는 'tale:이야기 id'
 const guide = createGuide(scene);
 let guideAt = null; // 지금 가리키는 곳 { x, z } (자주 다시 셈하지 않게 guideTick 이 0.3초마다 정한다)
 let guideWait = 0;
@@ -5632,6 +5669,7 @@ function setGuide(key) {
 // 그 퀘스트를 지금 하고 있나 (열렸고 아직 다 못 깸)
 function questActive(key) {
   const lv = levelOf(myXp).lv;
+  if (key.startsWith('tale:')) return !!taleNow(TALE_BY_ID[key.slice(5)]);
   if (notTaken(key)) return true;
   if (key === 'tut') return tutSaved >= 0 && tutStep < TUT.length;
   if (key === 'main') return tutSaved >= 0 && mqSaved >= 0 && tutStep >= TUT.length && (questNow.say === 'take' || questNow.say === 'done' || (mqStep < MAIN_FLAT.length && mainLock(mqStep, tutCtx()) !== 'j2')); // 2차 전직을 기다릴 때는 가리킬 곳이 없다
@@ -5713,6 +5751,22 @@ function guidePlace(key) {
   if (key === 'strike') { const q = SKILL_QUESTS.strike; return ownTools.includes(q.need) ? nearMob(q.mon[0], q.mon[1]) : guidePlace('workbench'); }
   return null;
 }
+// 고양이 이야기에서 지금 가야 할 곳: 부탁을 듣거나 알릴 차례면 그 고양이, 아니면 할 일이 있는 곳
+function talePlace(t) {
+  if (taleNow(t) !== 'do') return questCatAt(taleCat(t));
+  const st = t.steps[myTales.q[t.id][0]];
+  const mob = (kinds) => nearest([...ALL_MOBS, ...FAR_MOBS], (m) => kinds.includes(m.kind) && (!st.g || GROUNDS[st.g].in(m.x, m.z)));
+  if (st.go) return { x: st.go[0], z: st.go[1] };
+  if (st.kinds) return mob(st.kinds);
+  if (st.give) { // 아직 모자란 것: 부산물은 그 몬스터, 과일은 과일나무
+    const id = Object.keys(st.give).find((k) => (bag.get(k) ?? 0) < st.give[k]);
+    return LOOT_BY_ID[id] ? mob([LOOT_BY_ID[id].mon]) : nearest(WORLD.fruitTrees.filter((i, k) => WORLD.fruitKinds[k] === id && !TREES_DOWN.has(i)).map((i) => WORLD.trees[i]));
+  }
+  if (st.act === 'mine') return nearest(WORLD.rocks, (o, i) => !ROCKS_GONE.has(i) && (st.g !== 'swamp' || inSwamp(o.x, o.z)));
+  if (st.act === 'flower') return guidePlace('mushroom');
+  if (st.act === 'fish') return st.g ? guidePlace('spring') : null;
+  return null;
+}
 // 켜 둔 퀘스트에서 지금 가야 할 곳 (월드 자리, 포탈을 건너야 하면 포탈)
 function guideTarget() {
   if (tutSaved < 0) return null; // 아직 서버에서 내 정보를 다 못 받았다
@@ -5728,6 +5782,7 @@ function guideTarget() {
   let at = null;
   if (guideQuest === 'tut') at = guidePlace(tutGo(tutStep, tutCtx()));
   else if (guideQuest === 'main') at = questNow.say === 'take' || questNow.say === 'done' ? questCatAt() : guidePlace(mainGo(mqStep, tutCtx()));
+  else if (guideQuest.startsWith('tale:')) at = talePlace(TALE_BY_ID[guideQuest.slice(5)]);
   else if (notTaken(guideQuest)) at = guidePlace('training');
   else if (guideQuest === 'strike') at = guidePlace('strike');
   else if (guideQuest === 'job') at = guidePlace('workbench');
@@ -5749,11 +5804,11 @@ function guideTarget() {
   return at;
 }
 // 메인 퀘스트를 맡은 고양이가 있는 곳: 건물 안이면 그 건물 앞문, 낮잠 중이면 맡은 건물 터 앞
-function questCatAt() {
-  const cat = catNpcs.cats[questNow.who];
+function questCatAt(who = questNow.who) {
+  const cat = catNpcs.cats[who];
   if (!cat) return null;
   const { x, z } = cat.char;
-  if (catNpcs.asleep(questNow.who)) return catNpcs.outside(cat.home, 1.2);
+  if (catNpcs.asleep(who)) return catNpcs.outside(cat.home, 1.2);
   const v = VISITS[visitOf(roomAt(x, z))];
   return v ? { x: v.out[0], z: v.out[1] } : { x, z };
 }
@@ -5776,6 +5831,43 @@ function questMarkTick(dt) {
   questMark.position.y = char.label.position.y + 0.56 + Math.sin(performance.now() / 300) * 0.04;
   if ((wakeT -= dt) <= 0 && questNow.say !== 'do' && !onField && catNpcs.asleep(questNow.who)) { wakeT = 5; room?.send('catGreet', [questNow.who, 'wake']); }
 }
+// 고양이 이야기로 말할 차례인 고양이들의 머리 위 표시 (메인 퀘스트 고양이는 위의 것이 맡는다) · 가 볼 곳에 왔는지도 여기서 본다
+const taleMarks = new Map(); // 고양이 번호 → { label, char, say }
+const taleSeen = new Map(); // 이야기 id → 지난번 할 말 (새 부탁·다 함 알림)
+let taleT = 0;
+function taleTick(dt) {
+  if ((taleT -= dt) <= 0 && me && talesIn && mqSaved >= 0) {
+    taleT = 0.5;
+    const want = new Map(), fresh = [];
+    let changed = false;
+    for (const t of TALES) {
+      const say = taleNow(t), was = taleSeen.get(t.id), i = taleCat(t);
+      if (say) want.set(i, say);
+      if (say !== was) {
+        changed = true;
+        if (say === 'take' && was !== undefined) fresh.push(t); // 들어오자마자는 알리지 않는다
+        if (say === 'done' && was === 'do') toast(`「${taleTitle(t.id)}」 부탁을 다 했어요! ${catName(t)}에게 알려 줘요`);
+        taleSeen.set(t.id, say);
+      }
+      const go = say === 'do' && t.steps[myTales.q[t.id][0]].go;
+      if (go && Math.hypot(me.x - go[0], me.z - go[1]) < go[2] - 1) room?.send('taleGo', t.id);
+      // 자고 있으면 깨운다: 길 안내를 켰거나 가까이 왔을 때만 (모두의 고양이라 함부로 깨우지 않는다)
+      if ((say === 'take' || say === 'done') && !onField && catNpcs.asleep(i) && performance.now() > taleWakeAt && (guideQuest === `tale:${t.id}` || Math.hypot(catNpcs.cats[i].char.x - me.x, catNpcs.cats[i].char.z - me.z) < 12)) { taleWakeAt = performance.now() + 5000; room?.send('catGreet', [i, 'wake']); }
+    }
+    if (fresh.length) questPopup(fresh.length > 1 ? `고양이의 부탁 ${fresh.length}개` : `${catName(fresh[0])}의 부탁 「${taleTitle(fresh[0].id)}」`);
+    if (changed) renderQuests();
+    for (const i of new Set([...taleMarks.keys(), ...want.keys()])) {
+      const char = catNpcs.cats[i]?.char, say = want.get(i);
+      const on = !!say && !!char && i !== questNow.who && local.talk?.cat !== i;
+      let m = taleMarks.get(i);
+      if (!on) { if (m) { if (questMarkOn !== m.char) m.char.titleLift = 0; m.label.removeFromParent(); taleMarks.delete(i); } continue; }
+      if (!m) { m = { label: makeLabel('!', { size: 1.5 }), char, say: '' }; taleMarks.set(i, m); char.titleLift = 0.75; char.root.add(m.label); }
+      if (m.say !== say) { m.say = say; const k = QUEST_MARK[say]; m.label.userData.setText(k[0]); m.label.userData.setColors(k[1], k[2]); }
+    }
+  }
+  for (const m of taleMarks.values()) m.label.position.y = m.char.label.position.y + 0.56 + Math.sin(performance.now() / 300) * 0.04;
+}
+let taleWakeAt = 0;
 function guideTick(dt) {
   if (!me || !guideQuest || local.talk) { guide.hide(); return; }
   if ((guideWait -= dt) <= 0) { guideWait = 0.3; guideAt = guideTarget(); }
@@ -8830,6 +8922,17 @@ function attach(r) {
   r.onMessage('merc', (m) => { const q = mercs.onState(m); if (q) toast(`의뢰를 다 했어요! 용병단 고양이에게 알리면 보상을 받아요 (${mercText(q)})`); renderQuests(); });
   r.onMessage('mercGot', ([xp, c]) => { tutFlags.merc = true; renderTut(); toast(`용병단 의뢰 보상: 경험치 +${xp} · ${fmtC(c)}`); FX.burst('star', 24, me.x, 0.6, me.z, { spread: Math.PI, power: 1.5 }); });
   r.send('merc');
+  // 고양이 이야기 (shared/tales.js · server/tales.js)
+  r.onMessage('tale', (tl) => {
+    const was = myTales;
+    myTales = tl;
+    talesIn = true;
+    for (const [id, q] of Object.entries(tl.q)) { const st = TALE_BY_ID[id]?.steps[q[0]]; if (st && was.q[id] && q[0] > was.q[id][0]) toast(`「${taleTitle(id)}」 다음 할 일: ${taleStepText(st)}`); }
+    taleT = 0;
+    renderQuests();
+  });
+  r.onMessage('taleGot', ([id, xp, c]) => { toast(`「${taleTitle(id)}」 완료! 경험치 +${xp.toLocaleString()} · ${fmtC(c)}`); FX.burst('star', 24, me.x, 0.6, me.z, { spread: Math.PI, power: 1.5 }); });
+  r.send('tale');
   r.onMessage('dailyGot', ([i, xp, c, it, m]) => { toast(`일일 퀘스트 보상: 경험치 +${xp} · ${fmtC(c)} · ${itemName(it)} ${m}개`); FX.burst('star', 24, me.x, 0.6, me.z, { spread: Math.PI, power: 1.5 }); });
   r.onMessage('dailyNo', (why) => toast(`${why}`));
   r.onMessage('homeMade', ([id, n, cost]) => toast(`${HOUSE_ITEMS[id]?.name ?? id} ${n}개를 만들었어요${cost ? ` (${fmtC(cost)})` : ''}`));
@@ -10348,6 +10451,7 @@ function frame() {
     me.setParty(duel.tag(room?.sessionId));
   }
   guideTick(realDt); // 길 안내 노란 화살표
+  taleTick(realDt); // 고양이 이야기 머리 위 표시
   questMarkTick(realDt); // 메인 퀘스트 고양이 머리 위 표시
   if (me) {
     const dots = onArena ? NO_DOTS : party.dots(); // 미니맵이 숨어 있어도 부른다: 파티원 이름표 색도 여기서 맞춘다

@@ -125,7 +125,7 @@ export function questClearAll(p, becomeJob, pickJob) {
   return done;
 }
 
-const TALK_REACH = 4.5; // 고양이와 이야기: 이만큼(m) 안 (화면은 4m 넘게 멀어지면 대화를 끝낸다 + 자리 어긋남)
+export const TALK_REACH = 4.5; // 고양이와 이야기: 이만큼(m) 안 (화면은 4m 넘게 멀어지면 대화를 끝낸다 + 자리 어긋남)
 // 튜토리얼을 n 단계까지 마쳤다: 새로 마친 단계마다 경험치 (한 번만: 되돌아가지 않으니 같은 단계로 두 번 받을 수 없다)
 // 그 단계의 레벨(TUT_REWARDS)이 안 되면 거기서 멈춘다: 화면을 고쳐 'Lv 20 되기'까지 한꺼번에 넘기지 못하게. 돌려줌: 넘어갔나
 export function tutTo(p, n) {

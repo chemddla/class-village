@@ -37,8 +37,9 @@ export function setupDaily(room) {
       if (!Object.hasOwn(MONSTERS, arg?.[0])) return;
       monLv = monsterStats(arg[0], arg[1]).lv;
       room.mercKill?.(sid, arg[0], arg[2]); // 용병 의뢰 (server/mercs.js)
+      room.taleKill?.(sid, arg[0], arg[2]); // 고양이 이야기 (server/tales.js)
       if (/^b\d$/.test(arg[2] ?? '')) room.daily(sid, 'boss', n);
-    } else room.mercAct?.(sid, kind, n);
+    } else { room.mercAct?.(sid, kind, n); room.taleAct?.(sid, kind, n); }
     let changed = false;
     for (const q of dailyOf(who, p).q) {
       if (q.k !== kind || q.h >= q.n || (kind === 'mon' && monLv < q.lo)) continue;
