@@ -133,7 +133,7 @@ import { createPlazaMonsters } from './monsters/plaza-monsters.js';
 import { createCatNpcs, CAT_RADIUS } from './cat-npcs.js';
 import { createMercs, mercText, mercName } from './mercs.js';
 import { renderMercPanel } from './merc-panel.js';
-import { MERC_DAY, MERC_SKILLS, MERCS, GROUNDS, mercNo, mercQuest, mercWhy, mercNext } from '../../shared/mercs.js';
+import { MERC_DAY, MERC_SKILLS, MERCS, GROUNDS, mercNo, mercQuest, mercWhy, mercStops, mercNext } from '../../shared/mercs.js';
 import { createTalk, OPEN_LABEL } from './talk.js';
 import { askBox } from './ask.js';
 import { renderBoardPanel } from './board.js';
@@ -5480,9 +5480,9 @@ function subQuests() {
   const daily = (myDaily?.q ?? []).filter((d) => !d.ok);
   if (dailyOpen() && daily.length) out.push(['일일 퀘스트', `${daily.length}개 남음`, daily.reduce((a, d) => a + pacedNow(d.xp), 0)]);
   if (dailyOpen()) {
-    const q = mercs.quest(), left = MERC_DAY - mercs.today(), i = MERCS.reduce((b, m, k) => (!mercWhy({ ok: [], q: null }, k, lv, ownTools) && (b < 0 || m.q.mul >= MERCS[b].q.mul) && !m.q.boss ? k : b), -1);
+    const q = mercs.quest(), left = MERC_DAY - mercs.today(), i = MERCS.reduce((b, m, k) => (m.at && !mercWhy({ ok: [], q: null }, k, lv, ownTools, mercs.now()) && (b < 0 || m.q.mul >= MERCS[b].q.mul) ? k : b), -1);
     if (q) out.push(['용병단 의뢰', q.h >= q.n ? '다 했어요, 용병에게 알려요' : mercText(q), pacedNow(q.xp)]);
-    else if (left > 0 && i >= 0) out.push(['용병단 의뢰', `오늘 ${left}건 더 할 수 있어요`, pacedNow(mercQuest(i, lv, Date.now()).xp)]);
+    else if (left > 0 && i >= 0) out.push(['용병단 의뢰', `오늘 ${left}건 더 할 수 있어요`, pacedNow(mercQuest(i, lv, ownTools, mercs.now()).xp)]);
   }
   for (const id of trainQuests({ lv, job: myJob, j2: myJ2, sk: mySkills, qk: myQuestHits })) {
     if (id === 'job') continue; // 전직은 메인 퀘스트가 따로 알려 준다
@@ -9149,7 +9149,7 @@ function attach(r) {
   });
   r.send('daily');
   // 고양이 용병단 의뢰 (client/src/mercs.js · server/mercs.js)
-  r.onMessage('merc', (m) => { const q = mercs.onState(m); if (q) toast(q.h < q.n ? `${MERCS[mercNo(q.m)].q.stops[q.h - 1].name}에 별일 없어요! 다음은 ${mercNext(q).name}` : `의뢰를 다 했어요! 용병단 고양이에게 알리면 보상을 받아요 (${mercText(q)})`); renderQuests(); });
+  r.onMessage('merc', (m) => { const q = mercs.onState(m); if (q) toast(q.h < q.n ? `${mercStops(q)[q.h - 1].name}에 별일 없어요! 다음은 ${mercNext(q).name}` : `의뢰를 다 했어요! 용병단 고양이에게 알리면 보상을 받아요 (${mercText(q)})`); renderQuests(); });
   r.onMessage('mercGot', ([xp, c]) => { tutFlags.merc = true; renderTut(); toast(`용병단 의뢰 보상: 경험치 +${xp} · ${fmtC(c)}`); FX.burst('star', 24, me.x, 0.6, me.z, { spread: Math.PI, power: 1.5 }); });
   // 동료가 되는 용병 (server/mercteam.js)
   r.onMessage('mercTeam', (list) => {

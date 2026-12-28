@@ -1,10 +1,10 @@
 // 고양이 용병단 (docs/고양이_용병단_설계.md): 사냥터마다 용병 둘 · 사냥터를 돌아다니는 부단장 · 마을 용병 사무소의 단장
 // 마을 고양이(shared/cats.js)와 따로다: 자리는 시각(서버 시각)만으로 정해져 모든 화면과 서버가 같은 자리를 안다 (보내는 것이 없다)
 // 의뢰(퀘스트): 용병마다 하루 한 번, 모두 합쳐 하루 MERC_DAY 건. 한 번에 하나만 맡고, 다 하면 용병단 누구에게나 알리면 된다 (server/mercs.js)
-import { xpNeed, isBlocked, inField, JOB2 } from './world.js';
+import { xpNeed, isBlocked, inField, JOB2, PORTALS, DG_ENTRY_GATES } from './world.js';
 import { inForest } from './forest.js';
 import { inSwamp } from './swamp.js';
-import { inDesert, SHIP, BONES, OASES } from './desert.js';
+import { inDesert, SHIP, BONES, OASES, TEMPLE, PYRAMID } from './desert.js';
 import { DESERT_READY } from './dungeon.js';
 import { MERC_IN, MERC_DESK, MERC_REPORT, MERC_RESTS } from './house.js';
 import { dailyDay } from './daily.js';
@@ -26,29 +26,58 @@ export const BOSS_ID = /^b\d$/; // 필드보스 (들판 · 숲 · 늪 · 사막)
 // job: 학생의 2차 직업 (world.js JOB2) 가운데 하나, 모두 다르게 · 무기(tool)와 때리는 속성(el)은 그 직업 것 · 공격 동작은 client/src/mercs.js OWN
 // lv: 몬스터를 때리는 세기 (cats.js catDmg)
 // at: 근무 자리 (둘레를 순찰한다) · 부단장은 사냥터마다 하나, 단장은 at 없이 사무소 안
-// q: 의뢰 { lv 받을 수 있는 레벨, n 마리, kinds 몬스터 종류(없으면 그 사냥터 아무나), boss 필드보스, act 생활 의뢰 (아래 MERC_ACTS), stops 둘러볼 곳, mul 레벨업 경험치의 몫 }
-// 2026-12-27: 여덟 건이 모두 사냥이라 넷(콩이·밤톨·달래·물결)을 생활 의뢰로 바꿨다
+// q: 의뢰 { lv 받을 수 있는 레벨, mul 레벨업 경험치의 몫, list 의뢰 다섯 가지 } · 날마다 그 가운데 하나가 무작위로 나온다 (아래 mercPick, 2026-12-28)
+//   list 한 줄: n 목표 수 · act 생활 의뢰 (아래 MERC_ACTS) · stops 둘러볼 곳 (부단장은 사냥터마다) · boss 필드보스 · kinds 몬스터 종류 (없으면 그 사냥터 아무나) · lo 몬스터 최소 레벨
+//   단장 의뢰는 어디서 해도 센다 · 저장에 차례 번호(q.k)가 남으므로 줄의 차례를 바꾸지 않는다 (바꾸면 하던 의뢰가 다른 것이 된다)
+//   하는 말은 client/src/mercs.js TALK 의 take·done 에 같은 차례로
 // act 는 일일 퀘스트와 같은 이름 (server/daily.js room.daily 가 세는 것) · need 있어야 하는 도구 · unit 세는 말
-// see: 정해 둔 곳(q.stops)을 차례로 찾아간다. 사막에 채집거리가 생기기 전에 둔 것 (일일 퀘스트에는 없다 · server/mercs.js mercSee)
+// see: 정해 둔 곳(stops)을 차례로 찾아간다 (일일 퀘스트에는 없다 · server/mercs.js mercSee). 지도에 이름이 있는 곳만
 export const MERC_ACTS = {
   chop: { need: 'axe', unit: '번', text: (n) => `도끼로 나무 ${n}번 찍기` },
   mine: { need: 'pickaxe', unit: '번', text: (n) => `곡괭이로 바위 ${n}번 캐기` },
-  flower: { unit: '개', text: (n) => `버섯 ${n}개 따기` }, // 깊은 숲에서 꺾이는 것은 모두 버섯이다
+  flower: { unit: '개', text: (n, g) => (g === 'field' ? `꽃 ${n}개 꺾기` : `버섯 ${n}개 따기`) }, // 숲·늪에서 꺾이는 것은 모두 버섯이다
   fish: { need: 'rod', unit: '마리', text: (n) => `물고기 ${n}마리 낚기` },
+  bug: { need: 'net', unit: '마리', text: (n) => `곤충 ${n}마리 잡기` },
+  grab: { unit: '개', text: (n) => `땅에 떨어진 물건 ${n}개 줍기` }, // 목재·돌·부산물 (버린 것은 안 센다)
+  dg: { unit: '번', text: (n) => `던전 보스 ${n}번 쓰러뜨리기` },
   see: { unit: '곳', text: (n) => `${n}곳 둘러보기` },
 };
+// 둘러볼 곳: 용병이 지키는 자리 · 포탈 · 던전 입구 (모두 지도에 이름이 있다)
+const POST = { field1: [-7, 270], field2: [11, 158], forest1: [-146, 317], forest2: [-184, 197], swamp1: [-398, 241], swamp2: [-462, 181], desert1: [684, 426], desert2: [988, 272] };
+const post = (id, name) => ({ name: `용병 ${name}의 자리`, x: POST[id][0], z: POST[id][1], r: 10 });
+const gate = (to, name = `${to} 포탈`) => { const p = PORTALS.find((q) => q.name === to); return { name, x: p.x, z: p.z, r: 10 }; };
+const back = (inside) => { const p = PORTALS.find((q) => q.name === '들판' && inside(q.x, q.z)); return { name: '들판 포탈', x: p.x, z: p.z, r: 10 }; };
+const den = (k) => ({ name: `${DG_ENTRY_GATES[k].name} 입구`, x: DG_ENTRY_GATES[k].x, z: DG_ENTRY_GATES[k].z, r: 10 });
+const oasis = (k) => ({ name: OASES[k].name, x: OASES[k].x, z: OASES[k].z, r: OASES[k].r });
+const ship = { name: '모래에 묻힌 배', x: SHIP.x, z: SHIP.z, r: 16 };
 export const MERC_ALL = [ // 사막 용병은 맨 뒤에 (닫혀 있으면 아래 MERCS 가 잘라 낸다)
-  { id: 'captain', rank: '단장', name: '백호', job: 'great', lv: 40, size: 1.15, q: { lv: 20, n: 1, boss: true, mul: 0.4 } },
-  { id: 'vice', rank: '부단장', name: '은비', job: 'dual', lv: 40, size: 1.05, at: { field: [41, 236], forest: [-182, 307], swamp: [-404, 277], desert: [846, 508] }, q: { lv: 10, n: 15, mul: 0.3 } },
-  { id: 'field1', rank: '용병', name: '콩이', job: 'ninja', lv: 5, size: 0.9, at: { field: [-7, 270] }, q: { lv: 1, n: 20, act: 'chop', mul: 0.2 } },
-  { id: 'field2', rank: '용병', name: '번개', job: 'storm', lv: 18, at: { field: [11, 158] }, q: { lv: 12, n: 8, kinds: ['haak', 'kkakkak'], mul: 0.2 } },
-  { id: 'forest1', rank: '용병', name: '밤톨', job: 'hunt', lv: 24, size: 0.95, at: { forest: [-146, 317] }, q: { lv: 18, n: 30, act: 'mine', mul: 0.2 } },
-  { id: 'forest2', rank: '용병', name: '달래', job: 'priest', lv: 33, size: 0.92, at: { forest: [-184, 197] }, q: { lv: 25, n: 5, act: 'flower', mul: 0.2 } },
-  { id: 'swamp1', rank: '용병', name: '물결', job: 'frost', lv: 24, at: { swamp: [-398, 241] }, q: { lv: 18, n: 4, act: 'fish', mul: 0.2 } },
-  { id: 'swamp2', rank: '용병', name: '먹구름', job: 'knight', lv: 33, size: 1.12, at: { swamp: [-462, 181] }, q: { lv: 25, n: 8, kinds: ['gamul', 'waegari', 'meok'], mul: 0.2 } },
-  { id: 'desert1', rank: '용병', name: '노을', job: 'bard', lv: 42, size: 0.97, at: { desert: [684, 426] }, q: { lv: 40, n: 3, act: 'see', mul: 0.2, stops: [ // 천막촌에서 한 바퀴 (지도에 이름이 있는 곳)
-    { name: '큰 뼈', x: BONES.x, z: BONES.z, r: BONES.r }, { name: OASES[0].name, x: OASES[0].x, z: OASES[0].z, r: OASES[0].r }, { name: '모래에 묻힌 배', x: SHIP.x, z: SHIP.z, r: 16 }] } },
-  { id: 'desert2', rank: '용병', name: '땡볕', job: 'flame', lv: 48, size: 1.08, at: { desert: [988, 272] }, q: { lv: 45, n: 8, kinds: ['kobeura', 'soettong'], mul: 0.2 } },
+  { id: 'captain', rank: '단장', name: '백호', job: 'great', lv: 40, size: 1.15, q: { lv: 20, mul: 0.4, list: [
+    { n: 1, boss: true }, { n: 1, act: 'dg' }, { n: 30, lo: 15 }, { n: 50, act: 'mine' }, { n: 8, act: 'fish' }] } },
+  { id: 'vice', rank: '부단장', name: '은비', job: 'dual', lv: 40, size: 1.05, at: { field: [41, 236], forest: [-182, 307], swamp: [-404, 277], desert: [846, 508] }, q: { lv: 10, mul: 0.3, list: [
+    { n: 15 }, { n: 30, act: 'chop' }, { n: 35, act: 'mine' }, { n: 6, act: 'bug' },
+    { n: 3, act: 'see', stops: { // 용병들이 잘 있나 살피기
+      field: [post('field1', '콩이'), den(0), post('field2', '번개')], forest: [back(inForest), post('forest1', '밤톨'), post('forest2', '달래')],
+      swamp: [back(inSwamp), post('swamp1', '물결'), post('swamp2', '먹구름')], desert: [post('desert1', '노을'), oasis(0), ship] } }] } },
+  { id: 'field1', rank: '용병', name: '콩이', job: 'ninja', lv: 5, size: 0.9, at: { field: POST.field1 }, q: { lv: 1, mul: 0.2, list: [
+    { n: 20, act: 'chop' }, { n: 6, act: 'flower' }, { n: 15, act: 'grab' }, { n: 4, act: 'bug' }, { n: 8, kinds: ['nalgae', 'jjaek'] }] } },
+  { id: 'field2', rank: '용병', name: '번개', job: 'storm', lv: 18, at: { field: POST.field2 }, q: { lv: 12, mul: 0.2, list: [
+    { n: 8, kinds: ['haak', 'kkakkak'] }, { n: 25, act: 'mine' }, { n: 4, act: 'fish' }, { n: 8, kinds: ['mongdang', 'kkreyong', 'ttok'] },
+    { n: 3, act: 'see', stops: [gate('안개 늪'), den(0), gate('깊은 숲')] }] } },
+  { id: 'forest1', rank: '용병', name: '밤톨', job: 'hunt', lv: 24, size: 0.95, at: { forest: POST.forest1 }, q: { lv: 18, mul: 0.2, list: [
+    { n: 30, act: 'mine' }, { n: 25, act: 'chop' }, { n: 8, kinds: ['dotori', 'beoseot'] }, { n: 4, act: 'bug' }, { n: 20, act: 'grab' }] } },
+  { id: 'forest2', rank: '용병', name: '달래', job: 'priest', lv: 33, size: 0.92, at: { forest: POST.forest2 }, q: { lv: 25, mul: 0.2, list: [
+    { n: 5, act: 'flower' }, { n: 4, act: 'fish' }, { n: 8, kinds: ['gaeguri', 'ikki'] }, { n: 4, act: 'bug' }, { n: 25, act: 'chop' }] } },
+  { id: 'swamp1', rank: '용병', name: '물결', job: 'frost', lv: 24, at: { swamp: POST.swamp1 }, q: { lv: 18, mul: 0.2, list: [
+    { n: 4, act: 'fish' }, { n: 5, act: 'flower' }, { n: 8, kinds: ['somgeum', 'ureong'] }, { n: 25, act: 'mine' }, { n: 4, act: 'bug' }] } },
+  { id: 'swamp2', rank: '용병', name: '먹구름', job: 'knight', lv: 33, size: 1.12, at: { swamp: POST.swamp2 }, q: { lv: 25, mul: 0.2, list: [
+    { n: 8, kinds: ['gamul', 'waegari', 'meok'] }, { n: 25, act: 'chop' }, { n: 10 }, { n: 20, act: 'grab' },
+    { n: 3, act: 'see', stops: [back(inSwamp), post('swamp1', '물결'), den(2)] }] } },
+  { id: 'desert1', rank: '용병', name: '노을', job: 'bard', lv: 42, size: 0.97, at: { desert: POST.desert1 }, q: { lv: 40, mul: 0.2, list: [
+    { n: 3, act: 'see', stops: [{ name: '큰 뼈', x: BONES.x, z: BONES.z, r: BONES.r }, oasis(0), ship] }, // 천막촌에서 한 바퀴
+    { n: 4, act: 'fish' }, { n: 8, kinds: ['yeou', 'jeongal'] }, { n: 4, act: 'bug' }, { n: 20, act: 'grab' }] } },
+  { id: 'desert2', rank: '용병', name: '땡볕', job: 'flame', lv: 48, size: 1.08, at: { desert: POST.desert2 }, q: { lv: 45, mul: 0.2, list: [
+    { n: 8, kinds: ['kobeura', 'soettong'] }, { n: 30, act: 'mine' }, { n: 8, kinds: ['sanyang', 'domabaem'] }, { n: 20, act: 'grab' },
+    { n: 3, act: 'see', stops: [oasis(2), { name: '무너진 신전', x: TEMPLE.x, z: TEMPLE.z, r: TEMPLE.r }, { name: '모래 피라미드', x: PYRAMID.x, z: PYRAMID.z, r: PYRAMID.half + 9 }] }] } },
 ].map((m) => ({ ...m, tool: JOB2[m.job].tool, el: JOB2[m.job].el ?? 'neutral' }));
 // 직업 스킬 (학생 스킬과 같은 동작·효과 client/src/mercs.js, 세기는 여기 것) · every 마다 한 번 (ms). 몇 번째인지(mercSkillNo)는 서버 시각으로 정해 모든 화면이 비슷한 때에 쓴다
 // at 피해가 들어가는 때들 (초) · power 한 번에 보통 한 대의 몇 배 · r 맞은 몬스터 둘레 이만큼(m)까지 · max 많아야 몇 마리 · freeze 얼림 · bind 묶음 (초) · reach 이만큼 다가가서 쓴다
@@ -144,13 +173,13 @@ export function mercAt(i, now, open = true) {
   return { g, x: cx + (px - cx) * out, z: cz + (pz - cz) * out, walk: k < 1 };
 }
 
-// ── 의뢰 ── 저장 (who.mc): { d 날짜, ok 오늘 마친 용병 id 들, q 맡은 의뢰 { m 용병 id, g 사냥터, n 목표, h 한 만큼, xp, c } | null }
+// ── 의뢰 ── 저장 (who.mc): { d 날짜, ok 오늘 마친 용병 id 들, q 맡은 의뢰 { m 용병 id, k 그 용병 의뢰 다섯 가지 중 몇째 (없으면 0: 2026-12-28 전에 받은 것), g 사냥터, n 목표, h 한 만큼, xp, c } | null }
 // 날이 바뀌면 ok 만 비우고 맡은 의뢰는 그대로 둔다 (자정에 다 한 의뢰가 사라지지 않게)
 export function mercDay(mc, day = dailyDay()) {
   if (mc?.d === day) return mc;
   return { d: day, ok: [], q: mc?.q ?? null };
 }
-// 이 용병의 의뢰를 못 받는 까닭: '' 받을 수 있음 · 'lv' 레벨 · 'tool' 도구가 없음 · 'ok' 오늘 이미 마침 · 'day' 오늘 몫을 다 함 · 'mine' 지금 하는 중 · 'done' 다 한 의뢰를 먼저 알리기
+// 이 용병의 의뢰를 못 받는 까닭: '' 받을 수 있음 · 'lv' 레벨 · 'tool' 할 수 있는 의뢰에 쓸 도구가 하나도 없음 · 'ok' 오늘 이미 마침 · 'day' 오늘 몫을 다 함 · 'mine' 지금 하는 중 · 'done' 다 한 의뢰를 먼저 알리기
 // own: 가진 도구 목록
 export const mercLv = (i, now = Date.now()) => Math.max(MERCS[i].q.lv, GROUNDS[mercGround(i, now)]?.lv ?? 0);
 export function mercWhy(mc, i, lv, own, now = Date.now()) {
@@ -160,29 +189,52 @@ export function mercWhy(mc, i, lv, own, now = Date.now()) {
   if (lv < mercLv(i, now)) return 'lv';
   if (mc.ok.includes(id)) return 'ok';
   if (mc.ok.length >= MERC_DAY) return 'day';
-  const need = MERC_ACTS[q.act]?.need;
-  return need && !own.includes(need) ? 'tool' : '';
+  return q.list.some((d) => canDo(d, own)) ? '' : 'tool';
+}
+const canDo = (d, own) => !MERC_ACTS[d.act]?.need || own.includes(MERC_ACTS[d.act].need);
+// 오늘 이 용병의 의뢰는 몇째 것인가: 날짜로 섞어 정하므로 보내지 않아도 화면과 서버가 같은 것을 안다 (그날은 온 반이 같고, 그만뒀다 다시 받아도 같다)
+// 닷새마다 다섯 가지를 새로 섞어 하루 하나씩: 닷새면 다섯 가지가 모두 나오고 이틀 이어 같은 것이 나오지 않는다 · 부단장은 사냥터마다 다르게
+// 오늘 것에 쓸 도구가 없으면 그다음 차례 것을 준다
+function shuffled(seed, n) {
+  let a = Math.imul(seed + 1, 0x9e3779b1) >>> 0;
+  const rand = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const out = Array.from({ length: n }, (_, k) => k);
+  for (let k = n - 1; k > 0; k--) { const j = Math.floor(rand() * (k + 1)); [out[k], out[j]] = [out[j], out[k]]; }
+  return out;
+}
+export function mercPick(i, own, now) {
+  const { list } = MERCS[i].q, n = list.length;
+  const day = Math.round(Date.parse(dailyDay(now)) / 86400e3), turn = Math.floor(day / n);
+  const seed = (t) => t * 64 + i * 4 + Math.max(0, GROUND_IDS.indexOf(mercGround(i, now)));
+  const order = shuffled(seed(turn), n);
+  if (order[0] === shuffled(seed(turn - 1), n)[n - 1]) [order[0], order[1]] = [order[1], order[0]];
+  for (let k = 0; k < n; k++) { const at = order[(day + k) % n]; if (canDo(list[at], own)) return at; }
+  return order[day % n];
 }
 // 새 의뢰: 보상은 받을 때 레벨로 (사냥터 top 까지만)
-export function mercQuest(i, lv, now) {
-  const { q, id } = MERCS[i], g = q.boss ? '' : mercGround(i, now);
+export function mercQuest(i, lv, own, now) {
+  const { q, id, at } = MERCS[i], g = at ? mercGround(i, now) : '', k = mercPick(i, own, now); // g 가 비면 어디서 해도 센다 (단장)
   const l = Math.min(lv, GROUNDS[g]?.top ?? 40);
-  return { m: id, g, n: q.n, h: 0, xp: Math.round(xpNeed(l) * q.mul), c: Math.round(((20 + l * 10) * q.mul) / 0.2) };
+  return { m: id, k, g, n: q.list[k].n, h: 0, xp: Math.round(xpNeed(l) * q.mul), c: Math.round(((20 + l * 10) * q.mul) / 0.2) };
 }
-// 이 몬스터가 맡은 의뢰에 들어가나 (kind 종류, id 몬스터 이름)
-export function mercCounts(q, kind, id) {
-  const def = MERCS[mercNo(q?.m)];
-  if (!def || def.q.act || typeof id !== 'string') return false;
-  if (def.q.boss) return BOSS_ID.test(id);
-  return !!GROUNDS[q.g]?.id.test(id) && (!def.q.kinds || def.q.kinds.includes(kind));
+// 맡은 의뢰가 무엇인지 (MERC_ALL 의 list 한 줄, 없으면 undefined)
+export const mercDef = (q) => MERCS[mercNo(q?.m)]?.q.list[q.k ?? 0];
+// 이 몬스터가 맡은 의뢰에 들어가나 (kind 종류, id 몬스터 이름, lv 몬스터 레벨)
+export function mercCounts(q, kind, id, lv = 0) {
+  const def = mercDef(q);
+  if (!def || def.act || typeof id !== 'string') return false;
+  if (def.boss) return BOSS_ID.test(id);
+  const here = q.g ? !!GROUNDS[q.g]?.id.test(id) : GROUND_IDS.some((g) => GROUNDS[g].id.test(id));
+  return here && (!def.kinds || def.kinds.includes(kind)) && lv >= (def.lo ?? 0);
 }
 // 그 자리에서 한 생활이 맡은 의뢰에 들어가나 (act 는 MERC_ACTS 의 이름)
 export function mercActs(q, act, x, z) {
-  const def = MERCS[mercNo(q?.m)];
-  return !!def?.q.act && def.q.act === act && !!GROUNDS[q.g]?.in(x, z);
+  const def = mercDef(q);
+  return !!def?.act && def.act === act && (!q.g || !!GROUNDS[q.g]?.in(x, z));
 }
-// 둘러보기: 다음에 갈 곳 (다 봤거나 다른 의뢰면 undefined) · 그 자리가 다음 갈 곳인가
-export const mercNext = (q) => MERCS[mercNo(q?.m)]?.q.stops?.[q.h];
+// 둘러보기: 둘러볼 곳들 (다른 의뢰면 undefined) · 다음에 갈 곳 (다 봤으면 undefined) · 그 자리가 다음 갈 곳인가
+export const mercStops = (q) => { const s = mercDef(q)?.stops; return Array.isArray(s) ? s : s?.[q.g]; };
+export const mercNext = (q) => mercStops(q)?.[q.h];
 export function mercSees(q, x, z) {
   const s = mercNext(q);
   return !!s && Math.hypot(x - s.x, z - s.z) <= s.r;
@@ -191,7 +243,7 @@ export function mercSees(q, x, z) {
 export function cleanMerc(mc) {
   if (!mc || typeof mc.d !== 'string' || !Array.isArray(mc.ok)) return mercDay(null);
   const n = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0));
-  const def = MERCS[mercNo(mc.q?.m)], q = mc.q;
-  const good = def && (def.q.boss ? q.g === '' : !!def.at?.[q.g] && !!GROUNDS[q.g]);
-  return { d: mc.d.slice(0, 10), ok: [...new Set(mc.ok)].filter((id) => mercNo(id) >= 0), q: good ? { m: q.m, g: q.g, n: def.q.n, h: n(q.h, def.q.n), xp: n(q.xp, 1e6), c: n(q.c, 1e6) } : null };
+  const def = MERCS[mercNo(mc.q?.m)], q = mc.q, k = Number.isInteger(q?.k) && def?.q.list[q.k] ? q.k : 0;
+  const good = def && (def.at ? !!def.at[q.g] && !!GROUNDS[q.g] : q.g === '');
+  return { d: mc.d.slice(0, 10), ok: [...new Set(mc.ok)].filter((id) => mercNo(id) >= 0), q: good ? { m: q.m, k, g: q.g, n: def.q.list[k].n, h: n(q.h, def.q.list[k].n), xp: n(q.xp, 1e6), c: n(q.c, 1e6) } : null };
 }
