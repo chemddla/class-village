@@ -461,6 +461,7 @@ export class Character {
   // 다시 보이면 update 가 지금 동작으로 이어 간다
   rest(dt) {
     this.time += dt;
+    this.clearTrails();
     if (this.bubble && (this.bubbleT -= dt) <= 0) this.unsay();
     this.root.rotation.y = lerpAngle(this.root.rotation.y, this.targetRot, Math.min(1, dt * 14));
     const rate = swingRate(this, this.anim);
@@ -654,6 +655,8 @@ export class Character {
   // 발밑 땅 높이 (둥근 지평선으로 내려간 만큼)
   get groundY() { return this.root.position.y; }
 
+  // 휘두르던 자국 지우기: 자국은 update 에서만 흐려지므로, 휘두르다 말고 쉬면(rest · 낮잠) 하얀 조각이 그 자리에 굳어 남았다
+  clearTrails() { for (const k in this.trails) this.trails[k].clear(); }
   trail(key, opts) {
     if (!this.trails[key]) this.trails[key] = FX.trail(opts);
     return this.trails[key];

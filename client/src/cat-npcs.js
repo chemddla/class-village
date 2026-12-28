@@ -603,7 +603,7 @@ function inReach(o, from) {
 
 // ── 건물 담당 (shared/cats.js home · CAT_POSTS) ──
 // 맡은 건물이 서 있으면 그 자리(post)에서 shift 초 일하고, 볼일 보러 errand 초 나갔다 온다 (생활 일·사냥·다른 건물 구경)
-// 광장을 돌아다니는 고양이가 PLAZA_CATS 를 넘으면 맡은 건물이 있는 고양이는 일찍 일하러 가고, 없는 고양이는 집에 가서 낮잠(NAP)
+// 광장을 돌아다니는 고양이가 PLAZA_CATS 를 넘으면 맡은 건물이 있는 고양이는 일찍 일하러 가고, 없는 고양이는 가까운 문(napDoor)으로 들어가 낮잠(NAP)
 const POST = { shift: [70, 150], errand: [40, 90], visit: 0.3, near: 1.0, nap: [25, 50], runFrom: 25 };
 // 일하다가 가끔 자리 둘레를 서성인다 (선반 정리·물건 만지기): 동작 하나 끝날 때마다 odds 확률 · 서성일 거리 (m)
 // 계산대·창구 뒤(via) 자리는 좁아서 옆으로 side m 만 비켜 섰다 돌아온다
@@ -690,7 +690,7 @@ const KEEP = new Set([...SEATED, ...Object.entries(ANIM).filter(([k]) => k.start
 KEEP.delete(ANIM.SIT_DOWN);
 for (const a of Object.keys(SEAT_ONCE)) KEEP.delete(+a); // 한 번 하는 기지개·하품·졸기는 이어지면 다시 한다
 const span = ([lo, hi]) => lo + Math.random() * (hi - lo);
-// 건물 터 바깥 (문 쪽 가장자리에서 d m): 미용실·옷가게 바깥 문 앞, 낮잠 자러 들어가는 곳
+// 건물 터 바깥 (문 쪽 가장자리에서 d m): 가게에서 나와 설 자리
 function outside(id, d) {
   const p = PLOTS.find((q) => q.id === id);
   if (!p) return null;
@@ -878,7 +878,7 @@ export function createCatNpcs(parent, env = {}) {
       mode: nap ? 'nap' : 'idle', wait: 1 + Math.random() * 4,
       home: def.home, post: (sameHome[def.home] = (sameHome[def.home] ?? -1) + 1), // 맡은 건물 · 그 건물 담당 가운데 몇 번째
       errand: Math.random() * 15, shift: 0, // 볼일 남은 초 (0 이 되면 일하러 간다) · 일할 남은 초
-      napT: 1 + Math.random() * 6, napAt: null, // 낮잠 남은 초 · 자러 들어간 자리 (깨면 거기서 나온다)
+      napT: 1 + Math.random() * 6, napWait: 0, // 낮잠 남은 초 · 자러 갈 길을 못 찾았으면 다시 찾을 때 (performance.now)
       plan: null, // 가서 할 일 { kind, x, z, fx, fz, ref | item }
       job: null, // 하고 있는 일 { kind, steps, i(몇 번째 동작), hold(붙잡는 동작 남은 초), t(이 동작 시작 뒤 지난 초), hit(그 순간이 지났나) }
       giveCool: 20 + Math.random() * 40, // 다음에 선물을 줄 수 있을 때까지 남은 초
@@ -988,23 +988,34 @@ export function createCatNpcs(parent, env = {}) {
     }
     return null;
   }
-  // 집에 들어가 낮잠 (자리를 NAP 으로 옮겨 숨긴다)
+  // 낮잠 자러 드나드는 문 { x, z, in }: 맡은 건물이 문을 열었으면 그 문, 아니면 맡은 건물 터에서 가장 가까운 열린 가게 문, 하나도 없으면 들판 포탈 앞
+  // 아무것도 없는 자리에서 사라지거나 나타나지 않게 늘 이 문으로만 드나든다 · in: 맡은 건물일 때 문 안쪽 자리 (깨면 가게 안에서 바로 일하러 간다)
+  function napDoor(cat) {
+    const own = opened(cat.home) && VISITS[cat.home];
+    if (own) return { x: own.out[0], z: own.out[1], in: own.in };
+    const lot = PLOTS.find((p) => p.id === cat.home) ?? PLAZA;
+    const far = (id) => Math.hypot(VISITS[id].out[0] - lot.x, VISITS[id].out[1] - lot.z);
+    const id = Object.keys(CAT_POSTS).filter((k) => VISITS[k] && opened(k)).sort((a, b) => far(a) - far(b))[0];
+    return id ? { x: VISITS[id].out[0], z: VISITS[id].out[1] } : before(GATE_V, 3);
+  }
+  // 문으로 들어가 낮잠 (자리를 NAP 으로 옮겨 숨긴다)
   function goNap(cat) {
     const { char } = cat;
-    cat.napAt = { x: char.x, z: char.z };
     cat.mode = 'nap'; cat.plan = null; cat.job = null;
     cat.napT = span(POST.nap);
     quitChat(cat);
     char.setAnim(ANIM.IDLE);
     char.setPose(NAP.x + cat.idx * 2, NAP.z, 0);
   }
-  // 낮잠에서 깨어 들어갔던 자리(처음이면 맡은 건물 터 앞 · 광장 둘레)로 나온다
+  // 낮잠에서 깨어 문으로 나온다 · 맡은 건물이 열려 있으면 그 가게 안에서 일어나 곧장 일하러 간다
+  // (예전에는 문 앞이 '서 있으면 안 되는 자리'(atDoor)라 늘 광장 한가운데로 나와, 고양이가 광장에 갑자기 나타났다)
   function wake(cat) {
-    let at = cat.napAt ?? outside(cat.home, 1.2);
-    if (!at || !restOk(at.x, at.z)) at = ringPoint(cat.def.angle, 5);
-    cat.char.setPose(at.x, at.z, faceTo(PLAZA.x - at.x, PLAZA.z - at.z));
+    const door = napDoor(cat);
+    const [x, z] = door.in ?? [door.x, door.z];
+    cat.char.setPose(x, z, door.in ? 0 : faceTo(PLAZA.x - x, PLAZA.z - z));
     cat.char.root.rotation.y = cat.char.targetRot;
-    cat.mode = 'idle'; cat.wait = 0.8 + Math.random();
+    if (door.in) cat.errand = 0;
+    cat.mode = 'idle'; cat.wait = 0.4 + Math.random() * 0.4;
     if (Math.random() < 0.5) say(cat, pick(POST_SAY.wake), 2.5);
   }
   // 일하다 자리 둘레 서성이기: 가까운 빈자리로 걸어가 물건을 만지작거리다(putter) 제자리로 돌아온다 (cat.putBack). 못 가면 false
@@ -1064,12 +1075,12 @@ export function createCatNpcs(parent, env = {}) {
       if (out && goRoute(cat, out, 'walk')) return true;
       return false;
     }
-    if (busy) { // 맡은 건물이 없는데 광장이 붐빈다: 맡은 건물 터(없으면 이 자리)에서 집에 들어가 잔다
-      if (Math.random() < 0.6) say(cat, pick(POST_SAY.nap), 2.5);
-      const door = outside(cat.home, 1.2);
-      if (door && Math.hypot(door.x - char.x, door.z - char.z) > 1 && standable(door.x, door.z) && goRoute(cat, door, 'nap')) return true;
-      goNap(cat);
-      return true;
+    if (busy && performance.now() > cat.napWait) { // 맡은 건물이 없는데 광장이 붐빈다: 가까운 문(napDoor)까지 걸어가 들어가 잔다
+      if (goRoute(cat, napDoor(cat), 'nap')) {
+        if (Math.random() < 0.6) say(cat, pick(POST_SAY.nap), 2.5);
+        return true;
+      }
+      cat.napWait = performance.now() + 20000; // 길이 막혔다: 그 자리에서 사라지지 않고 하던 대로 지내다 다시
     }
     if (post && Math.random() < POST.visit) { // 볼일: 다른 건물 구경
       const v = visitSpot(cat);
@@ -1717,7 +1728,7 @@ export function createCatNpcs(parent, env = {}) {
       const lot = roomAt(char.x, char.z);
       const g = napping(char.x, char.z) ? napGroup : lot ? roomGroup(lot) : env.field && inField(char.x, char.z) ? env.field : group;
       if (char.root.parent !== g) g.add(char.root);
-      if (g === napGroup) continue; // 자는 동안은 자세를 계산하지 않는다
+      if (g === napGroup) { char.clearTrails(); continue; } // 자는 동안은 자세를 계산하지 않는다
       // 화면 밖·먼 고양이는 몇 장면에 한 번만 자세를 계산한다 (그동안 흐른 시간을 모아서): 한 마리 0.3ms 라 다섯이면 크다. animEvery 는 main.js 가 정한다
       cat.lag = (cat.lag ?? 0) + dt;
       cat.tick = (cat.tick ?? cats.indexOf(cat)) + 1; // 처음 값을 고양이마다 달리해 같은 장면에 몰리지 않게
@@ -1843,6 +1854,7 @@ export function createCatNpcs(parent, env = {}) {
     return THREE.MathUtils.clamp(wrap(want - char.root.rotation.y), -HEAD_TURN, HEAD_TURN);
   }
   const asleep = (i) => napping(cats[i].char.x, cats[i].char.z);
+  const wakeAt = (i) => { const { x, z } = napDoor(cats[i]); return { x, z }; }; // 자는 고양이가 깨면 나올 문 앞
   const gesture = (i) => { if (!SEATED.has(cats[i].char.anim)) play(cats[i], ANIM.TALK); }; // 한 줄 말할 때마다 손짓
   // 고양이가 정말로 있는 자리까지의 거리 (따르는 화면에서는 세워 둔 자리가 아니라 받은 자리로)
   const apart = (i, x, z) => { const at = (!host && cats[i].net) || cats[i].char; return Math.hypot(at.x - x, at.z - z); };
@@ -1872,5 +1884,5 @@ export function createCatNpcs(parent, env = {}) {
   // 이 건물 담당 고양이가 하나라도 일하는 자리에 있나 (없으면 계산대·작업대가 무인 판매기)
   const onDuty = (home) => cats.some((c) => c.home === home && onShift(c));
 
-  return { group, cats, update, bonk, setHost, syncIn, nearIn, sayIn, throwIn, gaveIn, greetIn, talkWith, gesture, apart, greeting, story, nearCat, asleep, outside, birdOn, birdOff, perchOk, dutyAt, onDuty };
+  return { group, cats, update, bonk, setHost, syncIn, nearIn, sayIn, throwIn, gaveIn, greetIn, talkWith, gesture, apart, greeting, story, nearCat, asleep, wakeAt, birdOn, birdOff, perchOk, dutyAt, onDuty };
 }

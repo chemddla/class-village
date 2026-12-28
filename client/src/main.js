@@ -6022,12 +6022,12 @@ function guideTarget() {
   if (sideOf(at.x, at.z) !== sideOf(me.x, me.z)) { const p = PORTALS[onField ? 1 : 0]; return { x: p.x, z: p.z }; } // 다른 곳이면 포탈로
   return at;
 }
-// 메인 퀘스트를 맡은 고양이가 있는 곳: 건물 안이면 그 건물 앞문, 낮잠 중이면 맡은 건물 터 앞
+// 메인 퀘스트를 맡은 고양이가 있는 곳: 건물 안이면 그 건물 앞문, 낮잠 중이면 깨서 나올 문 앞
 function questCatAt(who = questNow.who) {
   const cat = catNpcs.cats[who];
   if (!cat) return null;
   const { x, z } = cat.char;
-  if (catNpcs.asleep(who)) return catNpcs.outside(cat.home, 1.2);
+  if (catNpcs.asleep(who)) return catNpcs.wakeAt(who);
   const v = VISITS[visitOf(roomAt(x, z))];
   return v ? { x: v.out[0], z: v.out[1] } : { x, z };
 }

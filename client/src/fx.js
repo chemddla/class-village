@@ -189,6 +189,13 @@ export class Trail {
     geo.setDrawRange(0, (v - 1) * 6);
   }
 
+  // 남은 자국을 바로 지운다 (주인이 자세 계산을 쉬어 update 가 더 불리지 않을 때)
+  clear() {
+    if (!this.samples.length) return;
+    this.spare.push(...this.samples.splice(0));
+    this.mesh.geometry.setDrawRange(0, 0);
+  }
+
   dispose() {
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
