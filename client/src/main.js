@@ -79,7 +79,7 @@ import { NOVA_T } from './villager/flame-actions.js';
 import { DISCHARGE_T, ZAP_OUT } from './villager/storm-actions.js';
 import { dischargeRays, drawRays, makeDischargeRings } from './discharge-fx.js';
 import { makeIceStorm, iceStormSample } from './ice-storm.js';
-import { makeIceWarp, makeFireWarp } from './warp-fx.js';
+import { makeIceWarp, makeFireWarp, boltWarpPts } from './warp-fx.js';
 import { BOW_PITCH, BOW_STRIKE, CHARGE, DIVE, DASH_RATE, DAGGER_CHARGE, WHIRL, GALE, KNIGHT_BASH, FLAMEBALL_T, ICE_ARROW_T, CHAIN_T, ROGUE_GALE_DASH, bowDrawn } from './villager/actions.js';
 import { TWIN_RUSH, TWIN_FLURRY } from './villager/dual-actions.js'; // 돌진베기: 베면서 내달리는 동안
 import { rushNext, rushKeep, rushText } from './dual.js'; // 쌍검사 특성 몰아치기
@@ -958,25 +958,7 @@ function teleportFx(char, j2) {
 //  도착한 곳(캐릭터 발밑)에서 a 쪽으로 빠르게 뻗어 나간다
 const teleArcs = [];
 let teleArcSeq = 0;
-function teleArcPts(e, now) {
-  const u = Math.min(1, Math.max(0, (now - e.t0) / (e.until - e.t0)));
-  const pts = [];
-  // 다리에서 시작해 발을 타고 땅으로 내려와, 바깥으로 기어 나가며 흐려진다
-  const char = e.char, gy = (char.groundY ?? 0) + 0.03, ry = char.root?.rotation.y ?? 0;
-  const lx = char.x + Math.cos(ry) * 0.06 * e.leg, lz = char.z - Math.sin(ry) * 0.06 * e.leg; // 왼다리 · 오른다리
-  const sa = Math.sin(e.a), ca = Math.cos(e.a);
-  const len = 0.25 + 0.75 * (1 - (1 - u) ** 3); // 빠르게 뻗다가 느려진다
-  const j = () => (Math.random() - 0.5) * 0.05;
-  pts.push(new THREE.Vector3(lx + j(), gy + 0.32, lz + j())); // 무릎께
-  pts.push(new THREE.Vector3(lx + sa * 0.04 + j(), gy + 0.14, lz + ca * 0.04 + j())); // 발목
-  pts.push(new THREE.Vector3(lx + sa * 0.12, gy, lz + ca * 0.12)); // 발등에서 땅으로
-  const n = 3;
-  for (let k = 1; k <= n; k++) {
-    const d = 0.12 + (len - 0.12) * (k / n), side = (Math.random() - 0.5) * 0.25;
-    pts.push(new THREE.Vector3(lx + sa * d + ca * side, gy + (k < n ? Math.random() * 0.06 : 0), lz + ca * d - sa * side));
-  }
-  return pts;
-}
+const teleArcPts = (e, now) => boltWarpPts({ x: e.char.x, y: e.char.groundY ?? 0, z: e.char.z, rot: e.char.root?.rotation.y ?? 0 }, e.leg, e.a, Math.min(1, Math.max(0, (now - e.t0) / (e.until - e.t0)))); // warp-fx.js
 function useMana(n) {
   if (stats.mp < n) { statShort('mp'); toast('마나(MP)가 모자라요. 조금 기다리면 다시 차요'); return false; }
   stats.mp -= n;

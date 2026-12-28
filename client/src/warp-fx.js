@@ -1,4 +1,4 @@
-// 텔레포트 (마법사 2차 전직, Space): 도착한 발밑에만 그린다. 떠난 자리와 지나간 길에는 아무것도 두지 않는다 (전격술사는 main.js teleArcs 의 땅 번개)
+// 텔레포트 (마법사 2차 전직, Space): 도착한 발밑에만 그린다. 떠난 자리와 지나간 길에는 아무것도 두지 않는다 (전격술사는 땅 번개: 아래 boltWarpPts · main.js teleArcs)
 // 빙결술사는 ice-fx.js 의 얼음·찬 김·바닥 서리, 화염술사는 fire-nova.js 의 불길을 그대로 쓴다
 // 자주 쓰는 기술이라 짧고(0.6초쯤) 낮게 그린다: 캐릭터를 가리지 않게 허리 아래에만
 // at(): 캐릭터의 지금 자리 { x, y, z } (y 는 평평한 땅 기준 높이). 곧바로 걸어가도 따라다닌다
@@ -80,4 +80,23 @@ export function makeFireWarp(at, light = 0) {
   };
   update(0);
   return { obj: g, update };
+}
+
+// ── 전격술사 ── 땅 번개 한 줄기가 지나는 점들 (그리기는 zap.js, 여러 줄기를 내보내는 것은 main.js teleArcs)
+// at: { x, y, z, rot 몸이 보는 쪽 } · leg 1 왼다리 -1 오른다리 · a 뻗는 쪽 · u 0 → 1 뻗은 정도. 다리에서 시작해 발을 타고 땅으로 내려와 바깥으로 기어 나간다
+export function boltWarpPts(at, leg, a, u) {
+  const gy = at.y + 0.03, lx = at.x + Math.cos(at.rot) * 0.06 * leg, lz = at.z - Math.sin(at.rot) * 0.06 * leg;
+  const sa = Math.sin(a), ca = Math.cos(a), len = 0.25 + 0.75 * (1 - (1 - u) ** 3); // 빠르게 뻗다가 느려진다
+  const j = () => rnd(-0.025, 0.025);
+  const pts = [
+    new THREE.Vector3(lx + j(), gy + 0.32, lz + j()), // 무릎께
+    new THREE.Vector3(lx + sa * 0.04 + j(), gy + 0.14, lz + ca * 0.04 + j()), // 발목
+    new THREE.Vector3(lx + sa * 0.12, gy, lz + ca * 0.12), // 발등에서 땅으로
+  ];
+  const n = 3;
+  for (let k = 1; k <= n; k++) {
+    const r = 0.12 + (len - 0.12) * (k / n), side = rnd(-0.125, 0.125);
+    pts.push(new THREE.Vector3(lx + sa * r + ca * side, gy + (k < n ? rnd(0, 0.06) : 0), lz + ca * r - sa * side));
+  }
+  return pts;
 }

@@ -1466,13 +1466,13 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
 #job-pick .jp-next-row { display: grid; grid-template-columns: repeat(var(--m, 3), 1fr); gap: 8px; }
 #job-pick .jp-next-card { display: flex; flex-direction: column; align-items: center; padding: 0 4px 6px; border: 0 solid; border-image: var(--ink-box); border-radius: 12px;
   background: linear-gradient(180deg, color-mix(in srgb, var(--jc) 18%, #fff) 0%, #fffaf0 80%); box-shadow: 0 3px 0 color-mix(in srgb, var(--jc) 25%, #e3d3b5); }
-#job-pick .jp-next-card img { width: 100%; max-width: 112px; aspect-ratio: 3 / 3.9; object-fit: cover; object-position: top; margin-bottom: 2px; }
+#job-pick .jp-next-card img { width: 100%; max-width: 134px; aspect-ratio: 12 / 13; object-fit: cover; object-position: top; margin-bottom: 2px; }
 #job-pick .jp-next-card b { position: relative; font-size: 14px !important; }
 #job-pick .jp-next-card small { font-size: 11px; color: var(--muted); }
 #job-pick .jp-next-card p { margin: 3px 0 0 !important; font-size: 11px; line-height: 1.35; color: var(--ink); }
 #job-pick .jp-next-note { margin: 6px 0 0 !important; font-size: 11px; color: var(--muted); }
 @media (max-width: 560px) { #job-pick .jp-cards { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 560px) { #job-pick .jp-next-row { grid-template-columns: 1fr; } #job-pick .jp-next-card img { max-width: 90px; } }
+@media (max-width: 560px) { #job-pick .jp-next-row { grid-template-columns: 1fr; } #job-pick .jp-next-card img { max-width: 108px; } }
 
 /* 휴대폰 세로: 위쪽 칸들이 서로 겹치지 않게 (날씨·접속 칸은 작게 세로로 쌓고, 메뉴 단추와 안내 카드는 그 아래로 내린다) */
 @media (max-width: 600px) {
