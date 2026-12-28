@@ -3286,7 +3286,7 @@ function forestMake(m) {
   mon.root.visible = onForest;
   forestMonsters.push(mon);
 }
-// 던전 몬스터 (shared/dungeon.js DG_MOBS): 던전 칸에서 출발한 판 상태(dg: 난이도·사람 수·쓰러진 몬스터)를 받으면 장면마다 두 마리씩 만든다
+// 던전 몬스터 (shared/dungeon.js DG_MOBS): 던전 칸에서 출발한 판 상태(dg: 난이도·사람 수·쓰러진 몬스터)를 받으면 장면마다 한 마리씩 만든다
 // 모두 공격형이고 다시 나타나지 않는다: 쓰러져 사라지면(gone) 바로 뺀다 (몬스터 자체는 8초 뒤 다시 나타나려 하므로)
 // 나는 종류도 나들이를 떠나지 않는다 (stay: 구역을 떠나지 않아 잡아야 넘어간다). 체력은 정예·함께 들어간 사람 수만큼 (dgMobMul)
 // 던전을 나가면 모두 뺀다. 판 상태가 바뀌면 이미 쓰러진 것·다른 칸·다른 난이도·다른 사람 수 것은 빼고, 없는 것은 만든다
@@ -10402,7 +10402,7 @@ function frame() {
   fieldTick(now);
   dungeon.update(now / 1000, realDt, me, onDungeon ? { ...trapOps, sid: monCtx.sid, people: trapPeople(), monsters: dungeonMonsters } : null);
   if (onDungeon) {
-    for (let n = 0; n < 2 && dgQueue.length; n++) dgMake(dgQueue.shift());
+    if (dgQueue.length) dgMake(dgQueue.shift());
     for (let i = dungeonMonsters.length; i--;) if (dungeonMonsters[i].gone) dgRemove(dungeonMonsters[i]); // 쓰러져 사라짐: 다시 나타나지 않는다 (뒤에서부터: 빼도 차례가 안 꼬인다)
   }
   if (me && (roomAt(me.x, me.z) !== inRoom || roomFloor(me.x, me.z) !== inFloor)) showRoom(roomAt(me.x, me.z), roomFloor(me.x, me.z));

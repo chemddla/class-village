@@ -23,7 +23,7 @@ const GRASS = [0x6fa44a, 0x7fb556, 0x5f9640];
 const FLOWERS = [0xffffff, 0xfff1a0, 0xffc2d4, 0xd9c6ff];
 const MOSS = [0x7fae5a, 0x6f9e4f];
 
-export function buildDecor(group, sx, openness) {
+export function* buildDecor(group, sx, openness) {
   const rand = seeded(1205);
   const props = [];
   const parts = [];
@@ -97,6 +97,7 @@ export function buildDecor(group, sx, openness) {
   // 구역 가장자리 바깥 자리 (a: 북쪽 = π, 동쪽 = π/2)
   const rim = (g, a, out) => { const zn = DG_ZONES[g]; return [zn.dx + Math.sin(a) * (zn.r + out), zn.dz + Math.cos(a) * (zn.r + out)]; };
 
+  yield;
   // ── 0 입구: 숲길 쪽을 가리키는 나무 팻말 · 통나무 의자 · 포탈 둘레 꽃밭 ──
   {
     const zn = DG_ZONES[0];
@@ -116,6 +117,7 @@ export function buildDecor(group, sx, openness) {
       grassClump(lx + 0.4, lz + 0.2, 0.35, 3);
     }
   }
+  yield;
   // ── 1 숲길: 큰 쓰러진 통나무 · 고사리 무더기 · 그루터기 ──
   {
     const [lx, lz] = rim(1, -1.3, 0.4);
@@ -123,6 +125,7 @@ export function buildDecor(group, sx, openness) {
     for (const [a, out] of [[-0.6, 0.2], [-2.3, 0.3], [0.9, 0.5], [2.6, 0.2], [1.8, 0.4]]) { const [x, z] = rim(1, a, out); if (!walkNear(x, z, 1)) { fern(x, z, 1.5); fern(x + 0.7, z + 0.4, 1.1); } }
     for (const a of [0.3, -2.8]) { const [x, z] = rim(1, a, 0.3); if (!walkNear(x, z, 1)) prop('stump', x, z, 1.2); }
   }
+  yield;
   // ── 2 버섯 골짜기: 사람 키보다 큰 버섯 · 작은 버섯 무리 · 빈터에 버섯 고리 ──
   {
     const zn = DG_ZONES[2];
@@ -156,6 +159,7 @@ export function buildDecor(group, sx, openness) {
       if (!onPath(x, z, 0.8)) prop('mushroom', x, z, 0.6 + rand() * 0.35, a);
     }
   }
+  yield;
   // ── 3 개울가: 빈터를 비스듬히 가로지르는 물줄기 (들어갈 수 없음, shared/dungeon.js DG_CREEK) · 흙길이 건너는 돌다리 · 모래 물가 · 갈대 · 연잎 ──
   {
     const { ox: bx, oz: bz, ang, len, bridge } = DG_CREEK;
@@ -225,6 +229,7 @@ export function buildDecor(group, sx, openness) {
     for (const [t, sd] of [[-0.46, -1], [-0.33, 1], [-0.27, 1], [0.3, -1], [0.47, 1], [0.12, 1]]) { const tt = t * len; const [x, z] = along(tt, sd * (hw(tt) + 0.25)); if (!onPath(x, z, 0.8) && !nearBridge(tt)) reeds(x, z); }
     for (const [t, d] of [[-0.38, -0.55], [-0.36, -0.75], [0.12, 0.6], [0.4, -0.5], [0.42, -0.2]]) { const tt = t * len; if (nearBridge(tt)) continue; const [x, z] = along(tt, d * hw(tt)); put(new THREE.CircleGeometry(0.16 + rand() * 0.1, 10, rand() * 6, Math.PI * 1.8).rotateX(-Math.PI / 2), x, 0.03, z, 0x5f9a44); } // 연잎: 물가 쪽 잔잔한 곳에
   }
+  yield;
   // ── 4 꿀나무 언덕: 빈터 북동쪽 굵은 꿀나무 (줄기 구멍에서 꿀이 흘러내림) · 매달린 벌집 · 벌 · 꽃밭 ──
   {
     const zn = DG_ZONES[4];
@@ -253,7 +258,9 @@ export function buildDecor(group, sx, openness) {
     }
   }
   buildCave(parts, sx, small);
+  yield;
   if (props.length) group.add(addOutline(new THREE.Mesh(mergeGeometries(props.flatMap(propParts)), vertexColorToon), 0.02));
+  yield;
   group.add(addOutline(new THREE.Mesh(mergeGeometries(parts.map(ni)), vertexColorToon), 0.02));
   group.add(new THREE.Mesh(mergeGeometries(small.map(ni)), vertexColorToon));
 }

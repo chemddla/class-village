@@ -453,57 +453,83 @@ export function makeBox(id, html, acts) {
   return el;
 }
 
-// 칸 하나에 펼친 던전 (땅·숲·꾸밈·가시덤불·나가는 포탈). 처음 들어가는 칸·던전만 그때 만든다
+// 칸 하나에 펼친 던전 (땅·숲·꾸밈·가시덤불·나가는 포탈). 처음 들어가는 칸·던전만 그때, 장면마다 한 조각씩 만든다 (yield 마다 한 조각)
+// 한꺼번에 만들면 들어서는 순간 0.3초 멈췄다 (2026-12-28 학생 기록)
 // 꾸밈(dungeon-decor.js: 개울·곰굴·꿀나무 …)은 애기곰의 숲길 것이라 그 던전에만
-function buildSlot(scene, k, kind) {
+function* buildSlot(group, k, kind) {
   const D = DUNGEONS[kind];
   const sx = DG_SLOTS[k];
-  const group = new THREE.Group();
   group.add(buildGround(sx, D));
+  yield;
   const open = (lx, lz) => openness(lx, lz, D).open;
   const cull = D.water ? buildLagoon(group, sx, D) : D.rock ? (D.tomb ? buildWalls : buildRocks)(group, sx, D, open) : buildTrees(group, sx, D);
   if (D.rock) (D.tomb ? buildTombDecor : buildCaveDecor)(group, sx, D, open);
+  yield;
   const traps = createTraps(group, sx, D);
-  if (D.key === 'aegom') buildDecor(group, sx, (lx, lz) => openness(lx, lz, D));
+  if (D.key === 'aegom') yield* buildDecor(group, sx, (lx, lz) => openness(lx, lz, D));
   if (D.key === 'eomgom') buildForestDecor(group, sx, D, { cap: [0x7fe3e0, 0x7fe3e0, 0xa6f0c8, 0x7fe3e0, 0x9ad0ff], back: 'cave', glow: true });
+  yield;
   const clues = D.links.filter((L) => D.ways.includes(L.b)).map((L) => buildClue(L, sx));
   for (const c of clues) group.add(c.group);
   for (const b of D.blocks ?? []) if (b.look !== 'glass' && b.look !== 'mirror') group.add((b.look === 'rock' ? buildRockBlock : b.look === 'pillar' ? buildPillar : buildStump)(sx + b.dx, DG.z + b.dz, b.r)); // 큰 모래시계(glass)·거울(mirror)은 dungeon-traps.js 가
+  yield;
   const gates = D.links.map((L) => {
     if (!L.need && !L.way) return null; // 문이 없는 길
     const m = D.water ? buildBridge(L, sx, L.b === D.bossZone, group) : L.way ? buildLog(L, sx) : D.rock ? (D.tomb ? buildTombGate : buildStoneGate)(L, sx) : buildGate(L, sx);
     group.add(m);
     return { m, open: false, t: 0, rise: !!D.water }; // 0번 문(입구 → 1구역)도 출발 전에는 닫혀 있다
   });
+  yield;
   const exit = buildPortal(dgExitPortal(k, kind));
   group.add(exit.group, exit.label);
   // 탈출 포탈: 보스를 쓰러뜨리면 보스방에 솟아오름 (그 전엔 숨김)
   const clear = buildPortal(dgClearPortal(k, kind));
   clear.group.visible = clear.label.visible = false;
   group.add(clear.group, clear.label);
-  group.visible = false;
-  scene.add(group);
-  return { kind, group, gates, clues, cull, traps, exit, clear, clearT: 0, labels: [exit.label, clear.label], fresh: true };
+  return { kind, gates, clues, cull, traps, exit, clear, clearT: 0, labels: [exit.label, clear.label], fresh: true };
 }
 
 // onPick(난이도, 던전 번호) · onGo() 출발 · onJoin(파티원 sid) 함께 가기 · onLeave() 던전 나가기
 // maps: 들어가는 포탈을 붙일 맵 { field, forest } (그 맵과 함께 보이고 숨는다)
 export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
-  const slots = new Map(); // '칸:던전' → buildSlot
+  const slots = new Map(); // '칸:던전' → { group, steps: 만드는 중이면 buildSlot, 다 되면 null, …buildSlot 이 돌려준 것 }
   let slot = -1; // 지금 있는 칸 (밖이면 -1)
-  let shown = null; // 지금 보이는 칸 그림
+  let shown = null; // 지금 보이는 칸 그림 (다 만들어진 것만)
+  let making = null; // 들어와서 만드는 중인 칸 그림
+  let begun = false; // 이 장면에 땅을 만들었다: 나머지는 다음 장면부터
   const cur = () => shown;
   // 그 칸에 지금 펼친 던전(DG_KIND)의 그림을 보인다 (없으면 만든다)
   function showSlot() {
-    if (shown) shown.group.visible = false;
-    shown = null;
+    for (const s of [shown, making]) if (s) s.group.visible = false;
+    shown = making = null;
     if (slot < 0) return;
     const key = `${slot}:${DG_KIND[slot]}`;
-    if (!slots.has(key)) slots.set(key, buildSlot(scene, slot, DG_KIND[slot]));
-    shown = slots.get(key);
-    shown.fresh = true; // 판이 바뀌었을 수 있다: 받는 판 상태대로 문을 바로 맞춘다
-    shown.group.visible = true;
-    shown.traps?.reset();
+    let s = slots.get(key);
+    if (!s) {
+      const group = new THREE.Group();
+      scene.add(group);
+      slots.set(key, s = { group, steps: buildSlot(group, slot, DG_KIND[slot]) });
+      s.steps.next(); // 땅은 바로 (발밑이 비지 않게)
+      begun = true;
+    }
+    s.group.visible = true;
+    if (s.steps) making = s; else ready(s);
+  }
+  function ready(s) {
+    shown = s;
+    s.fresh = true; // 판이 바뀌었을 수 있다: 받는 판 상태대로 문을 바로 맞춘다
+    s.traps?.reset();
+  }
+  // 만들던 칸을 이어서 만든다: 한 장면에 6ms 까지. 다 되면 그동안 받은 판 상태대로 문을 맞춘다
+  function buildStep() {
+    if (begun) { begun = false; return; }
+    const s = making, until = performance.now() + 6;
+    let r;
+    do r = s.steps.next(); while (!r.done && performance.now() < until);
+    if (!r.done) return;
+    making = null;
+    ready(Object.assign(s, r.value, { steps: null }));
+    if (state?.[0] === slot) api.setState([slot, state[1], [...state[2]], ...state.slice(3)]);
   }
   // 던전마다 들어가는 포탈 (그 맵 그림에 붙임)
   const entries = [];
@@ -605,7 +631,7 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
       const was = DG_KIND[k];
       DG_KIND[k] = kind;
       state = [k, open, new Set(dead), d, n, started, kind];
-      if (k === slot && (was !== kind || !shown)) showSlot(); // 이 칸에 다른 던전이 펼쳐짐: 그 던전 그림으로
+      if (k === slot && (was !== kind || !(shown ?? making))) showSlot(); // 이 칸에 다른 던전이 펼쳐짐: 그 던전 그림으로
       const s = k === slot ? shown : null;
       if (s) {
         const first = s.fresh;
@@ -664,6 +690,7 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
     update(t, dt, me, ctx = null) {
       for (const g of entries) g.update(t);
       if (ask && performance.now() > ask.until) { askBox.classList.add('hidden'); ask = null; }
+      if (making) buildStep();
       const s = cur();
       if (!s) return;
       if (me) { const g = dgZoneAt(me.x, me.z); if (g >= 0) zone = g; }
