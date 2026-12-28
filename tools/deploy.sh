@@ -62,6 +62,19 @@ git archive --format=tar "$REF" client server shared package.json package-lock.j
     sleep 2
     systemctl is-active $SERVICE
   "
+# 첫 화면(index.html)은 기기에 저장하지 않게 한다 (한 번 넣으면 다음부터 건너뜀, 세 서버 주소 모두):
+# 저장된 옛 첫 화면이 고장 난 옛 코드를 계속 불러, 고친 판을 올려도 로딩에서 멈춘 태블릿이 남았다 (2026-12-28)
+"$SSH" -i "$KEY" -o BatchMode=yes "$HOST" bash -s <<'EOF' || echo "▶ 첫 화면 저장 안 함 설정은 못 넣음 (게임 배포는 됨)"
+set -e
+C=/etc/caddy/Caddyfile
+grep -q no-store $C && exit 0
+B=$C.bak-$(date +%Y%m%d%H%M%S)
+sudo cp $C $B
+sudo sed -i '/header .*Cache-Control.*immutable/a\\t\t@page not path /assets/*\n\t\theader @page Cache-Control "no-store"' $C
+if ! grep -q no-store $C || ! sudo caddy validate --config $C --adapter caddyfile >/dev/null 2>&1; then sudo cp $B $C; exit 1; fi
+sudo systemctl reload caddy
+echo "▶ 첫 화면 저장 안 함 설정: $(grep -c no-store $C)곳"
+EOF
 echo "▶ 완료: $SITE"
 
 # 테스트판2는 늘 테스트판을 따라간다: 테스트판에 올린 같은 커밋을 이어서 올린다 (실패해도 테스트판 배포는 성공으로 둔다)

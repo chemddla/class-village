@@ -64,6 +64,8 @@ $N.class-village.duckdns.org {
 		root * /opt/class-village-$N/client/dist
 		@assets path /assets/*
 		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@page not path /assets/*
+		header @page Cache-Control "no-store"
 		file_server
 	}
 }

@@ -6088,7 +6088,7 @@ function taleTick(dt) {
 }
 let taleWakeAt = 0;
 function guideTick(dt) {
-  if (!me || !guideQuest || local.talk) { guide.hide(); return; }
+  if (!me || !guideQuest || local.talk || !villageBuild) { guide.hide(); return; } // 마을 소식(village)이 오기 전에는 건물을 못 따진다
   if ((guideWait -= dt) <= 0) { guideWait = 0.3; guideAt = guideTarget(); }
   guide.update(me, guideAt, dt);
 }
