@@ -583,6 +583,7 @@ function tentGeometry(lot, h) {
 export function createHomes(scene) {
   const group = new THREE.Group();
   scene.add(group);
+  group.userData.map = true; // 자리 계산은 보이는 것만 (materials.js updateShown)
   const meshes = new Map(); // 집 터 → 메시
   const signs = new Map(); // 집 터 → 문 표지 (이름 · 열림/있을 때만/닫힘). 문패가 있으면 문패 위, 없으면 문 앞
   const labels = [];
@@ -1360,6 +1361,7 @@ export function roomFx(lot, h) {
 export function createRoomView(scene) {
   const group = new THREE.Group();
   scene.add(group);
+  group.userData.map = true; // 자리 계산은 보이는 것만 (materials.js updateShown)
   let mesh = null, fire = null;
   return {
     show(lot, home, floor = 0) {

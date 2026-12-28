@@ -230,6 +230,7 @@ export function buildForest(scene, { low = false } = {}) {
   group.add(portal.group, portal.label);
   group.visible = false;
   scene.add(group);
+  group.userData.map = true; // 자리 계산은 보이는 것만 (materials.js updateShown)
   return {
     group,
     labels: [portal.label],

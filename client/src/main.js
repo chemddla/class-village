@@ -125,7 +125,7 @@ import { GREAT_TOOL, GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_FLINCH, greatWhir
 import { createInput, keyLabel, onBindsChange, BIND_ACTIONS } from './input.js';
 import { createKeyset, watchKeyText } from './keyset.js';
 import { fossilIconHtml } from './fossil-art.js';
-import { setTerrain, setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines, setObjSnow, LAMPS, litToon, vertexColorToon, addOutline } from './materials.js';
+import { updateShown, setTerrain, setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines, setObjSnow, LAMPS, litToon, vertexColorToon, addOutline } from './materials.js';
 import { FX } from './fx.js';
 import * as HealerFx from './healer-fx.js';
 import { canvasTexture, setMaxAnisotropy } from './villager/textures.js';
@@ -10243,6 +10243,7 @@ const LINE_LOD = 6; // 이보다 먼 학생·고양이는 외곽선만 가벼운
 const FRIEND_BODY_FAR = 8; // 친구 학생은 이보다 멀면 가벼운 몸: 수업에 19명이 모이면 캐릭터만 50만 삼각형이 넘었다 (2026-12-17 로컬 점검, 한 명 4.6만 → 약 2만)
 const CAT_BODY_FAR = 6; // 고양이는 이보다 멀면 가벼운 몸: 광장에 열 마리가 모여 장면 삼각형의 3할이었고, 게임 화면 크기에선 두 몸이 구별되지 않았다 (2026-12-15 나란히 그려 봄)
 const lodLv = (char, far, bodyFar = BODY_FAR) => (far > bodyFar - (char.lodLv === 2 ? 2 : 0) ? 2 : far > LINE_LOD - (char.lodLv ? 1 : 0) ? 1 : 0);
+const shownMon = { far: 0 }; // showMon 이 잰 거리 (매 장면 새로 만들지 않게)
 const LINE_FAR = 12; // 내게서 이보다 먼 학생·고양이·몬스터는 외곽선을 끈다 (예전 18m: 외곽선이 고양이 한 마리 삼각형의 60%라 줄임): 손톱만 해 티가 덜 나는데, 외곽선은 캐릭터를 한 번 더 그리는 것이라 여럿이면 크다
 let frameNo = 0;
 let slowFrames = 0;
@@ -10566,6 +10567,7 @@ function frame() {
       viewSphere.center.set(char.x, 1, char.z);
       char.root.visible = !!char.root.parent?.visible && viewFrustum.intersectsSphere(viewSphere) && !hidesTalk(char);
       const far = Math.hypot(char.x - camTarget.x, char.z - camTarget.z);
+      char.resting = !char.root.visible && (far > VIEW.reach + 5 || !char.root.parent?.visible); // 돌아봐도 안 보일 만큼 멀거나 다른 맵: 자세 계산을 쉰다 (character.js rest)
       char.animEvery = !char.root.visible ? 4 : far > FAR_ANIM ? 2 : 1; // 자세 계산 간격 (cat-npcs.js)
       const lines = !noLines && far < LINE_FAR + (char.noLine ? 0 : 2);
       if (lines === !!char.noLine) char.setOutline(lines);
@@ -10587,8 +10589,8 @@ function frame() {
   const monFar = VIEW.reach + 3;
   let mi = 0;
   const ctx = monPeople();
-  for (const m of hereMonsters()) {
-    m.lag = (m.lag ?? 0) + dt;
+  // 보이기·외곽선·가벼운 몸을 정하고 [내게서 거리, 보이는지]
+  const showMon = (m) => {
     viewSphere.center.copy(m.root.position);
     viewSphere.radius = m.cullR ?? 6; // 레이드 보스는 몸이 커서 더 큰 공
     const far = Math.hypot(m.root.position.x - camTarget.x, m.root.position.z - camTarget.z);
@@ -10599,6 +10601,12 @@ function frame() {
       const lod = b.userData.lod; // 먼 몬스터는 가벼운 몸 (plaza-monsters.js shareBatches)
       if (lod && seen) b.geometry = lod[far > BODY_FAR - (b.geometry === lod[1] ? 2 : 0) ? 1 : 0];
     }
+    shownMon.far = far;
+    return seen;
+  };
+  for (const m of hereMonsters()) {
+    m.lag = (m.lag ?? 0) + dt;
+    const seen = showMon(m), { far } = shownMon;
     // 화면 밖이거나 MON_FAR_ANIM(m)보다 멀면 두 장면에 한 번만 (들판 97마리 중 화면 안 25마리도 대부분 30m 넘게 떨어져 손톱만 하다)
     // 보이는 거리 밖(둥근 지평선 너머, 들판 97마리 중 70마리)은 네 장면에 한 번만: 움직임 계산이 들판 한 장면 시간의 3분의 1이었다
     if (far >= monFar && m.calm) { m.lag = 0; continue; } // 보이는 거리 밖에서 한가하면 재운다: 움직임 계산을 건너뜀 (plaza-monsters.js calm)
@@ -10607,10 +10615,13 @@ function frame() {
     m.lag = 0;
   }
   for (const m of ranchMons) { // 사육장 몬스터 (마을에서 가까울 때만)
-    const seen = !onField && Math.hypot(m.root.position.x - camTarget.x, m.root.position.z - camTarget.z) < monFar;
-    m.root.visible = seen;
-    for (const b of m.root.userData.batches) b.visible = seen;
-    if (seen) m.update(Math.min(dt, 0.1), me, null);
+    // 예전에는 가깝기만 하면 화면 밖이어도, 멀어도 고운 몸에 외곽선까지 그려 광장 장면 삼각형의 3분의 1이었다: 들판 몬스터와 똑같이 가린다
+    m.lag = (m.lag ?? 0) + dt;
+    const seen = showMon(m), { far } = shownMon;
+    if (far >= monFar) { m.lag = 0; continue; }
+    if ((frameNo + mi++) % (!seen || far > MON_FAR_ANIM ? 2 : 1)) continue;
+    m.update(Math.min(m.lag, 0.1), me, null);
+    m.lag = 0;
   }
   syncMonsters(now);
   burnStep(performance.now());
@@ -10671,7 +10682,7 @@ function frame() {
   setObjSnow(inRoom !== 0 ? 0 : weather.trees.ground); // 집 안 가구에는 눈이 안 쌓인다
   decorView.tick(realDt, decorRiders(), weather.night); // 마을 꾸밈: 새로 생긴 것은 뿅 · 불빛은 둥실 · 그네·시소는 탄 사람과 함께 움직인다
   // 자리 계산은 위에서 보이기·자리를 다 정한 뒤에 한 번 (꾸밈 뿅·그네도 같은 장면에 맞는 자리로 그려진다)
-  for (const o of scene.children) if (o.visible) o.updateMatrixWorld(true); // 숨긴 것 아래는 건너뜀 (scene.matrixWorldAutoUpdate 끔)
+  for (const o of scene.children) if (o.visible) { if (o.userData.map) updateShown(o); else o.updateMatrixWorld(true); } // 숨긴 것 아래는 건너뜀 (scene.matrixWorldAutoUpdate 끔)
   renderer.render(scene, camera);
   const rT1 = performance.now();
   if (!firstDrawn) {

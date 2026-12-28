@@ -561,6 +561,7 @@ export function createRace({ scene, toast, getRoom, villageGroup, villageLabels 
   const labelGroup = new THREE.Group();
   const addLabel = (l) => { l.userData.lx = l.userData.base.x; l.userData.base.x = l.userData.lx + (slot >= 0 ? slotOff(slot) : 0); labelGroup.add(l); };
   scene.add(group, labelGroup);
+  group.userData.map = labelGroup.userData.map = true; // 자리 계산은 보이는 것만 (materials.js updateShown)
   let slot = -1; // 처음 들어설 때 자리로 옮긴다
   for (const l of labels) addLabel(l);
   const setSlot = (k) => {

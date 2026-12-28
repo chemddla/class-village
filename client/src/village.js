@@ -3779,22 +3779,27 @@ export function buildVillage(scene, { low = false } = {}) {
   const fieldPart = new THREE.Group();
   fieldPart.visible = false;
   scene.add(fieldPart);
+  fieldPart.userData.map = true; // 자리 계산은 보이는 것만 (materials.js updateShown)
   // 깊은 숲 채집 나무·바위(들판 다음에 붙음)는 숲에 있을 때만 보이는 forestPart 에
   const forestPart = new THREE.Group();
   forestPart.visible = false;
   scene.add(forestPart);
+  forestPart.userData.map = true; // 자리 계산은 보이는 것만 (materials.js updateShown)
   // 안개 늪 채집 나무·바위·풀(숲 다음에 붙음)은 늪에 있을 때만 보이는 swampPart 에
   const swampPart = new THREE.Group();
   swampPart.visible = false;
   scene.add(swampPart);
+  swampPart.userData.map = true; // 자리 계산은 보이는 것만 (materials.js updateShown)
   // 사막 채집 나무·바위·선인장 열매(맨 뒤에 붙음)는 사막에 있을 때만 보이는 desertPart 에
   const desertPart = new THREE.Group();
   desertPart.visible = false;
   scene.add(desertPart);
+  desertPart.userData.map = true; // 자리 계산은 보이는 것만 (materials.js updateShown)
   const into = { add: (m, z = m.boundingSphere.center.z, x = m.boundingSphere.center.x) => (inDesert(x, z) ? desertPart : inSwamp(x, z) ? swampPart : inForest(x, z) ? forestPart : inField(0, z) ? fieldPart : group).add(m) };
   // 구덩이·떨어진 물건·곤충·물고기·찌는 마을·들판 어디서나 보인다
   const live = new THREE.Group();
   scene.add(live);
+  live.userData.map = true; // 자리 계산은 보이는 것만 (materials.js updateShown)
   const trees = buildTrees(into);
   const rocks = buildRocks(into);
   const holes = buildHoles(live);
@@ -3820,6 +3825,7 @@ export function buildVillage(scene, { low = false } = {}) {
   group.add(portal.group, portal.label);
   labels.push(portal.label);
   scene.add(group);
+  group.userData.map = true; // 자리 계산은 보이는 것만 (materials.js updateShown)
 
   // 가장 가까운 나무·바위 번호 (reach 안에 없으면 -1)
   const nearest = (list, x, z, reach, skip = null) => {

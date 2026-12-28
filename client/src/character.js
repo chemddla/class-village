@@ -230,6 +230,7 @@ export class Character {
   // seg: 곡면 칸 수 배율 (다른 학생은 늘 몇 m 떨어져 보이므로 더 낮게: 삼각형이 배율의 제곱만큼 준다)
   constructor(name, colorIndex, look = {}, { deferToon = false, seg = 0.5, lazy = false } = {}) { // lazy: 몸은 villager.buildSteps() 로 나눠 만든다 (deferToon 과 함께)
     this.root = new THREE.Group();
+    this.root.userData.whole = true; // 숨긴 부품 아래의 뼈도 쓰인다 (materials.js updateShown)
     this.colorIndex = colorIndex;
     // 여러 명이 함께 보이므로 표정 텍스처는 1/4 해상도, 머리·몸 곡면도 가볍게 (hairSegs 는 segScale 이 한 번 더 줄인다)
     this.villager = createVillager(lookFor(colorIndex, look), { texScale: 0.25, hairSegs: 320, segScale: seg, lazy });
@@ -454,6 +455,18 @@ export class Character {
       if (a === ANIM.BOW_SHOT) this.bowPower = this.anim === ANIM.BOW_AIM && this.aimAt != null ? bowDrawn((this.time - this.aimAt) / bowSpec(TOOLS[this.tool]).draw) : 1; // 장궁은 더 오래 당겨야 끝까지
     }
     this.anim = a;
+  }
+
+  // 보이는 거리 밖·다른 맵이라 안 보이는 고양이 (main.js resting): 자세 계산(한 마리 0.2~0.3ms)은 건너뛰고 시간·방향·높이만 흐른다.
+  // 다시 보이면 update 가 지금 동작으로 이어 간다
+  rest(dt) {
+    this.time += dt;
+    if (this.bubble && (this.bubbleT -= dt) <= 0) this.unsay();
+    this.root.rotation.y = lerpAngle(this.root.rotation.y, this.targetRot, Math.min(1, dt * 14));
+    const rate = swingRate(this, this.anim);
+    if (this.anim === ANIM.BOW_AIM && this.aimAt != null) this.aimAt -= dt * (rate - 1);
+    if (this.actLeft > 0) this.actLeft -= dt * rate;
+    this.root.position.y = -curveDrop(this.root.position.x, this.root.position.z);
   }
 
   update(dt) {

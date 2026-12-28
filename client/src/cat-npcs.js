@@ -1724,6 +1724,7 @@ export function createCatNpcs(parent, env = {}) {
       if (cat.tick % (char.animEvery ?? 1)) continue;
       const step = Math.min(cat.lag, 0.25);
       cat.lag = 0;
+      if (char.resting) { char.rest(step); continue; } // 보이는 거리 밖·다른 맵: 시간만 흐른다
       // 지난 장면에 더한 고개 돌림을 먼저 빼 둔다: 동작이 머리를 지금 값에서 목표로 서서히 옮기는 식이면, 빼지 않을 때 계속 쌓인다
       const head = char.villager.rig.head;
       head.rotation.y -= cat.headAdd ?? 0;

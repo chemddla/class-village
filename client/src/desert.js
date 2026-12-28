@@ -634,6 +634,7 @@ export function buildDesert(scene, { low = false } = {}) {
   const stops = buildStops(group); // 오아시스 이정표 · 낙타
   group.visible = false;
   scene.add(group);
+  group.userData.map = true; // 자리 계산은 보이는 것만 (materials.js updateShown)
   const setLow = () => { for (const mesh of thinned) mesh.count = Math.ceil(mesh.count / 2); thinned.length = 0; };
   if (low) setLow();
   return {

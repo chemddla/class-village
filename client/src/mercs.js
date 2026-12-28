@@ -346,8 +346,10 @@ export function createMercs(env) {
       showMark(cat);
       cat.lag = (cat.lag ?? 0) + dt;
       if ((slow + cat.i) % (char.animEvery ?? 1)) continue; // 멀거나 화면 밖이면 몇 장면에 한 번만 (main.js 가 정한다)
-      char.update(Math.min(cat.lag, 0.25));
+      const step = Math.min(cat.lag, 0.25);
       cat.lag = 0;
+      if (char.resting) { char.rest(step); continue; } // 보이는 거리 밖: 시간만 흐른다
+      char.update(step);
       updateCatBody(char.villager.rig, char.time, false);
     }
     slow++;

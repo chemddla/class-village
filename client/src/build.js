@@ -1632,6 +1632,7 @@ export function buildingWithFx(id, age, W, D, lv) {
 export function createBuildSites(scene) {
   const group = new THREE.Group();
   scene.add(group);
+  group.userData.map = true; // 자리 계산은 보이는 것만 (materials.js updateShown)
   const meshes = new Map(); // 건물 id → { key, mesh }
   const mats = new Map(); // 건물 id → 밤에 창 불이 켜지는 재질 (불 세기는 setLights 가 정한다)
   const matOf = (id) => { if (!mats.has(id)) mats.set(id, litToon()); return mats.get(id); };

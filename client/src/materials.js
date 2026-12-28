@@ -479,24 +479,56 @@ function cullCurved(s, mesh = null) { cellSpheres.push({ s, y: s.center.y, r: s.
 // 칸이 든 묶음이 숨어 있으면(다른 맵에 있음) 셈을 건너뛴다: 마을·들판·던전 칸을 매 장면 모두 훑었다. 다시 보이면 그 장면부터 다시 센다
 const hiddenMap = (mesh) => mesh?.parent && !mesh.parent.visible;
 // 매 장면: 그릴 때 둥근 지평선만큼 내려가므로(멀수록 많이, 십수 m까지) 둘레 공도 그만큼 아래로 늘려야 멀리서 내려와 화면에 드는 것이 빠지지 않는다
+// 보는 자리·방향이 거의 그대로면(0.25m · 0.01rad 안) 다시 셈하지 않는다: 사막은 칸이 2천 개라 서 있기만 해도 장면마다 1.4ms 였다.
+// 둘레 공·보이는 거리에 여유가 있어 이만큼은 티가 안 난다. 맵이 바뀌는 등 놓친 것이 없게 15장면마다는 꼭 한 번 셈한다
+const lastCull = { x: NaN, z: NaN, sn: 0, cs: 0, reach: 0, ex: 0, ey: 0, ez: 0, n: 0, lines: null, left: 0 };
+function sameView() {
+  const L = lastCull, { x, y: z } = CURVE.center, { x: sn, y: cs } = CURVE.yaw, E = VIEW.eye;
+  const ex = E?.x ?? 0, ey = E?.y ?? 0, ez = E?.z ?? 0;
+  if (--L.left > 0 && L.n === cellSpheres.length && L.lines === LINES.on && Math.abs(x - L.x) + Math.abs(z - L.z) < 0.25 && Math.abs(sn - L.sn) + Math.abs(cs - L.cs) < 0.01
+    && Math.abs(VIEW.reach - L.reach) < 0.25 && Math.abs(ex - L.ex) + Math.abs(ey - L.ey) + Math.abs(ez - L.ez) < 0.25) return true;
+  L.x = x; L.z = z; L.sn = sn; L.cs = cs; L.reach = VIEW.reach; L.ex = ex; L.ey = ey; L.ez = ez; L.n = cellSpheres.length; L.lines = LINES.on; L.left = 15;
+  return false;
+}
 export function cullCells() {
+  if (sameView()) return;
+  cullFar(); // 먼저: 여기서 숨긴 칸은 아래 둘레 공 셈을 건너뛴다 (거리는 가로로만 재서 공을 늘리기 전이어도 같다)
   for (const { s, y, r, mesh } of cellSpheres) {
-    if (hiddenMap(mesh)) continue;
+    if (mesh && (!mesh.visible || hiddenMap(mesh))) continue;
     const { x, z } = s.center;
     const drop = Math.max(curveOnly(x, z), curveOnly(x + r, z), curveOnly(x - r, z), curveOnly(x, z + r), curveOnly(x, z - r)) * 1.5; // 칸 안 가장 많이 내려가는 곳 (어림 + 여유)
     s.center.y = y - drop / 2 + TERRAIN.max / 2; // 언덕만큼 위로도 늘린다
     s.radius = r + drop / 2 + TERRAIN.max / 2 + 1; // +1m: 바람에 흔들리는 잎·외곽선 두께
   }
+}
+function cullFar() {
   const { x: cx, y: cz } = CURVE.center;
   const E = VIEW.eye;
   for (const { mesh, s, tall, r, lods, near, far, eye } of farCells) {
     if (hiddenMap(mesh)) continue;
-    const d = Math.hypot(s.center.x - cx, s.center.z - cz);
+    const dx = s.center.x - cx, dz = s.center.z - cz, d = Math.sqrt(dx * dx + dz * dz); // Math.hypot 은 몇 배 느리다
     mesh.visible = d - r < VIEW.reach + tall; // r: 원래 반지름 (s.radius 는 지평선만큼 아래로 늘린 것이라 멀수록 수십 m 커져 가로 거리 판정에는 맞지 않다)
+    if (!mesh.visible) continue; // 안 그리는 칸은 모양·외곽선을 고를 것 없다
     const ld = eye && E ? Math.hypot(Math.max(0, Math.hypot(s.center.x - E.x, s.center.z - E.z) - r), E.y) : d - r; // 눈 거리: 칸 가장자리까지 가로 + 카메라 높이
     if (lods) swapLod(mesh, lods, ld > far ? 2 : !LINES.on || ld > near ? 1 : 0); // 가벼운 모드(외곽선 끔): 가까운 칸도 한 단계 거친 모양 (가까운 나무 잎이 마을 삼각형의 1/4 이었다)
     farLines(mesh, d - r > LOD_NEAR);
   }
+}
+
+// 맵 묶음(마을·들판·숲·늪·사막 등)의 자리 계산: 숨긴 가지는 통째로 건너뛴다. three 의 updateMatrixWorld 는 숨긴 것까지 모두 훑어서,
+// 그리는 것이 90개뿐인 사막에서도 물체 5천 개의 자리를 매 장면 셈했다. 다시 보이면 그 장면에 바로 셈하므로 어긋나지 않는다
+// (캐릭터·몬스터는 숨긴 부품 아래의 뼈도 그리기에 쓰여서 이걸로 셈하지 않는다: root.userData.whole 이면 통째로)
+const FULL = THREE.Object3D.prototype.updateMatrixWorld;
+export function updateShown(o) {
+  if (o.userData.whole || o.updateMatrixWorld !== FULL) { o.updateMatrixWorld(true); return; }
+  if (o.matrixAutoUpdate) o.updateMatrix();
+  if (o.matrixWorldAutoUpdate) {
+    if (o.parent) o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix);
+    else o.matrixWorld.copy(o.matrix);
+  }
+  o.matrixWorldNeedsUpdate = false;
+  const kids = o.children;
+  for (let i = 0; i < kids.length; i++) if (kids[i].visible) updateShown(kids[i]);
 }
 
 // 한 덩어리 도형(지형지물 묶음 등)도 둥근 지평선·언덕에 맞춰 화면 밖이면 빠지게 하고, 둥근 지평선 너머면 안 그린다

@@ -730,6 +730,7 @@ export function makeDecor(id, s) { // 시안 화면(client/decor.html)도 쓴다
 const nearLamps = [];
 let lampHooked = false;
 let glowNight = 0;
+const shownUp = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
 function pickLamps(items, spread, group, night = 0) {
   nearLamps.length = 0;
   glowNight = night;
@@ -808,6 +809,7 @@ export function createDecorView(parent) {
       const spread = 1 + 0.6 * night;
       for (const c of riding) if (![...riders.values()].includes(c)) c.ride = null; // 내린 사람
       riding.clear();
+      if (!shownUp(group)) return; // 들판·숲·건물 안: 안 보이는 꾸밈 수백 개를 매 장면 움직이던 것
       for (const [id, it] of items) {
         // 멀리 깔린 길은 땅에 가려 안 보이는데도 그렸다: 자갈길 한 토막이 삼각형 5만 7천 개, 꾸민 마을 전체로는 100만 개 가까이
         it.g.visible = !(Math.hypot(it.edge.x - CURVE.center.x, it.edge.z - CURVE.center.y) > VIEW.reach + it.edge.r + 3);
