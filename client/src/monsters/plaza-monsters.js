@@ -134,6 +134,7 @@ const NOTICE_COOL = 8; // 한 번 놀란 뒤 다시 놀라기까지 (초)
 // 체력·공격력·방어력 등은 종류마다 shared/world.js MONSTERS
 const HP_RESET = 10; // 이 시간 동안 안 맞으면 다시 멀쩡해짐 (초)
 const RESPAWN = 8; // 쓰러져 사라진 뒤 다시 나타나기까지 (초)
+const FX_REST = 2.6; // 몸이 사라진 뒤 먼지·조각·웅덩이가 다 없어지기까지 (초: 먼지 1초, 가장 오래 남는 물풀·먹물 웅덩이가 2.5초)
 const KNOCK = 1.1; // 맞았을 때 밀려나는 첫 빠르기 (m/s)
 const PAVE = PLAZA_PAVED ? 0.05 : 0; // 광장 돌바닥 두께 (village.js buildPlaza): 광장 안에서는 이 위에 서야 발이 묻히지 않는다
 // 성격별 움직임 (모두 내 화면에서만: 내 캐릭터를 보고 움직인다)
@@ -1279,12 +1280,14 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       skill?.dispose();
       mon.root.removeFromParent();
       disposeTree(mon.root);
+      mon.dispose?.(); // 몸 바깥(장면)에 둔 효과 묶음도: 안 치우면 퍼지던 먼지가 그 자리에 굳어 떠 있었다
     },
     // 휘두르기에 맞았는지 보고, 맞았으면 맞는 동작. hits(때린 사람 자리·방향, 맞을 자리) → 맞았으면 맞은 자리를 돌려줌
     stats: STATS, // 이 몬스터의 능력치 (빗나감 굴리기에 씀)
     kind,
     get hp() { return px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn' ? 0 : hp; }, // 남은 체력 (나무 그물로 잡을 수 있는지 볼 때 · 아직 자리를 안 잡았으면 0)
-    get gone() { return mon.state === 'gone'; }, // 쓰러져 사라짐 (필드보스가 불러낸 졸개를 치울 때 봄)
+    get gone() { return mon.state === 'gone'; }, // 쓰러져 사라짐
+    get swept() { return mon.state === 'gone' && goneFor > FX_REST; }, // 사라진 뒤 먼지·조각까지 다 가라앉아 치워도 됨 (던전 몬스터·보스가 불러낸 졸개를 치울 때 봄)
     get dying() { return mon.state === 'die'; }, // 쓰러지는 동작 중 (던전에서 동작이 끝날 때까지 기다렸다 치울 때 봄)
     // 재워도 되는지 (main 이 보이는 거리 밖 몬스터의 움직임을 아예 건너뛸 때 봄): 체력이 찬 채 제 길을 한가하게 도는 중.
     // 일정은 시계로 정해져 깨어나면 제 길로 종종걸음으로 돌아간다. 쫓기·도망·합동·나들이·스킬·맞는 중·맡은 몬스터는 끝까지 움직여야 해서 안 재운다

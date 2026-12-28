@@ -1,7 +1,7 @@
 // 똑딱이: 할 줄 아는 건 똑딱뿐인 하찮은 똑딱볼펜 몬스터 (시안: monster-sketch.js ?set=ttok · 합동 ?set=ttokWith)
 // 끄레용과 같은 방식: createTtok() 의 root 를 장면에 넣고 매 프레임 update(dt), 동작은 play('walk') 처럼 바꾼다
 import * as THREE from 'three';
-import { canvasTexture } from '../villager/textures.js';
+import { canvasTexture, disposeTree } from '../villager/textures.js';
 import { syncToon } from '../villager/toon.js';
 import { angerMark, angerPulse } from './anger.js';
 import { deathPoof, stepPoof } from './poof.js';
@@ -561,6 +561,7 @@ export function createTtok({ fxParent = null, onDone = null, outlineScale = 1 } 
     makeLead, // 깍깍이가 물고 가는 샤프심 (따로 하나 더 만듦)
     loseLead() { leadGone = true; }, // capOpen 중 머리 위 샤프심을 빼앗김
     get state() { return state; },
+    dispose() { fx.removeFromParent(); disposeTree(fx); }, // 바깥(fxParent)에 둔 효과 조각까지 치움 (몸은 부른 쪽이)
     get time() { return u; },
   };
 }

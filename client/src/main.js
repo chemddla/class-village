@@ -3304,7 +3304,7 @@ function dgRemove(m) {
 // 서버가 쓰러졌다고 알려 온 몬스터: 바로 지우지 않고 쓰러짐 동작을 다 보여 준 뒤(gone) 아래 update 에서 치움
 // 보스는 die() · 일반 몬스터는 이미 쓰러지는 중이면 그대로 두고, 살아 있으면(남이 잡음) 여기서 쓰러뜨림. 아직 자리를 못 잡았으면 바로 뺀다
 function dgFall(m) {
-  if (m.gone) { dgRemove(m); return; }
+  if (m.gone) return; // 먼지가 가라앉으면 update 에서 치운다
   if (m.die) { m.die(); return; }
   if (m.dying) return;
   m.applyHit(m.root.position.x, m.root.position.z, 1e9);
@@ -10404,7 +10404,7 @@ function frame() {
   dungeon.update(now / 1000, realDt, me, onDungeon ? { ...trapOps, sid: monCtx.sid, people: trapPeople(), monsters: dungeonMonsters } : null);
   if (onDungeon) {
     if (dgQueue.length) dgMake(dgQueue.shift());
-    for (let i = dungeonMonsters.length; i--;) if (dungeonMonsters[i].gone) dgRemove(dungeonMonsters[i]); // 쓰러져 사라짐: 다시 나타나지 않는다 (뒤에서부터: 빼도 차례가 안 꼬인다)
+    for (let i = dungeonMonsters.length; i--;) if (dungeonMonsters[i].swept ?? dungeonMonsters[i].gone) dgRemove(dungeonMonsters[i]); // 쓰러져 사라짐: 먼지가 가라앉으면 치우고(swept, 보스는 gone 이 그때다) 다시 나타나지 않는다 (뒤에서부터: 빼도 차례가 안 꼬인다)
   }
   if (me && (roomAt(me.x, me.z) !== inRoom || roomFloor(me.x, me.z) !== inFloor)) showRoom(roomAt(me.x, me.z), roomFloor(me.x, me.z));
   race.update(now / 1000);

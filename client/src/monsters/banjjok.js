@@ -1,7 +1,7 @@
 // 반쪽이: 반으로 부러진 지우개 몬스터. 종이 옷은 왼쪽 절반만 남았고, 나머지 반쪽을 찾아 두리번거린다
 // 몽당연필과 같은 방식: createBanjjok() 의 root 를 장면에 넣고 매 프레임 update(dt), 동작은 play('walk') 처럼 바꾼다
 import * as THREE from 'three';
-import { canvasTexture } from '../villager/textures.js';
+import { canvasTexture, disposeTree } from '../villager/textures.js';
 import { syncToon } from '../villager/toon.js';
 import { angerMark, angerPulse } from './anger.js';
 import { deathPoof, stepPoof } from './poof.js';
@@ -527,5 +527,6 @@ export function createBanjjok({ fxParent = null, onDone = null, outlineScale = 1
     // 기분: 'angry'(화난 채로) | null(보통)
     setMood(m) { if (m !== mood) { mood = m; moodT = 0; } },
     get state() { return state; },
+    dispose() { fx.removeFromParent(); disposeTree(fx); }, // 바깥(fxParent)에 둔 효과 조각까지 치움 (몸은 부른 쪽이)
   };
 }

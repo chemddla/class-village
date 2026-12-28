@@ -1448,7 +1448,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     if (state === 'fight') flipCool -= dt; // 싸우는 동안에만 (자는 동안 흐르면 깨자마자 해가 뜸)
     prowlT -= dt;
     backT -= dt;
-    for (let i = minions.length - 1; i >= 0; i--) if (minions[i].gone) unsummon?.(minions.splice(i, 1)[0]);
+    for (let i = minions.length - 1; i >= 0; i--) if (minions[i].swept) unsummon?.(minions.splice(i, 1)[0]);
     closeT = SP.ooze && state === 'fight' && me && Math.hypot(me.x - px, me.z - pz) < SP.ooze.near ? closeT + dt : 0;
 
     if (state === 'dead') {

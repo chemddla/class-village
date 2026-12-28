@@ -866,7 +866,7 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
       slamCool -= dt;
       spillCool -= dt;
       // 쓰러진 졸개는 다시 나타나지 않게 치움
-      for (let i = minions.length - 1; i >= 0; i--) if (minions[i].gone) unsummon?.(minions.splice(i, 1)[0]);
+      for (let i = minions.length - 1; i >= 0; i--) if (minions[i].swept) unsummon?.(minions.splice(i, 1)[0]);
       if (!minions.length && state !== 'fight') P.minsOut = false;
 
       if (state === 'dead') {
