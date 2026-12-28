@@ -1,7 +1,7 @@
 // 끄레용: 종이옷이 자꾸 흘러내리는 하찮은 파란 크레파스 몬스터 (시안: monster-sketch.js ?set=jooljool)
 // 몽당연필과 같은 방식: createKkreyong() 의 root 를 장면에 넣고 매 프레임 update(dt), 동작은 play('walk') 처럼 바꾼다
 import * as THREE from 'three';
-import { canvasTexture } from '../villager/textures.js';
+import { canvasTexture, disposeTree } from '../villager/textures.js';
 import { syncToon } from '../villager/toon.js';
 import { angerMark, angerPulse } from './anger.js';
 import { deathPoof, stepPoof } from './poof.js';
@@ -515,6 +515,7 @@ export function createKkreyong({ fxParent = null, onDone = null, outlineScale = 
     setBare(b) { wrapper.visible = !b; }, // 종이옷을 벗겨 감
     setSlip(v) { slipBase = v; },
     get state() { return state; },
+    dispose() { fx.removeFromParent(); disposeTree(fx); }, // 바깥(fxParent)에 둔 효과 조각까지 치움 (몸은 부른 쪽이)
     get time() { return u; },
   };
 }

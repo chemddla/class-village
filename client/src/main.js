@@ -11,7 +11,7 @@ import {
 } from '../../shared/world.js';
 import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, NEW_BRIDGES, builtAge, canBuild, waitText, BRIDGE_PLOTS, inBuilt, ageOf, opensOf, WOOD_LEVELS, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot, ranchDropOf } from '../../shared/ages.js';
 import { createBuildSites, renderBuildPanel, renderProgress, isSoon, nearSite, museumStepY } from './build.js';
-import { renderShopPanel, renderFlowerPanel, renderMakePanel, renderPharmPanel, renderForgePanel, createTutorial, tutAdvance, tutGo, TUT, MAIN, MAIN_FLAT, mainAdvance, mainGo, mainLock, mainTalkOf, mainHint, fmtC } from './shop.js';
+import { renderShopPanel, renderFlowerPanel, renderMakePanel, renderPharmPanel, renderForgePanel, createTutorial, tutAdvance, tutGo, TUT, MAIN, MAIN_FLAT, mainAdvance, mainGo, mainLock, mainTalkOf, mainHint, needHtml, fmtC } from './shop.js';
 import { FURN_TAB_LIST, getFurnTab, setFurnTab, renderFurnPanel, houseIcon, createHomes, renderHomePanel, renderHallPanel, createRoomView, renderDecoPanel } from './home.js';
 import { DAILY, dailyBonus, dailyNext } from '../../shared/daily.js';
 import { visitDoor, GALLERY_LOT, GALLERY_EASEL, GALLERY_STAR, galleryFrameNear, HOUSE_ITEMS, TREES, nearAt, roomFloor, passages, atPassage, FLOOR_NAMES, stairY, spotAhead, spotWhy, hallDeskDist, HOME_DESK, houseSolid, homeZone, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestXp, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, CLOTHES_ROOM, ACC_SHOP, SMITHY_LOT, SMITHY_BENCH, HALL_LOT, SHOP_LOT, SHOP_IN_COUNTER, WORKSHOP_LOT, FLOWER_LOT, FLOWER_COUNTER, PHARM_LOT, FORGE_LOT, CAFE_LOT, CAFE_COUNTER, CAFE_SEATS, CAFE_SIT, cafeSeatNear, cafeSeatOut, RANCH_LOT, ORCHARD_LOT, WORKSHOP_BENCH, HALL_SEATS, HALL_SIT, hallSeatNear, hallSeatOut, VISITS, visitOf, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn, accShopNear } from '../../shared/house.js';
@@ -51,7 +51,7 @@ import { createSalonView, createSalonQuiz } from './salon.js';
 import { TITLES, TITLE_CATS, titleOk, titleName, titleUntil, titleFxText, titleProg, withTitle } from '../../shared/title.js';
 import { armorList, wornList, armorBonus, wornBySlot, betterArmor, ARMOR_BY_ID, ARMOR_TIERS, ARMOR_SLOTS, armorText } from '../../shared/armor.js';
 import { enhOf, enhAtk } from '../../shared/forge.js';
-import { ownList, SHOP_REACH, GOOD_BY_ID, RECIPE_BY_ID, RECIPES, costText, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF, BAG_TIP, POTIONS, POTION_CD, setBagFree, sellPrice } from '../../shared/shop.js';
+import { ownList, SHOP_REACH, GOOD_BY_ID, RECIPE_BY_ID, RECIPES, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF, BAG_TIP, POTIONS, POTION_CD, setBagFree, sellPrice } from '../../shared/shop.js';
 import { LOOT, LOOT_BY_ID, dgBoxDiff, dgBoxOf, DG_BOX, DG_BOXES } from '../../shared/loot.js';
 import { buildVillage, fishModel, bugModel, treePerch, SEASON, setTownHall } from './village.js';
 import { buildField } from './field.js';
@@ -133,7 +133,7 @@ import { createPlazaMonsters } from './monsters/plaza-monsters.js';
 import { createCatNpcs, CAT_RADIUS } from './cat-npcs.js';
 import { createMercs, mercText, mercName } from './mercs.js';
 import { renderMercPanel } from './merc-panel.js';
-import { MERC_DAY, MERC_SKILLS, MERCS, GROUNDS, mercNo, mercQuest, mercWhy, mercNext } from '../../shared/mercs.js';
+import { MERC_DAY, MERC_SKILLS, MERCS, GROUNDS, mercNo, mercQuest, mercWhy, mercStops, mercNext } from '../../shared/mercs.js';
 import { createTalk, OPEN_LABEL } from './talk.js';
 import { askBox } from './ask.js';
 import { renderBoardPanel } from './board.js';
@@ -3304,7 +3304,7 @@ function dgRemove(m) {
 // 서버가 쓰러졌다고 알려 온 몬스터: 바로 지우지 않고 쓰러짐 동작을 다 보여 준 뒤(gone) 아래 update 에서 치움
 // 보스는 die() · 일반 몬스터는 이미 쓰러지는 중이면 그대로 두고, 살아 있으면(남이 잡음) 여기서 쓰러뜨림. 아직 자리를 못 잡았으면 바로 뺀다
 function dgFall(m) {
-  if (m.gone) { dgRemove(m); return; }
+  if (m.gone) return; // 먼지가 가라앉으면 update 에서 치운다
   if (m.die) { m.die(); return; }
   if (m.dying) return;
   m.applyHit(m.root.position.x, m.root.position.z, 1e9);
@@ -4961,7 +4961,7 @@ function tutCtx() {
   if (onForest) tutFlags.forest = true;
   if (onSwamp) tutFlags.swamp = true;
   if (onDesert) tutFlags.desert = true;
-  return { bag, money, bl: myBl, own: ownTools, up: myUp, dex, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, dc: myDc, mt: mtSaved, mercOk: mercs.today() > 0, worn: myWorn, skills: mySkills, toTrain: buildLevel(villageBuild, 'training') >= 1 && (notTaken('job') || notTaken('job2')), flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), forgeLv: buildLevel(villageBuild, 'forge'), en: myEn, storeLv: villageBuild?.store?.lv ?? 0, hasDoor: !!myHome()?.at, hasKit: !!myHome()?.kit, houseLv: myHome()?.lv ?? 0, debt: myHome()?.debt ?? 0, furnN: myHome()?.furn?.length ?? 0, yardN: myHome()?.yard?.length ?? 0,
+  return { bag, money, bl: myBl, own: ownTools, up: myUp, dex, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, dc: myDc, mt: mtSaved, mercOk: mercs.today() > 0, worn: myWorn, armors: myArmors, skills: mySkills, toTrain: buildLevel(villageBuild, 'training') >= 1 && (notTaken('job') || notTaken('job2')), flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), forgeLv: buildLevel(villageBuild, 'forge'), en: myEn, storeLv: villageBuild?.store?.lv ?? 0, hasDoor: !!myHome()?.at, hasKit: !!myHome()?.kit, houseLv: myHome()?.lv ?? 0, debt: myHome()?.debt ?? 0, furnN: myHome()?.furn?.length ?? 0, yardN: myHome()?.yard?.length ?? 0,
     seedLv: buildLevel(villageBuild, 'seed'), cafeLv: buildLevel(villageBuild, 'cafe'), pharmLv: buildLevel(villageBuild, 'pharmacy'), forgeWait: siteOpen('forge') ? '' : builtAge(villageBuild, 'forge') >= BUILDINGS.forge.ages.length ? '제련소는 벌써 끝까지 다 지었어요.' : waitText(villageBuild, 'forge'), site: ['townhall', ...Object.keys(BUILDINGS).filter((id) => !BRIDGE_PLOTS.includes(id)), ...BRIDGE_PLOTS].find(siteOpen) ?? '' }; // site: 지금 재료를 낼 수 있는 공사 하나
 }
 function renderTut() {
@@ -5489,9 +5489,9 @@ function subQuests() {
   const daily = (myDaily?.q ?? []).filter((d) => !d.ok);
   if (dailyOpen() && daily.length) out.push(['일일 퀘스트', `${daily.length}개 남음`, daily.reduce((a, d) => a + pacedNow(d.xp), 0)]);
   if (dailyOpen()) {
-    const q = mercs.quest(), left = MERC_DAY - mercs.today(), i = MERCS.reduce((b, m, k) => (!mercWhy({ ok: [], q: null }, k, lv, ownTools) && (b < 0 || m.q.mul >= MERCS[b].q.mul) && !m.q.boss ? k : b), -1);
+    const q = mercs.quest(), left = MERC_DAY - mercs.today(), i = MERCS.reduce((b, m, k) => (m.at && !mercWhy({ ok: [], q: null }, k, lv, ownTools, mercs.now()) && (b < 0 || m.q.mul >= MERCS[b].q.mul) ? k : b), -1);
     if (q) out.push(['용병단 의뢰', q.h >= q.n ? '다 했어요, 용병에게 알려요' : mercText(q), pacedNow(q.xp)]);
-    else if (left > 0 && i >= 0) out.push(['용병단 의뢰', `오늘 ${left}건 더 할 수 있어요`, pacedNow(mercQuest(i, lv, Date.now()).xp)]);
+    else if (left > 0 && i >= 0) out.push(['용병단 의뢰', `오늘 ${left}건 더 할 수 있어요`, pacedNow(mercQuest(i, lv, ownTools, mercs.now()).xp)]);
   }
   for (const id of trainQuests({ lv, job: myJob, j2: myJ2, sk: mySkills, qk: myQuestHits })) {
     if (id === 'job') continue; // 전직은 메인 퀘스트가 따로 알려 준다
@@ -5721,6 +5721,7 @@ function renderQuests() {
   if (questPanel.classList.contains('hidden')) return;
   const lv = levelOf(myXp).lv;
   const bar = (n, of) => `<div class="bar"><i style="width:${Math.min(100, (n / of) * 100)}%"></i></div>`;
+  const need = (ids, any) => needHtml(ids, { bag, money, shopLv: buildLevel(villageBuild, 'shop') }, any); // 만들기 퀘스트: 필요한 재료와 가진 재료
   // key: 길 안내를 켤 수 있는 퀘스트면 그 이름 (지금 할 수 있을 때만 단추가 보인다)
   const card = (done, title, sub, body, key) => `<div class="quest-card${done ? ' done' : ''}">`
     + (key && questActive(key) ? `<button type="button" class="guide-btn${guideQuest === key ? ' on' : ''}" data-guide="${key}" ${['title', 'aria-label'].map((a) => `${a}="길 안내 ${guideQuest === key ? '끄기' : '켜기'}"`).join(' ')}>${ICO.guide}</button>` : '')
@@ -5730,7 +5731,7 @@ function renderQuests() {
   const tutDone = tutStep >= TUT.length;
   const tutHtml = card(tutDone, '튜토리얼', tutDone ? '완료' : `${tutStep + 1} / ${TUT.length}`,
     tutDone ? '<p>마을 생활 안내를 모두 마쳤어요!</p>'
-      : `<p>지금: ${TUT[tutStep].title}</p>${bar(tutStep, TUT.length)}`
+      : `<p>지금: ${TUT[tutStep].title}</p>${bar(tutStep, TUT.length)}${TUT[tutStep].make ? need([TUT[tutStep].make]) : ''}`
         + (tutSkipped ? '<button type="button" data-tut-again>안내 다시 보기</button>' : ''), 'tut');
   // 메인 퀘스트: 장마다 열리는 레벨이 있다 (Lv10 장은 전직, Lv30 장은 2차 전직을 마쳐야)
   const mqTalk = questNow.say === 'take' || questNow.say === 'done'; // 고양이에게 받거나 알릴 차례
@@ -5747,7 +5748,7 @@ function renderQuests() {
       if (mqLockNow) return `<li>▶ <b>${k + 1}장 ${ch.title}</b><small>${ei('🔒')} ${mqLockNow === 'job' ? `Lv ${JOB_LEVEL} 전직 퀘스트를 먼저 마쳐요` : mqLockNow === 'j2' ? `Lv ${JOB2_LEVEL} 2차 전직 퀘스트를 먼저 마쳐요` : `${cond}에 열려요 (지금 Lv ${lv})${lv < S.lv ? ` · 경험치 ${(xpAt(S.lv) - myXp).toLocaleString()} 남음` : ''}`}</small></li>`;
       if (mqTalk) return `<li><span class="q-chap">${k + 1}장 · ${ch.title}</span><p class="q-tale">${ch.intro}</p><div class="q-head"><span>▶ <b>${questNow.say === 'take' ? `${questNow.name}의 부탁 듣기` : `${questNow.name}에게 알려 주기`}</b></span>${questNow.say === 'done' ? `<span class="q-num q-xp">경험치 +${mainEndXp(k)}</span>` : ''}</div></li>`;
       const st = ch.steps[mqStep - first]; // 지금 할 단계 하나만 보인다
-      return `<li><span class="q-chap">${k + 1}장 · ${ch.title}</span><p class="q-tale">${ch.intro}</p><div class="q-head"><span>▶ <b>${st.title}</b></span><span class="q-num q-xp">경험치 +${MAIN_STEPS[mqStep].xp}</span></div></li>`;
+      return `<li><span class="q-chap">${k + 1}장 · ${ch.title}</span><p class="q-tale">${ch.intro}</p><div class="q-head"><span>▶ <b>${st.title}</b></span><span class="q-num q-xp">경험치 +${MAIN_STEPS[mqStep].xp}</span></div>${st.make ? need(st.make(tutCtx()), st.any) : ''}</li>`;
     }).join('')}${mqDone ? `<li>▶ <b>${MAIN.length + 1}장</b><small>${ei('🔒')} 새 지역과 함께 열려요 · 조금만 기다려 줘요!</small></li>` : ''}</ul>`
       + `<p class="inv-help">${mqDone ? `${MAIN.length}장까지 모두 마쳤어요! 다음 장을 기다리는 동안 사냥·던전·일일 퀘스트로 더 강해져요.` : xpPace(mqStep, lv) < 1 ? `레벨이 이야기보다 앞서 있어 사냥·생활·일일·용병단 경험치를 <b>${Math.round(xpPace(mqStep, lv) * 100)}%</b>만 받아요. <b>${paceFreeCh(mqStep, lv)}장</b>까지 마치면 다시 모두 받아요.` : mqCh < 6 ? '한 장을 마치면 다음 장 레벨까지 서브 퀘스트도 하며 레벨을 올려요.' : '이제 메인 퀘스트만으로는 다음 장 레벨이 모자라요.<br>서브 퀘스트를 함께 하며 레벨을 올려요.'}</p>`
       + (tutDone && xpPace(mqStep, lv) === 1 ? subListHtml() : '')
@@ -5759,7 +5760,7 @@ function renderQuests() {
   const strikeAt = strikeNow();
   const skillHtml = !strikeOn && lv < SKILLS.strike.lv ? '' : !strikeOn && !myTq.includes('strike') ? goTake('strike', `${ss.name} 스킬 퀘스트`, 'strike') : card(!strikeAt, `${ss.name} 스킬 퀘스트`, strikeAt ? `${strikeAt} / 3단계` : '완료',
     !strikeAt ? `<p>${eul(ss.name)} 배웠어요!${slotKey('strike') ? ` (${slotKey('strike')} 키)` : ''}${myJob ? '' : ' 몽둥이를 들었을 때 써요.'}</p>`
-        : strikeAt === 1 ? `<div class="q-head"><span>${ro(q.needName)} 몬스터 때리기</span><b class="q-num">${Math.min(myQuestHits, q.n)} / ${q.n}번</b></div>${bar(myQuestHits, q.n)}<p>${ownTools.includes(q.need) ? '✔' : ei('✖')} ${q.needName} 가지기</p>`
+        : strikeAt === 1 ? `<div class="q-head"><span>${ro(q.needName)} 몬스터 때리기</span><b class="q-num">${Math.min(myQuestHits, q.n)} / ${q.n}번</b></div>${bar(myQuestHits, q.n)}<p>${ownTools.includes(q.need) ? '✔' : ei('✖')} ${q.needName} 가지기</p>${ownTools.includes(q.need) ? '' : need([q.need])}`
           : `<ul class="quest-steps"><li class="ok">✔ ${ro(q.needName)} 몬스터 ${q.n}번 때리기</li>${strikeAt === 2
             ? `<li>▶ <b>단축키에 ${ss.name} 넣기</b><small>스킬 창에서 '단축키 정하기'를 누르고<br>쓰고 싶은 키를 골라요.</small></li></ul><button type="button" data-strike-slot>스킬 창 열기</button>`
             : `<li class="ok">✔ 단축키에 ${ss.name} 넣기</li><li>▶ <b>${slotKey('strike')} 키로 ${ss.name} 써 보기</b><small>${eul(q.needName)} 가지고 있으면 어디서든 쓸 수 있어요.</small></li></ul>`}`, 'strike');
@@ -5795,7 +5796,7 @@ function renderQuests() {
   const jobHtml = !myJob && lv < JOB_LEVEL ? '' : !myJob && !myTq.includes('job') ? goTake('job', '전직 퀘스트', 'job') : card(!!myJob, '전직 퀘스트', myJob ? '완료' : `Lv ${JOB_LEVEL}`,
     myJob ? `<p>${JOBS[myJob].name} 전직을 마쳤어요!${myJ2 ? '' : `<br>마을회관에서 ${fmtC(JOB_CHANGE_PRICE[1])}을 내면 직업을 바꿀 수 있어요.`}</p>`
       : !jobPick() ? '<p>전사·궁수·마법사·도적·힐러 가운데 내 직업을 골라 퀘스트를 시작해요.</p><button type="button" data-job-pick>직업 고르기</button>'
-        : `<p>${JOBS[jobPick()].name}의 길: 작업대에서 <b>${JOB_INFO[jobPick()].obj}</b> 만들면 전직해요.</p><p>전직한 뒤에는 마을회관에서 돈을 내고 바꿔요.</p><button type="button" data-job-pick>다시 고르기</button>`, 'job');
+        : `<p>${JOBS[jobPick()].name}의 길: 작업대에서 <b>${JOB_INFO[jobPick()].obj}</b> 만들면 전직해요.</p>${need([RECIPES.find((r) => r.job === jobPick())?.id])}<p>전직한 뒤에는 마을회관에서 돈을 내고 바꿔요.</p><button type="button" data-job-pick>다시 고르기</button>`, 'job');
   // 2차 전직 퀘스트 (1차 직업 Lv 30: 셋 중 하나를 골라 3단계 · 몇 번이든 포기하고 바꿀 수 있음 · 3단계 무기를 만들면 정해짐)
   const opts2 = job2Options(myJob);
   const j2now = JOB2[myJq];
@@ -5807,7 +5808,7 @@ function renderQuests() {
             if (at < myJs) return `<li class="ok">✔ ${st.what}</li>`;
             if (at > myJs) return ''; // 다음 단계는 숨김
             const rc = st.by === 'make' ? RECIPES.find((x) => x.j2 === myJq) : null; // 3단계: 작업대 제작법 (shared/shop.js)
-            return `<li><div class="q-head"><span>▶ <b>${st.what}</b></span>${st.by !== 'make' && st.n > 1 ? `<b class="q-num">${Math.min(myJn, st.n)} / ${st.n}</b>` : ''}</div>${st.by === 'make' ? `<small>${rc ? `재료: ${costText(rc.cost)} · ${rc.price.toLocaleString()}원. ` : ''}작업대에서 만들어요.<br>만들면 2차 전직이 정해져요</small>`
+            return `<li><div class="q-head"><span>▶ <b>${st.what}</b></span>${st.by !== 'make' && st.n > 1 ? `<b class="q-num">${Math.min(myJn, st.n)} / ${st.n}</b>` : ''}</div>${st.by === 'make' ? `${rc ? need([rc.id]) : ''}<small>작업대에서 만들어요.<br>만들면 2차 전직이 정해져요</small>`
               : `${st.n > 1 ? bar(myJn, st.n) : ''}<small>${brHtml(st.tip, 30)}</small>`}</li>`;
           }).join('')}</ul>`
             + (job2QuitAsk ? '<p>지금까지 한 것이 사라져요.<br>정말 포기할까요?</p><button type="button" class="job2-quit" data-job2-quit="yes">포기하기</button> <button type="button" data-job2-quit="no">계속하기</button>'
@@ -8419,7 +8420,7 @@ function attach(r) {
         renderQuests();
       });
       $(p).listen('bl', (v) => { myBl = v ?? 0; renderInv(); renderShop(); renderTut(); });
-      $(p).listen('ao', (v) => { myArmors = armorList(v); renderShop(); renderInv(); });
+      $(p).listen('ao', (v) => { myArmors = armorList(v); renderShop(); renderInv(); renderQuests(); });
       $(p).listen('en', (v) => { myEn = enhOf(v); me?.setEnh(myEn); calcAb(); stats.hp = Math.min(stats.hp, ab.hpMax); renderShop(); renderInv(); renderQuick(); renderInfo(); renderTut(); });
       $(p).listen('aw', (v, prev) => { // 방어구를 입거나 벗음: 능력치 다시 (최대 체력이 줄면 지금 체력도 맞춘다)
         myWorn = wornList(v, myArmors.length ? myArmors : null);
@@ -9164,7 +9165,7 @@ function attach(r) {
   });
   r.send('daily');
   // 고양이 용병단 의뢰 (client/src/mercs.js · server/mercs.js)
-  r.onMessage('merc', (m) => { const q = mercs.onState(m); if (q) toast(q.h < q.n ? `${MERCS[mercNo(q.m)].q.stops[q.h - 1].name}에 별일 없어요! 다음은 ${mercNext(q).name}` : `의뢰를 다 했어요! 용병단 고양이에게 알리면 보상을 받아요 (${mercText(q)})`); renderQuests(); });
+  r.onMessage('merc', (m) => { const q = mercs.onState(m); if (q) toast(q.h < q.n ? `${mercStops(q)[q.h - 1].name}에 별일 없어요! 다음은 ${mercNext(q).name}` : `의뢰를 다 했어요! 용병단 고양이에게 알리면 보상을 받아요 (${mercText(q)})`); renderQuests(); });
   r.onMessage('mercGot', ([xp, c]) => { tutFlags.merc = true; renderTut(); toast(`용병단 의뢰 보상: 경험치 +${xp} · ${fmtC(c)}`); FX.burst('star', 24, me.x, 0.6, me.z, { spread: Math.PI, power: 1.5 }); });
   // 동료가 되는 용병 (server/mercteam.js)
   r.onMessage('mercTeam', (list) => {
@@ -10420,7 +10421,7 @@ function frame() {
   dungeon.update(now / 1000, realDt, me, onDungeon ? { ...trapOps, sid: monCtx.sid, people: trapPeople(), monsters: dungeonMonsters } : null);
   if (onDungeon) {
     if (dgQueue.length) dgMake(dgQueue.shift());
-    for (let i = dungeonMonsters.length; i--;) if (dungeonMonsters[i].gone) dgRemove(dungeonMonsters[i]); // 쓰러져 사라짐: 다시 나타나지 않는다 (뒤에서부터: 빼도 차례가 안 꼬인다)
+    for (let i = dungeonMonsters.length; i--;) if (dungeonMonsters[i].swept ?? dungeonMonsters[i].gone) dgRemove(dungeonMonsters[i]); // 쓰러져 사라짐: 먼지가 가라앉으면 치우고(swept, 보스는 gone 이 그때다) 다시 나타나지 않는다 (뒤에서부터: 빼도 차례가 안 꼬인다)
   }
   if (me && (roomAt(me.x, me.z) !== inRoom || roomFloor(me.x, me.z) !== inFloor)) showRoom(roomAt(me.x, me.z), roomFloor(me.x, me.z));
   race.update(now / 1000);

@@ -138,6 +138,19 @@ export function renderShopPanel(el, { tab, icon, bag, money, own, up = [], en = 
 // 재료·값 꼬리표: 물건 이름 아래에 나란히 놓는다 (꼬리표 가운데서는 줄이 바뀌지 않음 · 가방에 모자란 재료는 빨갛게)
 const costChips = (cost, price, bag) => `<div class="chips">${Object.entries(cost).map(([m, k]) => `<span class="${countMat(bag, m) < k ? 'lack' : ''}">${esc(MATS[m].name)} ${k}</span>`).join('')}${price ? `<span class="c">${fmtC(price)}</span>` : ''}</div>`;
 
+// 퀘스트 창의 만들기 재료 현황: 제작법마다 '가진 수 / 필요한 수' (모자라면 빨갛게, 다 모은 재료는 ✔)
+// ids: 제작법 id 들 (RECIPES) · any: 그 가운데 하나만 만들면 된다 · 돈은 상점이 지어진 뒤에만 든다 (makePrice)
+export function needHtml(ids, { bag, money, shopLv }, any = false) {
+  const list = ids.map((id) => RECIPES.find((r) => r.id === id)).filter(Boolean);
+  const chip = (name, have, need, f = (n) => n.toLocaleString('ko-KR')) => `<span class="${have < need ? 'lack' : 'ok'}">${have < need ? '' : '✔ '}${esc(name)} <b>${f(have)} / ${f(need)}</b></span>`;
+  return (any && list.length > 1 ? '<p class="q-any">이 가운데 하나만 만들면 돼요.</p>' : '') + list.map((r) => {
+    const price = makePrice(r, shopLv);
+    const full = money >= price && Object.entries(r.cost).every(([m, k]) => countMat(bag, m) >= k);
+    return `<div class="q-need"><div class="q-head"><span class="nm">${makePic(r)} ${esc(r.name)} 재료</span>${full ? '<b class="q-num">다 모았어요!</b>' : ''}</div>`
+      + `<div class="chips">${Object.entries(r.cost).map(([m, k]) => chip(MATS[m].name, countMat(bag, m), k)).join('')}${price ? chip('돈', money, price, fmtC) : ''}</div></div>`;
+  }).join('');
+}
+
 // ── 작업대 창: 목재·돌로 몽둥이·생활 도구, 전직하면 제 직업 무기 ──
 // tab: 보일 종류 번호 (MAKE_KINDS · null 이면 모두) · 돌려주는 값: 지금 보일 것이 있는 종류 번호들 (main.js 창 위 탭 줄)
 export const MAKE_KINDS = ['무기', '화살·볼트', '생활 도구', '방어구', '가방'];
@@ -285,9 +298,11 @@ const needWork = (c) => (c.workLv >= 1 ? '' : '<b>가구 공방</b>이 지어져
 const needHall = (c) => (c.hallLv >= 1 ? '' : '<b>마을회관</b>이 지어져야 할 수 있어요.<br>마을회관 표지판에 재료를 내 함께 지어요.');
 const smithOk = (c, id) => c.smithLv >= (RECIPES.find((r) => r.id === id)?.lv ?? 0); // 그 물건을 만들 만큼 작업장이 지어졌다 (아니면 그 단계는 넘어간다)
 const needBuilt = (lv, name, where) => (c) => (c[lv] >= 1 ? '' : `${iga(`<b>${name}</b>`)} 지어져야 할 수 있어요.<br>${where} ${name} 표지판에 재료를 내 함께 지어요.`);
+// make(c): 이 단계에서 지금 만들어야 할 제작법 id 들 (퀘스트 창에 재료 현황을 보여 준다, needHtml) · any: 그 가운데 하나만 만들면 된다
+const makeTool = (tool) => (c) => (c.own.includes(tool) ? [] : [tool]);
 const bagStep = (bag, icon, tip) => { const r = RECIPES.find((x) => x.bag === bag); return { icon, title: `${r.name} 만들기`, go: 'workbench',
   text: `작업대에서 <b>${r.name}</b>을 만들어요.<br>가방 칸이 늘어 재료를 더 많이 들 수 있어요.<br>가방은 <b>Lv1부터 차례로</b> 만들어요.<br>${tip}`,
-  done: (c) => c.bl >= bag, blocked: needSmith(r.id) }; };
+  done: (c) => c.bl >= bag, blocked: needSmith(r.id), make: (c) => [RECIPES.find((x) => x.bag === c.bl + 1)?.id] }; }; // 가방은 차례로 만드니 바로 다음 것
 // 방어구 단계: 그 등급(또는 더 높은 등급) 방어구를 입었나. set 이면 세 부위 모두 · 아니면 하나라도
 // 재료를 모으는 데 시간이 걸리니 '나중에 할래요'로 넘길 수 있다 (작업장이 덜 지어졌으면 저절로 넘어간다)
 const ARMOR_ORDER = Object.keys(ARMOR_TIERS);
@@ -297,6 +312,8 @@ const armorStep = (tier, icon, set, tip, ack = `armorAck_${tier}`) => { // ack: 
   return { icon, title: set ? `${t.name} 방어구 세트 갖추기` : `${t.name} 방어구 입기`, go: 'workbench',
     text: `작업대에서 <b>${t.name} 방어구</b>(Lv ${t.minLv}부터)를 ${set ? '<b>세 부위 모두</b>' : '<b>하나</b>'} 만들어 입어요.<br>${tip}`,
     done: (c) => (set ? Object.keys(ARMOR_SLOTS).every((sl) => c.worn.some((id) => ARMOR_BY_ID[id].slot === sl && atLeast(id))) : c.worn.some(atLeast)), blocked: needSmith(ARMORS.find((a) => a.tier === tier).id),
+    // 입었거나 만들어 둔 부위는 뺀다 · 하나만 입으면 되는 단계는 만들어 둔 것이 있으면 재료가 필요 없다
+    make: (c) => { const have = [...c.worn, ...(c.armors ?? [])].filter(atLeast).map((id) => ARMOR_BY_ID[id].slot); return !set && have.length ? [] : ARMORS.filter((a) => a.tier === tier && !have.includes(a.slot)).map((a) => a.id); }, any: !set,
     ack, ackText: '나중에 할래요' };
 };
 const CLUB_PRICE = RECIPES.find((r) => r.id === 'club').price;
@@ -368,7 +385,7 @@ const BUG_IDS = new Set(BUGS_ALL.map((b) => b.id));
 const FOREST_BUG_IDS = new Set(BUGS_ALL.filter((b) => b.forest).map((b) => b.id));
 const dexHas = (c, ids) => [...c.dex].some(([id, n]) => n > 0 && ids.has(id));
 const toolGo = (tool, then) => (c) => (c.own.includes(tool) ? then : 'workbench'); // 도구가 없으면 작업대로, 있으면 쓸 곳으로
-const lifeStep = (tool, icon, title, text, done, then = null) => ({ icon, title, go: toolGo(tool, then), text, done, blocked: (c) => (c.own.includes(tool) ? '' : needSmith(tool)(c)) });
+const lifeStep = (tool, icon, title, text, done, then = null) => ({ icon, title, go: toolGo(tool, then), text, done, blocked: (c) => (c.own.includes(tool) ? '' : needSmith(tool)(c)), make: makeTool(tool) });
 const MAIN_CHAPTERS = [ // 14장부터는 사막이 열려야 나온다 (아래 MAIN)
   { icon: '👥', title: '온통 빈칸인 지도', intro: '코숏이 주운 지도에 우리 마을부터 그려 넣어요.', steps: [
     // 파티: 혼자 들판에 있으면 할 수 없으니 '나중에 할래요'로 넘길 수 있다
@@ -433,7 +450,7 @@ const MAIN_CHAPTERS = [ // 14장부터는 사막이 열려야 나온다 (아래 
       done: (c) => c.houseLv >= 1, blocked: (c) => needHall(c) || (c.hasDoor ? '' : '먼저 텐트를 쳐야 넓힐 수 있어요.') },
     { icon: '🪨', title: '돌 생활 도구 만들기', go: 'workbench',
       text: `작업대에서 <b>돌 도끼</b>·<b>돌 곡괭이</b>·<b>돌 삽</b>을 만들어요. 더 튼튼하고 좋은 재료가 잘 나와요.<br>부싯돌은 들판의 <b>푸른 바위</b>에서 캐요.`,
-      done: (c) => ['axe', 'pickaxe', 'shovel'].some((t) => c.up.includes(t)), blocked: needSmith('stoneAxe') },
+      done: (c) => ['axe', 'pickaxe', 'shovel'].some((t) => c.up.includes(t)), blocked: needSmith('stoneAxe'), make: () => ['stoneAxe', 'stonePickaxe', 'stoneShovel'], any: true },
     // 제련소(늘 열린 공사)가 아직이면 까닭을 보여 주고 '나중에 할래요'로 넘길 수 있다. 무엇이든 +1 이 되면 끝 (방어구도 된다)
     { icon: '⚒️', title: '제련소에서 무기 강화하기', go: 'forge',
       text: '<b>작업장 동쪽</b> <b>제련소</b>의 <b>제련대</b>에서 <b>X</b>를 누르고 직업 무기를 <b>+1</b> 강화해요. 공격력이 올라요!<br>'
@@ -466,14 +483,14 @@ const MAIN_CHAPTERS = [ // 14장부터는 사막이 열려야 나온다 (아래 
     bagStep(7, '🐾', '<b>애기곰의 발톱</b>이 들어가요.'),
     // 하루에 마칠 수 있는 의뢰 수가 있어 언제나 넘길 수 있다
     { title: '용병단 의뢰 하나 마치기', go: 'merc',
-      text: '들판을 지키는 <b>고양이 용병</b>에게 <b>H</b>로 말을 걸고 의뢰를 받아요.<br>신입 용병 <b>콩이</b>는 나무 베기를 맡겨요. 다 하면 용병단 누구에게나 다시 말을 걸어 알려요.',
+      text: '들판을 지키는 <b>고양이 용병</b>에게 <b>H</b>로 말을 걸고 의뢰를 받아요.<br>의뢰는 날마다 바뀌어요. 신입 용병 <b>콩이</b>가 쉬운 일을 맡겨요. 다 하면 용병단 누구에게나 다시 말을 걸어 알려요.',
       done: (c) => c.flags.merc || c.mercOk, ack: 'mercAck', ackText: '나중에 할래요' },
     armorStep('bear', '🐻', true, '<b>애기곰의 털</b>은 들판 던전 모든 단계, <b>발톱</b>은 어려움부터 나와요.'),
   ] },
   { icon: '👑', title: '들판 끝 철필통대장', intro: '러블이 못 간 들판 끝에 가 봐요.', steps: [
     { icon: '🐾', title: '곰 무기 만들기', go: 'workbench',
       text: `Lv ${STONE_UP.woodSword.lv}부터 작업대에서 내 직업의 <b>곰 무기</b>를 만들 수 있어요. 공격력이 <b>+${STONE_UP.woodSword.atk}</b> 올라요!<br>재료 <b>애기곰의 털·발톱</b>은 들판 던전에서 나와요 (발톱은 어려움부터).`,
-      done: (c) => !c.job || c.up.includes(JOBS[c.job].weapon), blocked: needSmith('stoneSword') },
+      done: (c) => !c.job || c.up.includes(JOBS[c.job].weapon), blocked: needSmith('stoneSword'), make: (c) => [RECIPES.find((r) => r.forJob && r.forJob === c.job)?.id] },
     // 언제나 넘길 수 있다: 제련소 Lv6 부터는 아직 못 가는 깊은 숲의 재료가 든다
     { title: '제련소 공사에 재료 내기', go: 'forge',
       text: '<b>작업장 동쪽</b> <b>제련소</b>를 키우는 데 보태요. 제련대에서 <b>X</b>를 누르고 <b>건물 업그레이드</b> 탭에서 재료를 하나라도 내요.<br>'
@@ -492,7 +509,7 @@ const MAIN_CHAPTERS = [ // 14장부터는 사막이 열려야 나온다 (아래 
       done: (c) => c.flags.mush || hasItem(c.bag, (id) => MUSH_BY_ID[id] && !MUSH_BY_ID[id].swamp && !MUSH_BY_ID[id].desert) },
     { title: '숲 곤충 잡기', go: toolGo('net', 'mushroom'),
       text: '<b>깊은 숲</b>에만 사는 곤충을 한 마리 잡아요.<br>잠자리채를 들고 날아다니거나 나무에 붙은 곤충에게 살금살금 다가가 <b>G</b>로 휘둘러요. 뛰면 달아나요.',
-      done: (c) => dexHas(c, FOREST_BUG_IDS), blocked: (c) => (c.own.includes('net') ? '' : needSmith('net')(c)) },
+      done: (c) => dexHas(c, FOREST_BUG_IDS), blocked: (c) => (c.own.includes('net') ? '' : needSmith('net')(c)), make: makeTool('net') },
     { icon: '🌫️', title: '안개 늪 들어가기', go: 'swampGate',
       text: '들판 <b>서쪽 가장자리</b>의 <b>안개 늪 포탈</b>로 들어가요.<br>진흙물에 들어가면 느려지니 <b>길과 다리</b>로 다녀요.',
       done: (c) => c.flags.swamp },
@@ -512,13 +529,13 @@ const MAIN_CHAPTERS = [ // 14장부터는 사막이 열려야 나온다 (아래 
     bossStep(FOREST_BOSSES[0], '<b>깊은 숲</b> 이끼 골짜기 끝 웅덩이', '물감을 뿌려 느리게 만드니 조심해요!'),
     { title: '숲 샘에서 물고기 낚기', go: toolGo('rod', 'spring'),
       text: '<b>깊은 숲</b> 이끼 골짜기의 <b>이끼 샘</b>에 가요.<br>낚싯대를 들고 샘가에서 <b>G</b>로 줄을 던져요. 찌가 쑥 들어가면 다시 <b>G</b>로 낚아채요.<br>반딧불 숲속의 샘에서 낚아도 돼요.',
-      done: (c) => c.flags.creekFish, blocked: (c) => (c.own.includes('rod') ? '' : needSmith('rod')(c)) },
+      done: (c) => c.flags.creekFish, blocked: (c) => (c.own.includes('rod') ? '' : needSmith('rod')(c)), make: makeTool('rod') },
     dgStep(1, 1, '엄마곰은 애기곰을 불러내요. 파티로 가요!'),
   ] },
   { icon: '🌙', title: '사바가 흘린 조각', intro: '숲과 늪 깊은 곳에서 지도 조각을 찾아요.', steps: [
     { title: '꽃씨 심기', go: (c) => (c.own.includes('shovel') && ![...c.bag].some(([id, n]) => n > 0 && SEED_BY_ID[id]) ? 'flowerShop' : c.own.includes('shovel') ? null : 'workbench'),
       text: '<b>꽃집</b> 계산대에서 <b>꽃씨</b>를 하나 사요.<br>삽을 들고 <b>G</b>로 빈 땅에 구덩이를 파요. 그 옆에서 <b>I</b> 가방을 열고 꽃씨를 누르면 심어요.<br>날마다 물을 주면 꽃이 펴요.',
-      done: (c) => c.flags.seeded, blocked: (c) => (c.own.includes('shovel') ? '' : needSmith('shovel')(c)) || needBuilt('seedLv', '꽃집', '남쪽 큰길')(c) },
+      done: (c) => c.flags.seeded, blocked: (c) => (c.own.includes('shovel') ? '' : needSmith('shovel')(c)) || needBuilt('seedLv', '꽃집', '남쪽 큰길')(c), make: makeTool('shovel') },
     dgStep(1, 2, '엄마곰이 훨씬 세졌어요. 파티 친구와 함께 가요!', 'dgMomHardAck'),
     dgStep(2, 3, '왕악어의 가장 어려운 늪이에요. 물 속성에는 전기 공격이 잘 들어요!', 'dgAkeoVeryAck'),
     armorStep('swamp', '🐢', true, '재료는 늪 가장 깊은 <b>안개 수렁</b>의 바위 거북·찌릿 장어·테이프 거미에게서 나와요. 물·전기 내성이 올라요!'),

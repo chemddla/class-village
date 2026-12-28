@@ -41,8 +41,8 @@ export function setupMercs(room) {
     q.h = Math.min(q.n, q.h + n);
     send(client, me.mc);
   };
-  room.mercKill = (sid, kind, id) => count(sid, 1, (q) => mercCounts(q, kind, id));
-  room.mercAct = (sid, act, n) => count(sid, n, (q, p) => mercActs(q, act, fromCm(p.x), fromCm(p.z))); // 생활 의뢰: 선 자리가 그 사냥터여야 한다
+  room.mercKill = (sid, kind, id, lv) => count(sid, 1, (q) => mercCounts(q, kind, id, lv));
+  room.mercAct = (sid, act, n) => count(sid, n, (q, p) => mercActs(q, act, fromCm(p.x), fromCm(p.z))); // 생활 의뢰: 선 자리가 그 사냥터여야 한다 (단장 의뢰는 어디서나)
   room.onMessage('mercSee', (client) => count(client.sessionId, 1, (q, p) => mercSees(q, fromCm(p.x), fromCm(p.z)))); // 자리는 서버가 다시 잰다
   room.onMessage('merc', (client) => {
     const me = of(client);
@@ -53,7 +53,8 @@ export function setupMercs(room) {
     const me = of(client);
     if (!me || !near(me.p, i)) return;
     const lv = levelOf(me.p.xp).lv;
-    if (!mercWhy(me.mc, i, lv, ownList(me.p.own))) me.mc.q = mercQuest(i, lv, Date.now());
+    const own = ownList(me.p.own);
+    if (!mercWhy(me.mc, i, lv, own)) me.mc.q = mercQuest(i, lv, own, Date.now());
     send(client, me.mc);
   });
   room.onMessage('mercDone', (client, i) => {

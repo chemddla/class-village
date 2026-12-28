@@ -3,7 +3,7 @@
 // play('walk') 처럼 동작 이름을 주면 그 동작으로 바뀐다 (한 번만 하는 동작은 끝나면 대기로 돌아감)
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { canvasTexture } from '../villager/textures.js';
+import { canvasTexture, disposeTree } from '../villager/textures.js';
 import { syncToon, addOutline, OUTLINE_COLOR } from '../villager/toon.js';
 import { angerMark, angerPulse } from './anger.js';
 import { deathPoof, stepPoof } from './poof.js';
@@ -561,5 +561,6 @@ export function createNalgaekong({ fxParent = null, onDone = null, outlineScale 
     // 기분: 'angry'(화난 채로) | null(보통)
     setMood(m) { if (m !== mood) { mood = m; moodT = 0; } },
     get state() { return state; },
+    dispose() { fx.removeFromParent(); disposeTree(fx); }, // 바깥(fxParent)에 둔 효과 조각까지 치움 (몸은 부른 쪽이)
   };
 }
