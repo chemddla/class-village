@@ -9,13 +9,16 @@ import { JOB_CHANGE_PRICE } from '../../shared/jobchange.js';
 import { ICO } from './icons.js';
 import { toolSvg } from './item-icons.js';
 import { createDog } from './dog.js';
+import { makeFireWarp, makeIceWarp, boltWarpPts } from './warp-fx.js';
+import { createZaps } from './zap.js';
+import { CURVE, setCurveCenter } from './materials.js';
 
 export const JOB_INFO = {
-  warrior: { icon: ei('🗡'), en: 'Warrior', weapon: '나무 한손검 (한손검)', obj: '나무 한손검을', color: '#ff7a4d', text: '앞에 서서 한손검을 크게 휘둘러요. 방어력이 가장 높아 오래 버텨요.' },
-  archer: { icon: ei('🏹'), en: 'Archer', weapon: '나무 활 (활)', obj: '나무 활을', color: '#6fd36b', text: '멀리서 활을 쏘아 쓰러뜨려요. 화살은 작업대에서 만들어요.' },
-  mage: { icon: ei('🪄'), en: 'Mage', weapon: '나무 지팡이 (지팡이)', obj: '나무 지팡이를', color: '#7aa8ff', text: '지팡이로 마법을 날려요. 몸은 약하지만 속성 공격이 가장 강해요.' },
-  thief: { icon: ei('🥷'), en: 'Thief', weapon: '나무 단검 (단검)', obj: '나무 단검을', color: '#c78bff', text: '단검으로 재빠르게 여러 번 찔러요. 급소를 노려 피해가 들쭉날쭉해요.' },
-  healer: { icon: toolSvg('woodCross'), en: 'Healer', weapon: '나무 십자가 (십자가)', obj: '나무 십자가를', color: '#5fce86', text: '십자가로 내려찍고, 파티 친구의 체력을 회복해요. 친구들과 함께 사냥할수록 힘이 나요.' },
+  warrior: { icon: ei('🗡'), en: 'Warrior', weapon: '한손검', obj: '나무 한손검을', color: '#ff7a4d', text: '앞에 서서 한손검을 크게 휘둘러요. 방어력이 가장 높아 오래 버텨요.' },
+  archer: { icon: ei('🏹'), en: 'Archer', weapon: '활', obj: '나무 활을', color: '#6fd36b', text: '멀리서 활을 쏘아 쓰러뜨려요. 화살은 작업대에서 만들어요.' },
+  mage: { icon: ei('🪄'), en: 'Mage', weapon: '지팡이', obj: '나무 지팡이를', color: '#7aa8ff', text: '지팡이로 마법을 날려요. 몸은 약하지만 속성 공격이 가장 강해요.' },
+  thief: { icon: ei('🥷'), en: 'Thief', weapon: '단검', obj: '나무 단검을', color: '#c78bff', text: '단검으로 재빠르게 여러 번 찔러요. 급소를 노려 피해가 들쭉날쭉해요.' },
+  healer: { icon: toolSvg('woodCross'), en: 'Healer', weapon: '십자가', obj: '나무 십자가를', color: '#5fce86', text: '십자가로 몬스터를 내려찍고, 나와 파티 친구들의 체력을 채워 줘요. 친구들과 함께 사냥할 때 가장 빛나요.' },
 };
 const IDS = Object.keys(JOB_INFO);
 // 2차 직업 그림: 그 무기 첫 공격 동작의 한 순간 (1차 설명 아래 미리보기 · 2차 고르기 창이 함께 쓴다)
@@ -24,6 +27,7 @@ const J2_POSE = {
   long: [ANIM.BOW_AIM, 0.6], cross: [ANIM.CROSS_SHOT, 0.1], hunt: [ANIM.BOW_AIM, 0.6],
   flame: [ANIM.STAFF_CAST, 0.3], frost: [ANIM.ICE_ARROW, 0.5], storm: [ANIM.CHAIN_LIGHTNING, 0.6],
   rogue: [ANIM.DAGGER1, 0.2], ninja: [ANIM.STAR2, 0.15], assassin: [ANIM.KNIFE1, 0.2],
+  bard: [ANIM.HARP_STRUM1, 0.2], exorcist: [ANIM.MACE1, 0.2], // 사제(priest)는 없음: 휘두르면 긴 십장이 짧아 보여 세워 들고 선 자세로
 };
 const j2List = (ids) => ids.map((k) => [k, JOB2[k].tool, J2_POSE[k], { dog: k === 'hunt', warp: JOB2[k].base === 'mage' ? (JOB2[k].el ?? 'none') : null }]);
 const DOG_SCALE = 5.6; // 마을에서 따라다니는 사냥개와 같은 크기 (hunt-dog.js SCALE)
@@ -66,7 +70,7 @@ function closeStudio() {
   });
 }
 function openStudio() {
-  const W = 240, H = 312; // 카드 그림 칸(가로 3 : 세로 3.9)과 같은 비율
+  const W = 288, H = 312; // 가로 12 : 세로 13. 긴 무기와 발밑 효과가 옆에서 잘리지 않을 만큼 넓게 (style.css .jp-next-card img 와 같은 비율)
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setSize(W, H, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -109,76 +113,39 @@ async function portrait(look, [, tool, pose, extra = {}]) {
     dog.play('sit');
     for (let i = 0; i < 40; i++) dog.update(1 / 60);
   }
-  const warp = extra.warp ? warpFx(extra.warp) : null;
   await nextFrame();
+  // 얼음 서리 재질은 게임에서 보는 자리(CURVE)를 기준으로 땅을 따라 휜다: 준비하고 찍는 동안만 이 그림의 자리(0, 0)로 맞췄다가 바로 되돌린다
+  const atHere = (fn) => {
+    const { x, y } = CURVE.center, yaw = Math.atan2(CURVE.yaw.x, CURVE.yaw.y);
+    setCurveCenter(0, 0);
+    try { return fn(); } finally { setCurveCenter(x, y, yaw); }
+  };
+  const warp = extra.warp ? atHere(() => warpFx(extra.warp)) : null;
   const all = [c.root, dog?.root, warp?.g].filter(Boolean);
   scene.add(...all);
   await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => { setTimeout(r, 8000); })]); // 셰이더는 화면을 막지 않고 미리 (첫 그림에서 0.9초 멈췄다)
   await nextFrame();
-  renderer.render(scene, camera);
+  atHere(() => renderer.render(scene, camera));
   scene.remove(...all);
   warp?.dispose();
   return renderer.domElement.toDataURL();
 }
 
-// 마법사 그림 발밑: 텔레포트할 때 터지는 빛가루 (fx.js warp_속성 과 같은 색) 를 멈춘 한 순간으로 그린다
-// fx.js 의 FX 는 게임 장면 하나에 묶여 있어 여기서는 쓰지 않고, 같은 모양(둥근 빛무리 · 발 둘레 고리)을 따로 만든다
-const WARP_COLORS = {
-  none: [0xb98cff, 0x7dd6ff, 0xffffff, 0x8f6bff], // 속성 없는 보랏빛·하늘빛 (속성을 모를 때)
-  fire: [0xff3a1a, 0xe8480c, 0xff6a2a, 0xffb070],
-  ice: [0x3fb8e0, 0x9fdcff, 0xffffff, 0x8fd8ff], // 고리는 진한 하늘색 (밝은 카드 바탕에서도 보이게)
-  electric: [0xf2b600, 0xfff27a, 0xf2b600, 0xffffff],
-};
-let haloTex = null;
-function glowTexture() {
-  if (haloTex) return haloTex;
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 64;
-  const x = cv.getContext('2d');
-  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.3, 'rgba(255,255,255,0.8)');
-  g.addColorStop(0.6, 'rgba(255,255,255,0.25)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  x.fillStyle = g;
-  x.fillRect(0, 0, 64, 64);
-  return (haloTex = new THREE.CanvasTexture(cv));
-}
+// 마법사 그림 발밑: 게임의 텔레포트 효과(warp-fx.js 불길·얼음 서리, zap.js 땅 번개)를 가장 볼 만한 한 순간에 멈춰 그린다
+// 따로 베껴 그리지 않는다: 게임 효과를 바꾸면 이 그림도 함께 바뀌게
+const HERE = { x: 0, y: 0, z: 0 };
 function warpFx(el) {
-  const colors = WARP_COLORS[el] ?? WARP_COLORS.none;
   const g = new THREE.Group();
-  const mats = [], geos = [];
-  const mat = (color, opacity) => { const m = new THREE.MeshBasicMaterial({ color, map: glowTexture(), transparent: true, opacity, depthWrite: false, toneMapped: false }); mats.push(m); return m; };
-  // 발밑에 깔린 둥근 빛 (가운데 진하고 가장자리로 흐려짐)
-  const floor = new THREE.PlaneGeometry(1.7, 1.7);
-  geos.push(floor);
-  const pool = new THREE.Mesh(floor, mat(colors[1], 0.75));
-  pool.rotation.x = -Math.PI / 2;
-  pool.position.y = 0.01;
-  g.add(pool);
-  // 발 둘레로 퍼지는 가는 빛 고리
-  const ring = new THREE.RingGeometry(0.5, 0.56, 48);
-  geos.push(ring);
-  const rm = new THREE.MeshBasicMaterial({ color: colors[0], transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
-  mats.push(rm);
-  const r = new THREE.Mesh(ring, rm);
-  r.rotation.x = -Math.PI / 2;
-  r.position.y = 0.02;
-  g.add(r);
-  // 고리 둘레에서 낮게 떠오르는 빛가루 (늘 카메라를 보는 둥근 빛). 매번 같은 그림이 나오게 정해 둔 자리에
-  const dot = new THREE.PlaneGeometry(1, 1);
-  geos.push(dot);
-  for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * Math.PI * 2 + (i % 3) * 0.35;
-    const rad = 0.45 + ((i * 37) % 10) * 0.035;
-    const s = 0.1 + ((i * 53) % 7) * 0.02;
-    const p = new THREE.Mesh(dot, mat(colors[i % colors.length], 0.95));
-    p.position.set(Math.cos(a) * rad, 0.05 + ((i * 29) % 11) * 0.045, Math.sin(a) * rad);
-    p.scale.setScalar(s);
-    p.onBeforeRender = (_r, _s, cam) => p.quaternion.copy(cam.quaternion);
-    g.add(p);
+  if (el === 'electric') {
+    const zaps = createZaps(g);
+    for (let i = 0; i < 6; i++) zaps.set(`${i}`, boltWarpPts({ ...HERE, rot: 0.5 }, i % 2 ? 1 : -1, (i / 6) * Math.PI * 2 + 0.3, 0.45), { w: 0.85, dots: false, core: '#fffbe0', halo: '#f0a000', haloA: 1 }); // 카드 바탕이 밝아서 테두리를 게임보다 진한 금색으로
+    zaps.update(1);
+    return { g, dispose: () => zaps.update(2) }; // 줄기를 하나도 주지 않고 부르면 스스로 치운다
   }
-  return { g, dispose: () => { mats.forEach((m) => m.dispose()); geos.forEach((x) => x.dispose()); } };
+  const fx = (el === 'ice' ? makeIceWarp : makeFireWarp)(() => HERE);
+  for (let i = 0; i < 13; i++) fx.update(1 / 60);
+  g.add(fx.obj);
+  return { g, dispose: () => { while (fx.update(0.1)); } }; // 끝까지 돌리면 스스로 치운다
 }
 
 // 고르기 창: cards [{ id, color, name, en, wp, alt }] · detail(id) 설명 HTML · go(id) 시작 단추 글귀 · onGo(id)
@@ -243,6 +210,9 @@ const NEXT_TEXT = {
   rogue: '누구보다 빠르게 달리며 쉴 새 없이 베어요',
   ninja: '날쌔게 피하며 멀리서 표창을 던져요',
   assassin: '몰래 다가가 급소를 깊숙이 찔러요',
+  priest: '친구들의 체력을 채우고 보호막으로 지켜 줘요',
+  bard: '하프를 연주해 친구들을 더 세고 빠르게 해요',
+  exorcist: '메이스로 힘껏 때리며 내 체력을 채워요',
 };
 function nextJobs(job) {
   const ids = job2Options(job);
@@ -264,7 +234,7 @@ export function openJob2Pick({ look, ids, onPick }) {
   openPick({
     head: '2차 전직: 갈래를 누르면 설명이 나와요',
     look, pics: j2List(ids),
-    cards: ids.map((k, i) => ({ id: k, color: J2_COLORS[i % 4], emblem: JOB2[k].icon, name: JOB2[k].name, en: JOB2[k].hold, wp: `${JOB2[k].weapon} (${JOB2[k].kind})`, alt: `${JOB2[k].weapon} 든 ${JOB2[k].name}` })),
+    cards: ids.map((k, i) => ({ id: k, color: J2_COLORS[i % 4], emblem: JOB2[k].icon, name: JOB2[k].name, en: JOB2[k].hold, wp: JOB2[k].kind, alt: `${JOB2[k].weapon} 든 ${JOB2[k].name}` })),
     detail: (k) => {
       const J = JOB2[k];
       return `<p><b style="color:color-mix(in srgb, ${J2_COLORS[ids.indexOf(k) % 4]} 70%, var(--ink))">${J.name}</b><br>${J.look.replaceAll('. ', '.<br>')}</p>

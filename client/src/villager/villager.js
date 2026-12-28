@@ -3040,7 +3040,8 @@ function slimBody(hips, torso, P) {
 // ───────────── 팔다리 휘기 ─────────────
 // 관절을 지나는 팔·다리를 한 통으로 만들고, 관절 위쪽은 윗마디·아래쪽은 아랫마디를 따르도록 그 둘레에서 섞는다.
 // points: 윗마디(joint) 기준 [반지름, 높이] 위→아래, child: 아랫마디 관절, blend: 섞는 구간의 절반 길이
-const pendingSkins = [];
+// 묶을 뼈는 부품마다 userData.limbBones 에 적어 두고 bindLimbs 가 제 몸 것만 찾아 묶는다. 여러 캐릭터를 조각내어 번갈아 만들 수 있어서(buildSteps),
+// 모두가 함께 쓰는 목록에 모으면 먼저 끝난 캐릭터가 아직 자리가 안 잡힌 남의 다리까지 묶어 다리가 길게 늘어났다
 function limb(points, segs, mat, joint, child, name, blend = 0.03) {
   // 휘려면 관절 둘레에 정점이 촘촘해야 한다: 긴 구간을 잘게 나눈다
   const dense = [points[0]];
@@ -3068,7 +3069,7 @@ function limb(points, segs, mat, joint, child, name, blend = 0.03) {
   m.castShadow = true;
   m.receiveShadow = true;
   joint.add(m);
-  pendingSkins.push([m, [joint, child]]);
+  m.userData.limbBones = [joint, child];
   return m;
 }
 // ───────────── 어깨 잇기 ─────────────
@@ -3159,8 +3160,8 @@ function anchorShoulder(arm, torso) {
     if (top < SLEEVE_LO) continue; // 어깨에 닿지 않는 조각
     const capW = (i) => smooth(ANCHOR_LO, ANCHOR_HI, pos.getY(i));
     const sleeveW = (i) => (1 - capW(i)) * smooth(SLEEVE_LO, SLEEVE_HI, pos.getY(i));
-    const pending = pendingSkins.find(([m]) => m === c);
-    if (pending) {
+    const bones = c.userData.limbBones;
+    if (bones) {
       // 이미 팔꿈치에서 휘는 팔·긴소매: 세 번째·네 번째 뼈로 마감 뼈·소매 뼈를 더한다
       const idx = g.attributes.skinIndex;
       const wt = g.attributes.skinWeight;
@@ -3171,7 +3172,7 @@ function anchorShoulder(arm, torso) {
         wt.setXYZW(i, wt.getX(i) * rest, wt.getY(i) * rest, a, b);
         idx.setXYZW(i, 0, 1, 2, 3);
       }
-      pending[1].push(cap, sleeve);
+      bones.push(cap, sleeve);
       continue;
     }
     const idx = new Uint16Array(pos.count * 4);
@@ -3197,14 +3198,19 @@ function anchorShoulder(arm, torso) {
     m.scale.copy(c.scale);
     arm.remove(c);
     arm.add(m);
-    pendingSkins.push([m, [arm, cap, sleeve]]);
+    m.userData.limbBones = [arm, cap, sleeve];
   }
 }
 
 // 관절이 모두 제자리에 놓인 뒤(기본 자세) 한꺼번에 뼈에 묶는다
 function bindLimbs(root) {
   root.updateWorldMatrix(true, true);
-  for (const [m, bones] of pendingSkins.splice(0)) m.bind(new THREE.Skeleton(bones), m.matrixWorld);
+  root.traverse((m) => {
+    const bones = m.userData.limbBones;
+    if (!bones) return;
+    delete m.userData.limbBones;
+    m.bind(new THREE.Skeleton(bones), m.matrixWorld);
+  });
 }
 
 // ───────────── 허리 휘기 ─────────────
@@ -3618,7 +3624,7 @@ function shapeBareFoot(m, foot) {
     idx.setXYZW(i, 0, 1, 2, 0);
   }
   g.computeVertexNormals();
-  pendingSkins.find(([s]) => s === m)[1].push(foot);
+  m.userData.limbBones.push(foot);
   m.userData.bareFoot = true;
 }
 // 긴바지 속 맨발: 다리는 바지 속이라 발만 따로 (윗단은 막아 외곽선 껍질 안쪽이 비치지 않게).
