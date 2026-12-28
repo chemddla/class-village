@@ -381,6 +381,15 @@ export const defenseOf = (lv, job = '') => Math.round((lv - 1) * (JOBS[job] ?? J
 // 방어력 → 받는 피해 배수: 방어력 50이면 절반만 아프다 (몬스터도 같은 식)
 export const DEF_HALF = 50;
 export const defCut = (def) => DEF_HALF / (DEF_HALF + Math.max(0, def));
+// 모험가(전직 전)는 몬스터에게 받는 피해를 줄인다: Lv5 까지 0.6배, 그 뒤 레벨마다 0.03씩 올라 Lv10 부터 0.75배 (2026-12-28)
+//   같은 레벨 하악냥·깍깍이·몽당연필에게 3~4대면 쓰러졌다 → Lv5 까지 5~6대, Lv10 에 4~5대
+//   Lv10 에 가까울수록 덜 줄여, 전직하고 나서 갑자기 더 아파지지 않게 (같은 레벨 하악냥: 모험가 4.1대 · 전사 3.8대)
+export const NEWBIE_HURT = { from: 5, to: JOB_LEVEL, min: 0.6, max: 0.75 };
+export const newbieHurt = (lv, job = '') => {
+  if (JOBS[job]?.main) return 1;
+  const N = NEWBIE_HURT;
+  return N.min + (N.max - N.min) * Math.min(1, Math.max(0, (lv - N.from) / (N.to - N.from)));
+};
 // 피해 흔들림: 맞힐 때마다 피해를 (1 - spread) ~ (1 + spread) 배 사이에서 고르게 굴린다. 사람은 직업의 spread, 몬스터는 DMG_SPREAD
 export const DMG_SPREAD = 0.15;
 export const dmgRoll = (spread = DMG_SPREAD, rand = Math.random) => 1 - spread + 2 * spread * rand();
@@ -446,7 +455,7 @@ export function abilitiesOf(s, lv = 1, job = '', sk = [], j2 = '', arm = null) {
   const add = (k) => pas.reduce((a, p) => a + (p[k] ?? 0), 0); // 배운 패시브 효과를 모두 더함
   return {
     passives: pas, // 배운 패시브 스킬들 (Lv 차례, 없으면 빈 목록)
-    hurt: mul('hurt'), // 몬스터에게 받는 피해 배수 (방어력에 더해 곱함)
+    hurt: mul('hurt') * newbieHurt(lv, job), // 몬스터에게 받는 피해 배수 (방어력에 더해 곱함) · 모험가는 덜 아프게
     dmg: mul('dmg'), // 몬스터에게 주는 피해 배수
     move: mul('move') * (arm?.move ?? 1), // 걷고 달리는 빠르기 배수 (경주장·대결장에서는 쓰지 않음) · 방어구 신발
     avoid: (avoidOf(lv, s) + add('avoid') + (arm?.avoid ?? 0)) * mul('avoidMul'), // 회피치 (dodgeChance) · 방어구 avoid 는 더하기 · 패시브 avoidMul 은 곱하기

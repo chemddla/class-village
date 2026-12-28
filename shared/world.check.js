@@ -174,6 +174,16 @@ assert.ok(canWield('club', 'archer') && !canWield('staff', 'archer') && !canWiel
 const a1 = abilitiesOf(statsOf(1));
 assert.equal(a1.hpMax, 100); assert.equal(a1.attack.str, 10); assert.equal(a1.crit, 0.1); assert.equal(a1.miss, 0.05); assert.equal(a1.dodgeCool, 0.3);
 assert.equal(a1.def, 0); assert.equal(defCut(0), 1); assert.equal(defCut(DEF_HALF), 0.5);
+{ // 모험가는 덜 아프게: Lv5 까지 0.6배 → Lv10 부터 0.75배, 전직하면 1배 · 같은 레벨 들판 몬스터의 보통 공격을 네 대는 버틴다
+  const { monsterStats } = await import('./world.js');
+  const hurt = (lv, job = '') => abilitiesOf(statsOf(lv, job), lv, job).hurt;
+  assert.equal(hurt(1), 0.6); assert.equal(hurt(5), 0.6); assert.equal(hurt(10), 0.75); assert.equal(hurt(30), 0.75); assert.equal(hurt(10, 'archer'), 1);
+  for (let lv = 1; lv <= 10; lv++) for (const k of ['jjaek', 'nalgae', 'gugu', 'mongdang', 'ttok', 'kkreyong', 'banjjok', 'kkakkak', 'haak']) {
+    if (MONSTERS[k].lv > lv) continue;
+    const a = abilitiesOf(statsOf(lv), lv);
+    assert.ok(a.hpMax / (monsterStats(k, lv).atk * defCut(a.def) * a.hurt) > 4, `모험가 Lv${lv} 가 ${k} 에게 네 대는 버팀`);
+  }
+}
 assert.ok(defenseOf(30, 'warrior') > defenseOf(30, 'thief') && defenseOf(30, 'thief') > defenseOf(30, '') && defenseOf(30, '') > defenseOf(30, 'archer') && defenseOf(30, 'archer') > defenseOf(30, 'mage'), '방어력: 전사 > 도적 > 모험가 > 궁수 > 마법사');
 for (const [k, m] of Object.entries(MONSTERS)) assert.ok(m.name && m.lv >= 1 && m.hp > 0 && m.atk > 0 && m.def >= 0 && m.eva >= 0 && m.xp > 0, `몬스터 능력치: ${k}`);
 // 레벨이 다른 몬스터: 기본 레벨이면 표 값 그대로, 레벨이 오를수록 단단·아프게·경험치 많이 · 나보다 많이 낮으면 경험치를 덜 줌
