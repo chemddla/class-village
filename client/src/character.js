@@ -496,7 +496,7 @@ export class Character {
     // (풀지 않으면 점프 도약처럼 1.15배로 확 늘어나는 순간 팔과 칼이 한 장면에 십몇 도씩 휙 돈다)
     this.body.scale.set(1, 1, 1);
     this.body.updateMatrixWorld(true);
-    this.ride(dt);
+    this.updateCamel(dt);
     this.villager.update(this.time, dt);
     this.aura.update(this.villager.rig, this.en[this.villager.state.equipment] ?? 0, this.time); // 강화한 무기의 빛 (client/src/enh-aura.js)
     this.body.scale.copy(this.sq);
@@ -535,7 +535,7 @@ export class Character {
   }
 
   // 사막 낙타를 타고 있는 동안(ANIM.CAMEL) 발밑에 낙타를 둔다. 내리면 낙타는 모래 먼지를 남기고 간다
-  ride(dt) {
+  updateCamel(dt) { // ride 라는 이름은 못 쓴다: this.ride 는 의자·그네에 탄 몸의 높이 값이다
     const on = this.anim === ANIM.CAMEL;
     if (on !== !!this.camel?.group.parent) {
       if (on) { this.camel ??= makeCamel(true); this.camel.k = 0; this.root.add(this.camel.group); } else this.camel.group.removeFromParent();
