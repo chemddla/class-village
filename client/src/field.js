@@ -115,6 +115,12 @@ function buildTrees(group, low) {
 // lineNear(m): 칸 가장자리가 이보다 멀면 외곽선을 뺀다 (깊은 숲은 나무가 빽빽해 더 가깝게: forest.js)
 // 나머지 kit: 다른 나무 모양을 쓸 때 (안개 늪) { canopies, farCanopies, trunk: [가까운 줄기, 먼 줄기], hang, trunkColor(t), leafColor(k, t, h, col) }
 export function instancedTrees(group, list, kit = {}) {
+  const steps = treeSteps(group, list, kit);
+  for (;;) { const r = steps.next(); if (r.done) return r.value; }
+}
+// 같은 일을 칸마다 나눠 한다 (yield 마다 한 조각): 깊은 숲은 처음 들어갈 때 장면마다 조금씩 만든다 (forest.js)
+// kit.from { x, z }: 이 자리에서 가까운 칸부터 · kit.live(함수): 다 만들기 전에도 부를 '먼 칸 빼기' 함수를 먼저 알려 준다
+export function* treeSteps(group, list, kit = {}) {
   const lineNear = kit.lineNear ?? LOD_NEAR;
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -146,6 +152,7 @@ export function instancedTrees(group, list, kit = {}) {
     [pineCanopy(11, 21), pineCanopy(11, 12)],
     [ovalCanopy(FAR_SEG), ovalCanopy(VERY_FAR_SEG)],
   ];
+  yield;
   // 칸마다 '화면에 드는지' 볼 둘레 공: 나무는 그릴 때 둥근 지평선만큼 내려가므로(멀수록 많이, 십수 m까지) 공도 그만큼 아래로 늘려야
   // 멀리서 내려와 화면에 드는 나무가 빠지지 않는다. 내려가는 양은 내 자리에 따라 달라서 매 장면 다시 잡는다 (돌려주는 함수)
   const spheres = [];
@@ -154,7 +161,23 @@ export function instancedTrees(group, list, kit = {}) {
     spheres.push({ mesh, s: mesh.boundingSphere, y: mesh.boundingSphere.center.y, r: mesh.boundingSphere.radius, lods: [mesh.geometry, ...lo] });
     if (mesh.children[0]) mesh.children[0].boundingSphere = mesh.boundingSphere; // 외곽선도 같은 공으로 (가벼운 모드는 외곽선 없음)
   };
-  for (const here of cells.values()) {
+  const view = () => {
+    const { x: cx, y: cz } = CURVE.center;
+    for (const { mesh, s, y, r, lods } of spheres) {
+      const { x, z } = s.center;
+      const drop = Math.max(curveDrop(x, z), curveDrop(x + r, z), curveDrop(x - r, z), curveDrop(x, z + r), curveDrop(x, z - r)) * 1.5; // 칸 안 가장 많이 내려가는 곳 (어림 + 여유)
+      s.center.y = y - drop / 2;
+      s.radius = r + drop / 2;
+      const d = Math.hypot(x - cx, z - cz) - r;
+      mesh.visible = d < VIEW.reach + TREE_TALL; // 둥근 지평선 아래로 넘어가 안 보이는 먼 칸은 뺀다
+      swapLod(mesh, lods, d > LOD_FAR ? 2 : !LINES.on || d > LOD_NEAR ? 1 : 0); // 가벼운 모드: 가까운 칸도 거친 모양
+      farLines(mesh, d > lineNear);
+    }
+  };
+  kit.live?.(view);
+  const order = [...cells.values()];
+  if (kit.from) nearFirst(order, kit.from);
+  for (const here of order) {
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, here.length);
     here.forEach((t, i) => { trunks.setMatrixAt(i, pose(t)); if (kit.trunkColor) trunks.setColorAt(i, col.set(kit.trunkColor(t))); });
     group.add(addOutline(trunks, 0.03));
@@ -176,21 +199,12 @@ export function instancedTrees(group, list, kit = {}) {
       group.add(addOutline(mesh, 0.025, { sway: hang ? 'hang' : true }));
       cull(mesh, farCanopies[k]);
     });
+    yield;
   }
-  return () => {
-    const { x: cx, y: cz } = CURVE.center;
-    for (const { mesh, s, y, r, lods } of spheres) {
-      const { x, z } = s.center;
-      const drop = Math.max(curveDrop(x, z), curveDrop(x + r, z), curveDrop(x - r, z), curveDrop(x, z + r), curveDrop(x, z - r)) * 1.5; // 칸 안 가장 많이 내려가는 곳 (어림 + 여유)
-      s.center.y = y - drop / 2;
-      s.radius = r + drop / 2;
-      const d = Math.hypot(x - cx, z - cz) - r;
-      mesh.visible = d < VIEW.reach + TREE_TALL; // 둥근 지평선 아래로 넘어가 안 보이는 먼 칸은 뺀다
-      swapLod(mesh, lods, d > LOD_FAR ? 2 : !LINES.on || d > LOD_NEAR ? 1 : 0); // 가벼운 모드: 가까운 칸도 거친 모양
-      farLines(mesh, d > lineNear);
-    }
-  };
+  return view;
 }
+// 칸 목록([{ x, z }, …] 의 목록)을 from 에서 가까운 차례로
+export const nearFirst = (cells, { x, z }) => cells.sort((a, b) => (a[0].x - x) ** 2 + (a[0].z - z) ** 2 - (b[0].x - x) ** 2 - (b[0].z - z) ** 2);
 
 // 지형지물: 종류마다 모양을 칠해 40m 칸마다 한 덩어리로 (마을 숲의 지형지물과 같이). 자리·크기·부딪힘은 shared/world.js generateField
 // 칸으로 나눠야 화면 밖·지평선 너머 칸이 빠지고 먼 칸은 외곽선을 뺀다 (cullMesh): 한 덩어리일 때는 들판 어디서나 삼각형 6.6만 개 + 외곽선 6.6만 개를 다 그렸다

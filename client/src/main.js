@@ -55,7 +55,7 @@ import { ownList, SHOP_REACH, GOOD_BY_ID, RECIPE_BY_ID, RECIPES, costText, itemN
 import { LOOT, LOOT_BY_ID, dgBoxDiff, dgBoxOf, DG_BOX, DG_BOXES } from '../../shared/loot.js';
 import { buildVillage, fishModel, bugModel, treePerch, SEASON, setTownHall } from './village.js';
 import { buildField } from './field.js';
-import { buildForest } from './forest.js';
+import { buildForest, forestSamples } from './forest.js';
 import { buildSwamp } from './swamp.js';
 import { buildRaid } from './raid.js';
 import { buildDesert } from './desert.js';
@@ -313,7 +313,7 @@ let myLot = 0;
 BUILT_HOOK.solid = (x, z, r) => (!!villageBuild && (inBuilt(x, z, villageStanding, r) || decorSolid(x, z, villageBuild.decor, r))) || houseSolid(x, z, homeArr, r); // 마을 꾸밈(의자·가로등 …)도 막는다
 BUILT_HOOK.room = (x, z, r) => { const lot = roomAt(x, z); if (lot === CLOTHES_LOT && !local.fitting && x > FITTING.x0 - r && z < FITTING.z1 + r) return true; /* 피팅룸은 커튼이 막는다 (예 하면 안으로) */ const v = VISITS[visitOf(lot)]; if (v) return v.blocked(x, z, r); const e = homeList.get(lot); return !e || roomBlocked(lot, e.home, x, z, r); }; // 집 안: 그 집 바닥·벽
 const field = buildField(scene, { low: LOW }); // 들판: 마을과 멀리 떨어진 곳, 포탈로 오간다
-const forest = buildForest(scene, { low: LOW }); // 깊은 숲: 들판 옆 따로 있는 사냥터 (애기곰의 숲길 매우 어려움을 깨야 포탈이 열림)
+const forest = buildForest(scene, { low: LOW }); // 처음에는 포탈만, 나머지는 forestBuild 가 · 깊은 숲: 들판 옆 따로 있는 사냥터 (애기곰의 숲길 매우 어려움을 깨야 포탈이 열림)
 const swamp = buildSwamp(scene, { low: LOW }); // 안개 늪: 깊은 숲 서쪽 너머 같은 레벨대 사냥터 (잠금도 숲과 같다)
 let desert = null; // 사막 (shared/desert.js): 아주 넓어 처음 들어갈 때 만든다 (showDesert)
 const raidMap = buildRaid(scene, { low: LOW }); // 레이드 싸움터: 들판 동쪽 너머 (shared/raid.js)
@@ -3836,7 +3836,16 @@ function showForest(on) {
   onForest = on;
   if (on) setTimeout(renderTut); // 메인 퀘스트 '깊은 숲 들어가기'
   forestMonstersOn(on);
+  if (on) forest.build(0, me, true); // 미리 만들지 못했으면 땅부터
   showMap(onField);
+}
+// 깊은 숲 만들기: 들판에서 숲 포탈에 다가가면 미리 조금씩(3ms), 다 되기 전에 들어섰으면 조금 더 빨리. 들어갈 일이 없는 학생은 만들지 않는다
+const TO_FOREST = PORTALS.find((p) => p.name === '깊은 숲'); // 들판 → 숲 포탈
+const FOREST_AHEAD = 70; // m: 뛰어서 10초 남짓 거리
+function forestBuild() {
+  if (forest.ready || !me) return;
+  if (onForest) forest.build(loading.isConnected ? 40 : 9, me);
+  else if (forest.started || (forestOpen(myDc) && Math.hypot(me.x - TO_FOREST.x, me.z - TO_FOREST.z) < FOREST_AHEAD)) forest.build(3);
 }
 // 안개 늪에 들어가고 나옴: 늪만 보이고 들판은 숨긴다
 // 안개 늪 물안개: 안개 짙기 배율(1 + 이만큼) · 화면 가장자리를 덮는 물안개 (천천히 흘러감, style.css #swamp-mist)
@@ -8125,6 +8134,12 @@ const warmJobs = [
     warmChars.push({ root: g }); // 붙잡아 둔다
     warmCompile(g);
   },
+  // 깊은 숲 반딧불·빛나는 버섯 (forest.js): 숲은 처음 다가갈 때 만들어서 장면 전체 준비에서 빠진다
+  () => {
+    const g = forestSamples();
+    warmChars.push({ root: g }); // 붙잡아 둔다
+    warmCompile(g);
+  },
   // 힐러 이펙트(healer-fx.js)와 몸을 감싸는 보호막(shield-glow.js): 사제 '보호'는 파티 모두에게 한꺼번에 나온다
   () => {
     const g = HealerFx.samples();
@@ -10389,6 +10404,7 @@ function frame() {
   if (me && inSwamp(me.x, me.z) !== onSwamp) showSwamp(!onSwamp);
   if (me && inRaid(me.x, me.z) !== onRaid) showRaid(!onRaid);
   if (me && inDesert(me.x, me.z) !== onDesert) showDesert(!onDesert);
+  forestBuild();
   forest.update(now / 1000);
   swamp.update(now / 1000);
   desert?.update(now / 1000, me, weather.dark, others);
@@ -10710,7 +10726,7 @@ function frame() {
   // 입장 버튼으로 들어갈 때(waitMeUntil)도 내 캐릭터와 둘레 친구들까지 그린 뒤에 걷는다 (coverUntilMe). 10초가 지나면 그냥 걷는다
   const waitMe = autoResume || waitMeUntil > 0;
   // villageBuild: 마을 건물·꾸밈을 처음 세우는 것(태블릿 0.4~0.6초)도 로딩 화면 뒤에서 (2026-12-16 테스트 서버 기록 [멈춤] '통신 village' 1위)
-  if (loading.isConnected && ((warm.done && (!waitMe || (me && !pendingChars.size && villageBuild))) || (waitMeUntil ? now > waitMeUntil : now > firstDrawnAt + 40000)
+  if (loading.isConnected && ((warm.done && !(onForest && !forest.ready) && (!waitMe || (me && !pendingChars.size && villageBuild))) || (waitMeUntil ? now > waitMeUntil : now > firstDrawnAt + 40000)
     || (autoResume && !room && now > firstDrawnAt + 8000))) uncover();
   if (warm.done) countLate(); // 미리 준비한 뒤 새로 생긴 셰이더 (서버 기록 [늦은 셰이더])
   if (me && onArena) { // 대결장 이름표: 우리 팀 푸른색 · 상대 팀 붉은색 (마을로 나가면 party.dots 가 파티 색으로 되돌린다)

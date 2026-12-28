@@ -408,6 +408,9 @@ function hullGeometry(geo) {
   }
   return hullCache.get(geo);
 }
+// 큰 묶음의 껍질을 조각조각 만들어 합쳐 넣는다 (한꺼번에 만들면 한 장면이 길어진다: forest.js 덤불). 조각마다 hullPart, 다 되면 setHull 뒤에 addOutline
+export const hullPart = (geo) => (LINES.on ? hullGeometry(geo) : null);
+export const setHull = (geo, hull) => { hullCache.set(geo, hull); };
 // sway: 흔들리는 나무 잎(swayToon)에 두를 때 true — 외곽선도 함께 흔들린다
 // bury: buryToon 에 두를 때 true — 외곽선도 함께 눈에 묻힌다
 export function addOutline(mesh, thickness = 0.035, { sway = false, bury = false } = {}) {
