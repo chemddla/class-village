@@ -19,7 +19,7 @@
 import * as THREE from 'three';
 import { Character } from './character.js';
 import { PRESETS } from './villager/villager.js';
-import { buildCatHead, buildCatBody, updateCatBody, shortenBody, CAT_COATS } from './villager/animal-head.js';
+import { buildCatHead, catFurSteps, buildCatBody, updateCatBody, shortenBody, CAT_COATS } from './villager/animal-head.js';
 import { buildApron, CAT_APRON } from './villager/cat-apron.js';
 import {
   PLAZA, PORTALS, ANIM, PLAYER_RADIUS, WORLD, TREES_DOWN, ROCKS_GONE, FLOWERS_GONE, RIVER_HALF_WIDTH, BRIDGE, FIELD_MOBS, FIELD_BOSS, FIELD_DG_GATE, TOOLS, PLOTS,
@@ -539,23 +539,33 @@ function atlasParts(root, skipUnder) {
   }
 }
 
-export function makeCat(def) { // def.dress: 앞치마 대신 입힐 것 (용병 mercs.js)
-  const c = new Character(def.name, 0, {}, { deferToon: true, seg: 0.28 }); // 곡면 칸 수: 학생보다 한 단계 낮게 (늘 몇 m 떨어져 보이고 10마리가 함께 보인다. 0.5 → 0.35 → 0.28)
+// def.dress: 앞치마 대신 입힐 것 (용병 mercs.js)
+export function makeCat(def) { const it = makeCatSteps(def); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+// 조각내어 만들기 (next() 한 번에 한 조각, 마지막에 고양이를 돌려준다): 용병은 노는 중에 만들어서, 한꺼번에 만들면 사냥터에 들어설 때 학생 기기가 1초 넘게 멈췄다
+export function* makeCatSteps(def) {
+  const c = new Character(def.name, 0, {}, { deferToon: true, seg: 0.28, lazy: true }); // 곡면 칸 수: 학생보다 한 단계 낮게 (늘 몇 m 떨어져 보이고 10마리가 함께 보인다. 0.5 → 0.35 → 0.28)
   const v = c.villager;
   const holder = v.root.parent;
   const s = v.root.scale.x * (def.size ?? 1); // 메인쿤처럼 덩치 큰 고양이
   holder.remove(v.root);
   v.root.scale.setScalar(1);
   v.root.updateMatrixWorld(true);
-  v.set({ ...PRESETS.boy, hair: 'none', skin: CAT_COATS[def.coat].fur, outfit: 'base' });
+  yield* v.setSteps({ ...PRESETS.boy, hair: 'none', skin: CAT_COATS[def.coat].fur, outfit: 'base' });
+  yield;
+  yield* catFurSteps(v.rig, def.coat);
+  yield;
   buildCatHead(v.rig, def.coat, HEAD);
+  yield;
   buildCatBody(v.rig, def.coat);
+  yield;
   shortenBody(v.rig, { ...BODY, ...CAT_COATS[def.coat].short }); // short: 먼치킨은 다리 짧게, 사바나는 길게
   if (def.dress) def.dress(v.rig); else buildApron(v.rig, CAT_APRON[def.coat]);
+  yield;
   v.root.scale.setScalar(s);
   holder.add(v.root);
   atlasParts(v.root, [v.rig.rightSocket, v.rig.leftSocket]);
-  c.toon();
+  yield;
+  yield* c.toonSteps();
   c.npc = true;
   c.labelY = 1.7; // 고양이는 키가 작아(머리 꼭대기 1.42m) 이름표를 낮춘다
   return c;

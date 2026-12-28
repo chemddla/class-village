@@ -343,6 +343,7 @@ const mercs = createMercs({
   monsters: () => hereMonsters(), alive: (m) => monAlive(m), owns: (id) => ownedMons.has(id),
   me: () => me, lv: () => levelOf(myXp).lv, own: () => ownTools, ready: () => dailyOpen(), paced: (xp) => pacedNow(xp),
   puff: (x, z) => FX.burst('cloud', 8, x, 0.3, z, { floor: 0, spread: Math.PI, power: 0.5 }),
+  warm: (root) => { uploadTextures(root); return compiled(root); },
 });
 const foeOf = new Map(); // 학생 sid → { mon 방금 때린 몬스터, at }: 함께 싸우는 용병이 같은 몬스터를 친다
 const CAT_LISTS = [catNpcs.cats, mercs.cats]; // 막힘·그리기를 함께 챙길 고양이들
@@ -3164,6 +3165,12 @@ const fieldMonsters = [];
 // 마을에 있는 동안 한 마리 부품 0.26MB·물체 80개 × 96마리를 들고 있지 않게. 보스와 보스가 부른 졸개는 그대로 둔다
 // shortcut: 치운 동안 다른 학생이 쓰러뜨린 것은 다시 들어서면 살아 있다 (숲 몬스터도 같다), 문제가 되면 서버에 쓰러진 목록을 물어야 한다
 const FIELD_IDLE = 60;
+// 다음에 만들 몬스터: 보이는 거리 안에서 내게 가장 가까운 것 (없으면 undefined). 한 마리에 이 PC 0.03~0.05초라, 맵의 백 마리 넘는 것을 모두 만들면 들어설 때마다 태블릿이 몇 초씩 느려졌다
+function takeNear(queue, mob = (q) => q) {
+  let k = -1, best = VIEW.reach + 5;
+  if (me) queue.forEach((q, i) => { const m = mob(q), d = Math.hypot(m.x - me.x, m.z - me.z); if (d < best) { best = d; k = i; } });
+  return k < 0 ? undefined : queue.splice(k, 1)[0];
+}
 const fieldMade = new Map(); // FIELD_MOBS 번호 → 만든 몬스터
 let fieldQueue = [];
 let fieldLeftAt = 0;
@@ -3177,12 +3184,10 @@ function fieldTick(now) {
   if (!warm.done) return; // 로딩 중에는 warmStep 이 fieldJobs 로 만든다 (셰이더 미리 준비)
   if (fieldShown()) {
     fieldLeftAt = 0;
-    if (!fieldQueue.length && fieldMade.size < FIELD_MOBS.length) {
-      const d = (i) => (me ? Math.hypot(FIELD_MOBS[i].x - me.x, FIELD_MOBS[i].z - me.z) : 0);
-      fieldQueue = FIELD_MOBS.map((_, i) => i).filter((i) => !fieldMade.has(i)).sort((a, b) => d(a) - d(b));
-    }
-    if (fieldQueue.length) {
-      const mon = makeField(fieldQueue.shift());
+    if (!fieldQueue.length && fieldMade.size < FIELD_MOBS.length) fieldQueue = FIELD_MOBS.map((_, i) => i).filter((i) => !fieldMade.has(i));
+    const next = takeNear(fieldQueue, (i) => FIELD_MOBS[i]);
+    if (next !== undefined) {
+      const mon = makeField(next);
       mon.root.visible = true;
       fieldMonsters.push(mon);
     }
@@ -3227,13 +3232,13 @@ fieldJobs.push(() => (boss = createChulBoss(scene, { id: 'b0', // 모두의 화�
     m.dispose(); // 장면에서 빼고 그래픽 장치에서도 내린다
   },
 })));
-// 깊은 숲 몬스터 (shared/forest.js FOREST_MOBS): 숲에 들어서면 장면마다 두 마리씩 만들고, 숲을 나가면 모두 치운다
+// 깊은 숲 몬스터 (shared/forest.js FOREST_MOBS): 숲에 들어서면 필드보스 둘을 먼저, 그다음 가까운 것부터 장면마다 한 마리씩 만들고 (takeNear), 숲을 나가면 모두 치운다
 // (들판·마을에 있는 동안은 그리지도 움직이지도 않게 · 자리와 동작은 시계로 정하므로 늦게 만들어도 모두의 화면에서 같다)
 const forestMonsters = [];
-let forestQueue = [];
+let forestQueue = [], forestBossQueue = [];
 function forestMonstersOn(on) {
   forestQueue = on ? FOREST_MOBS.map((m, i) => ({ ...m, id: `s${i}`, phase: i * 7.3 })) : []; // 's': 숲 ('w' 는 마을 몬스터)
-  if (on) { for (const b of FOREST_BOSSES) forestMonsters.push(forestBoss(b)); return; } // 필드보스 둘은 바로 (졸개는 forestMonsters 에 넣었다 뺀다)
+  forestBossQueue = on ? [...FOREST_BOSSES] : []; // 필드보스는 멀어도 만든다 (졸개는 forestMonsters 에 넣었다 뺀다)
   for (const m of forestMonsters.splice(0)) { ownedMons.delete(m.id); m.dispose(); } // 목록을 먼저 비운다 (보스가 졸개를 따로 치우지 않게)
 }
 // 깊은 숲 필드보스 (shared/forest.js FOREST_BOSSES · client/src/monsters/forestboss.js): 철필통대장처럼 졸개 부르기는 서버를 거쳐 모두 같이
@@ -3259,13 +3264,13 @@ function forestBoss(b, list = forestMonsters, shown = () => onForest) {
     },
   });
 }
-// 안개 늪 몬스터 (shared/swamp.js SWAMP_MOBS): 숲과 같이 늪에 들어서면 장면마다 두 마리씩 만들고, 나가면 모두 치운다
+// 안개 늪 몬스터 (shared/swamp.js SWAMP_MOBS): 숲과 같은 차례로 만들고, 나가면 모두 치운다
 const swampMonsters = [];
-let swampQueue = [];
+let swampQueue = [], swampBossQueue = [];
 function swampMonstersOn(on) {
   swampQueue = on ? SWAMP_MOBS.map((m, i) => ({ ...m, id: `n${i}`, phase: i * 7.3 })) : []; // 'n': 늪 ('m' 은 서버가 보스 졸개에 씀)
-  if (on) { for (const b of SWAMP_BOSSES) swampMonsters.push(forestBoss(b, swampMonsters, () => onSwamp)); return; } // 필드보스 늪지기 만년필·왕두꺼비는 바로
-  if (!on) for (const m of swampMonsters.splice(0)) { ownedMons.delete(m.id); m.dispose(); }
+  swampBossQueue = on ? [...SWAMP_BOSSES] : []; // 필드보스 늪지기 만년필·왕두꺼비
+  for (const m of swampMonsters.splice(0)) { ownedMons.delete(m.id); m.dispose(); }
 }
 function swampMake(m) {
   swampMonsters.push(createPlazaMonsters(scene, { ...monsterOpts, id: m.id, x: m.x, z: m.z, r: m.r, kind: m.kind, lv: m.lv, phase: m.phase }));
@@ -3761,7 +3766,7 @@ function desertTick(now) {
     });
     desertQueue.sort((a, b) => a[0] - b[0]);
   }
-  for (let n = 0; n < 2 && desertQueue.length; n++) {
+  if (desertQueue.length) { // 장면마다 한 마리
     const i = desertQueue.shift()[1], m = DESERT_MOBS[i];
     const mon = createPlazaMonsters(scene, { ...monsterOpts, id: `e${i}`, x: m.x, z: m.z, r: m.r, kind: m.kind, lv: m.lv, phase: i * 7.3 }); // 'e': 사막
     desertMade.set(i, mon);
@@ -10389,8 +10394,10 @@ function frame() {
   weather.sand = onDesert ? 1 : 0;
   if (onDesert && me) desertPlace(me);
   raidMap.update(now / 1000);
-  for (let n = 0; n < 2 && forestQueue.length; n++) forestMake(forestQueue.shift());
-  for (let n = 0; n < 2 && swampQueue.length; n++) swampMake(swampQueue.shift());
+  if (forestBossQueue.length) forestMonsters.push(forestBoss(forestBossQueue.shift()));
+  else if (onForest) { const m = takeNear(forestQueue); if (m) forestMake(m); }
+  if (swampBossQueue.length) swampMonsters.push(forestBoss(swampBossQueue.shift(), swampMonsters, () => onSwamp));
+  else if (onSwamp) { const m = takeNear(swampQueue); if (m) swampMake(m); }
   desertTick(now);
   fieldTick(now);
   dungeon.update(now / 1000, realDt, me, onDungeon ? { ...trapOps, sid: monCtx.sid, people: trapPeople(), monsters: dungeonMonsters } : null);

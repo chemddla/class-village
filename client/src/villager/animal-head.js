@@ -147,7 +147,19 @@ function smallTex(key, paint, f) {
   });
 }
 // k: 그림 크기 배율. 마을 고양이는 0.5 로 처음부터 작게 칠한다: 크게 칠한 뒤 줄이니 칸이 4배라 고양이 19마리에 로딩이 몇 초씩 길어졌다 (2026-12-23)
-function paintFurTexture(coat, k = 1) {
+function paintFurTexture(coat, k = 1) { const it = furRows(coat, k); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+const liteFurKey = (coat) => `${coat.label}:fur:lite`;
+// 고양이 털 그림을 조각내어 미리 칠해 둔다 (노는 중에 만드는 용병: 한꺼번에 칠하면 이 PC 에서도 0.3~1.3초 멈췄다). 몸은 그 털 색 고양이의 맨몸(rig)이 있어야 한다
+export function* catFurSteps(rig, coatName) {
+  const coat = CAT_COATS[coatName] ?? CAT_COATS.cheese, key = liteFurKey(coat);
+  if (!TEX_CACHE.has(key)) { const tex = yield* furRows(coat, 0.5); cachedTex(key, () => tex); }
+  const PAINT = bodyPaint(coat), parts = [];
+  rig.root.updateMatrixWorld(true);
+  const base = rig.shoulderR.getWorldPosition(new THREE.Vector3()).y;
+  rig.root.traverse((m) => { if (m.isMesh && !m.userData.isOutline && m.userData.toon === undefined && PAINT[m.name]) parts.push(m); });
+  for (const m of parts) { if (TEX_CACHE.has(`${coat.label}:body:${m.name}`)) continue; yield; bodyTexture(coat, PAINT, m, base); }
+}
+function* furRows(coat, k) {
   const W = 2048 * k;
   const H = 1024 * k;
   const dot = 4 * k; // 털끝 점 한 칸의 크기 (그림 크기가 달라도 점 크기는 같게)
@@ -304,6 +316,7 @@ function paintFurTexture(coat, k = 1) {
       img.data[i + 2] = c.b * 255;
       img.data[i + 3] = 255;
     }
+    if (y % 4 === 3) yield;
   }
   g.putImageData(img, 0, 0);
   const X = (a) => ((a + PI / 2) / (2 * PI)) * W;
@@ -695,7 +708,7 @@ function bakeCatHead(rig, coatName, { sink = 0, lite = false } = {}) {
   cat.name = '고양이머리';
   cat.position.y = -sink;
   head.add(cat);
-  const furMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: lite ? cachedTex(`${coat.label}:fur:lite`, () => paintFurTexture(coat, 0.5)) : furTexture(coat), roughness: 0.85 });
+  const furMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: lite ? cachedTex(liteFurKey(coat), () => paintFurTexture(coat, 0.5)) : furTexture(coat), roughness: 0.85 });
 
   // 두개골
   add(cat, toHead(lite ? new THREE.SphereGeometry(1, coat.fine ? 56 : 36, coat.fine ? 36 : 24) : new THREE.SphereGeometry(1, 72, 48)), furMat, '얼굴'); // 96×64 에서 줄임: 크게 봐도 겉모양 차이가 없다
@@ -1408,21 +1421,24 @@ export function withRestPose(rig, fn) {
 export function buildCatBody(rig, coatName = 'cheese') {
   withRestPose(rig, () => bakeCatBody(rig, coatName));
 }
+const bodyPaint = (coat) => ({ ...(coat.mitted ? MITTED_PAINT : coat.points ? POINT_PAINT : coat.ticked ? TICKED_PAINT : coat.solid ? SOLID_PAINT : coat.spots ? SPOT_PAINT(coat.spots) : coat.bullseye ? BULL_PAINT : COAT_PAINT), ...coat.bodyPaint });
+function bodyTexture(coat, PAINT, m, base) {
+  return cachedTex(`${coat.label}:body:${m.name}`, () => {
+    const yOf = heightOfV(m, base), paint = PAINT[m.name];
+    let rowV = NaN, rowY = 0; // 그림은 가로줄마다 v 가 같으니 높이도 줄마다 한 번만 찾는다
+    return coatTexture(coat, (u, v) => { if (v !== rowV) { rowV = v; rowY = yOf(v); } return paint(u, v, rowY); });
+  });
+}
 function bakeCatBody(rig, coatName) {
   const coat = CAT_COATS[coatName] ?? CAT_COATS.cheese;
   const mats = {};
   const whiteMat = new THREE.MeshStandardMaterial({ color: coat.mitted ? coat.white : coat.points ? coat.stripe : coat.solid ? coat.fur : coat.white, roughness: 0.85 }); // 샴은 앞발도 진한 갈색, 러시안블루는 털빛 그대로
-  const PAINT = { ...(coat.mitted ? MITTED_PAINT : coat.points ? POINT_PAINT : coat.ticked ? TICKED_PAINT : coat.solid ? SOLID_PAINT : coat.spots ? SPOT_PAINT(coat.spots) : coat.bullseye ? BULL_PAINT : COAT_PAINT), ...coat.bodyPaint };
+  const PAINT = bodyPaint(coat);
   rig.root.updateMatrixWorld(true);
   const base = rig.shoulderR.getWorldPosition(new THREE.Vector3()).y;
   rig.root.traverse((m) => {
     if (!m.isMesh || m.userData.isOutline || m.userData.toon !== undefined) return;
-    if (PAINT[m.name]) {
-      const yOf = heightOfV(m, base);
-      const paint = PAINT[m.name];
-      let rowV = NaN, rowY = 0; // 그림은 가로줄마다 v 가 같으니 높이도 줄마다 한 번만 찾는다
-      m.material = mats[m.name] ??= new THREE.MeshStandardMaterial({ map: cachedTex(`${coat.label}:body:${m.name}`, () => coatTexture(coat, (u, v) => { if (v !== rowV) { rowV = v; rowY = yOf(v); } return paint(u, v, rowY); })), roughness: 0.85 });
-    }
+    if (PAINT[m.name]) m.material = mats[m.name] ??= new THREE.MeshStandardMaterial({ map: bodyTexture(coat, PAINT, m, base), roughness: 0.85 });
     else if (WHITE_PARTS.has(m.name)) m.material = whiteMat;
   });
   smoothWaist(rig);

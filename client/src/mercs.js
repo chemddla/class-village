@@ -8,7 +8,7 @@ import { MERCS, GROUNDS, TEAM, MERC_ACTS, MERC_DAY, MERC_LEASH, mercAt, mercGrou
 import { ANIM, TOOLS, MONSTERS, JOB2, ARROW, BOLT, isBlocked, toCm } from '../../shared/world.js';
 import { MERC_IN } from '../../shared/house.js';
 import { fmtC } from './shop.js';
-import { makeCat, HUNT } from './cat-npcs.js';
+import { makeCatSteps, HUNT } from './cat-npcs.js';
 import { updateCatBody } from './villager/animal-head.js';
 import { MERC_COATS, buildMercWear, armMerc } from './villager/merc-wear.js';
 import { GREAT_SLASH } from './villager/great-actions.js';
@@ -116,10 +116,16 @@ export function createMercs(env) {
   const mine = () => mercDay(mc, new Date(now() + 9 * 3600e3).toISOString().slice(0, 10));
   const cats = MERCS.map((def, i) => ({ def, i, char: null, g: '', step: 0, cool: 0, hitT: 0, target: null, stuck: 0, holdT: 0, chaseT: 0, skip: null, near: false }));
 
-  function make(cat) { // 그 맵에 처음 들어갔을 때 만든다 (들어올 때 모두를 한꺼번에 만들지 않게)
+  function* make(cat) { // 그 맵에 처음 들어갔을 때 장면마다 한 조각씩 만든다 (다 될 때까지 cat.char 는 비어 있다)
     const { def } = cat;
-    cat.char = makeCat({ name: mercName(cat.i), coat: MERC_COATS[def.id], size: def.size, dress: (rig) => buildMercWear(rig, def.id) });
-    armMerc(cat.char, def.id, TOOLS.indexOf(def.tool));
+    const char = yield* makeCatSteps({ name: mercName(cat.i), coat: MERC_COATS[def.id], size: def.size, dress: (rig) => buildMercWear(rig, def.id) });
+    yield;
+    armMerc(char, def.id, TOOLS.indexOf(def.tool));
+    yield;
+    let ready = false;
+    env.warm(char.root).finally(() => { ready = true; }); // 셰이더·그림도 미리
+    while (!ready) yield 'wait';
+    cat.char = char;
     cat.holder = new THREE.Group(); // 다른 맵이면 통째로 숨긴다
     cat.holder.add(cat.char.root);
     env.scene.add(cat.holder);
@@ -307,9 +313,13 @@ export function createMercs(env) {
       }
       const p = talking === cat.i ? cat.p : (cat.p = pal ? palSpot(cat, pal, here) : cat.part > 0 ? { g: here, x: cat.char.x, z: cat.char.z, walk: false } : mercAt(cat.i, t, env.open())), on = p.g === here; // 이야기하는 동안은 떠나지 않는다
       if (!cat.char) {
-        if (!on || one || !me) continue; // 한 장면에 한 마리씩
-        make(cat);
+        if (!on || one || !me) continue; // 한 번에 한 마리씩
         one = true;
+        cat.making ??= make(cat);
+        const t0 = performance.now(); // 한 장면에 4ms 까지만
+        let done = false;
+        for (let r = {}; !done && r.value !== 'wait' && performance.now() - t0 < 4;) { r = cat.making.next(); done = r.done; }
+        if (!done) continue;
       }
       cat.holder.visible = on;
       if (!on) { if (cat.g && cat.g === here && Math.hypot(cat.char.x - MERC_IN[0], cat.char.z - MERC_IN[1]) > 1) env.puff(cat.char.x, cat.char.z); cat.g = ''; cat.bye = false; continue; }

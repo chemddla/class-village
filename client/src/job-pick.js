@@ -25,7 +25,7 @@ const J2_POSE = {
   flame: [ANIM.STAFF_CAST, 0.3], frost: [ANIM.ICE_ARROW, 0.5], storm: [ANIM.CHAIN_LIGHTNING, 0.6],
   rogue: [ANIM.DAGGER1, 0.2], ninja: [ANIM.STAR2, 0.15], assassin: [ANIM.KNIFE1, 0.2],
 };
-const j2Pics = (look, ids) => portraits(look, ids.map((k) => [k, JOB2[k].tool, J2_POSE[k], { dog: k === 'hunt', warp: JOB2[k].base === 'mage' ? (JOB2[k].el ?? 'none') : null }]));
+const j2List = (ids) => ids.map((k) => [k, JOB2[k].tool, J2_POSE[k], { dog: k === 'hunt', warp: JOB2[k].base === 'mage' ? (JOB2[k].el ?? 'none') : null }]);
 const DOG_SCALE = 5.6; // 마을에서 따라다니는 사냥개와 같은 크기 (hunt-dog.js SCALE)
 const JOB_POSE = { warrior: [ANIM.SLASH1, 0.25], archer: [ANIM.BOW_AIM, 0.6], mage: [ANIM.STAFF_CAST, 0.3], thief: [ANIM.DAGGER1, 0.2], healer: [ANIM.BLESS_CAST, 0.75] }; // [동작, 몇 초째]
 
@@ -33,12 +33,39 @@ const key = (name) => `jobPick:${name}`;
 export const getJobPick = (name) => { const v = localStorage.getItem(key(name)); return JOB_INFO[v] ? v : ''; };
 const setJobPick = (name, job) => localStorage.setItem(key(name), job);
 
-// 직업 무기를 든 내 캐릭터를 직업마다 한 장씩 그린다 (따로 만든 작은 렌더러로 한 번만, 다 그리면 버린다)
+// 직업 무기를 든 내 캐릭터를 직업마다 한 장씩 그린다 (따로 만든 작은 렌더러로, 창을 닫으면 버린다)
+// 한꺼번에 그리면 창을 열 때 1.3초, 카드를 누를 때마다 0.6~0.9초 멈춰서 (2026-12-28 학생 기록), 장면마다 조금씩 만들어 다 된 그림부터 빈칸에 넣는다
 // list: [[id, 손에 들 도구 이름, [동작, 몇 초째] 없으면 서 있는 자세, { dog 사냥개를 옆에 앉힐지 · warp 발밑 텔레포트 빛 속성 }]]
-const cache = new Map(); // look·id 문자열 → { id: dataURL } (1차 네 장 · 직업마다 2차 갈래 몇 장)
-function portraits(look, list) {
-  const sig = JSON.stringify([look, list.map((x) => x[0])]);
-  if (cache.has(sig)) return cache.get(sig);
+const cache = new Map(); // look·id 문자열 → dataURL
+const picImg = (id, alt) => `<img data-pic="${id}" alt="${alt}" style="visibility:hidden">`;
+let studio = null; // { renderer, scene, camera }
+let drawing = Promise.resolve(); // 앞의 그림을 다 그린 뒤에 다음 것 (카드를 빨리 여러 번 눌러도 하나씩)
+const nextFrame = () => new Promise((r) => { setTimeout(r, 16); });
+function fillPics(root, look, list) {
+  drawing = drawing.then(async () => {
+    for (const item of list) {
+      const key = JSON.stringify([look, item[0]]);
+      if (!cache.has(key)) {
+        await nextFrame();
+        if (!root.isConnected) return; // 창을 닫았거나 다른 카드를 눌렀다
+        const url = await portrait(look, item);
+        if (cache.size > 40) cache.clear(); // 겉모습을 바꾼 뒤 옛 그림이 쌓이지 않게
+        cache.set(key, url);
+      }
+      const img = root.querySelector(`[data-pic="${item[0]}"]`);
+      if (img) { img.src = cache.get(key); img.style.visibility = ''; }
+    }
+  }).catch((e) => console.error(e));
+}
+function closeStudio() {
+  drawing = drawing.then(() => {
+    if (!studio || document.getElementById('job-pick')) return; // 그새 다시 열었으면 그대로 쓴다
+    studio.renderer.dispose();
+    studio.renderer.forceContextLoss();
+    studio = null;
+  });
+}
+function openStudio() {
   const W = 240, H = 312; // 카드 그림 칸(가로 3 : 세로 3.9)과 같은 비율
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setSize(W, H, false);
@@ -56,42 +83,42 @@ function portraits(look, list) {
   const camera = new THREE.PerspectiveCamera(24, W / H, 0.01, 50);
   camera.position.set(0.15 * h, 0.6 * h, 2.9 * h);
   camera.lookAt(0, 0.5 * h, 0);
-  const out = {};
-  for (const [job, tool, pose, extra = {}] of list) {
-    // 직업마다 첫 공격 자세의 한 순간을 멈춰 찍는다 (몸을 새로 만들어야 동작·도구가 처음부터 맞는다)
-    const [anim, t] = pose ?? [null, 0.3];
-    const c = new Character('', 0, look);
-    c.label.visible = false;
-    c.shadow.visible = false;
-    c.root.rotation.y = 0.5; // 살짝 비스듬히
-    c.setTool(TOOLS.indexOf(tool));
-    if (anim !== null) c.setAnim(anim);
-    for (let i = 0; i < t * 60; i++) c.update(1 / 60);
-    c.root.position.y = 0; // update 가 땅 곡률만큼 내린 것 되돌리기: 들판처럼 (0, 0)에서 먼 곳에서 열면 화면 아래로 사라진다
-    scene.add(c.root);
-    // 사냥꾼: 백구 사냥개가 주인 왼쪽 앞에 앉아 같은 쪽을 본다
-    const dog = extra.dog ? createDog({ coat: 0, outlineScale: 0.65 }) : null;
-    if (dog) {
-      dog.root.scale.setScalar(DOG_SCALE);
-      dog.root.position.set(-0.42, 0, 0.3);
-      dog.root.rotation.y = 0.7;
-      dog.play('sit');
-      for (let i = 0; i < 40; i++) dog.update(1 / 60);
-      scene.add(dog.root);
-    }
-    const warp = extra.warp ? warpFx(extra.warp) : null;
-    if (warp) scene.add(warp.g);
-    renderer.render(scene, camera);
-    scene.remove(c.root);
-    if (dog) scene.remove(dog.root);
-    if (warp) { scene.remove(warp.g); warp.dispose(); }
-    out[job] = renderer.domElement.toDataURL();
+  return { renderer, scene, camera };
+}
+async function portrait(look, [, tool, pose, extra = {}]) {
+  studio ??= openStudio();
+  const { renderer, scene, camera } = studio;
+  // 직업마다 첫 공격 자세의 한 순간을 멈춰 찍는다 (몸을 새로 만들어야 동작·도구가 처음부터 맞는다)
+  const [anim, t] = pose ?? [null, 0.3];
+  const c = new Character('', 0, look, { deferToon: true, lazy: true });
+  let at = performance.now();
+  for (const steps of [c.villager.buildSteps(), c.toonSteps()]) for (const _ of steps) if (performance.now() - at > 6) { await nextFrame(); at = performance.now(); }
+  c.label.visible = false;
+  c.shadow.visible = false;
+  c.root.rotation.y = 0.5; // 살짝 비스듬히
+  c.setTool(TOOLS.indexOf(tool));
+  if (anim !== null) c.setAnim(anim);
+  for (let i = 0; i < t * 60; i++) c.update(1 / 60);
+  c.root.position.y = 0; // update 가 땅 곡률만큼 내린 것 되돌리기: 들판처럼 (0, 0)에서 먼 곳에서 열면 화면 아래로 사라진다
+  // 사냥꾼: 백구 사냥개가 주인 왼쪽 앞에 앉아 같은 쪽을 본다
+  const dog = extra.dog ? createDog({ coat: 0, outlineScale: 0.65 }) : null;
+  if (dog) {
+    dog.root.scale.setScalar(DOG_SCALE);
+    dog.root.position.set(-0.42, 0, 0.3);
+    dog.root.rotation.y = 0.7;
+    dog.play('sit');
+    for (let i = 0; i < 40; i++) dog.update(1 / 60);
   }
-  renderer.dispose();
-  renderer.forceContextLoss();
-  if (cache.size > 12) cache.clear(); // 겉모습을 바꾼 뒤 옛 그림이 쌓이지 않게
-  cache.set(sig, out);
-  return out;
+  const warp = extra.warp ? warpFx(extra.warp) : null;
+  await nextFrame();
+  const all = [c.root, dog?.root, warp?.g].filter(Boolean);
+  scene.add(...all);
+  await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => { setTimeout(r, 8000); })]); // 셰이더는 화면을 막지 않고 미리 (첫 그림에서 0.9초 멈췄다)
+  await nextFrame();
+  renderer.render(scene, camera);
+  scene.remove(...all);
+  warp?.dispose();
+  return renderer.domElement.toDataURL();
 }
 
 // 마법사 그림 발밑: 텔레포트할 때 터지는 빛가루 (fx.js warp_속성 과 같은 색) 를 멈춘 한 순간으로 그린다
@@ -155,7 +182,7 @@ function warpFx(el) {
 }
 
 // 고르기 창: cards [{ id, color, name, en, wp, alt }] · detail(id) 설명 HTML · go(id) 시작 단추 글귀 · onGo(id)
-function openPick({ head, cards, pics, detail, go, onGo }) {
+function openPick({ head, cards, look, pics, detail, go, onGo }) {
   const box = document.createElement('div');
   box.id = 'job-pick';
   box.style.setProperty('--n', cards.length);
@@ -165,12 +192,13 @@ function openPick({ head, cards, pics, detail, go, onGo }) {
     <div class="jp-cards">${cards.map((c) => `<button type="button" class="jp-card" data-job="${c.id}" style="--jc:${c.color}">
       <span class="jp-emblem">${c.emblem ?? '✦'}</span>
       <b class="jp-name">${c.name}</b><i class="jp-en">${c.en}</i><small class="jp-wp">무기: ${c.wp}</small>
-      <img src="${pics[c.id]}" alt="${c.alt}">
+      ${picImg(c.id, c.alt)}
     </button>`).join('')}</div>
     <div class="jp-detail"><p>마음에 드는 직업을 눌러 보세요.</p></div>
   </div>`;
   document.body.appendChild(box);
-  const close = () => box.remove();
+  fillPics(box, look, pics);
+  const close = () => { box.remove(); closeStudio(); };
   box.querySelector('.jp-close').onclick = close;
   box.onclick = (e) => { if (e.target === box) close(); };
   const det = box.querySelector('.jp-detail');
@@ -179,6 +207,8 @@ function openPick({ head, cards, pics, detail, go, onGo }) {
     for (const o of box.querySelectorAll('.jp-card')) o.classList.toggle('on', o === b);
     box.querySelector('.jp-cards').classList.add('picking');
     det.innerHTML = `${detail(j)}<button type="button" class="jp-go">${go(j)}</button>`;
+    const next = det.querySelector('.jp-next');
+    if (next) fillPics(next, look, j2List(job2Options(j)));
     det.querySelector('.jp-go').onclick = () => { close(); onGo(j); };
     if (det.getBoundingClientRect().top > innerHeight * 0.7) det.scrollIntoView({ behavior: 'smooth' }); // 휴대폰: 설명이 화면 아래에 생겨 눌러도 아무 일 없는 것처럼 보인다
   };
@@ -188,11 +218,11 @@ function openPick({ head, cards, pics, detail, go, onGo }) {
 export function openJobPick({ name, look, onPick }) {
   openPick({
     head: '직업을 누르면 설명이 나와요',
-    pics: portraits(look, IDS.map((j) => [j, JOBS[j].weapon, JOB_POSE[j]])),
+    look, pics: IDS.map((j) => [j, JOBS[j].weapon, JOB_POSE[j]]),
     cards: IDS.map((j) => ({ id: j, emblem: JOB_INFO[j].icon, color: JOB_INFO[j].color, name: JOBS[j].name, en: JOB_INFO[j].en, wp: JOB_INFO[j].weapon, alt: `${JOB_INFO[j].obj} 든 ${JOBS[j].name}` })),
     detail: (j) => `<p><b style="color:color-mix(in srgb, ${JOB_INFO[j].color} 70%, var(--ink))">${JOBS[j].name}</b><br>${JOB_INFO[j].text.replaceAll('. ', '.<br>')}</p>
       <p class="jp-warn">작업대에서 <b>${JOB_INFO[j].obj}</b> 만들면 전직해요.<br>만들기 전에는 다시 고를 수 있어요.<br>전직한 뒤에는 마을회관에서 ${JOB_CHANGE_PRICE[1].toLocaleString()}원을 내야 바꿀 수 있어요.</p>
-      ${nextJobs(look, j)}`,
+      ${nextJobs(j)}`,
     go: (j) => `${JOBS[j].name}의 길로 퀘스트 시작`,
     onGo: (j) => { setJobPick(name, j); onPick(j); },
   });
@@ -214,14 +244,13 @@ const NEXT_TEXT = {
   ninja: '날쌔게 피하며 멀리서 표창을 던져요',
   assassin: '몰래 다가가 급소를 깊숙이 찔러요',
 };
-function nextJobs(look, job) {
+function nextJobs(job) {
   const ids = job2Options(job);
   if (!ids.length) return '';
-  const pics = j2Pics(look, ids);
   return `<div class="jp-next" style="--jc:${JOB_INFO[job].color}">
     <p class="jp-next-head">${JOBS[job].name} <span>→</span> Lv ${JOB2_LEVEL} 2차 전직</p>
     <div class="jp-next-row" style="--m:${ids.length}">${ids.map((k) => `<div class="jp-next-card">
-      <img src="${pics[k]}" alt="${JOB2[k].weapon} 든 ${JOB2[k].name}">
+      ${picImg(k, `${JOB2[k].weapon} 든 ${JOB2[k].name}`)}
       <b>${ei(JOB2[k].icon)} ${JOB2[k].name}</b><small>무기: ${JOB2[k].kind}</small>
       <p>${NEXT_TEXT[k] ?? JOB2[k].look.split('. ')[0]}</p>
     </div>`).join('')}</div>
@@ -234,7 +263,7 @@ const J2_COLORS = ['#ff7a4d', '#6fd36b', '#7aa8ff', '#c78bff'];
 export function openJob2Pick({ look, ids, onPick }) {
   openPick({
     head: '2차 전직: 갈래를 누르면 설명이 나와요',
-    pics: j2Pics(look, ids),
+    look, pics: j2List(ids),
     cards: ids.map((k, i) => ({ id: k, color: J2_COLORS[i % 4], emblem: JOB2[k].icon, name: JOB2[k].name, en: JOB2[k].hold, wp: `${JOB2[k].weapon} (${JOB2[k].kind})`, alt: `${JOB2[k].weapon} 든 ${JOB2[k].name}` })),
     detail: (k) => {
       const J = JOB2[k];

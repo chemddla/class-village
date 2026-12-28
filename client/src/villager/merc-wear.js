@@ -12,7 +12,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // 생김새: 마을 고양이의 본 모양에서 얼굴형(head)·눈(layout·eye)·귀·주둥이·털 무늬(marks)·꼬리를 저마다 바꾼다 (값의 뜻은 animal-head.js)
 // marks(o, one, two, a, t): one 은 그 자리에만, two 는 좌우 대칭 붓질 (점 [둘레각, 높이 0 정수리 ~ 1 턱 밑] 셋과 굵기) · o.s 줄무늬 색 · o.alt 둘째 털색 · o.w 흰 털
 const more = (o, k, v) => { if (v > o[k]) o[k] = v; };
-const blob = (a, t, ca, ct, ra, rt, soft = 0.25) => 1 - smoothstep(Math.hypot(Math.atan2(Math.sin(a - ca), Math.cos(a - ca)) / ra, (t - ct) / rt), 1 - soft, 1 + soft); // 둥근 얼룩 (뒤통수 ±PI 를 넘어가도 이어진다)
+const blob = (a, t, ca, ct, ra, rt, soft = 0.25) => Math.abs(t - ct) >= rt * (1 + soft) ? 0 : 1 - smoothstep(Math.hypot(Math.atan2(Math.sin(a - ca), Math.cos(a - ca)) / ra, (t - ct) / rt), 1 - soft, 1 + soft); // 둥근 얼룩 (뒤통수 ±PI 를 넘어가도 이어진다)
 const dots = (o, k, a, t, list, r = 0.05) => { for (const [ca, ct, m = 1] of list) more(o, k, blob(Math.abs(a), t, ca, ct, (r * m) / Math.sin(ct * PI), (r * m) / PI, 0.3)); };
 const backBars = (o, a, t, n, from = 1.75) => { const aa = Math.abs(a), w = smoothstep(aa, from, from + 0.5); if (w > 0 && t > 0.1 && t < 0.8) { const f = (t * n) % 1; more(o, 's', 0.9 * (1 - smoothstep(Math.abs(f - 0.5) - 0.17 * w, 0, 0.06))); } };
 const rings = (n, w = 0.32, tip = 0.9) => (u) => { const f = (u * n) % 1; return [Math.max(0.92 * (1 - smoothstep(Math.abs(f - 0.5), w / 2, w / 2 + 0.07)) * smoothstep(u, 0.08, 0.16), 0.95 * smoothstep(u, tip - 0.05, tip)), 0]; };

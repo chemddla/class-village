@@ -5,7 +5,7 @@ import { storeUpRow } from './village-store.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MATS, countMat, buildLevel } from '../../shared/ages.js';
 import { DECOR, DECOR_BY_ID, DECOR_CATS, DECOR_TABS, DECOR_SPOTS, SPOT_BY_ID, cellKey, YARD_STEPS, yardStep, yardNext, yardStepName, decorCost, cannotDecor, decorPrice, paveJoin, decorFits, paveCovers, paveOutline, outranks, PAVE_NB, PAVE_TIER, isFloor, withFill, yardName, yardWhere, spotOpen, spotCount, spotPoint, SWING, SEESAW, swingAngle, swingOffset, seesawTilt, seesawRise } from '../../shared/decor.js';
-import { paint, vertexColorToon, addOutline, basic, terrainH, TIME, CURVE, LAMPS, LAMP_N, LAMP_TINT, liveGlows, curveOnly } from './materials.js';
+import { paint, vertexColorToon, addOutline, basic, terrainH, TIME, CURVE, VIEW, LAMPS, LAMP_N, LAMP_TINT, liveGlows, curveOnly } from './materials.js';
 import { fireRing, flower, rock, leafCluster, FLOWERS, makeFx } from './build.js';
 import { fmtC } from './shop.js';
 import { LACK } from '../../shared/shop.js';
@@ -719,7 +719,11 @@ export function makeDecor(id, s) { // 시안 화면(client/decor.html)도 쓴다
     g.add(p);
     return { p, ride: m.ride, i: m.i ?? 0, amp: 0, tilt: seesawTilt(0, false, false) };
   });
-  return { g, fxg, bobs, halos, lights, moving };
+  // 이 꾸밈을 감싸는 둥근 자리 (세상 좌표): 둥근 지평선 너머면 안 그리려고 (tick)
+  sh.geo.computeBoundingBox();
+  const { min, max } = sh.geo.boundingBox, [ex, ez] = spotPoint(s, (min.x + max.x) / 2, (min.z + max.z) / 2);
+  const edge = { x: ex, z: ez, r: Math.hypot(max.x - min.x, max.z - min.z) / 2 + max.y };
+  return { g, fxg, bobs, halos, lights, moving, edge };
 }
 
 // 캐릭터(CURVE.center)에 가장 가까운 등 LAMP_N 개를 골라 두고, 그릴 때 카메라 기준으로 옮겨 셰이더에 넘긴다 (materials.js LAMPS)
@@ -805,6 +809,8 @@ export function createDecorView(parent) {
       for (const c of riding) if (![...riders.values()].includes(c)) c.ride = null; // 내린 사람
       riding.clear();
       for (const [id, it] of items) {
+        // 멀리 깔린 길은 땅에 가려 안 보이는데도 그렸다: 자갈길 한 토막이 삼각형 5만 7천 개, 꾸민 마을 전체로는 100만 개 가까이
+        it.g.visible = !(Math.hypot(it.edge.x - CURVE.center.x, it.edge.z - CURVE.center.y) > VIEW.reach + it.edge.r + 3);
         for (const mv of it.moving) {
           if (mv.ride === 'swing') {
             const c = riders.get(`${id}:${mv.i}`);

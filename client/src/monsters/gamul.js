@@ -94,6 +94,7 @@ function finStrip(k0, k1, side, height, dz = 0, ripple = 0.25) {
   return new THREE.ExtrudeGeometry(sh, { depth: 0.0016, bevelEnabled: false }).rotateY(-PI / 2).translate(0.0008, 0, 0);
 }
 
+const FACE_FIT = []; // 머리 겉면에 붙인 눈·입·볼의 꼭짓점: 늘 같으므로 첫 마리 것을 다시 쓴다 (마리마다 다시 재면 이 PC 에서도 한 마리에 0.5~1초 멈췄다)
 export function createGamul({ fxParent = null, onDone = null, outlineScale = 1 } = {}) {
   const C = createCritter({ name: '가물치', motions: GAMUL_MOTIONS, top: TOP, fxParent, onDone, outlineScale });
   const { core, add, mat, hooks } = C;
@@ -154,28 +155,40 @@ export function createGamul({ fxParent = null, onDone = null, outlineScale = 1 }
   {
     core.updateMatrixWorld(true);
     const ray = new THREE.Raycaster(), v = new THREE.Vector3(), dir = new THREE.Vector3(), nrm = new THREE.Vector3();
-    for (const m of [...core.children]) {
-      if (!['눈', '입', '볼'].includes(m.name)) continue;
+    const near = new THREE.Mesh(new THREE.BufferGeometry(), bodyMesh.material), BP = bodyMesh.geometry.attributes.position, BI = bodyMesh.geometry.index.array;
+    near.geometry.setAttribute('position', BP);
+    core.children.filter((m) => ['눈', '입', '볼'].includes(m.name)).forEach((m, i) => {
       m.geometry.computeBoundingBox();
       const bb = m.geometry.boundingBox, w = bb.max.x - bb.min.x, h = bb.max.y - bb.min.y;
       const g = new THREE.PlaneGeometry(w, h, 12, 12).translate((bb.max.x + bb.min.x) / 2, (bb.max.y + bb.min.y) / 2, 0);
       const P = g.attributes.position;
-      dir.set(0, 0, 1).transformDirection(m.matrixWorld); // 그림판이 바라보는 쪽
-      for (let n = 0; n < P.count; n++) {
-        v.set(P.getX(n), P.getY(n), 0);
-        m.localToWorld(v);
-        ray.set(v.clone().addScaledVector(dir, 0.03), dir.clone().negate());
-        const hit = ray.intersectObject(bodyMesh, false)[0];
-        if (!hit) continue;
-        nrm.copy(hit.face.normal).transformDirection(bodyMesh.matrixWorld);
-        v.copy(hit.point).addScaledVector(nrm, m.name === '눈' ? 0.0006 : 0.0004);
-        m.worldToLocal(v);
-        P.setXYZ(n, v.x, v.y, v.z);
+      if (FACE_FIT[i]) P.array.set(FACE_FIT[i]);
+      else {
+        // 그림판 앞뒤에 있는 몸 삼각형만 추려서 쏜다 (몸 전체 1만 3천 개를 점마다 훑으면 느리다)
+        const flat = [], pick = [];
+        for (let n = 0; n < BP.count; n++) { m.worldToLocal(bodyMesh.localToWorld(v.fromBufferAttribute(BP, n))); flat.push(v.x, v.y); }
+        const out = (t, k, lo, hi) => { const a = flat[BI[t] * 2 + k], b = flat[BI[t + 1] * 2 + k], c = flat[BI[t + 2] * 2 + k]; return Math.max(a, b, c) < lo - 1e-6 || Math.min(a, b, c) > hi + 1e-6; };
+        for (let t = 0; t < BI.length; t += 3) if (!out(t, 0, bb.min.x, bb.max.x) && !out(t, 1, bb.min.y, bb.max.y)) pick.push(BI[t], BI[t + 1], BI[t + 2]);
+        near.geometry.setIndex(pick);
+        near.matrixWorld.copy(bodyMesh.matrixWorld);
+        dir.set(0, 0, 1).transformDirection(m.matrixWorld); // 그림판이 바라보는 쪽
+        for (let n = 0; n < P.count; n++) {
+          v.set(P.getX(n), P.getY(n), 0);
+          m.localToWorld(v);
+          ray.set(v.clone().addScaledVector(dir, 0.03), dir.clone().negate());
+          const hit = ray.intersectObject(near, false)[0];
+          if (!hit) continue;
+          nrm.copy(hit.face.normal).transformDirection(bodyMesh.matrixWorld);
+          v.copy(hit.point).addScaledVector(nrm, m.name === '눈' ? 0.0006 : 0.0004);
+          m.worldToLocal(v);
+          P.setXYZ(n, v.x, v.y, v.z);
+        }
+        FACE_FIT[i] = P.array.slice();
       }
       g.computeVertexNormals();
       m.geometry.dispose();
       m.geometry = g;
-    }
+    });
   }
 
   hooks.lie = 0.03;

@@ -4035,10 +4035,11 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
   function* buildSteps(face = false) {
     const tmp = new THREE.Group();
     const it = buildBody(tmp, o, live, detail);
-    let r;
+    let r, fit = 0;
     for (;;) {
-      SEG = segScale; // 조각 사이에 다른 몸을 만들 수 있으니 조각마다 맞춘다
+      SEG = segScale; overfit = fit; // 조각 사이에 다른 몸을 만들 수 있으니 조각마다 맞춘다
       r = it.next();
+      fit = overfit;
       SEG = 1;
       if (r.done) break;
       yield;
