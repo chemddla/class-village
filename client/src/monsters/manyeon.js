@@ -187,7 +187,7 @@ export function createManyeon({ fxParent = null, onDone = null, outlineScale = 1
   body.add(cap);
   const CR = R + 0.0032;
   add(tube(CR, CR - 0.001, 0, 0.038), NAVY, cap, '뚜껑');
-  add(tube(CR + 0.001, CR + 0.001, 0, 0.008), GOLD, cap, '뚜껑 띠', 0.001);
+  add(tube(CR + 0.001, CR + 0.001, -0.0008, 0.008), GOLD, cap, '뚜껑 띠', 0.001); // 뚜껑 밑면보다 살짝 아래로: 같은 높이면 열렸을 때 두 색이 지글거렸다
   add(new THREE.SphereGeometry(CR - 0.001, 20, 10, 0, PI * 2, 0, PI / 2).scale(1, 0.45, 1).translate(0, 0.038, 0), GOLD, cap, '뚜껑 꼭지');
   add(new THREE.BoxGeometry(0.0075, 0.03, 0.0042).translate(0, 0.02, -(CR + 0.0055)), GOLD, cap, '클립', 0.001);
   add(new THREE.BoxGeometry(0.0075, 0.006, 0.008).translate(0, 0.034, -(CR + 0.0025)), GOLD, cap, '클립 뿌리', 0.001);

@@ -19,7 +19,7 @@ import { outBack } from './forestkit.js';
 import { groundMark, shape, warning, warnMat, FAN_HALF } from './groundmark.js';
 import { LUMPS } from './poof.js';
 import { monsterStats, defCut, STATUS, MONSTERS } from '../../../shared/world.js';
-import { syncToon } from '../villager/toon.js';
+import { syncToon, batchRigid } from '../villager/toon.js';
 import { disposeTree } from '../villager/textures.js';
 import { FX } from '../fx.js';
 import { COMMON_MOTIONS } from './forestkit.js';
@@ -313,7 +313,8 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
   root.scale.setScalar(SCALE * SP.size);
   scene.add(root);
   syncToon(root, true, OUTLINE_SCALE);
-  root.userData.batches = []; // 부품을 묶지 않음 (팔·붓·꼬리·얼굴이 따로 움직임)
+  batchRigid(root); // 재질이 같은 부품끼리 한 번에 그린다 (왕두꺼비는 혹만 50번 따로 그렸다)
+  root.userData.batches = []; // main.js 가 거리에 따라 외곽선을 끄지 않게 비워 둔다: 큰 몸이라 멀리서도 선이 보인다
   const shadow = new THREE.Mesh(blobGeometry, SP.dust ? SAND_SHADOW : SHADOW_MAT);
   shadow.renderOrder = 1;
   shadow.position.y = 0.004 / (SCALE * SP.size);

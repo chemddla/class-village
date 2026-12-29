@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { canvasTexture, anisoAt } from '../villager/textures.js';
-import { syncToon } from '../villager/toon.js';
+import { syncToon, batchRigid } from '../villager/toon.js';
 import { curveDrop } from '../materials.js';
 import { monsterStats, defCut } from '../../../shared/world.js';
 import { angerMark, angerPulse } from './anger.js';
@@ -255,7 +255,7 @@ export function makeChulBody({ line = CHUL_LINE, minions: minionKinds = ['mongda
   // 찌그러짐 (화난 단계): 앞면 왼쪽 아래가 움푹 (k 0~1), 색도 회색빛으로 바램
   const pos = base.geometry.attributes.position;
   const flat = Float32Array.from(pos.array);
-  const dented = Float32Array.from(pos.array);
+  const dented = Float32Array.from(pos.array); base.userData.noBatch = true; // 찌그러질 때 모양이 바뀌므로 묶지 않음
   for (let i = 0; i < pos.count; i++) {
     const x = flat[i * 3], y = flat[i * 3 + 1], z = flat[i * 3 + 2];
     if (z > 0) dented[i * 3 + 2] = z - Math.max(0, 1 - Math.hypot(x + 0.1, y - 0.03) / 0.05) * 0.018;
@@ -627,7 +627,8 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
   P.g.scale.setScalar(SCALE);
   scene.add(root);
   syncToon(root, true, OUTLINE_SCALE);
-  root.userData.batches = []; // 부품을 묶지 않음 (뚜껑·얼굴·찌그러짐이 따로 움직임)
+  batchRigid(root); // 재질이 같은 부품끼리 한 번에 그린다
+  root.userData.batches = []; // 숲 보스와 같음: 멀리서도 외곽선을 끄지 않게 비워 둔다
   const ring = arenaRing(HX, HZ, ARENA);
   scene.add(ring);
   const slamWarn = warning('disc'); // 쾅 내려찍기 예고: 닿는 순간까지 바닥에 빨간 원이 차오름 (숲 보스와 같음)

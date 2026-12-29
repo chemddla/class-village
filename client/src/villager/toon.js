@@ -488,6 +488,7 @@ export function batchRigid(root, skip, { paint = false, ownPaint = false } = {})
   root.traverse((m) => {
     if (!m.isMesh || m.isSkinnedMesh || m.isInstancedMesh || m.userData.batched || m.userData.noBatch || !shown(m)) return;
     if (skip) for (let p = m; p !== root; p = p.parent) if (skip(p)) return;
+    if (m.userData.isOutline && m.parent?.userData.noBatch) return; // 묶지 않을 부품의 외곽선도 함께 뺀다
     const mat = m.material;
     if (Array.isArray(mat) || mat.transparent || !m.geometry.attributes.normal) return;
     // 표준 외곽선은 두께가 달라도 한 메시로 (두께는 꼭짓점 값 noLine 으로), 그 밖에는 재질이 같은 것끼리

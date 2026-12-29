@@ -97,7 +97,7 @@ export function createJulja({ fxParent = null, onDone = null, outlineScale = 1, 
 
   // 몸통과 머리
   const neck = tube(N);
-  add(neck.g, TAPE, core, '줄자 몸').userData.outlineGeometry = neck.g; // 외곽선도 같은 도형을 써야 매 장면 따라 움직임
+  Object.assign(add(neck.g, TAPE, core, '줄자 몸').userData, { outlineGeometry: neck.g, noBatch: true }); // 외곽선도 같은 도형을 써야 매 장면 따라 움직임 · 모양이 바뀌므로 묶지 않음
   const head = new THREE.Group();
   core.add(head);
   const HEAD = { parent: head, c: [0, 0, 0], r: [0.0435, 0.0385, 0.04] };
