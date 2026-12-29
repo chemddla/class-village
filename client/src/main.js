@@ -7246,23 +7246,28 @@ function logChat(name, text, sys) {
   line.append(text);
   chatLog.append(line);
   while (chatLog.childElementCount > 50) chatLog.firstElementChild.remove();
-  chatLog.scrollTop = chatLog.scrollHeight;
-  chatBox.classList.remove('quiet');
-  clearTimeout(chatQuiet);
-  chatQuiet = setTimeout(() => chatBox.classList.add('quiet'), CHAT_SHOW);
+  chatLog.scrollTop = chatLog.scrollHeight; // 새 말이 오면 늘 맨 아래로
 }
-const CHAT_SHOW = 12000; // 새 말이 없으면 이만큼(ms) 뒤에 채팅 상자를 감추고 쓰는 칸만 둔다 (올려 두거나 쓰는 중이면 다시 보임: style.css #chat.quiet)
-let chatQuiet = 0;
+// 접혀 있거나 대화 장면이라 안 보이던 동안 온 말은 위의 줄이 듣지 않는다: 다시 보일 때(크기가 바뀔 때) 맨 아래로
+new ResizeObserver(() => { chatLog.scrollTop = chatLog.scrollHeight; }).observe(chatLog);
 // 채팅창 접기·펴기 (접으면 쓰는 칸만). 다음에 들어와도 그대로
 const chatBox = $id('chat');
-chatBox.classList.toggle('min', (store.get(localStorage, 'chatMin') ?? (matchMedia('(max-width: 600px)').matches ? '1' : '0')) === '1'); // 휴대폰은 펴 두면 행동 단추를 덮어서 접은 채 시작
+chatBox.classList.toggle('min', (store.get(localStorage, 'chatMin') ?? (matchMedia('(max-width: 600px), (max-height: 500px)').matches ? '1' : '0')) === '1'); // 휴대폰은 펴 두면 행동 단추를 덮어서 접은 채 시작
 $id('chat-min').addEventListener('click', () => {
   const min = chatBox.classList.toggle('min');
   $id('chat-min').innerHTML = min ? ICO.plus : ICO.minus;
   store.set(localStorage, 'chatMin', min ? '1' : '0');
-  if (!min) chatLog.scrollTop = chatLog.scrollHeight;
 });
 if (chatBox.classList.contains('min')) $id('chat-min').innerHTML = ICO.plus;
+// 왼쪽 창(장비·스킬 등)이 채팅창을 덮지 않게 채팅창이 차지한 자리를 알려 준다 (style.css --chat-room · --chat-side)
+function measureChat() {
+  const r = chatBox.getBoundingClientRect();
+  if (!r.width) return; // 안 보일 때는 앞의 값 그대로
+  document.body.style.setProperty('--chat-room', `${Math.ceil(innerHeight - r.top + 20)}px`); // 20: 위로 걸친 이름표 + 틈
+  document.body.style.setProperty('--chat-side', `${Math.ceil(r.right + 10)}px`);
+}
+new ResizeObserver(measureChat).observe(chatBox);
+addEventListener('resize', measureChat);
 $id('unstuck-btn').addEventListener('click', () => room?.send('unstuck')); // 끼임 탈출 (서버가 빈 자리를 찾아 'fix'로 옮겨 줌)
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
