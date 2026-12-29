@@ -1763,7 +1763,7 @@ function getHit(fromX, fromZ, mon = null, id = null) {
     return true;
   }
   if (steady()) return true; // 성전사: 아파도 휘두르던 메이스를 멈추지 않는다
-  ouch(fromX, fromZ, null, false); // 몬스터에게 맞음: 말풍선은 띄우지 않는다 (잠자리채로 맞을 때만)
+  ouch(fromX, fromZ); // 몬스터에게 맞음: 움찔만 한다 (발 동동·말풍선은 잠자리채로 맞을 때만)
   return true;
 }
 // 쓰러짐: 그 자리에 DOWN_SEC 초 동안 누워 있다가(화면 가운데에서 5·4·3·2·1) 마을 광장이나 던전 입구에서 깨어난다
@@ -1880,16 +1880,16 @@ function parryGlow(char) {
   };
   tick();
 }
-// 맞았다: 때린 쪽으로 돌아보며 아파하는 표정으로 움찔. 짧은 시간에 자꾸 맞으면 발을 동동 구르며 화낸다
+// 맞았다: 때린 쪽으로 돌아보며 아파하는 표정으로 움찔. 친구의 잠자리채(by)에 짧은 시간에 자꾸 맞으면 발을 동동 구르며 화낸다
 // (내 동작이 다른 학생 화면에도 그대로 보여, 아파하는 얼굴·화내는 모습을 모두가 본다)
 const ANGRY_HITS = 3; // ANGRY_WINDOW 초 안에 이만큼 맞으면 화낸다
 const ANGRY_WINDOW = 8;
-function ouch(fromX, fromZ, by = null, shout = true) {
+function ouch(fromX, fromZ, by = null) {
   const now = performance.now();
   const bySid = by && [...others].find(([, o]) => o.char === by)?.[0];
   if (bySid) room?.send('pvp', bySid); // 친구에게 맞음: 서버가 때린 횟수를 센다 (자꾸 때리면 느려지는 벌)
   local.hits = (local.hits ?? []).filter((t) => now - t < ANGRY_WINDOW * 1000);
-  local.hits.push(now);
+  if (by) local.hits.push(now); // 몬스터에게 맞은 것은 세지 않는다
   const angry = local.hits.length >= ANGRY_HITS;
   if (angry) local.hits = [];
   if (local.fishing) stopFishing();
@@ -1898,7 +1898,7 @@ function ouch(fromX, fromZ, by = null, shout = true) {
   local.hurt = local.actLeft; // 맞는 동안은 움직여도 끊기지 않음
   me.setPose(me.x, me.z, Math.atan2(fromX - me.x, fromZ - me.z)); // 때린 쪽으로 돌아봄
   // 머리 위 말풍선으로 외친다 (모두에게 보이게 서버로도 보냄)
-  if (shout) {
+  if (by) {
     const line = angry ? ANGRY_LINE : OUCH_LINE;
     me.say(line, angry ? 2.5 : 1.5);
     room?.send('say', line);
