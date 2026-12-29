@@ -318,17 +318,23 @@ function paintMark(ctx, x, y, m, px, redraw) {
 }
 // 작은 지도는 매 장면 그리므로 아이콘은 한 번 그려 둔 도장을 찍는다 (장면마다 글자에서 그림을 다시 찾아 그리는 것이 지도 그리기의 대부분이었다)
 const stamps = new Map(); // 그림|크기 → 그려 둔 캔버스
+// 도장 하나 만드는 데 이 PC 2~4ms (태블릿은 열 배쯤): 맵이 바뀐 첫 장면에 14개를 다 만드느라 멈췄다. 한 장면에 4ms 까지만 만들고 나머지는 다음 장면에
+const STAMP_MS = 4;
+let stampMs = 0;
 function drawMark(ctx, x, y, m, px) {
   const key = `${m.icon}|${px}`;
   let cv = stamps.get(key);
+  const t0 = cv ? 0 : performance.now();
   if (!cv) {
+    if (stampMs > STAMP_MS) return;
     if (stamps.size > 300) stamps.clear(); // 지도 크기를 끌어서 바꾸는 동안 쌓이지 않게
     cv = document.createElement('canvas');
     cv.width = cv.height = Math.ceil(px * 0.8) * 2;
     stamps.set(key, cv);
     paintMark(cv.getContext('2d'), cv.width / 2, cv.height / 2, m, px, () => stamps.delete(key)); // 그림이 늦게 준비되면 다음 장면에 다시 그린다
   }
-  ctx.drawImage(cv, x - cv.width / 2, y - cv.height / 2);
+  ctx.drawImage(cv, x - cv.width / 2, y - cv.height / 2); // 새 도장은 여기서 실제로 그려져 시간이 든다
+  if (t0) stampMs += performance.now() - t0;
 }
 function drawName(ctx, x, y, m, px) {
   ctx.font = nameFont(px);
@@ -534,6 +540,7 @@ export function createMinimap(canvas) {
   // quest: 내 메인 퀘스트 고양이 { x, z, mark: 'take' | 'do' | 'done' } (없으면 null)
   function draw(me, others, yaw, party = [], home = null, quest = null) {
     last = [me, others, yaw, party, home, quest];
+    stampMs = 0;
     const size = canvas.clientWidth;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     if (canvas.width !== Math.round(size * dpr)) canvas.width = canvas.height = Math.round(size * dpr);
