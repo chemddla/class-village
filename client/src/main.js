@@ -104,7 +104,7 @@ import { createTrade } from './trade.js';
 import { createRace } from './race.js';
 import { inRace, PLAY_PORTAL } from '../../shared/race.js';
 import { createDungeon } from './dungeon.js';
-import { dgBossHp, forestOpen, desertOpen, inDungeon, dgSlot, DG, DG_SLOTS, DG_CREEK, creekAt, creekHalf, dgMudAt, dgBridgeAt, DG_ELITE, dgMobId, dgMobLv, dgMobMul, dgWorld, dgExitPortal, DG_PORTAL, DUNGEONS, dgOf } from '../../shared/dungeon.js';
+import { dgBossHp, DG_HURT, forestOpen, desertOpen, inDungeon, dgSlot, DG, DG_SLOTS, DG_CREEK, creekAt, creekHalf, dgMudAt, dgBridgeAt, DG_ELITE, dgMobId, dgMobLv, dgMobMul, dgWorld, dgExitPortal, DG_PORTAL, DUNGEONS, dgOf } from '../../shared/dungeon.js';
 import { createDuel, coverRay } from './duel.js';
 import { createBurger } from './burger.js';
 import { createFpsBow } from './fps-bow.js';
@@ -1686,7 +1686,7 @@ function stunMon(mon, sec) {
 // 몬스터에게 맞음: mon 은 때린 몬스터의 능력치 (공격력·치명타), id 는 그 몬스터 이름. 내 방어력만큼 덜 아프다
 // 방어태세 (기사 Lv 35 액티브, SKILLS.knightStance): 켜져 있는 동안 받는 피해가 줄어든다
 const stanceOn = (now = performance.now()) => (local.stanceUntil ?? 0) > now;
-const hurtNow = () => ab.hurt * (stanceOn() ? SKILLS.knightStance.take : 1); // 지금 받는 피해 배수 (패시브 · 방어태세)
+const hurtNow = () => ab.hurt * (stanceOn() ? SKILLS.knightStance.take : 1) * (onDungeon ? DG_HURT : 1); // 지금 받는 피해 배수 (패시브 · 방어태세 · 던전 안에서는 덜 아프게)
 function startStance(char) {
   const S = SKILLS.knightStance;
   // 몸을 감싸는 막 (character.js). 친구 것은 보호막이 다 깎이면 'shieldOff' 소식이 와서 꺼진다 (동작보다 소식이 먼저 왔으면 켜지 않는다)
