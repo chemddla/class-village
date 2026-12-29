@@ -235,27 +235,30 @@ export const tutXp = (from, to) => TUT_REWARDS.slice(from, to).reduce((a, [x]) =
 // xp: 그 장의 단계마다 끝내면 받는 경험치 (학생 저장 항목 mq = 모든 장을 이어 센 다 한 단계 수)
 // 한 장의 경험치는 다음 장까지 드는 경험치의 15~27% 쯤: 나머지는 사냥·생활·일일 퀘스트·던전으로 (quest.check.js 가 30% 를 넘지 않게 본다)
 //   Lv30 장은 2차 전직 퀘스트(4000)도 함께 받아서 장 몫을 줄였다
+// talk: 고양이에게 말을 걸어야 넘어가는 단계 { 단계 번호: { cat 말을 걸 고양이, give 가져다줄 것 { 물건: 수 }, find 누구인지 안 알려 주고 찾게 한다, tell 사냥·던전을 마치고 돌아와 알리는 것 } } (2026-12-29 · 대사는 talks.js meet)
+//   화면이 아니라 서버가 넘긴다 (server/shop.js questMeet: 그 고양이 곁인지, 가방에 있는지 보고 물건을 받는다).
+// hunt: 몬스터를 종류마다 잡는 단계 { 단계 번호: { 몬스터: 마릿수 } }. 수는 서버가 센다 (Player.mk · server/shop.js questKill). 사냥터에 사는 몬스터는 모두 한 번은 나온다 (quest.check.js)
 // cat: 그 장을 부탁하고 끝나면 알릴 고양이 (shared/cats.js CATS 의 coat · 번호는 고양이를 끼워 넣으면 바뀌므로 쓰지 않는다)
 // 사막이 닫혀 있으면(shared/dungeon.js DESERT_READY) 14장부터는 없는 것으로 친다: 아래 MAIN_QUEST 가 잘라 낸다. 이야기·단계는 미리 다 넣어 두고, 점검은 MAIN_ALL 로 16장을 모두 본다
 export const MAIN_ALL = [
-  { lv: 3, cat: 'korean', xp: [50, 20, 30, 30, 15, 15, 40] }, // 1장 온통 빈칸인 지도: 파티 · 꽃 꺾기 · 삽 화석 · 잠자리채 곤충 · 새총 · 물뿌리개 · 나무 방어구
-  { lv: 5, cat: 'munchkin', xp: [40, 30, 60, 40, 30, 40, 30, 50] }, // 2장 남는 텐트 하나 (텐트에서 할 수 있는 것): 낚싯대 물고기 · 텐트 키트 받기 · 텐트 치기 · 집 들어가기 · 가구 공방에서 가구 만들기 · 텐트에 가구 3개 · 마당 꾸밈 · 가방 Lv3
-  { lv: 7, cat: 'abyssinian', xp: [200, 150] }, // 3장 숲길에서 우는 소리: 쉬움 던전 · 가방 Lv4
-  { lv: 10, need: 'job', cat: 'cheese', xp: [60, 180, 90, 180, 90] }, // 4장 또 부러진 도끼 (다음 장까지의 30% 안): 일반 집으로 넓히기(대출, Lv10 부터) · 돌 생활 도구 · 제련소 강화 +1 · 가방 Lv5 · 들판 방어구 세트
-  { lv: 12, cat: 'abyssinian', xp: [350, 300, 200] }, // 5장 털에 묻은 이끼: 보통 던전 · 곰털 배낭 · 빚 갚고 집 Lv2 로 넓히기
-  { lv: 15, cat: 'mainecoon', xp: [350, 100, 450] }, // 6장 고슴도치를 밟은 날: 곰 방어구 하나 · 카페에서 먹기 · 어려움 던전 (2026-12-15 돌 무기가 Lv20 으로 → 8장)
-  { lv: 18, cat: 'american', xp: [500, 200, 400] }, // 7장 아숏의 준비물 목록: 곰발톱 배낭 · 용병단 의뢰 · 곰 방어구 세트
-  { lv: 20, cat: 'russian', xp: [200, 100, 350, 550] }, // 8장 들판 끝 철필통대장: 돌 무기 · 제련소 공사에 재료 내기 · 필드보스 · 매우 어려움(깊은 숲 열기)
+  { lv: 3, cat: 'korean', xp: [15, 30, 15, 10, 20, 30, 10, 10, 30, 30], talk: { 0: { cat: 'black' }, 3: { cat: 'ragdoll' } }, hunt: { 9: { jjaek: 3, gugu: 3, nalgae: 3 } } }, // 1장 온통 빈칸인 지도: 턱시도에게 묻기 · 파티 · 꽃 꺾기 · 랙돌에게 꽃 이름 묻기 · 삽 화석 · 잠자리채 곤충 · 새총 · 물뿌리개 · 나무 방어구 · 들판 어귀 몬스터 조사
+  { lv: 5, cat: 'munchkin', xp: [35, 25, 50, 30, 35, 15, 25, 35, 15, 30, 25], talk: { 5: { cat: 'munchkin', tell: 1 }, 9: { cat: 'british', give: { oak: 5 } }, 10: { cat: 'scottish' } }, hunt: { 4: { ttok: 5 } } }, // 2장 남는 텐트 하나 (텐트에서 할 수 있는 것): 낚싯대 물고기 · 텐트 키트 받기 · 텐트 치기 · 집 들어가기 · 똑딱이 사냥 · 먼치킨에게 보고 · 가구 공방에서 가구 만들기 · 텐트에 가구 3개 · 마당 꾸밈 · 브숏에게 장작 · 스코 초대
+  { lv: 7, cat: 'abyssinian', xp: [25, 50, 140, 20, 50, 65], talk: { 0: { cat: 'gray', find: 1 }, 3: { cat: 'abyssinian', tell: 1 }, 4: { cat: 'persian', give: { loot_fluff: 5 } } }, hunt: { 1: { mongdang: 4, banjjok: 4 } } }, // 3장 숲길에서 우는 소리: 밤에 깨어 있는 고양이 찾기 · 숲길 앞 사냥 · 쉬움 던전 · 아비에게 보고 · 페르에게 솜털 · 이불 넣을 가방 Lv3
+  { lv: 10, need: 'job', cat: 'cheese', xp: [50, 140, 30, 120, 70, 20, 50, 120], talk: { 2: { cat: 'russian' }, 5: { cat: 'russian', tell: 1 }, 6: { cat: 'abyssinian' } }, hunt: { 4: { kkreyong: 6 } } }, // 4장 또 부러진 도끼 (다음 장까지의 30% 안): 일반 집으로 넓히기(대출, Lv10 부터) · 돌 생활 도구 · 러블에게 부러진 도끼 보이기 · 제련소 강화 +1 · 끄레용 사냥 · 러블에게 보고 · 아비에게 도끼 배달 · 들판 방어구 세트
+  { lv: 12, cat: 'abyssinian', xp: [550, 80, 80, 140], talk: { 1: { cat: 'norwegian' }, 2: { cat: 'korean' } }, hunt: { 3: { haak: 6 } } }, // 5장 털에 묻은 이끼: 보통 던전 · 노르에게 털 보이기 · 코숏에게 숲 가는 길 묻기 · 길목의 하악냥 사냥
+  { lv: 15, cat: 'mainecoon', xp: [290, 50, 80, 90, 30, 360], talk: { 1: { cat: 'american' }, 4: { cat: 'mainecoon', tell: 1 } }, hunt: { 3: { kkakkak: 6 } } }, // 6장 고슴도치를 밟은 날: 곰 방어구 하나 · 아숏에게 도시락 통 · 카페에서 먹기 · 깍깍이 사냥 · 메인쿤에게 보고 · 어려움 던전 (2026-12-15 돌 무기가 Lv20 으로 → 8장)
+  { lv: 18, cat: 'american', xp: [480, 180, 60, 380], talk: { 2: { cat: 'sphynx', give: { loot_whisker: 5 } } } }, // 7장 아숏의 준비물 목록: 준비물 넣을 가방 Lv4 · 용병단 의뢰 · 스핑에게 털뭉치 · 곰 방어구 세트
+  { lv: 20, cat: 'russian', xp: [180, 90, 50, 100, 300, 30, 450], talk: { 2: { cat: 'savannah' }, 5: { cat: 'russian', tell: 1 } }, hunt: { 3: { mongdang: 6, kkreyong: 4 } } }, // 8장 들판 끝 철필통대장: 돌 무기 · 제련소 공사에 재료 내기 · 사바에게 대장 버릇 묻기 · 대장의 졸개 사냥 · 필드보스 · 러블에게 보고 · 매우 어려움(깊은 숲 열기)
   // 9~13장 (2026-12-20 1.5배): Lv20~ 레벨업 경험치를 2배로 늘리며 장 몫이 반으로 줄어, 숲·늪을 함께 다니는 이 장들을 1.5배로 (다음 장까지의 9~23%)
-  { lv: 22, cat: 'norwegian', xp: [1300, 700, 700, 1300, 800] }, // 9장 노르가 살던 숲: 깊은 숲 · 숲 버섯 따기 · 숲 곤충 잡기 · 안개 늪 · 늪 풀 따기
-  { lv: 25, cat: 'sphynx', xp: [1900, 1900, 500, 1300] }, // 10장 막내를 찾는 엄마곰: 엄마곰의 굴 쉬움 · 왕악어의 연꽃 늪 보통 · 물약 만들기 · 숲 방어구 세트
-  { lv: 30, need: 'j2', cat: 'blackcat', xp: [4300, 1700, 5000] }, // 11장 흐려진 물빛: 숲 필드보스(Lv30) · 숲 샘 낚시 · 엄마곰의 굴 보통
-  { lv: 35, cat: 'savannah', xp: [1200, 3200, 3200, 2400] }, // 12장 사바가 흘린 조각: 꽃씨 심기 · 엄마곰의 굴 어려움 · 왕악어의 연꽃 늪 매우 어려움 · 늪 방어구 세트
-  { lv: 40, cat: 'korean', xp: [1200, 3400, 3400, 4000] }, // 13장 지도 끄트머리: 마을 공사에 재료 내기 · 숲 우두머리 · 늪 필드보스 · 엄마곰의 굴 매우 어려움
+  { lv: 22, cat: 'norwegian', xp: [1100, 450, 450, 700, 100, 200, 900, 400, 500], talk: { 4: { cat: 'norwegian', tell: 1 }, 5: { cat: 'bengal', find: 1 } }, hunt: { 3: { dotori: 5, gosum: 3, beoseot: 5 }, 8: { somgeum: 4, ureong: 4, mulpul: 3 } } }, // 9장 노르가 살던 숲: 깊은 숲 · 숲 버섯 따기 · 숲 곤충 잡기 · 숲 어귀 사냥 · 노르에게 보고 · 늪을 아는 고양이 찾기 · 안개 늪 · 늪 풀 따기 · 갈대 어귀 사냥
+  { lv: 25, cat: 'sphynx', xp: [300, 400, 1500, 100, 1000, 400, 1400, 100, 400], talk: { 0: { cat: 'abyssinian', give: { mush_shiitake: 2 } }, 3: { cat: 'sphynx', tell: 1 }, 7: { cat: 'sphynx', tell: 1 } }, hunt: { 1: { ikki: 5 }, 5: { gamul: 5 } } }, // 10장 막내를 찾는 엄마곰: 아비에게 숲 버섯 · 이끼 나무자 사냥 · 엄마곰의 굴 쉬움 · 스핑에게 보고 · 숲 방어구 세트 · 가물치 사냥 · 왕악어의 연꽃 늪 보통 · 스핑에게 보고 · 물약 만들기
+  { lv: 30, need: 'j2', cat: 'blackcat', xp: [900, 3600, 200, 200, 1300, 700, 4100], talk: { 2: { cat: 'blackcat', tell: 1 }, 3: { cat: 'gray' } }, hunt: { 0: { gaeguri: 5, bueong: 5 }, 5: { waegari: 3, meok: 3 } } }, // 11장 흐려진 물빛: 이끼 골짜기 사냥 · 숲 필드보스(Lv30) · 나비에게 보고 · 고등어에게 묻기 · 숲 샘 낚시 · 버들 웅덩이 사냥 · 엄마곰의 굴 보통
+  { lv: 35, cat: 'savannah', xp: [100, 800, 200, 800, 2200, 200, 900, 2300, 200, 900, 1400], talk: { 0: { cat: 'ragdoll' }, 2: { cat: 'siamese', find: 1 }, 5: { cat: 'savannah', tell: 1 }, 8: { cat: 'savannah', tell: 1 } }, hunt: { 3: { bandi: 5, saseum: 5 }, 9: { jangeo: 5, geobuk: 3, geomi: 4 } } }, // 12장 사바가 흘린 조각: 랙돌에게 사과 · 꽃씨 심기 · 조각을 본 고양이 찾기 · 반딧불 숲속 사냥 · 엄마곰의 굴 어려움 · 사바에게 보고 · 필드보스 왕두꺼비 · 왕악어의 연꽃 늪 매우 어려움 · 사바에게 보고 · 안개 수렁 사냥 · 늪 방어구 세트
+  { lv: 40, cat: 'korean', xp: [1000, 200, 1000, 2600, 200, 2800, 200, 4000], talk: { 1: { cat: 'persian' }, 4: { cat: 'korean', tell: 1 }, 6: { cat: 'korean', tell: 1 } }, hunt: { 2: { neukdae: 6 } } }, // 13장 지도 끄트머리: 마을 공사에 재료 내기 · 페르에게 금실 보이기 · 숲 늑대 사냥 · 숲 우두머리 · 코숏에게 보고 · 늪 필드보스 · 코숏에게 보고 · 엄마곰의 굴 매우 어려움
   // 14~16장 (2026-12-27): 모래바람 사막 (docs/사막_몬스터_설계.md). 장 몫은 다음 장까지의 35% 쯤 · 사냥 경험치가 이미 40% 로 줄어(grindRate) 레벨업 경험치 표는 올리지 않았다
-  { lv: 42, cat: 'savannah', xp: [1200, 1800, 4200, 5000] }, // 14장 모래 위의 돛대: 사막 들어가기 · 묻힌 배 찾기 · 나침반 소라게 · 모래시계 굴 쉬움
-  { lv: 46, cat: 'american', xp: [2000, 5000, 6500] }, // 15장 아숏의 짧은 줄자: 유적 오아시스 가기 · 줄자 모래지렁이 · 모래시계 굴 매우 어려움
-  { lv: 50, cat: 'korean', xp: [2000, 5000, 5000, 6000] }, // 16장 지도 뒷면: 지도에 없는 것 찾기 · 수수께끼 스핑크스 · 모래 피라미드 보통 · 매우 어려움
+  { lv: 42, cat: 'savannah', xp: [200, 1000, 900, 1300, 3400, 200, 900, 4300], talk: { 0: { cat: 'american' }, 5: { cat: 'savannah', tell: 1 } }, hunt: { 2: { yeou: 5, jeongal: 5 }, 6: { seonin: 5, ttat: 4 } } }, // 14장 모래 위의 돛대: 아숏에게 물통 받기 · 사막 들어가기 · 모래 언덕 어귀 사냥 · 묻힌 배 찾기 · 나침반 소라게 · 사바에게 보고 · 어귀 끝 사냥 · 모래시계 굴 쉬움
+  { lv: 46, cat: 'american', xp: [200, 1000, 1500, 4200, 200, 1000, 5400], talk: { 0: { cat: 'mainecoon' }, 4: { cat: 'american', tell: 1 } }, hunt: { 1: { domabaem: 5, sapo: 5 }, 5: { doksuri: 5, sanyang: 5 } } }, // 15장 아숏의 짧은 줄자: 메인쿤에게 걸음 재기 배우기 · 골짜기 사냥 · 유적 오아시스 가기 · 줄자 모래지렁이 · 아숏에게 보고 · 골짜기 끝 사냥 · 모래시계 굴 매우 어려움
+  { lv: 50, cat: 'korean', xp: [200, 200, 1400, 1000, 4200, 200, 1000, 4300, 300, 5200], talk: { 0: { cat: 'persian' }, 1: { cat: 'blackcat' }, 5: { cat: 'blackcat', tell: 1 }, 8: { cat: 'korean', tell: 1 } }, hunt: { 3: { kobeura: 5, soettong: 5 }, 6: { jakal: 5, mira: 4 } } }, // 16장 지도 뒷면: 페르에게 금실 받기 · 나비에게 수수께끼 배우기 · 지도에 없는 것 찾기 · 유적 사냥 · 수수께끼 스핑크스 · 나비에게 보고 · 피라미드 앞 사냥 · 모래 피라미드 보통 · 코숏에게 보고 · 매우 어려움
 ];
 export const DESERT_CH = 13; // 이 수만큼은 사막이 닫혀 있어도 나오는 장
 export const MAIN_QUEST = DESERT_READY ? MAIN_ALL : MAIN_ALL.slice(0, DESERT_CH);
@@ -275,11 +278,30 @@ export const MAIN_QUEST = DESERT_READY ? MAIN_ALL : MAIN_ALL.slice(0, DESERT_CH)
 //   6장 카페(예전 차례 26) · 8장 제련소 공사(30) · 10장 물약(38) · 11장 숲 샘 낚시(40) · 13장 마을 공사(44)
 // 판 10 (2026-12-27): 12장 맨 앞(판 9 차례 45)에 꽃씨 심기
 // 판 11 (2026-12-27): 7장 곰발톱 배낭 다음(판 10 차례 29)에 용병단 의뢰 · 9장 숲 버섯 다음(36)에 숲 곤충
-export const MQ_VER = 11;
-export const MQ_INSERTS = [[2, 9, 14, 20, 24], [17], [9], [1, 1, 1, 1, 3, 22, 22], [8], [11, 20], (mq) => (mq >= 12 && mq <= 14 ? mq - 1 : mq), [11, 11, 11], [26, 30, 38, 40, 44], [45], [29, 36]];
+// 판 12 (2026-12-29): 고양이에게 말 걸기 · 심부름 · 찾기 · 보고(MAIN_ALL 의 talk)와 몬스터 사냥(hunt) 단계를 넣고, 이야기와 따로 놀던 네 단계를 뺌
+//   (2장·4장·5장의 가방과 5장 빚 갚기). 남은 가방은 3장 Lv3 · 7장 Lv4. 10장 숲 방어구는 왕악어 앞으로. 장마다 경험치 합은 그대로
+//   MQ_12: 장마다 새 차례로 늘어놓은 예전 단계 번호 (그 장에서 센 것 · -1 은 새 단계). 예전 단계 수는 MQ_12_OLD
+const MQ_12_OLD = [7, 8, 2, 5, 3, 3, 3, 4, 5, 4, 3, 4, 4, 4, 3, 4];
+const MQ_12 = [[-1, 0, 1, -1, 2, 3, 4, 5, 6, -1], [0, 1, 2, 3, -1, -1, 4, 5, 6, -1, -1], [-1, -1, 0, -1, -1, 1], [0, 1, -1, 2, -1, -1, -1, 4], [0, -1, -1, -1], [0, -1, 1, -1, -1, 2], [0, 1, -1, 2], [0, 1, -1, -1, 2, -1, 3],
+  [0, 1, 2, -1, -1, -1, 3, 4, -1], [-1, -1, 0, -1, 3, -1, 1, -1, 2], [-1, 0, -1, -1, 1, -1, 2], [-1, 0, -1, -1, 1, -1, -1, 2, -1, -1, 3], [0, -1, -1, 1, -1, 2, -1, 3],
+  [-1, 0, -1, 1, 2, -1, -1, 3], [-1, -1, 0, 1, -1, -1, 2], [-1, -1, 0, -1, 1, -1, -1, 2, -1, 3]];
+// 장의 첫 자리는 새 판에서도 그 장의 첫 자리 · 장 가운데면 해 둔 단계 가운데 가장 뒤의 것 다음 자리
+function mqTo12(mq) {
+  let old = 0, now = 0;
+  for (const [ch, list] of MQ_12.entries()) {
+    const did = mq - old;
+    if (did <= 0) return now;
+    if (did < MQ_12_OLD[ch]) return now + list.reduce((a, o, i) => (o >= 0 && o < did ? i + 1 : a), 0);
+    old += MQ_12_OLD[ch];
+    now += list.length;
+  }
+  return now;
+}
+export const MQ_VER = 12;
+export const MQ_INSERTS = [[2, 9, 14, 20, 24], [17], [9], [1, 1, 1, 1, 3, 22, 22], [8], [11, 20], (mq) => (mq >= 12 && mq <= 14 ? mq - 1 : mq), [11, 11, 11], [26, 30, 38, 40, 44], [45], [29, 36], mqTo12];
 // 예전 판(ver)의 mq → 지금 판의 mq: 끼워 넣은 자리가 이미 지나간 단계 앞이면 다 한 것으로 센다 (막 끝낸 장 끝에 들어간 단계는 이제 할 차례). 함수면 옮긴 판 (그 함수로 바꾼다)
-export const mqMigrate = (mq, ver = 0) => { for (let v = ver; v < MQ_VER; v++) { const t = MQ_INSERTS[v]; mq = typeof t === 'function' ? t(mq) : mq + t.filter((at) => at < mq).length; } return mq; };
-export const MAIN_STEPS = MAIN_QUEST.flatMap((c, ch) => c.xp.map((xp) => ({ ch, xp, lv: c.lv, need: c.need ?? '' })));
+export const mqMigrate = (mq, ver = 0, to = MQ_VER) => { for (let v = ver; v < to; v++) { const t = MQ_INSERTS[v]; mq = typeof t === 'function' ? t(mq) : mq + t.filter((at) => at < mq).length; } return mq; };
+export const MAIN_STEPS = MAIN_QUEST.flatMap((c, ch) => c.xp.map((xp, i) => ({ ch, xp, lv: c.lv, need: c.need ?? '', talk: c.talk?.[i] ?? null, hunt: c.hunt?.[i] ?? null })));
 // 다 끝낸 장 수 (mq = 다 한 단계 수): 일일 퀘스트가 이 수에 따라 달라진다 (shared/daily.js)
 export const mainChDone = (mq = 0) => MAIN_STEPS[mq]?.ch ?? MAIN_QUEST.length;
 // 레벨이 메인 퀘스트를 따라가게 (2026-12-27): 내 레벨이 다음 장이 열리는 레벨에 닿으면, 지금 장을 마칠 때까지 사냥·던전·생활·일일·용병단 경험치를 덜 준다
@@ -320,6 +342,20 @@ export function mainTalk(mq, mt, lv, job, j2) {
 }
 // 단계를 여기까지만 넘길 수 있다 (받은 장의 끝)
 export const mainLimit = (mt) => mainFirst((mt + 1) >> 1);
+// 지금 할 단계가 고양이에게 말을 거는 단계면 그 내용 { cat, give?, find?, tell? } (아니면 null · 아직 안 받은 장이면 null)
+export const mainMeet = (mq, mt) => (mq < mainLimit(mt) ? MAIN_STEPS[mq]?.talk ?? null : null);
+// 지금 할 단계가 몬스터를 잡는 단계면 { 몬스터: 마릿수 } (아니면 null · 아직 안 받은 장이면 null)
+export const mainHunt = (mq, mt) => (mq < mainLimit(mt) ? MAIN_STEPS[mq]?.hunt ?? null : null);
+// 잡은 수 글(Player.mk '짹짹이id:2,구구id:3') ↔ { 몬스터: 수 }. hunt 에 없는 몬스터와 이상한 수는 뺀다
+export function huntGot(text, hunt) {
+  const got = Object.fromEntries(String(text ?? '').split(',').map((s) => s.split(':')));
+  return Object.fromEntries(Object.entries(hunt ?? {}).map(([k, n]) => [k, Math.max(0, Math.min(n, Math.floor(Number(Object.hasOwn(got, k) ? got[k] : 0)) || 0))]));
+}
+export const huntText = (got) => Object.entries(got).filter(([, n]) => n > 0).map(([k, n]) => `${k}:${n}`).join(',');
+// 화면이 '여기까지 했다'고 알려도 서버가 넘기는 단계(말 걸기 · 사냥) 앞에서 멈춘다
+export const mainStop = (from, to) => { for (let i = from; i < to; i++) if (MAIN_STEPS[i]?.talk || MAIN_STEPS[i]?.hunt) return i; return to; };
+// 가져다줄 것 { 물건: 수 } 을 다 들고 있나 (bag: 물건 → 수)
+export const holdsAll = (give, bag) => Object.entries(give ?? {}).every(([id, n]) => (bag?.get(id) ?? 0) >= n);
 // from 단계부터 to 단계 앞까지 바로 받는 경험치: 받은 장의 마지막 단계 몫은 알릴 때 받는다 (mainEndXp)
 export const mainGain = (from, to, mt) => mainXp(from, to) - (mt % 2 && from < to && to === mainLimit(mt) ? mainEndXp(mt >> 1) : 0);
 export const mainEndXp = (ch) => MAIN_QUEST[ch].xp.at(-1);

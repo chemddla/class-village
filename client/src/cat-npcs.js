@@ -1862,11 +1862,13 @@ export function createCatNpcs(parent, env = {}) {
   const story = (i) => [...(Math.random() < 0.4 ? [pick(cats[i].mood.mutter)] : []), ...pick(ME_TALKS)];
 
   // 이 자리에서 reach(m) 안의 가장 가까운 고양이 번호 (보이는 맵에 있는 것만 · 없으면 -1)
-  function nearCat(x, z, reach) {
-    let best = -1, bd = reach;
+  // wanted(i): 지금 할 이야기가 있는 고양이면 몇 m 더 가까운 것으로 칠지 (여럿이 몰려 있을 때 옆 고양이가 대신 대답하지 않게)
+  function nearCat(x, z, reach, wanted) {
+    let best = -1, bd = Infinity;
     cats.forEach(({ char }, i) => {
       const d = Math.hypot(char.x - x, char.z - z);
-      if (d < bd && char.root.parent?.visible) { bd = d; best = i; }
+      const at = d - (wanted?.(i) ?? 0);
+      if (d < reach && at < bd && char.root.parent?.visible) { bd = at; best = i; }
     });
     return best;
   }

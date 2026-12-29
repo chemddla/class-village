@@ -285,6 +285,108 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   mainTo(old, MAIN_STEPS.length);
   assert.deepEqual([old.mq, old.xp - y0], [end, MAIN_STEPS[end - 1].xp]);
 }
+// 말을 걸어야 넘어가는 단계 (questMeet): 그 고양이 곁에서만, 심부름이면 물건을 건네고, 화면이 'mq' 로 건너뛰지 못한다
+{
+  const { CATS } = await import('../shared/cats.js');
+  const { itemName } = await import('../shared/shop.js');
+  const { QUEST_TALKS } = await import('../client/src/talks.js');
+  const kinds = { talk: 0, give: 0, find: 0, tell: 0 };
+  for (const [k, c] of MAIN_ALL.entries()) {
+    const T = QUEST_TALKS[k], name = (coat) => CATS.find((x) => x.coat === coat).name;
+    assert.deepEqual(Object.keys(T.meet ?? {}), Object.keys(c.talk ?? {}), `${k + 1}장 대사가 단계마다 있음`);
+    assert.ok(Object.keys(c.talk ?? {}).length, `${k + 1}장에도 고양이와 이야기하는 단계가 있다`);
+    for (const [i, t] of Object.entries(c.talk)) {
+      const M = T.meet[i], at = `${k + 1}장 ${Number(i) + 1}단계`;
+      assert.ok(i < c.xp.length && CATS.some((x) => x.coat === t.cat), at);
+      for (const l of [M.say, ...(M.lack ? [M.lack] : []), ...(M.miss ? [M.miss] : [])]) assert.ok(l.length && l.every((x) => x.length <= 40 && x.includes('냥')), `${at} ${l.join(' / ')}`);
+      assert.ok(M.ask && !!M.lack === !!t.give && !!M.miss === !!t.find, `${at}: 심부름이면 lack · 찾기면 miss`);
+      for (const [id, n] of Object.entries(t.give ?? {})) assert.ok(itemName(id) !== id && n >= 1 && n <= 5, `${at} ${id}`);
+      if (t.find) assert.ok(![T.steps[i], ...M.miss].some((x) => x.includes(name(t.cat))), `${at}: 이름을 미리 말하지 않는다`);
+      kinds[t.give ? 'give' : t.find ? 'find' : t.tell ? 'tell' : 'talk']++;
+    }
+  }
+  console.log(`말 걸기 ${kinds.talk} · 심부름 ${kinds.give} · 고양이 찾기 ${kinds.find} · 보고 ${kinds.tell}`);
+  const on = {}, pos = CATS.map(() => null), client = { sessionId: 'a', send() {} };
+  const at = MAIN_STEPS.findIndex((s) => s.ch === 2 && s.talk?.give), give = MAIN_STEPS[at].talk.give, [id, n] = Object.entries(give)[0]; // 3장 페르에게 솜털
+  const p = { xp: xpAt(7), job: '', j2: '', sk: '', qk: 0, mq: mainFirst(2), mt: 5, tut: TUT_STEPS, x: 0, z: 0, bag: new Map([[id, n - 1]]) };
+  let saved = 0;
+  setupShop({ onMessage: (k, f) => { on[k] = f; }, state: { players: new Map([['a', p]]) }, cats: { pos }, saveOf: () => { saved++; } });
+  const put = (coat, x) => { pos[CATS.findIndex((c) => c.coat === coat)] = { x, z: 0 }; };
+  on.mq(client, MAIN_STEPS.length);
+  assert.equal(p.mq, mainFirst(2), '화면이 말 걸기 단계를 건너뛰지 못한다');
+  put('persian', 0);
+  on.questMeet(client, p.mq);
+  assert.equal(p.mq, mainFirst(2), '다른 고양이 곁에서는 안 됨');
+  put('gray', 9);
+  on.questMeet(client, p.mq);
+  assert.equal(p.mq, mainFirst(2), '멀면 안 됨');
+  put('gray', 1);
+  const xp = p.xp;
+  p.mt = 4; on.questMeet(client, p.mq);
+  assert.equal(p.mq, mainFirst(2), '안 받은 장이면 안 됨');
+  p.mt = 5;
+  for (const bad of [null, '15', p.mq + 1, -1, 0.5]) on.questMeet(client, bad);
+  assert.equal(p.mq, mainFirst(2), '이상한 값은 안 받음');
+  on.questMeet(client, p.mq); on.questMeet(client, mainFirst(2));
+  assert.deepEqual([p.mq, p.xp - xp], [mainFirst(2) + 1, MAIN_STEPS[mainFirst(2)].xp], '한 번만 넘어가고 경험치도 한 번');
+  // 사냥 단계 (questKill): 그 몬스터만 종류마다 센다 · 화면이 건너뛰지 못한다 · 넘어가면 센 수를 비운다
+  const hunt = MAIN_STEPS[p.mq].hunt, at2 = p.mq, x2 = p.xp;
+  on.mq(client, MAIN_STEPS.length);
+  assert.equal(p.mq, at2, '화면이 사냥 단계를 건너뛰지 못한다');
+  questKill(p, 'jjaek', 1);
+  assert.equal(p.mk ?? '', '', '다른 몬스터는 안 센다');
+  p.mt = 4; questKill(p, 'mongdang', 5); p.mt = 5;
+  assert.equal(p.mk ?? '', '', '안 받은 장이면 안 센다');
+  for (let i = 0; i < 9; i++) questKill(p, 'mongdang', 5);
+  assert.deepEqual([p.mq, p.mk], [at2, `mongdang:${hunt.mongdang}`], '한 종류만 많이 잡아서는 안 넘어간다');
+  for (let i = 0; i < hunt.banjjok; i++) questKill(p, 'banjjok', 5);
+  assert.deepEqual([p.mq, p.mk, p.xp - x2], [at2 + 1, '', MAIN_STEPS[at2].xp], '종류마다 다 잡으면 넘어가고 경험치는 한 번');
+  on.mq(client, MAIN_STEPS.length);
+  assert.deepEqual([p.mq, MAIN_STEPS[p.mq].talk], [at2 + 2, { cat: 'abyssinian', tell: 1 }], '던전은 화면이 알려 넘어가고 보고 앞에서 멈춘다');
+  put('abyssinian', 1); on.questMeet(client, p.mq);
+  assert.equal(p.mq, at, '보고하면 다음 부탁으로');
+  on.questMeet(client, at);
+  assert.deepEqual([p.mq, p.bag.get(id)], [at, n - 1], '모자라면 안 넘어가고 물건도 그대로');
+  p.bag.set(id, n + 2);
+  on.questMeet(client, at); on.questMeet(client, at);
+  assert.deepEqual([p.mq, p.bag.get(id), saved], [at + 1, 2, 1], '건넨 만큼만 한 번 빠지고 바로 저장');
+  // 장의 마지막이 사냥이어도 (5장) 마지막 몫은 알릴 때 받는다
+  const e = { ...p, xp: xpAt(12), job: 'warrior', mq: mainFirst(5) - 1, mt: 9 }, x0 = e.xp;
+  for (let i = 0; i < MAIN_STEPS[e.mq]?.hunt?.haak; i++) questKill(e, 'haak', 12);
+  assert.deepEqual([e.mq, e.xp], [mainFirst(5), x0]);
+  assert.equal(mainTold(e), 'done');
+  assert.equal(e.xp - x0, MAIN_STEPS[mainFirst(5) - 1].xp);
+}
+// 사냥 단계: 사냥터에 사는 몬스터가 모두 한 번은 나오고, 그 장 레벨에 잡을 만하고, 던전·필드보스 뒤에는 장 끝이거나 고양이와 이야기한다
+{
+  const { MONSTERS, BOSS_KINDS, FIELD_MOBS, huntGot, huntText } = await import('../shared/world.js');
+  const { FOREST_MOBS, FOREST_BOSSES } = await import('../shared/forest.js');
+  const { SWAMP_MOBS, SWAMP_BOSSES } = await import('../shared/swamp.js');
+  const { DESERT_MOBS, DESERT_BOSSES } = await import('../shared/desert.js');
+  const live = [...FIELD_MOBS, ...FOREST_MOBS, ...SWAMP_MOBS, ...DESERT_MOBS], seen = new Set();
+  let n = 0;
+  for (const [k, c] of MAIN_ALL.entries()) for (const [i, h] of Object.entries(c.hunt ?? {})) {
+    n++;
+    assert.ok(i < c.xp.length && !c.talk?.[i], `${k + 1}장 ${Number(i) + 1}단계`);
+    for (const [kind, m] of Object.entries(h)) {
+      const spots = live.filter((x) => x.kind === kind);
+      assert.ok(MONSTERS[kind] && !BOSS_KINDS.has(kind) && m >= 3 && m <= 8 && spots.length >= m, `${k + 1}장 ${kind}`);
+      assert.ok(Math.min(...spots.map((x) => x.lv)) <= c.lv + 5, `${k + 1}장 ${kind} 이 너무 세지 않다`);
+      seen.add(kind);
+    }
+  }
+  assert.deepEqual([...new Set(live.map((x) => x.kind))].filter((x) => !seen.has(x)), [], '사냥터에 사는 몬스터는 모두 메인 퀘스트에서 한 번은 잡는다');
+  assert.equal([...FOREST_BOSSES, ...SWAMP_BOSSES, ...DESERT_BOSSES].length, 7); // 필드보스를 더하면 shop.js 메인 퀘스트에도 넣는다
+  assert.deepEqual(huntGot('mongdang:99,haak:3,banjjok:x,__proto__:1', { mongdang: 4, banjjok: 4 }), { mongdang: 4, banjjok: 0 });
+  assert.equal(huntText({ mongdang: 4, banjjok: 0 }), 'mongdang:4');
+  console.log(`사냥 단계 ${n} · 몬스터 ${seen.size}종`);
+}
+// 판 11 에서 장을 다 해 놓은 학생은 (고양이에게 알렸든 안 알렸든) 새 판에서도 그 장을 다 한 것으로, 하던 학생은 그 장 안으로 옮긴다
+[7, 8, 2, 5, 3, 3, 3, 4, 5, 4, 3, 4, 4].reduce((at, n, k) => {
+  assert.equal(mqMigrate(at + n, 11), mainFirst(k + 1), `${k + 1}장을 다 함`);
+  for (let d = 0; d < n; d++) { const m = mqMigrate(at + d, 11); assert.ok(m >= mainFirst(k) && m < mainFirst(k + 1) + (k === 9 && d === 3 ? 1 : 0), `${k + 1}장 ${d}단계까지 함`); } // 10장: 앞으로 간 방어구만 남았으면 다 한 것으로
+  return at + n;
+}, 0);
 // 생활 경험치: Lv1 은 XP 그대로, 레벨이 오르면 레벨업 경험치를 따라 커진다 (줍기는 덜)
 {
   const { lifeXp, XP, gatherXp, gatherLv } = await import('../shared/world.js');
@@ -304,68 +406,83 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
 // 메인 퀘스트에 단계를 끼워 넣은 판: 예전 저장 mq 를 새 차례로 옮긴다
 {
   assert.equal(MQ_INSERTS.length, MQ_VER);
-  assert.equal(mqMigrate(0), 0);
-  assert.equal(mqMigrate(2), 6, '1장을 막 끝냈으면 새로 넣은 1장 방어구 단계가 다음 차례');
-  assert.equal(mqMigrate(3), 10, '2장에 들어갔으면 1장 방어구 단계는 지나간 것으로');
-  const end13 = mainFirst(DESERT_CH); // 끼워 넣기는 모두 13장까지일 때 한 일이라, 그때 다 마친 저장은 13장 끝으로 온다 (사막이 열리면 14장이 다음 차례)
-  assert.equal(mqMigrate(27), end13, '다 마쳤으면 새 판에서도 13장까지 다 마침');
+  // 판 11 까지의 숫자는 그때 차례로 적혀 있다: 판 11 까지만 옮겨 보고, 판 12 는 아래에서 따로 본다
+  const to11 = (mq, ver = 0) => mqMigrate(mq, ver, 11);
+  assert.equal(to11(0), 0);
+  assert.equal(to11(2), 6, '1장을 막 끝냈으면 새로 넣은 1장 방어구 단계가 다음 차례');
+  assert.equal(to11(3), 10, '2장에 들어갔으면 1장 방어구 단계는 지나간 것으로');
+  const end13 = 55; // 끼워 넣기는 모두 13장까지일 때 한 일이라, 그때 다 마친 저장은 13장 끝으로 온다 (사막이 열리면 14장이 다음 차례)
+  assert.equal(to11(27), end13, '다 마쳤으면 새 판에서도 13장까지 다 마침');
   assert.equal(mqMigrate(10, MQ_VER), 10, '이미 새 판이면 그대로');
-  for (let m = 0; m <= 27; m++) assert.ok(mqMigrate(m) >= m && mqMigrate(m) <= end13);
+  for (let m = 0; m <= 27; m++) assert.ok(to11(m) >= m && to11(m) <= end13);
   // 판 1 → 2: 8장 맨 앞(17)에 돌 무기 단계
   // (판 3 에서 4장에 한 단계가 더 들어가 그 앞을 지난 값은 1 씩 더 밀린다 · 판 4 에서 1·2장에 다섯 단계가 더 들어가 5 씩 더 밀린다)
-  assert.equal(mqMigrate(17, 1), 31, '7장을 막 끝냈으면 돌 무기 단계가 다음 차례');
-  assert.equal(mqMigrate(18, 1), 34, '필드보스를 깼으면 돌 무기 단계는 지나간 것으로');
-  assert.equal(mqMigrate(32, 1), end13);
+  assert.equal(to11(17, 1), 31, '7장을 막 끝냈으면 돌 무기 단계가 다음 차례');
+  assert.equal(to11(18, 1), 34, '필드보스를 깼으면 돌 무기 단계는 지나간 것으로');
+  assert.equal(to11(32, 1), end13);
   // 판 2 → 3: 4장 돌 생활 도구 다음(9)에 제련소 강화 단계
-  assert.equal(mqMigrate(9, 2), 19, '돌 생활 도구를 막 했으면 강화 단계가 다음 차례');
-  assert.equal(mqMigrate(10, 2), 21, '가방 Lv5 로 넘어갔으면 강화 단계는 지나간 것으로');
-  assert.equal(mqMigrate(33, 2), end13);
+  assert.equal(to11(9, 2), 19, '돌 생활 도구를 막 했으면 강화 단계가 다음 차례');
+  assert.equal(to11(10, 2), 21, '가방 Lv5 로 넘어갔으면 강화 단계는 지나간 것으로');
+  assert.equal(to11(33, 2), end13);
   // 판 3 → 4: 생활 세분화 (1장 네 단계 · 2장 낚싯대 · 9장 숲 버섯·안개 늪)
-  assert.equal(mqMigrate(1, 3), 1, "'다른 생활'을 하던 중이면 꽃 꺾기부터");
-  assert.equal(mqMigrate(2, 3), 6, "'다른 생활'을 했으면 새 생활 단계는 지나간 것으로, 방어구 차례");
-  assert.equal(mqMigrate(3, 3), 7, '1장을 막 끝냈으면 2장 낚싯대가 다음 차례');
-  assert.equal(mqMigrate(22, 3), 36, '깊은 숲에 들어갔으면 숲 버섯이 다음 차례');
-  assert.equal(mqMigrate(23, 3), 40, '9장을 마쳤으면 새 9장 단계는 지나간 것으로');
-  assert.equal(mqMigrate(34, 3), end13);
+  assert.equal(to11(1, 3), 1, "'다른 생활'을 하던 중이면 꽃 꺾기부터");
+  assert.equal(to11(2, 3), 6, "'다른 생활'을 했으면 새 생활 단계는 지나간 것으로, 방어구 차례");
+  assert.equal(to11(3, 3), 7, '1장을 막 끝냈으면 2장 낚싯대가 다음 차례');
+  assert.equal(to11(22, 3), 36, '깊은 숲에 들어갔으면 숲 버섯이 다음 차례');
+  assert.equal(to11(23, 3), 40, '9장을 마쳤으면 새 9장 단계는 지나간 것으로');
+  assert.equal(to11(34, 3), end13);
   // 판 4 → 5: 2장 오두막 짓기 앞(8)에 텐트 키트 받기 (판 5 에서 그 뒤를 지난 값은 1 씩 더 밀린다 · 위 숫자들도 그만큼)
-  assert.equal(mqMigrate(8, 4), 8, '오두막 짓기 차례였으면 텐트 키트 받기부터 (이미 집이 있으면 바로 넘어간다)');
-  assert.equal(mqMigrate(9, 4), 10, '오두막을 지었으면 키트 단계는 지나간 것으로');
-  assert.equal(mqMigrate(41, 4), end13);
+  assert.equal(to11(8, 4), 8, '오두막 짓기 차례였으면 텐트 키트 받기부터 (이미 집이 있으면 바로 넘어간다)');
+  assert.equal(to11(9, 4), 10, '오두막을 지었으면 키트 단계는 지나간 것으로');
+  assert.equal(to11(41, 4), end13);
   // 판 5 → 6: 2장 가방 Lv3 앞(11)에 일반 집으로 넓히기 · 5장 끝(20)에 빚 갚고 집 넓히기 (위 숫자들도 지나간 만큼 밀린다)
-  assert.equal(mqMigrate(11, 5), 11, '가방 Lv3 차례였으면 일반 집으로 넓히기부터 (이미 넓혔으면 바로 넘어간다)');
-  assert.equal(mqMigrate(12, 5), 15, '2장을 마쳤으면 넓히기 단계는 지나간 것으로 (판 7 에서 넓히기는 4장으로 옮겨 하나 당겨진다)');
-  assert.equal(mqMigrate(20, 5), 24, '5장을 막 끝냈으면 빚 갚고 집 넓히기가 다음 차례');
-  assert.equal(mqMigrate(21, 5), 26, '6장에 들어갔으면 5장 집 단계는 지나간 것으로');
-  assert.equal(mqMigrate(42, 5), end13);
+  assert.equal(to11(11, 5), 11, '가방 Lv3 차례였으면 일반 집으로 넓히기부터 (이미 넓혔으면 바로 넘어간다)');
+  assert.equal(to11(12, 5), 15, '2장을 마쳤으면 넓히기 단계는 지나간 것으로 (판 7 에서 넓히기는 4장으로 옮겨 하나 당겨진다)');
+  assert.equal(to11(20, 5), 24, '5장을 막 끝냈으면 빚 갚고 집 넓히기가 다음 차례');
+  assert.equal(to11(21, 5), 26, '6장에 들어갔으면 5장 집 단계는 지나간 것으로');
+  assert.equal(to11(42, 5), end13);
   // 판 6 → 7: 2장 일반 집으로 넓히기(11)를 4장 맨 앞(14)으로
-  assert.equal(mqMigrate(11, 6), 11, '넓히기 차례였으면 2장 가방 Lv3 가 다음 차례 (넓히기는 4장에서)');
-  assert.equal(mqMigrate(12, 6), 11, '넓히고 가방 차례였으면 가방 Lv3 그대로');
-  assert.equal(mqMigrate(14, 6), 16, '3장 가방 Lv4 차례였으면 그대로');
-  assert.equal(mqMigrate(15, 6), 18, '4장에 들어갔으면 넓히기는 지나간 것으로');
-  assert.equal(mqMigrate(44, 6), end13);
+  assert.equal(to11(11, 6), 11, '넓히기 차례였으면 2장 가방 Lv3 가 다음 차례 (넓히기는 4장에서)');
+  assert.equal(to11(12, 6), 11, '넓히고 가방 차례였으면 가방 Lv3 그대로');
+  assert.equal(to11(14, 6), 16, '3장 가방 Lv4 차례였으면 그대로');
+  assert.equal(to11(15, 6), 18, '4장에 들어갔으면 넓히기는 지나간 것으로');
+  assert.equal(to11(44, 6), end13);
   // 판 7 → 8: 2장 가방 Lv3 앞(11)에 텐트 꾸미기 세 단계
-  assert.equal(mqMigrate(11, 7), 11, '가방 Lv3 차례였으면 가구 만들기부터 (이미 했으면 바로 넘어간다)');
-  assert.equal(mqMigrate(12, 7), 15, '2장을 마쳤으면 꾸미기 단계는 지나간 것으로');
-  assert.equal(mqMigrate(44, 7), end13);
+  assert.equal(to11(11, 7), 11, '가방 Lv3 차례였으면 가구 만들기부터 (이미 했으면 바로 넘어간다)');
+  assert.equal(to11(12, 7), 15, '2장을 마쳤으면 꾸미기 단계는 지나간 것으로');
+  assert.equal(to11(44, 7), end13);
   // 판 8 → 9: 6·8·10·11·13장 가운데에 생활·마을 단계 다섯
-  assert.equal(mqMigrate(26, 8), 26, '6장 어려움 던전 차례였으면 카페부터');
-  assert.equal(mqMigrate(27, 8), 28, '6장을 마쳤으면 카페는 지나간 것으로');
-  assert.equal(mqMigrate(30, 8), 32, '8장 필드보스 차례였으면 제련소 공사부터');
-  assert.equal(mqMigrate(38, 8), 42, '10장 숲 방어구 차례였으면 물약부터');
-  assert.equal(mqMigrate(40, 8), 45, '11장 엄마곰 차례였으면 숲 샘 낚시부터');
-  assert.equal(mqMigrate(44, 8), 51, '12장을 막 끝냈으면 13장 마을 공사가 다음 차례');
-  assert.equal(mqMigrate(47, 8), end13);
+  assert.equal(to11(26, 8), 26, '6장 어려움 던전 차례였으면 카페부터');
+  assert.equal(to11(27, 8), 28, '6장을 마쳤으면 카페는 지나간 것으로');
+  assert.equal(to11(30, 8), 32, '8장 필드보스 차례였으면 제련소 공사부터');
+  assert.equal(to11(38, 8), 42, '10장 숲 방어구 차례였으면 물약부터');
+  assert.equal(to11(40, 8), 45, '11장 엄마곰 차례였으면 숲 샘 낚시부터');
+  assert.equal(to11(44, 8), 51, '12장을 막 끝냈으면 13장 마을 공사가 다음 차례');
+  assert.equal(to11(47, 8), end13);
   // 판 9 → 10: 12장 맨 앞에 꽃씨 심기
-  assert.equal(mqMigrate(45, 9), 47, '11장을 막 끝냈으면 꽃씨 심기부터');
-  assert.equal(mqMigrate(46, 9), 49, '12장 던전을 깼으면 꽃씨 심기는 지나간 것으로');
-  assert.equal(mqMigrate(52, 9), end13);
+  assert.equal(to11(45, 9), 47, '11장을 막 끝냈으면 꽃씨 심기부터');
+  assert.equal(to11(46, 9), 49, '12장 던전을 깼으면 꽃씨 심기는 지나간 것으로');
+  assert.equal(to11(52, 9), end13);
   // 판 10 → 11: 7장 용병단 의뢰 · 9장 숲 곤충
-  assert.equal(mqMigrate(29, 10), 29, '7장 배낭을 막 만들었으면 용병단 의뢰부터');
-  assert.equal(mqMigrate(30, 10), 31, '7장을 마쳤으면 의뢰는 지나간 것으로');
-  assert.equal(mqMigrate(36, 10), 37, '숲 버섯을 땄으면 숲 곤충이 다음 차례');
-  assert.equal(mqMigrate(37, 10), 39, '안개 늪에 들어갔으면 숲 곤충은 지나간 것으로');
-  assert.equal(mqMigrate(53, 10), end13);
+  assert.equal(to11(29, 10), 29, '7장 배낭을 막 만들었으면 용병단 의뢰부터');
+  assert.equal(to11(30, 10), 31, '7장을 마쳤으면 의뢰는 지나간 것으로');
+  assert.equal(to11(36, 10), 37, '숲 버섯을 땄으면 숲 곤충이 다음 차례');
+  assert.equal(to11(37, 10), 39, '안개 늪에 들어갔으면 숲 곤충은 지나간 것으로');
+  assert.equal(to11(53, 10), end13);
+  // 판 11 → 12: 말 걸기·심부름을 넣고 가방·빚 단계를 빼고, 10장 방어구를 앞으로
+  assert.equal(mqMigrate(0, 11), 0, '1장을 막 받았으면 턱시도부터');
+  assert.equal(mqMigrate(1, 11), 2, '파티를 했으면 턱시도는 지나간 것으로');
+  assert.equal(mqMigrate(2, 11), 3, '꽃을 꺾었으면 랙돌이 다음 차례');
+  assert.equal(mqMigrate(14, 11), mainFirst(1) + 9, '2장 가방 차례였으면 브숏에게 장작부터');
+  assert.equal(mqMigrate(16, 11), mainFirst(2) + 3, '3장 던전을 깼으면 아비에게 보고부터');
+  assert.deepEqual([23, 24].map((m) => mqMigrate(m, 11)), [mainFirst(4) + 1, mainFirst(4) + 1], '5장 배낭·빚 차례였으면 노르부터');
+  assert.equal(mqMigrate(42, 11), mainFirst(9) + 7, '왕악어를 깼으면 스핑에게 보고부터 (앞으로 간 방어구는 지나간 것으로)');
+  assert.equal(mqMigrate(43, 11), mainFirst(10), '물약을 만들었으면 10장 끝: 알리러 간다');
+  { let was = -1;
+    for (let m = 0; m <= 55; m++) { const v = mqMigrate(m, 11); assert.ok(v >= was && v <= mainFirst(DESERT_CH), `${m} → ${v} 되돌아가지 않는다`); was = v; } }
   // 장의 첫 자리는 새 판에서도 같은 장의 첫 자리 (알린 장·받은 장 mt 와 어긋나지 않게)
+  { const old = [0, 7, 15, 17, 22, 25, 28, 31, 35, 40, 44, 47, 51, 55];
+    for (const [k, at] of old.entries()) assert.equal(mqMigrate(at, 11), mainFirst(k), `판 12 ${k + 1}장 첫 자리`); }
   { const old = [0, 7, 15, 17, 22, 25, 27, 29, 32, 36, 39, 41, 44, 47];
     for (const [k, at] of old.entries()) assert.equal(mqMigrate(at, 8), mainFirst(k), `${k + 1}장 첫 자리`); }
 }

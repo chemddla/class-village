@@ -1,6 +1,6 @@
 // 고양이 이야기 (docs/고양이_이야기_설계.md): 메인 퀘스트에 안 나오는 고양이가 한 번씩만 부탁하는 서브 퀘스트
 // 메인만으로는 다음 장 레벨이 모자라는 6장 뒤부터 나온다 (world.js grindRate). 대사는 client/src/cat-tales.js, 서버는 server/tales.js
-import { xpNeed } from './world.js';
+import { xpNeed, holdsAll } from './world.js';
 import { GROUNDS } from './mercs.js';
 import { FOREST_SPRINGS } from './forest.js';
 
@@ -31,14 +31,13 @@ export const taleCoins = (t) => Math.round((20 + t.lv * 10) * t.mul * 5); // 용
 export const taleNew = () => ({ ok: [], q: {} });
 // 이 고양이의 지금 이야기 (다 했으면 undefined)
 export const taleOf = (tl, coat) => TALES.find((t) => t.cat === coat && !tl.ok.includes(t.id));
-const holds = (give, bag) => Object.entries(give).every(([id, n]) => (bag.get(id) ?? 0) >= n);
 // 이 이야기에서 할 말: '' 아직 · 'take' 부탁할 게 있다 · 'do' 하는 중 · 'done' 다 했으니 알리기 (me: { lv, ch 마친 장 수, bag })
 export function taleSay(tl, t, { lv, ch, bag }) {
   if (!t || tl.ok.includes(t.id)) return '';
   const q = tl.q[t.id];
   if (!q) return lv >= t.lv && ch >= t.ch && taleOf(tl, t.cat) === t ? 'take' : '';
   const st = t.steps[q[0]];
-  return !st || (st.give && holds(st.give, bag)) ? 'done' : 'do';
+  return !st || (st.give && holdsAll(st.give, bag)) ? 'done' : 'do';
 }
 // 한 일을 센다: hit(단계) 이면 n 만큼. 돌려줌: 바뀌었나
 export function taleCount(tl, n, hit) {

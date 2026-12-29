@@ -4,7 +4,7 @@
 // 주운 것·꺾은 꽃은 고양이 바구니(서버가 셈)에 모이고, 가끔 쳐다보던 학생에게 몇 개를 실제로 준다 (give)
 // 맡은 화면이 STALE 동안 소식이 없으면(탭을 내렸거나 나갔으면) 다음 학생에게 넘긴다
 import { stBump } from '../shared/title.js';
-import { FIELD_MOBS, FISH, WORLD, flowerSpotItem, PICK_FLOWER_REACH, toCm, fromCm, waterNear, isBlocked, levelOf, mainTalk, MAIN_QUEST } from '../shared/world.js';
+import { FIELD_MOBS, FISH, WORLD, flowerSpotItem, PICK_FLOWER_REACH, toCm, fromCm, waterNear, isBlocked, levelOf, mainTalk, mainMeet, MAIN_QUEST } from '../shared/world.js';
 import { bagRoom } from '../shared/shop.js';
 import { CATS, CAT_HUNT, catLevel, catDmg } from '../shared/cats.js';
 import { buildLevel } from '../shared/ages.js';
@@ -124,7 +124,8 @@ export function setupCats(room) {
     if (how === 'wake') { // 자는 고양이 깨우기: 그 학생의 메인 퀘스트나 고양이 이야기(tales.js)로 말할 차례인 고양이만 · 멀어도 된다
       if (!p || !at || !host || now - (client.userData?.catWakeAt ?? 0) < WAKE_GAP) return;
       const t = mainTalk(p.mq, p.mt, levelOf(p.xp).lv, p.job, p.j2);
-      if (((t.say !== 'take' && t.say !== 'done') || MAIN_QUEST[t.ch].cat !== CATS[i].coat) && !room.taleWaits?.(client.sessionId, i)) return;
+      const who = t.say === 'do' ? mainMeet(p.mq, p.mt)?.cat : t.say ? MAIN_QUEST[t.ch].cat : ''; // 하는 중이면 말을 걸 단계의 고양이
+      if (who !== CATS[i].coat && !room.taleWaits?.(client.sessionId, i)) return;
       client.userData = { ...client.userData, catWakeAt: now };
       room.clients.getById(host)?.send('catGreet', [i, client.sessionId, 'wake', p.x, p.z]);
       return;

@@ -4,14 +4,14 @@ import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
   ANIM, COLORS, TOOLS, STONE_UP, ZAP_UP, weaponAtk, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
-  WEAPON_KIND, TOOL_KIND, ARROW, BOLTS, AMMO_OLD, DOG_NAME, dogCoat, dogOn, auraOn, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUGS_ALL, FISH_ALL, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, snapGrid, ROCKS_GONE, TREES_DOWN, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, WILD_FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, mainGain, mainEndXp, MAIN_STEPS, statsOf, abilitiesOf, defCut, HURT_ALL, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, weaponStat, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, bowSpec, farMult, STATUS, BOSS_KINDS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
+  WEAPON_KIND, TOOL_KIND, ARROW, BOLTS, AMMO_OLD, DOG_NAME, dogCoat, dogOn, auraOn, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUGS_ALL, FISH_ALL, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, snapGrid, ROCKS_GONE, TREES_DOWN, treeWoodKind, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, WILD_FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, mainGain, mainEndXp, MAIN_STEPS, statsOf, abilitiesOf, defCut, HURT_ALL, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, weaponStat, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, bowSpec, farMult, STATUS, BOSS_KINDS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, strikeStep, PASSIVE_LV, passiveId, passiveIds, skillOf, JOB_STRIKE, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, ACTIVE_QUEST, activeStep, FOSSILS, FOSSIL_BY_ID, RELICS, RELIC_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, MUSHROOMS, MUSH_BY_ID, flowerSpotItem, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind, inOrchard,
   BUILT_HOOK, SIGNS_GONE, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, giftHall, PLOTS, PHARM_BENCH, FORGE_BENCH, HOUSE_LOT, inLot, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
   TELEPORT, canTeleport, PLAYER_STATUS, hitChance, monAvoid, dodgeChance, monAcc,
 } from '../../shared/world.js';
 import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, NEW_BRIDGES, builtAge, canBuild, waitText, BRIDGE_PLOTS, inBuilt, ageOf, opensOf, WOOD_LEVELS, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot, ranchDropOf } from '../../shared/ages.js';
 import { createBuildSites, renderBuildPanel, renderProgress, isSoon, nearSite, museumStepY } from './build.js';
-import { renderShopPanel, renderFlowerPanel, renderMakePanel, renderPharmPanel, renderForgePanel, createTutorial, tutAdvance, tutGo, TUT, MAIN, MAIN_FLAT, mainAdvance, mainGo, mainLock, mainTalkOf, mainHint, needHtml, fmtC } from './shop.js';
+import { renderShopPanel, renderFlowerPanel, renderMakePanel, renderPharmPanel, renderForgePanel, createTutorial, tutAdvance, tutGo, TUT, MAIN, MAIN_FLAT, mainAdvance, mainGo, mainLock, mainTalkOf, giveRows, huntRows, mainHint, needHtml, fmtC } from './shop.js';
 import { FURN_TAB_LIST, getFurnTab, setFurnTab, renderFurnPanel, houseIcon, createHomes, renderHomePanel, renderHallPanel, createRoomView, renderDecoPanel } from './home.js';
 import { DAILY, dailyBonus, dailyNext } from '../../shared/daily.js';
 import { visitDoor, GALLERY_LOT, GALLERY_EASEL, GALLERY_STAR, galleryFrameNear, HOUSE_ITEMS, TREES, nearAt, roomFloor, passages, atPassage, FLOOR_NAMES, stairY, spotAhead, spotWhy, hallDeskDist, HOME_DESK, houseSolid, homeZone, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestXp, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, CLOTHES_ROOM, ACC_SHOP, SMITHY_LOT, SMITHY_BENCH, HALL_LOT, SHOP_LOT, SHOP_IN_COUNTER, WORKSHOP_LOT, FLOWER_LOT, FLOWER_COUNTER, PHARM_LOT, FORGE_LOT, CAFE_LOT, CAFE_COUNTER, CAFE_SEATS, CAFE_SIT, cafeSeatNear, cafeSeatOut, RANCH_LOT, ORCHARD_LOT, WORKSHOP_BENCH, HALL_SEATS, HALL_SIT, hallSeatNear, hallSeatOut, VISITS, visitOf, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn, accShopNear } from '../../shared/house.js';
@@ -401,8 +401,17 @@ function talkCat(i) {
     { label: '다음에 또 올게' },
   ]);
 }
+// 말을 걸어야 넘어가는 단계 (심부름 · 묻기 · 고양이 찾기): 그 고양이면 할 말, 찾는 중이면 다른 고양이에게도 물어볼 수 있다. 부탁한 고양이는 하는 법을 알려 준다
+function meetItem(i) {
+  const { ch, who, giver, ready, hide } = questNow;
+  const T = QUEST_TALKS[ch], at = mqStep, M = T.meet[MAIN_FLAT[at].i];
+  if (i === who) return [ready ? { label: M.ask, run: () => room?.send('questMeet', at), say: () => M.say, then: [{ label: '다음에 또 올게' }] } : { label: M.ask, say: () => M.lack }];
+  if (i === giver) return [{ label: '어떻게 하더라?', say: () => [...T.wait, ...mainHint(at, tutCtx())] }];
+  return hide ? [{ label: M.ask, say: () => M.miss }] : [];
+}
 // 이 고양이가 지금 내 메인 퀘스트를 맡았으면 맨 위 고르기 한 칸: 부탁 듣기 · 어떻게 하더라? · 다 했어요! (대사 talks.js, 받고 알리는 것은 서버 questTalk 가 정한다)
 function questItem(i) {
+  if (questNow.say === 'talk') return meetItem(i);
   if (questNow.who !== i || !questNow.say) return [];
   const { ch, say } = questNow;
   const lines = QUEST_TALKS[ch];
@@ -4964,7 +4973,8 @@ let tutSaved = -1; // 서버가 알려 준 값 (-1 = 아직 모름)
 let mqStep = 0; // 메인 퀘스트에서 다 한 단계 수
 let mqSaved = -1; // 서버가 알려 준 값 (-1 = 아직 모름)
 let mtSaved = -1; // 메인 퀘스트로 고양이와 나눈 이야기 수 (서버 Player.mt, -1 = 아직 모름)
-let questNow = { ch: 0, say: '', who: -1, name: '' }; // 지금 고양이와 할 메인 퀘스트 이야기 (shop.js mainTalkOf · renderTut 이 정한다)
+let myHunt = ''; // 메인 퀘스트 사냥 단계에서 잡은 수 글 (Player.mk · shared/world.js huntGot)
+let questNow = { ch: 0, say: '', who: -1, name: '', mark: '' }; // 지금 고양이와 할 메인 퀘스트 이야기 (shop.js mainTalkOf · renderTut 이 정한다)
 let myTales = taleNew(); // 고양이 이야기 진행 (서버 who.tl)
 let talesIn = false; // 서버가 알려 주었나
 let paceWas = 1; // 지난번에 본 경험치 몫 (xpPace, 1 = 모두 받음)
@@ -4986,8 +4996,13 @@ function tutCtx() {
   if (onForest) tutFlags.forest = true;
   if (onSwamp) tutFlags.swamp = true;
   if (onDesert) tutFlags.desert = true;
-  return { bag, money, bl: myBl, own: ownTools, up: myUp, dex, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, dc: myDc, mt: mtSaved, mercOk: mercs.today() > 0, worn: myWorn, armors: myArmors, skills: mySkills, training: trainOn(), toTrain: trainOn() && (notTaken('job') || notTaken('job2') || needPick('job') || needPick('job2')), flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), forgeLv: buildLevel(villageBuild, 'forge'), en: myEn, storeLv: villageBuild?.store?.lv ?? 0, hasDoor: !!myHome()?.at, hasKit: !!myHome()?.kit, houseLv: myHome()?.lv ?? 0, debt: myHome()?.debt ?? 0, furnN: myHome()?.furn?.length ?? 0, yardN: myHome()?.yard?.length ?? 0,
+  return { bag, money, bl: myBl, own: ownTools, up: myUp, dex, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, dc: myDc, mt: mtSaved, mk: myHunt, mercOk: mercs.today() > 0, worn: myWorn, armors: myArmors, skills: mySkills, training: trainOn(), toTrain: trainOn() && (notTaken('job') || notTaken('job2') || needPick('job') || needPick('job2')), flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), forgeLv: buildLevel(villageBuild, 'forge'), en: myEn, storeLv: villageBuild?.store?.lv ?? 0, hasDoor: !!myHome()?.at, hasKit: !!myHome()?.kit, houseLv: myHome()?.lv ?? 0, debt: myHome()?.debt ?? 0, furnN: myHome()?.furn?.length ?? 0, yardN: myHome()?.yard?.length ?? 0,
     seedLv: buildLevel(villageBuild, 'seed'), cafeLv: buildLevel(villageBuild, 'cafe'), pharmLv: buildLevel(villageBuild, 'pharmacy'), forgeWait: siteOpen('forge') ? '' : builtAge(villageBuild, 'forge') >= BUILDINGS.forge.ages.length ? '제련소는 벌써 끝까지 다 지었어요.' : waitText(villageBuild, 'forge'), site: ['townhall', ...Object.keys(BUILDINGS).filter((id) => !BRIDGE_PLOTS.includes(id)), ...BRIDGE_PLOTS].find(siteOpen) ?? '' }; // site: 지금 재료를 낼 수 있는 공사 하나
+}
+// 말을 거는 단계와 사냥 단계는 서버가 넘기므로 (questMeet · questKill) 넘어간 것을 보고 알린다
+function mainMetToast(from, to) {
+  const xp = mainGain(from, to, mtSaved);
+  toast(`${xp ? `메인 퀘스트 경험치 +${xp} · ` : ''}${questNow.say === 'done' ? `부탁을 모두 해냈어요! ${questNow.name}에게 알려 줘요` : `다음: ${MAIN_FLAT[to]?.title ?? ''}`}`);
 }
 function renderTut() {
   if (!me || tutSaved < 0 || mqSaved < 0 || mtSaved < 0 || !villageBuild) return; // 마을 건물 상태가 오기 전에는 따지지 않는다: 건물 레벨이 0 으로 읽혀 '건물이 없으면 넘어간다' 단계가 새로 고칠 때마다 건너뛰어졌다
@@ -5782,7 +5797,7 @@ function renderQuests() {
       if (mqLockNow) return `<li>▶ <b>${k + 1}장 ${ch.title}</b><small>${ei('🔒')} ${mqLockNow === 'job' ? `Lv ${JOB_LEVEL} 전직 퀘스트를 먼저 마쳐요` : mqLockNow === 'j2' ? `Lv ${JOB2_LEVEL} 2차 전직 퀘스트를 먼저 마쳐요` : `${cond}에 열려요 (지금 Lv ${lv})${lv < S.lv ? ` · 경험치 ${(xpAt(S.lv) - myXp).toLocaleString()} 남음` : ''}`}</small></li>`;
       if (mqTalk) return `<li><span class="q-chap">${k + 1}장 · ${ch.title}</span><p class="q-tale">${ch.intro}</p><div class="q-head"><span>▶ <b>${questNow.say === 'take' ? `${questNow.name}의 부탁 듣기` : `${questNow.name}에게 알려 주기`}</b></span>${questNow.say === 'done' ? `<span class="q-num q-xp">경험치 +${mainEndXp(k)}</span>` : ''}</div></li>`;
       const st = ch.steps[mqStep - first]; // 지금 할 단계 하나만 보인다
-      return `<li><span class="q-chap">${k + 1}장 · ${ch.title}</span><p class="q-tale">${ch.intro}</p><div class="q-head"><span>▶ <b>${st.title}</b></span><span class="q-num q-xp">경험치 +${MAIN_STEPS[mqStep].xp}</span></div>${st.make ? need(st.make(tutCtx()), st.any) : ''}</li>`;
+      return `<li><span class="q-chap">${k + 1}장 · ${ch.title}</span><p class="q-tale">${ch.intro}</p><div class="q-head"><span>▶ <b>${st.title}</b></span><span class="q-num q-xp">경험치 +${MAIN_STEPS[mqStep].xp}</span></div>${st.make ? need(st.make(tutCtx()), st.any) : ''}${[...giveRows(MAIN_QUEST[k].talk?.[mqStep - first]?.give, bag), ...huntRows(MAIN_QUEST[k].hunt?.[mqStep - first], myHunt)].map(([nm, h, n]) => `<div class="q-head"><span>${nm}</span><b class="q-num">${h} / ${n}</b></div>`).join('')}</li>`;
     }).join('')}${mqDone ? `<li>▶ <b>${MAIN.length + 1}장</b><small>${ei('🔒')} 새 지역과 함께 열려요 · 조금만 기다려 줘요!</small></li>` : ''}</ul>`
       + `<p class="inv-help">${mqDone ? `${MAIN.length}장까지 모두 마쳤어요! 다음 장을 기다리는 동안 사냥·던전·일일 퀘스트로 더 강해져요.` : xpPace(mqStep, lv) < 1 ? `레벨이 이야기보다 앞서 있어 사냥·생활·일일·용병단 경험치를 <b>${Math.round(xpPace(mqStep, lv) * 100)}%</b>만 받아요. <b>${paceFreeCh(mqStep, lv)}장</b>까지 마치면 다시 모두 받아요.` : mqCh < 6 ? '한 장을 마치면 다음 장 레벨까지 서브 퀘스트도 하며 레벨을 올려요.' : '이제 메인 퀘스트만으로는 다음 장 레벨이 모자라요.<br>서브 퀘스트를 함께 하며 레벨을 올려요.'}</p>`
       + (tutSkipped && tutDone && !mqDone ? '<button type="button" data-tut-again>안내 다시 보기</button>' : ''), 'main');
@@ -6020,10 +6035,13 @@ function guidePlace(key) {
   if (key === 'townBench') return insidePlace('townhall');
   if (key === 'furnBench') return buildLevel(villageBuild, 'workshop') >= 1 ? insidePlace('workshop') : guidePlace('sign:workshop'); // 가구 공방 큰 문 → 안 공방 작업대
   if (key === 'tree') return nearest(WORLD.trees, (t, i) => !TREES_DOWN.has(i));
+  if (key === 'oak') return nearest(WORLD.trees, (t, i) => treeWoodKind(i) === 'oak' && !TREES_DOWN.has(i)); // 참나무
+  if (key.startsWith('mob:')) return nearest([...FIELD_MOBS, ...FAR_MOBS, ...DESERT_MOBS], (m) => m.kind === key.slice(4)); // 그 몬스터가 사는 곳 (사냥 단계 · 심부름 재료). 마을 둘레의 약한 것은 가리키지 않는다
   if (key === 'rock') return nearest(WORLD.rocks, (r, i) => !ROCKS_GONE.has(i));
   // 채집 자리 (WORLD.flowers: 꽃 · m 이 붙은 숲 버섯 · 늪 풀). 꺾여서 다시 피기를 기다리는 자리는 뺀다
   if (key === 'flower') return nearest(WORLD.flowers, (f, i) => !f.m && !FLOWERS_GONE.has(i));
   if (key === 'mushroom') return nearest(WORLD.flowers, (f, i) => !!f.m && !MUSH_BY_ID[f.m]?.swamp && !MUSH_BY_ID[f.m]?.desert && !FLOWERS_GONE.has(i));
+  if (key.startsWith('mush:')) return nearest(WORLD.flowers, (f, i) => f.m === key.slice(5) && !FLOWERS_GONE.has(i)); // 그 버섯만 (심부름)
   if (key === 'reed') return nearest(WORLD.flowers, (f, i) => !!MUSH_BY_ID[f.m]?.swamp && !FLOWERS_GONE.has(i));
   if (key === 'fossil') return room ? nearest([...room.state.fossils.values()].map((f) => ({ x: fromCm(f.x), z: fromCm(f.z) })).filter((f) => !inDesert(f.x, f.z))) : null; // 땅의 콩 모양 자국
   if (key === 'monster') { const lv = levelOf(myXp).lv; return nearMob(1, Math.max(3, lv + 2)); }
@@ -6073,7 +6091,7 @@ function guideTarget() {
   if (inRoom || onRace || onArena || inDungeon(me.x, me.z)) return null; // 집 안·경주장·대결장·던전에서는 가리키지 않는다
   let at = null;
   if (guideQuest === 'tut') at = guidePlace(tutGo(tutStep, tutCtx()));
-  else if (guideQuest === 'main') at = questNow.say === 'take' || questNow.say === 'done' ? questCatAt() : guidePlace(mainGo(mqStep, tutCtx()));
+  else if (guideQuest === 'main') at = questNow.hide ? null : questNow.say === 'take' || questNow.say === 'done' || (questNow.say === 'talk' && questNow.ready) ? questCatAt() : guidePlace(mainGo(mqStep, tutCtx()));
   else if (guideQuest.startsWith('tale:')) at = talePlace(TALE_BY_ID[guideQuest.slice(5)]);
   else if (notTaken(guideQuest) || needPick(guideQuest)) at = guidePlace('training');
   else if (guideQuest === 'strike') at = guidePlace('strike');
@@ -6106,25 +6124,30 @@ function questCatAt(who = questNow.who) {
   const v = VISITS[visitOf(roomAt(x, z))];
   return v ? { x: v.out[0], z: v.out[1] } : { x, z };
 }
-// 그 고양이 머리 위 표시 (내 화면에만): ! 받을 부탁이 있다 · … 하는 중 · ? 다 했으니 알려 주기. 자고 있으면 깨어날 때까지 5초마다 깨운다 (마을에 있을 때만)
+// 그 고양이 머리 위 표시 (내 화면에만): ! 받을 부탁이 있다 · … 하는 중 · ? 다 했으니 알려 주기 (말을 거는 단계면 ! 말 걸기 · … 심부름 재료를 모으는 중 · ? 건네주기). 자고 있으면 깨어날 때까지 5초마다 깨운다 (마을에 있을 때만)
 const questMark = makeQuestMark();
 let questMarkOn = null; // 표시를 단 고양이 캐릭터
 let wakeT = 0;
+const FOUND_NEAR = 5; // 찾는 고양이의 표시가 뜨는 거리 (m)
 function questMarkTick(dt) {
-  const char = questNow.say && me && !local.talk ? catNpcs.cats[questNow.who]?.char : null;
+  const cat = questNow.say && me && !local.talk ? catNpcs.cats[questNow.who]?.char : null;
+  const char = cat && (!questNow.hide || Math.hypot(cat.x - me.x, cat.z - me.z) < FOUND_NEAR) ? cat : null; // 찾는 고양이는 가까이 가야 표시가 뜬다
   if (questMarkOn !== char) {
     if (questMarkOn) { questMarkOn.titleLift = 0; questMark.removeFromParent(); }
     questMarkOn = char;
     if (char) { char.titleLift = MARK_LIFT; char.root.add(questMark); } // 말풍선은 표시 위로
   }
-  if (!char) return;
-  setQuestMark(questMark, questNow.say);
-  floatQuestMark(questMark, char.label);
-  if ((wakeT -= dt) <= 0 && questNow.say !== 'do' && !onField && catNpcs.asleep(questNow.who)) { wakeT = 5; room?.send('catGreet', [questNow.who, 'wake']); }
+  if (char) {
+    setQuestMark(questMark, questNow.mark);
+    floatQuestMark(questMark, char.label);
+  }
+  if (cat && (wakeT -= dt) <= 0 && questNow.mark !== 'do' && !onField && catNpcs.asleep(questNow.who)) { wakeT = 5; room?.send('catGreet', [questNow.who, 'wake']); }
 }
 // 고양이 이야기로 말할 차례인 고양이들의 머리 위 표시 (메인 퀘스트 고양이는 위의 것이 맡는다) · 가 볼 곳에 왔는지도 여기서 본다
 const taleMarks = new Map(); // 고양이 번호 → { label, char, say }
 const taleSeen = new Map(); // 이야기 id → 지난번 할 말 (새 부탁·다 함 알림)
+// 지금 할 이야기가 있는 고양이면 몇 m 더 가까운 것으로 칠지 (머리 위에 표시가 떠 있을 때만 · 하는 중인 부탁은 뺀다): 몰려 있을 때 먼저 말을 걸게 된다. 메인 퀘스트가 고양이 이야기보다 앞선다
+const catWaiting = (i) => (questNow.who === i && questMarkOn && questNow.mark !== 'do' ? 2.5 : (taleMarks.get(i)?.say ?? 'do') !== 'do' ? 1 : 0);
 let taleT = 0;
 function taleTick(dt) {
   if ((taleT -= dt) <= 0 && me && talesIn && mqSaved >= 0) {
@@ -7482,7 +7505,7 @@ const input = createInput({
       if (stop >= 0) { talkStop(stop); return; }
       const merc = mercs.near(me.x, me.z, CAT_GREET_REACH);
       if (merc >= 0) { talkMerc(merc); return; }
-      const cat = catNpcs.nearCat(me.x, me.z, CAT_GREET_REACH);
+      const cat = catNpcs.nearCat(me.x, me.z, CAT_GREET_REACH, catWaiting);
       if (cat >= 0) talkCat(cat); else toast('고양이 가까이에서 H를 누르면 이야기할 수 있어요');
       return;
     }
@@ -8523,7 +8546,8 @@ function attach(r) {
         renderTitles();
       });
       $(p).listen('tut', (v) => { tutSaved = Math.max(tutSaved, v ?? 0); renderTut(); });
-      $(p).listen('mq', (v, prev) => { mqSaved = Math.max(mqSaved, v ?? 0); renderTut(); if (prev !== undefined && (v ?? 0) > (prev ?? 0)) room?.send('daily'); }); // 메인 퀘스트 장을 끝내면 일일 퀘스트 보상이 커진다 (덜 한 것은 서버가 맞춤)
+      $(p).listen('mq', (v, prev) => { mqSaved = Math.max(mqSaved, v ?? 0); renderTut(); if (prev !== undefined && (v ?? 0) > (prev ?? 0)) { room?.send('daily'); if ((MAIN_STEPS[prev]?.talk || MAIN_STEPS[prev]?.hunt) && mqStep === v) mainMetToast(prev, v); } }); // 메인 퀘스트 장을 끝내면 일일 퀘스트 보상이 커진다 (덜 한 것은 서버가 맞춤)
+      $(p).listen('mk', (v) => { myHunt = v ?? ''; renderTut(); }); // 사냥 단계에서 잡은 수
       $(p).listen('mt', (v, prev) => { // 메인 퀘스트를 고양이에게 받았다(홀수) · 다 했다고 알렸다(짝수)
         mtSaved = v ?? 0;
         renderTut();
@@ -10856,7 +10880,7 @@ function frame() {
     if (!$id('minimap').classList.contains('hidden')) { // 숨긴 미니맵(던전·집 안)은 그리지 않는다
       mapChars.length = 0;
       for (const [sid, o] of others) if (!onArena || duel.ally(sid)) mapChars.push(o.char); // 대결장: 상대 팀은 미니맵에 안 보인다
-      minimap.draw(me, mapChars, cam.yaw, dots, myHome()?.at ?? null, questMarkOn && { ...questCatAt(), mark: questNow.say });
+      minimap.draw(me, mapChars, cam.yaw, dots, myHome()?.at ?? null, questMarkOn && { ...questCatAt(), mark: questNow.mark });
     }
   }
 

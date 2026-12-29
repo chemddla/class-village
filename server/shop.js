@@ -2,6 +2,7 @@
 // 화면과 주고받는 것:
 //   학생 → 서버  sell: [물건 id, 개수] · sellTool: 도구 이름 · buy: [상품 id, 개수] · make: 만들 것 id (작업장 터의 작업대) · repair: [고칠 도구 이름, 남은 횟수] (제련대) · enhance: 무기·방어구 id (제련대, shared/forge.js) · toolBroke: 도구 이름 (다 닳아 부서짐)
 //                tut: 튜토리얼에서 다 한 단계 수 · mq: 메인 퀘스트에서 다 한 단계 수 (레벨·전직 조건을 서버가 다시 본다) · questTalk: 메인 퀘스트를 고양이에게 받거나 알림
+//                questMeet: 말을 걸어야 넘어가는 단계의 번호 (그 고양이 곁에서 · 심부름이면 물건을 건넨다)
 //                questTake: 훈련소에서 받을 직업·스킬 퀘스트 id (shared/world.js trainQuests)
 //                wear: 방어구 id (입었으면 벗고, 아니면 그 부위에 입는다 · shared/armor.js)
 //                title: 칭호 id (얻은 칭호만, 같은 칭호·빈 글자면 뗀다 · shared/title.js)
@@ -9,7 +10,7 @@
 import { titleOk } from '../shared/title.js';
 import { SMITHY_BENCH, SHOP_IN_COUNTER, FLOWER_COUNTER, FLOWER_LOT, TRAIN_LOT, roomAt } from '../shared/house.js';
 import { CATS } from '../shared/cats.js';
-import { skillQuestXp, trainQuests, questList, jobActive, SEED_BY_ID, fromCm, levelOf, xpAt, SKILLS, SKILL_QUESTS, STRIKE_QK, strikeStep, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, MAIN_QUEST, mainOpen, mainTalk, mainLimit, mainGain, mainEndXp, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
+import { skillQuestXp, trainQuests, questList, jobActive, SEED_BY_ID, fromCm, levelOf, xpAt, SKILLS, SKILL_QUESTS, STRIKE_QK, strikeStep, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, MAIN_QUEST, mainOpen, mainMeet, mainHunt, huntGot, huntText, mainStop, holdsAll, mainTalk, mainLimit, mainGain, mainEndXp, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
 import { job2Complete, job2Finish } from './job2.js';
 import { SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, toolSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText, copyBagFree } from '../shared/shop.js';
 import { pickMat, takeMats, buildLevel } from '../shared/ages.js';
@@ -93,7 +94,18 @@ export function questKill(p, kind, lv, mine = {}) {
   }
   const pq = openPassive(p);
   if (pq?.mon && L >= pq.mon[0] && L <= pq.mon[1]) passiveAdd(p, pq.by === 'streak' ? 1 : mine[pq.by] ?? 0);
+  mainKill(p, kind);
   checkQuest(p);
+}
+// 메인 퀘스트 사냥 단계: 그 몬스터면 세고 (Player.mk), 종류마다 다 잡으면 다음 단계로
+function mainKill(p, kind) {
+  const hunt = (p.tut ?? 0) >= TUT_STEPS ? mainHunt(p.mq ?? 0, p.mt ?? 0) : null;
+  if (!hunt || !Object.hasOwn(hunt, kind)) return;
+  const got = huntGot(p.mk, hunt);
+  if (got[kind] >= hunt[kind]) return;
+  got[kind]++;
+  if (Object.keys(hunt).every((k) => got[k] >= hunt[k]) && mainTo(p, p.mq + 1)) return; // 넘어가면 mainTo 가 센 수를 비운다
+  p.mk = huntText(got);
 }
 // 움직임 (m): 들판에서 움직인 거리 → 이동 속도 패시브(바람 걸음) 퀘스트
 export function questRun(p, m) {
@@ -157,6 +169,7 @@ export function mainTo(p, n) {
   let i = was;
   for (; i < Math.min(n, MAIN_STEPS.length, mainLimit(mt)) && mainOpen(MAIN_STEPS[i], levelOf(p.xp).lv, p.job, p.j2); i++) p.xp += mainGain(i, i + 1, mt);
   p.mq = i;
+  if (i > was) p.mk = ''; // 사냥 단계에서 센 수는 다음 단계로 안 넘어간다
   return i > was;
 }
 // 메인 퀘스트를 준 고양이와 이야기했다: 부탁을 받거나('take'), 다 했다고 알리고 마지막 단계 경험치를 받는다('done'). 돌려줌: 한 이야기 (없으면 '')
@@ -166,6 +179,11 @@ export function mainTold(p) {
   if (say === 'done') p.xp += mainEndXp(ch);
   p.mt = (p.mt ?? 0) + 1;
   return say;
+}
+
+// 고양이에게 물건을 건넨다: { 물건: 수 } 만큼 가방에서 뺀다 (있는지는 부르는 쪽이 holdsAll 로 먼저 본다)
+export function handOver(p, give) {
+  for (const [id, n] of Object.entries(give ?? {})) { const left = p.bag.get(id) - n; if (left > 0) p.bag.set(id, left); else p.bag.delete(id); }
 }
 
 // 이 학생이 그 도구를 가졌는지 (index.js 에서 도끼질·삽질·낚시·곤충 잡기 전에 확인)
@@ -371,15 +389,24 @@ export function setupShop(room) {
     const p = room.state.players.get(client.sessionId);
     n = Math.floor(Number(n));
     if (!p || !Number.isInteger(n) || n <= (p.mq ?? 0) || n > MQ_MAX) return;
-    if (mainTo(p, n)) checkQuest(p);
+    if (mainTo(p, mainStop(p.mq ?? 0, n))) checkQuest(p); // 고양이에게 말을 거는 단계는 questMeet, 사냥 단계는 questKill 로만 넘어간다
   });
+  const nearCat = (p, coat) => { const at = room.cats?.pos[CATS.findIndex((c) => c.coat === coat)]; return !!at && Math.hypot(fromCm(p.x) - at.x, fromCm(p.z) - at.z) <= TALK_REACH; };
   // 메인 퀘스트를 준 고양이에게 부탁을 받았다 · 다 했다고 알렸다. mt: 화면이 아는 이야기 수 (같은 이야기를 두 번 보내도 한 번만)
   room.onMessage('questTalk', (client, mt) => {
     const p = room.state.players.get(client.sessionId);
     if (!p || mt !== p.mt || (p.tut ?? 0) < TUT_STEPS || !MAIN_QUEST[mt >> 1]) return;
-    const at = room.cats?.pos[CATS.findIndex((c) => c.coat === MAIN_QUEST[mt >> 1].cat)];
-    if (!at || Math.hypot(fromCm(p.x) - at.x, fromCm(p.z) - at.z) > TALK_REACH) return;
-    if (mainTold(p)) checkQuest(p);
+    if (nearCat(p, MAIN_QUEST[mt >> 1].cat) && mainTold(p)) checkQuest(p);
+  });
+  // 말을 걸어야 넘어가는 단계: 그 고양이와 이야기했다. mq: 화면이 아는 단계 (같은 이야기를 두 번 보내도 한 번만)
+  room.onMessage('questMeet', (client, mq) => {
+    const p = room.state.players.get(client.sessionId);
+    if (!p || mq !== p.mq || (p.tut ?? 0) < TUT_STEPS) return;
+    const meet = mainMeet(mq, p.mt ?? 0);
+    if (!meet || !nearCat(p, meet.cat) || !holdsAll(meet.give, p.bag) || !mainTo(p, mq + 1)) return;
+    handOver(p, meet.give);
+    checkQuest(p);
+    if (meet.give) room.saveOf?.(client.sessionId); // 물건이 나갔으니 바로 저장
   });
   // 직업·스킬 퀘스트 받기: 훈련소 안에서, 지금 할 수 있는 것만
   room.onMessage('questTake', (client, id) => {

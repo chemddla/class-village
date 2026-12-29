@@ -6,7 +6,7 @@ import { CATS } from '../shared/cats.js';
 import { levelOf, mainChDone, fromCm } from '../shared/world.js';
 import { MONEY_MAX } from '../shared/shop.js';
 import { dailyOpen } from './daily.js';
-import { checkQuest, TALK_REACH } from './shop.js';
+import { checkQuest, handOver, TALK_REACH } from './shop.js';
 
 export function setupTales(room) {
   const of = (sid) => {
@@ -36,7 +36,7 @@ export function setupTales(room) {
     const say = me.say(t);
     if (say === 'take') tl.q[id] = [0, 0];
     else if (say === 'done') {
-      for (const [it, n] of Object.entries(t.steps.at(-1).give ?? {})) { const left = p.bag.get(it) - n; if (left > 0) p.bag.set(it, left); else p.bag.delete(it); }
+      handOver(p, t.steps.at(-1).give);
       delete tl.q[id];
       tl.ok.push(id);
       const xp = taleXp(t), c = taleCoins(t);
