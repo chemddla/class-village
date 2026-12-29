@@ -530,7 +530,7 @@ const MAIN_CHAPTERS = [ // 14장부터는 사막이 열려야 나온다 (아래 
     { title: '숲 샘에서 물고기 낚기', go: toolGo('rod', 'spring'),
       text: '<b>깊은 숲</b> 이끼 골짜기의 <b>이끼 샘</b>에 가요.<br>낚싯대를 들고 샘가에서 <b>G</b>로 줄을 던져요. 찌가 쑥 들어가면 다시 <b>G</b>로 낚아채요.<br>반딧불 숲속의 샘에서 낚아도 돼요.',
       done: (c) => c.flags.creekFish, blocked: (c) => (c.own.includes('rod') ? '' : needSmith('rod')(c)), make: makeTool('rod') },
-    dgStep(1, 1, '엄마곰은 애기곰을 불러내요. 파티로 가요!'),
+    dgStep(1, 1, '엄마곰은 막내의 형을 불러내요. 파티로 가요!'),
   ] },
   { icon: '🌙', title: '사바가 흘린 조각', intro: '숲과 늪 깊은 곳에서 지도 조각을 찾아요.', steps: [
     { title: '꽃씨 심기', go: (c) => (c.own.includes('shovel') && ![...c.bag].some(([id, n]) => n > 0 && SEED_BY_ID[id]) ? 'flowerShop' : c.own.includes('shovel') ? null : 'workbench'),

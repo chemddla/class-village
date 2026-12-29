@@ -3326,7 +3326,7 @@ function dgCallCub() {
   c.root.visible = onDungeon;
   dungeonMonsters.push(c);
   c.applyHit(c.root.position.x, c.root.position.z + 1, 0.01); // 깨움 (아프지 않을 만큼)
-  toast('엄마곰이 애기곰을 불렀어요! 굴에서 애기곰이 나와요');
+  toast('엄마곰이 막내의 형을 불렀어요! 굴에서 형 애기곰이 나와요');
 }
 function dgMake(i) {
   const k = dungeon.slot;
