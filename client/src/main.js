@@ -3156,6 +3156,7 @@ function takeNear(queue, mob = (q) => q) {
 const fieldMade = new Map(); // FIELD_MOBS 번호 → 만든 몬스터
 let fieldQueue = [];
 let fieldLeftAt = 0;
+let fieldBusy = true; // 둘레 몬스터를 아직 만드는 중 (들판에서 들어올 때 로딩 화면은 이것이 끝난 뒤에 걷는다)
 function makeField(i) {
   const m = FIELD_MOBS[i];
   const mon = createPlazaMonsters(scene, { ...monsterOpts, id: `f${i}`, x: m.x, z: m.z, r: m.r, kind: m.kind, lv: m.lv, phase: i * 7.3, perches: FLIES.has(m.kind) ? guguPerches : null });
@@ -3164,15 +3165,19 @@ function makeField(i) {
 }
 function fieldTick(now) {
   if (!warm.done) return; // 로딩 중에는 warmStep 이 fieldJobs 로 만든다 (셰이더 미리 준비)
+  fieldBusy = false;
   if (fieldShown()) {
     fieldLeftAt = 0;
     if (!fieldQueue.length && fieldMade.size < FIELD_MOBS.length) fieldQueue = FIELD_MOBS.map((_, i) => i).filter((i) => !fieldMade.has(i));
-    const next = takeNear(fieldQueue, (i) => FIELD_MOBS[i]);
-    if (next !== undefined) {
+    const until = now + (loading.isConnected ? 100 : 0); // 로딩 화면이 덮은 동안은 한 장면에 여러 마리, 게임 중이면 한 마리
+    do {
+      const next = takeNear(fieldQueue, (i) => FIELD_MOBS[i]);
+      if (next === undefined) break;
+      fieldBusy = true;
       const mon = makeField(next);
       mon.root.visible = true;
       fieldMonsters.push(mon);
-    }
+    } while (performance.now() < until);
   } else if (fieldMade.size) {
     fieldQueue = [];
     fieldLeftAt ||= now;
@@ -3186,13 +3191,14 @@ function fieldTick(now) {
     fieldMade.clear();
   }
 }
-const fieldJobs = FIELD_MOBS.map((m, i) => () => makeField(i));
+// 로딩 때는 종류마다 한 마리만 (셰이더·모양 준비). 144마리를 다 만들면 마을에만 있는 학생도 물체 메모리의 4분의 1을 들고 있다가 1분 뒤 버렸다. 나머지는 들판에서 fieldTick 이 가까운 것부터
+const fieldFirst = FIELD_MOBS.map((_, i) => i).filter((i) => FIELD_MOBS.findIndex((m) => m.kind === FIELD_MOBS[i].kind) === i);
 // 종류마다 첫 구구·첫 짹짹이는 눈·날개 모양을 몸 겉면에 맞춰 빚느라 한 번만 오래 걸린다 (이 PC 0.25~0.3초, 학생 기기 기록 '그린 뒤 583~715ms').
 // 게임이 뜬 뒤 장면마다 한 마리씩 만드는 차례에 걸리면 그 장면이 멈춰 보이므로, 로딩 화면이 떠 있는 지금 그 두 마리만 먼저 만든다
-// (뒤에서부터 빼야 앞 번호가 밀리지 않는다 · 보이기는 아래 showMap 이 정한다)
-for (const i of ['gugu', 'jjaek'].map((kind) => FIELD_MOBS.findIndex((m) => m.kind === kind)).filter((k) => k >= 0).sort((x, y) => y - x)) {
-  fieldMonsters.push(fieldJobs.splice(i, 1)[0]());
-}
+// (보이기는 아래 showMap 이 정한다)
+const slowFirst = (i) => ['gugu', 'jjaek'].includes(FIELD_MOBS[i].kind);
+for (const i of fieldFirst.filter(slowFirst)) fieldMonsters.push(makeField(i));
+const fieldJobs = fieldFirst.filter((i) => !slowFirst(i)).map((i) => () => makeField(i));
 // 필드보스 철필통대장 (들판 왼쪽 맨 끝 구석 FIELD_BOSS): 와르르 쏟기로 불러낸 졸개는 들판 몬스터 목록에 넣어 맞고 움직이게, 보스가 치우면 뺀다
 let boss = null;
 fieldJobs.push(() => (boss = createChulBoss(scene, { id: 'b0', // 모두의 화면에서 같은 보스 (피해 나누기·기여도)
@@ -10726,7 +10732,7 @@ function frame() {
   // 입장 버튼으로 들어갈 때(waitMeUntil)도 내 캐릭터와 둘레 친구들까지 그린 뒤에 걷는다 (coverUntilMe). 10초가 지나면 그냥 걷는다
   const waitMe = autoResume || waitMeUntil > 0;
   // villageBuild: 마을 건물·꾸밈을 처음 세우는 것(태블릿 0.4~0.6초)도 로딩 화면 뒤에서 (2026-12-16 테스트 서버 기록 [멈춤] '통신 village' 1위)
-  if (loading.isConnected && ((warm.done && !(onForest && !forest.ready) && (!waitMe || (me && !pendingChars.size && villageBuild))) || (waitMeUntil ? now > waitMeUntil : now > firstDrawnAt + 40000)
+  if (loading.isConnected && ((warm.done && !(onForest && !forest.ready) && !fieldBusy && (!waitMe || (me && !pendingChars.size && villageBuild))) || (waitMeUntil ? now > waitMeUntil : now > firstDrawnAt + 40000)
     || (autoResume && !room && now > firstDrawnAt + 8000))) {
     if (coverReady) uncover(); else coverReady = true;
   }
