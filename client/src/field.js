@@ -236,13 +236,14 @@ function buildMeadow(group, low, thin) {
   const s = new THREE.Vector3();
   const p = new THREE.Vector3();
   const e = new THREE.Euler();
-  const blades = [];
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2;
+  // n: 풀잎 수 · r: 풀잎 굵기 · seg: 풀잎 둘레 칸
+  const tuft = (n, r, seg) => mergeGeometries(Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2;
     const h = 0.35 + (i % 3) * 0.12;
-    blades.push(new THREE.ConeGeometry(0.05, h, 4, 1, true).translate(0, h / 2, 0).rotateZ(0.25).rotateY(a).translate(Math.cos(a) * 0.06, 0, Math.sin(a) * 0.06));
-  }
-  const tuftGeo = mergeGeometries(blades);
+    return new THREE.ConeGeometry(r, h, seg, 1, true).translate(0, h / 2, 0).rotateZ(0.25).rotateY(a).translate(Math.cos(a) * 0.06, 0, Math.sin(a) * 0.06);
+  }));
+  const FAR = 8; // m: 칸 가장자리가 이보다 멀면 거친 풀·꽃 (한 뼘도 안 되는 것이 들판 삼각형의 3분의 1이었다)
+  const tuftGeo = tuft(7, 0.05, 4);
   const tufts = [];
   const want = low ? 2285 : 4570; // 넓이에 맞춰 (반지름 80)
   for (let tries = 0; tufts.length < want && tries < 53000; tries++) {
@@ -258,12 +259,13 @@ function buildMeadow(group, low, thin) {
     const t = tufts[i];
     mesh.setMatrixAt(j, m.compose(p.set(t.x, 0, t.z), q.setFromEuler(e.set(0, t.rot, 0)), s.set(t.s, t.s * t.tall, t.s)));
     mesh.setColorAt(j, col.setHSL(t.hue, 0.5, t.light));
-  }, { tall: 0 });
+  }, { tall: 0, lo: tuft(5, 0.06, 3), near: FAR });
 
   // 들꽃: 노랑·하양·주홍 (마을보다 들판다운 색)
   const palette = [0xfff08a, 0xffffff, 0xffbe94, 0xffd35c].map((c) => new THREE.Color(c));
   const stem = new THREE.CylinderGeometry(0.018, 0.024, 0.26, 5, 1, true).translate(0, 0.13, 0); // 밑면·윗면은 땅·꽃에 가려 안 보여 뺀다 (풀잎도)
-  const head = paint(new THREE.SphereGeometry(0.07, 8, 5).scale(1, 0.45, 1).translate(0, 0.27, 0), 0xffffff);
+  const headGeo = (w, h) => paint(new THREE.SphereGeometry(0.07, w, h).scale(1, 0.45, 1).translate(0, 0.27, 0), 0xffffff);
+  const head = headGeo(8, 5);
   const flowers = [];
   for (let tries = 0; flowers.length < (low ? 1050 : 1925) && tries < 35000; tries++) {
     const x = FIELD.x + (rand() * 2 - 1) * FIELD.r;
@@ -277,7 +279,7 @@ function buildMeadow(group, low, thin) {
   instancedCells(group, flowers, (n) => thin(new THREE.InstancedMesh(head, headMat, n)), (mesh, j, i) => {
     mesh.setMatrixAt(j, pose(i));
     mesh.setColorAt(j, palette[flowers[i].c]);
-  }, { tall: 0 });
+  }, { tall: 0, lo: headGeo(6, 3), near: FAR });
 }
 
 export function buildField(scene, { low = false } = {}) {

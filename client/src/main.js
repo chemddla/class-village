@@ -10766,7 +10766,7 @@ function frame() {
     const seen = far < monFar && viewFrustum.intersectsSphere(viewSphere);
     m.root.visible = seen;
     for (const b of m.root.userData.batches) {
-      b.visible = seen && !(b.userData.isOutline && far > LINE_FAR); // 먼 몬스터는 학생처럼 외곽선을 뺀다 (한 마리 삼각형의 절반)
+      if (b.userData.batched || b.userData.isOutline) b.visible = seen && !(b.userData.isOutline && far > LINE_FAR); // 휘는 몸은 동작이 숨기기도 해서 건드리지 않는다. 먼 몬스터는 학생처럼 외곽선을 뺀다 (한 마리 삼각형의 절반)
       const lod = b.userData.lod; // 먼 몬스터는 가벼운 몸 (plaza-monsters.js shareBatches)
       if (lod && seen) b.geometry = lod[far > BODY_FAR - (b.geometry === lod[1] ? 2 : 0) ? 1 : 0];
     }

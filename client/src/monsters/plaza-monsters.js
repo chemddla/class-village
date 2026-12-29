@@ -565,7 +565,7 @@ function shareBatches(kind, batches) {
     const key = `${kind}:${i}`;
     const list = SHARED_GEOS.get(key) ?? SHARED_GEOS.set(key, []).get(key);
     const hit = list.find((g) => sameGeo(g, mesh.geometry));
-    if (hit) { mesh.geometry.dispose(); mesh.geometry = hit; }
+    if (hit) { if (hit !== mesh.geometry) mesh.geometry.dispose(); mesh.geometry = hit; }
     else if (list.length < SHARE_MAX) {
       const g = mesh.geometry;
       g.userData.shared = true;
@@ -712,7 +712,10 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   mon.root.scale.setScalar(S);
   // 부품을 재질마다 한 메시로 묶어 그리기 횟수를 줄인다 (묶은 메시는 스스로 화면 밖인지 못 가리므로 main 이 batches 를 숨긴다)
   syncToon(mon.root, true, OUTLINE_SCALE);
-  mon.root.userData.batches = shareBatches(kind, batchRigid(mon.root, null, { paint: true, ownPaint: true })); // paint: 재질이 하나뿐이라 따로 그려지던 부품(연필 몸통 등)도 색을 칠해 한 메시로
+  const batches = batchRigid(mon.root, null, { paint: true, ownPaint: true });
+  // 휘는 부품(하악냥 다리·꼬리, 새 몸통)과 그 외곽선은 묶이지 않지만 함께 넣는다: 빠져 있어서 먼 하악냥도 다리만 외곽선까지 고운 모양으로 그렸다
+  mon.root.traverse((o) => { if (o.isSkinnedMesh && !o.userData.batched) batches.push(o); });
+  mon.root.userData.batches = shareBatches(kind, batches); // paint: 재질이 하나뿐이라 따로 그려지던 부품(연필 몸통 등)도 색을 칠해 한 메시로
   // 동작이 바뀌면 바로 앞 자세를 적어 두고, 새 동작 자세로 BLEND 초 동안 이어 붙임 (나는 종류는 스스로 이어 붙임)
   // 나타나기·사라지기(spawn·gone)는 크기가 0에서/0으로 가는 동작이라 이어 붙이지 않음
   const poseNodes = [];
