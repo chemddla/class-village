@@ -3,7 +3,7 @@
 // 가운데 과일 바구니 탁자 · 꽃씨 봉투 진열대 · 버섯 통 · 오른쪽 앞 무인 계산대 (나무 계산대 위 화면·바코드 읽개·바구니 놓는 판 · 위에 '셀프' 간판)
 // 계산대 뒤는 나중에 상점 사람(NPC)이 설 자리라 비워 둔다 (의자 · 벽 선반 · 칠판 값표). 문 옆 엮은 바구니. 자리·막힘은 shared/house.js SHOP_*
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeParts } from './weld.js';
 import { SHOP_ROOM, SHOP_IN_COUNTER } from '../../shared/house.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
 
@@ -189,7 +189,7 @@ function shopGeometry() {
   parts.push(paint(new THREE.TorusGeometry(0.15, 0.015, 6, 12, Math.PI).translate(-63.6, 0.56, -306.6), 0x9a7444));
   parts.push(cyl(0.2, 0.4, -65.0, 0.3, -306.5, TERRA, 0.24, 14), cyl(0.21, 0.04, -65.0, 0.5, -306.5, 0x7a5236, 0.21, 14));
   parts.push(ball(0.34, -65.0, 0.85, -306.5, 0x6fb35a), ball(0.22, -64.86, 1.12, -306.56, 0x7fc456), ball(0.18, -65.12, 1.05, -306.42, 0x8fd16a));
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+  return mergeParts(parts);
 }
 
 export function createShopView(scene) {

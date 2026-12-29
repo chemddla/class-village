@@ -6,7 +6,7 @@
 // 화석관: 모래빛 방. 뒤 벽 유리 진열장 (작은 화석 8) · 가운데 무대 (티라노 머리뼈 · 매머드 상아 · 트리케라톱스 뿔 · 공룡 알) · 조명 빛줄기
 // 아직 기증 안 된 자리는 빈 받침과 '???' 이름판으로 남는다
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeParts } from './weld.js';
 import { MUSEUM_ROOMS, MUSEUM_DESK, OASIS_TANK } from '../../shared/house.js';
 import { FISH, BUGS, FOSSILS } from '../../shared/world.js';
 import { DESERT_READY } from '../../shared/dungeon.js';
@@ -19,8 +19,7 @@ const box = (w, h, d, x, y, z, color) => paint(new THREE.BoxGeometry(w, h, d).tr
 const cyl = (rBot, h, x, y, z, color, rTop = rBot, seg = 12) => paint(new THREE.CylinderGeometry(rTop, rBot, h, seg).translate(x, y, z), color);
 const ball = (r, x, y, z, color, sx = 1, sy = 1, sz = 1, seg = 8) => paint(new THREE.SphereGeometry(r, seg, Math.max(4, seg - 2)).scale(sx, sy, sz).translate(x, y, z), color);
 const cone = (r, h, x, y, z, color, seg = 6) => paint(new THREE.ConeGeometry(r, h, seg).translate(x, y, z), color);
-const merge = (parts) => mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
-const solid = (parts, line = 0.02) => { const m = addOutline(new THREE.Mesh(merge(parts), vertexColorToon), line); m.frustumCulled = false; return m; };
+const solid = (parts, line = 0.02) => { const m = addOutline(new THREE.Mesh(mergeParts(parts), vertexColorToon), line); m.frustumCulled = false; return m; };
 const see = (color, opacity) => basic(color, { transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }); // basic: 땅이 휘는 만큼 같이 휜다 (그냥 MeshBasicMaterial 이면 위아래로 떠 보인다)
 const GLASS = see(0xcfefff, 0.16);
 let seed = 7;

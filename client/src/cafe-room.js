@@ -4,7 +4,7 @@
 // 양옆 벽: 창 (화분 턱) · 벽시계 · 커피잔 그림 액자. 가운데 길을 사이에 두고 2인 둥근 테이블 넷 (마주 보는 쿠션 의자)
 // 자리·막힘은 shared/house.js CAFE_* · 손님이 시킨 음료·디저트와 펼친 책은 client/src/cafe.js 가 테이블 위에 따로 놓는다
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeParts } from './weld.js';
 import { CAFE_ROOM, CAFE_COUNTER, CAFE_TABLES, CAFE_SEATS } from '../../shared/house.js';
 import { cafeChair, cafeTable } from './cafe-furniture.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
@@ -127,7 +127,7 @@ function cafeGeometry() {
   for (const s of CAFE_SEATS) if (!s.out) for (const g of cafeChair({ wood: 0xc98d55, dark: WOOD_D, cushion: CLOTH[s.t % 4] })) parts.push(g.rotateY(s.rot).translate(s.x, 0.1, s.z));
   // 앞 구석 작은 화분 둘
   for (const x of [L + 0.35, R - 0.35]) parts.push(cyl(0.13, 0.28, x, FLOOR + 0.14, F - 0.35, 0xc97a4f, 0.16, 10), ball(0.18, x, FLOOR + 0.42, F - 0.35, 0x5f9a3e));
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+  return mergeParts(parts);
 }
 
 export function createCafeView(scene) {

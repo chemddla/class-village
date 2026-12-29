@@ -4,7 +4,7 @@
 // 이젤 왼쪽: 이번 주 그림 전시대 (큰 금빛 액자 · 붉은 깔개 · 간판). 지난주 좋아요 1등 그림 (server/gallery.js)
 // 가운데: 이젤 (그리다 만 해·언덕 그림 · 받침에 팔레트) · 오른쪽 물감 탁자 (물감 통 · 붓 꽂이) · 양옆 감상 의자 · 앞 구석 화분 · 가운데 깔개
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeParts } from './weld.js';
 import { GALLERY_ROOM, GALLERY_EASEL, GALLERY_STAR, GALLERY_FRAMES } from '../../shared/house.js';
 import { hangOrder } from '../../shared/gallery.js';
 import { paint, vertexColorToon, addOutline, basic } from './materials.js';
@@ -119,7 +119,7 @@ function roomGeometry() {
   { const y = 3.08, z = B + 0.14;
     parts.push(paint(new THREE.CylinderGeometry(0.2, 0.2, 0.03, 18).rotateX(Math.PI / 2).scale(1.4, 1, 1).translate(ox, y, z), 0xd8b080));
     [0xe84a4a, 0xf0c040, 0x4a8ae8, 0x5ab85a, 0xc08ad0].forEach((c, k) => parts.push(ball(0.04, ox - 0.16 + k * 0.08, y + (k % 2 ? 0.07 : -0.04), z + 0.03, c, 1, 1, 0.4))); }
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+  return mergeParts(parts);
 }
 
 // 이름표 글씨 (작은 캔버스 그림) · px 글자 크기

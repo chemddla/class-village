@@ -5,7 +5,7 @@
 // 오른쪽 뒤: 숫돌 바퀴 (물받이 · 손잡이) · 오른쪽 벽: 수리 걸이 (이 빠진 칼 · 도끼 · 곡괭이 · 금 간 방패, 빨간·노란 수리표)
 // 왼쪽 벽: 담금질 물통 (김 · 담근 칼) · 앞 구석: 숯 더미와 자루 · 광석 상자 (철광석 · 금광석) · 벽 등불. 자리·막힘은 shared/house.js FORGE_*
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeParts } from './weld.js';
 import { FORGE_ROOM, FORGE_COUNTER } from '../../shared/house.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
 import { makeFx } from './build.js';
@@ -235,7 +235,7 @@ function forgeGeometry() {
       parts.push(box(0.44, 0.38, 0.62, x, 0.29, z, WOOD), box(0.46, 0.04, 0.64, x, 0.48, z, WOOD_D), box(0.45, 0.04, 0.63, x, 0.2, z, WOOD_D));
       for (let i = 0; i < 8; i++) { const rx = x - 0.13 + rand() * 0.26, rz = z - 0.22 + rand() * 0.44, r = 0.06 + rand() * 0.04, y = 0.5 + r * 0.5 + (Math.abs(rx - x) < 0.08 && Math.abs(rz - z) < 0.12 ? 0.05 : 0); parts.push(rock(r, rx, y, rz, ore)); if (nug && i % 2 === 0) parts.push(ball(0.022, rx + 0.02, y + r * 0.6, rz + 0.02, nug, 1, 1, 1, 5)); }
     } }
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+  return mergeParts(parts);
 }
 
 export function createForgeView(scene) {

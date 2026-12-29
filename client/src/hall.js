@@ -3,7 +3,7 @@
 // 뒤 벽 마을 지도 액자 · 시계 · 번호 알림판 · 가운데 세이지색 기다리는 의자 · 문에서 창구까지 긴 깔개
 // 왼쪽 벽 게시판(흰 공고문) · 번호표 기계 · 오른쪽 앞 세이지색 소파와 둥근 깔개·탁자 꽃병 · 정수기 · 구석 큰 화분. 자리·막힘은 shared/house.js HALL_*
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeParts } from './weld.js';
 import { HALL_ROOM, HALL_COUNTER, HALL_DESKS } from '../../shared/house.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
 
@@ -129,7 +129,7 @@ function hallGeometry() {
     parts.push(cyl(0.2, 0.4, x, 0.3, z, 0xd9d2c5, 0.24, 14), cyl(0.21, 0.04, x, 0.5, z, 0x7a5236, 0.21, 14));
     parts.push(ball(big ? 0.34 : 0.28, x, big ? 0.85 : 0.78, z, 0x6fb35a), ball(0.22, x + 0.14, big ? 1.12 : 1.0, z - 0.06, 0x7fc456), ball(0.18, x - 0.12, big ? 1.05 : 0.95, z + 0.08, 0x8fd16a));
   }
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+  return mergeParts(parts);
 }
 
 export function createHallView(scene) {

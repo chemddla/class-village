@@ -2,7 +2,7 @@
 // 자리·막힘은 shared/house.js CLOTHES_* · 옷 목록·진열은 shared/clothes.js
 import { ei } from './emoji-icons.js';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeParts } from './weld.js';
 import { CLOTHES_ROOM, MANNEQUINS, WALL_SHOWS, FITTING, ACC_SHOP } from '../../shared/house.js';
 import { CLOTHES, CLOTH_BY_ID, SLOTS, wearLook, wornId, wearingOrig, ORIG, ACC_ITEMS } from '../../shared/clothes.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
@@ -55,7 +55,7 @@ function roomGeometry() {
   parts.push(paint(new THREE.BoxGeometry(0.6, 0.02, 0.02).translate(ox - 1.2, 1.88, oz - D / 2 + 0.15), 0x5a4a6a));
   for (const s of [-1, 1]) parts.push(paint(new THREE.BoxGeometry(0.34, 0.02, 0.02).rotateZ(s * 0.5).translate(ox - 1.2 + s * 0.15, 1.96, oz - D / 2 + 0.15), 0x5a4a6a));
   parts.push(...accShopParts());
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+  return mergeParts(parts);
 }
 
 // 소품샵 진열대 (앞 왼쪽, shared/house.js ACC_SHOP): 분홍 장 + 나무 테 + 하늘빛 유리 윗판 · 앞면 유리 칸 셋 (안에 하트·별·리본)
@@ -342,7 +342,7 @@ function curtainGeometry(closed) {
   const w = closed ? (x1 - x0 - 0.1) / n : 0.13;
   const parts = [];
   for (let k = 0; k < n; k++) parts.push(box(w + 0.01, 1.9, 0.05, x0 + 0.06 + w / 2 + k * w, 1.17, z1 + (k % 2 ? 0.03 : -0.03), k % 2 ? 0xe2574c : 0xfffaf2));
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+  return mergeParts(parts);
 }
 
 export function createClothesView(scene) {
@@ -375,7 +375,7 @@ export function createClothesView(scene) {
         const obj = new THREE.Group();
         obj.position.set(at[0], 0, at[1]);
         obj.rotation.y = at[2];
-        const geo = mergeGeometries(itemParts(c).map((g) => (g.index ? g.toNonIndexed() : g)));
+        const geo = mergeParts(itemParts(c));
         const mesh = addOutline(new THREE.Mesh(geo, vertexColorToon), 0.015);
         const label = makeLabel(`${c.name} · ${fmtC(c.price)}`);
         label.position.set(0, 1.95, 0.2);

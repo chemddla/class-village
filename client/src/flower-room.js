@@ -4,7 +4,7 @@
 // 오른쪽 벽: 창 (꽃 상자) 아래 찻상과 의자 둘 (찻주전자·잔) · 뒤 구석 사다리 선반 (다육이·작은 화분) · 앞 구석 큰 잎 화분
 // 가운데: 둥근 진열 탁자 (큰 꽃병 + 작은 화분) · 바닥에 떨어진 꽃잎 · 문 앞 꽃 깔개. 자리·막힘은 shared/house.js FLOWER_*
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeParts } from './weld.js';
 import { FLOWER_ROOM, FLOWER_COUNTER } from '../../shared/house.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
 
@@ -198,7 +198,7 @@ function flowerGeometry() {
   { const bx = 12.2, bz = -307.55;
     parts.push(box(0.5, 0.26, 0.36, bx, 0.23, bz, WOOD), box(0.52, 0.03, 0.38, bx, 0.37, bz, WOOD_D));
     for (let i = 0; i < 3; i++) pot(parts, bx - 0.15 + i * 0.15, 0.385, bz, 0.55, 'flower', BLOOMS[(i * 2 + 4) % BLOOMS.length]); }
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+  return mergeParts(parts);
 }
 
 export function createFlowerView(scene) {

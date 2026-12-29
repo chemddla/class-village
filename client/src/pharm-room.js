@@ -5,7 +5,7 @@
 // 오른쪽 벽: 뒤 구석 혈압계와 둥근 의자 · 위에 건강 포스터 · 대기 의자 셋 · 위에 번호 표시기 · 작은 탁자 (잡지) · 앞 구석 큰 화분
 // 가운데: 층층 진열대 (물약 피라미드 · 특가 팻말) · 문 앞 십자 깔개. 자리·막힘은 shared/house.js PHARM_*
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeParts } from './weld.js';
 import { PHARM_ROOM, PHARM_COUNTER } from '../../shared/house.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
 
@@ -216,7 +216,7 @@ function pharmGeometry() {
     for (let i = 0; i < 5; i++) potion(parts, ix - 0.32 + i * 0.16, h + 0.12, iz + 0.15, i % 2 ? 0xff7ab0 : 0xe8384a, 1);
     for (let i = 0; i < 3; i++) potion(parts, ix - 0.18 + i * 0.18, h + 0.24, iz, [0x4a8cff, 0xe8384a, 0xb66bff][i], i === 1 ? 1.6 : 1.15);
     parts.push(rod(0.01, 0.4, 'y', ix + 0.45, h + 0.2, iz - 0.15, STEEL_D, 5), box(0.24, 0.14, 0.012, ix + 0.45, h + 0.45, iz - 0.15, 0xff5a5a), box(0.18, 0.025, 0.014, ix + 0.45, h + 0.47, iz - 0.15, WHITE), box(0.12, 0.02, 0.014, ix + 0.45, h + 0.42, iz - 0.15, 0xfff0a0)); }
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+  return mergeParts(parts);
 }
 
 export function createPharmView(scene) {

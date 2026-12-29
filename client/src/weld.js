@@ -47,3 +47,26 @@ export function weld(geo, tol = 1e-4) {
   g.setIndex(new THREE.BufferAttribute(count > 65535 ? out : new Uint16Array(out), 1));
   return g;
 }
+
+// 색칠한 조각(paint: position·normal·color)들을 한 도형으로. 꼭짓점을 삼각형마다 복사하지 않고 번호(index)만 이어 붙인다:
+// 모양은 mergeGeometries(toNonIndexed) 와 같고 꼭짓점은 절반도 안 된다 (가게에 처음 들어갈 때 태블릿이 0.3~0.7초 멈췄다). uv 는 버린다
+export function mergeParts(parts) {
+  let nv = 0, ni = 0;
+  for (const g of parts) { const n = g.attributes.position.count; nv += n; ni += g.index?.count ?? n; }
+  const out = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'color']) {
+    const arr = new Float32Array(nv * 3);
+    let at = 0;
+    for (const g of parts) { arr.set(g.attributes[name].array, at); at += g.attributes[name].array.length; }
+    out.setAttribute(name, new THREE.BufferAttribute(arr, 3));
+  }
+  const idx = new (nv > 65535 ? Uint32Array : Uint16Array)(ni);
+  let i = 0, base = 0;
+  for (const g of parts) {
+    const n = g.attributes.position.count, src = g.index?.array;
+    for (let k = 0, c = src?.length ?? n; k < c; k++) idx[i++] = base + (src ? src[k] : k);
+    base += n;
+  }
+  out.setIndex(new THREE.BufferAttribute(idx, 1));
+  return out;
+}

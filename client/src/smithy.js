@@ -1,7 +1,7 @@
 // 작업장 안 (화면): 나무 공방. 판자 바닥 · 아래는 돌, 위는 통나무 벽 · 뒤 벽 공구판 아래 큰 장인 작업대 (서랍·바이스·대패·망치)
 // 왼쪽 뒤 돌 화덕(벌건 숯·불꽃) · 그루터기 위 모루 · 오른쪽 벽 목재 선반 · 톱질 받침 · 물통 · 나무 상자. 자리·막힘은 shared/house.js SMITHY_*
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeParts } from './weld.js';
 import { SMITHY_ROOM, SMITHY_BENCH } from '../../shared/house.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
 import { makeFx } from './build.js';
@@ -143,7 +143,7 @@ function smithyGeometry() {
   }
   // 벽 등불 둘 (뒤 벽 양쪽): 쇠 받침 + 노란 불빛
   for (const x of [ox - 2.6, ox + 2.6]) parts.push(box(0.06, 0.25, 0.12, x, 1.95, B + 0.16, IRON), box(0.18, 0.24, 0.18, x, 1.86, B + 0.28, 0xffe7a0), box(0.22, 0.04, 0.22, x, 2.0, B + 0.28, IRON));
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+  return mergeParts(parts);
 }
 
 export function createSmithyView(scene) {

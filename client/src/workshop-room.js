@@ -1,7 +1,7 @@
 // 가구 공방 안 (화면): 가구 용품점. 쪽모이 마루 · 아래는 나무 판자, 위는 크림색 벽 · 뒤 벽 공구판 아래 공방 작업대 (만들던 의자 · 벽지 두루마리 · 페인트 통)
 // 왼쪽 벽 벽지 견본 여섯 장 · 그 앞 바닥 타일 견본 단 · 진열 가구 (책장 · 괘종시계 · 소파 · 둥근 탁자와 의자 · 화분 과일나무). 자리·막힘은 shared/house.js WORKSHOP_*
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeParts } from './weld.js';
 import { WORKSHOP_ROOM, WORKSHOP_BENCH, FURNITURE } from '../../shared/house.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
 import { furnShape, paperParts, tileParts } from './home.js';
@@ -105,7 +105,7 @@ function workshopGeometry() {
   show(parts, 'fruittree', [1, 1], -81.0, -307.0, 0); // 왼쪽 앞 화분
   // 벽 등불 둘 (뒤 벽 양쪽): 쇠 받침 + 노란 불빛
   for (const x of [ox - 2.4, ox + 2.4]) parts.push(box(0.06, 0.25, 0.12, x, 1.95, B + 0.16, IRON), box(0.18, 0.24, 0.18, x, 1.86, B + 0.28, 0xffe7a0), box(0.22, 0.04, 0.22, x, 2.0, B + 0.28, IRON));
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+  return mergeParts(parts);
 }
 
 export function createWorkshopView(scene) {

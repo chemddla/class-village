@@ -3,7 +3,7 @@
 // 뒤 왼쪽: 활쏘기 과녁 · 왼쪽 벽: 무기 걸이 (목검 · 활 · 지팡이 · 단검 · 힐러 지팡이) · 오른쪽: 짚 허수아비 둘 · 앞 구석: 짚단 · 목검 통
 // 가운데 바닥: 둥근 대련 매트. 자리·막힘은 shared/house.js TRAIN_*
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeParts } from './weld.js';
 import { TRAIN_ROOM, TRAIN_COUNTER, TRAIN_DUMMIES } from '../../shared/house.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
 
@@ -125,7 +125,7 @@ function trainGeometry() {
   for (const [dx, dz, l] of [[-0.1, 0.05, 0.9], [0.09, -0.08, 1.0], [0.07, 0.11, 0.82]]) woodSword(parts, ox - 4.3 + dx, FLOOR + 0.3, oz + 3.3 + dz, l);
   // 옆 벽 창 (햇살 드는 하늘빛 유리 · 나무 살)
   for (const [x, z] of [[L + 0.12, oz + 2.3], [R - 0.12, oz + 2.3], [R - 0.12, oz - 0.5]]) parts.push(box(0.05, 0.9, 1.0, x, 1.75, z, BEAM), box(0.07, 0.76, 0.86, x, 1.75, z, 0xbfe6f5), box(0.09, 0.76, 0.05, x, 1.75, z, BEAM), box(0.09, 0.05, 0.86, x, 1.75, z, BEAM));
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+  return mergeParts(parts);
 }
 
 export function createTrainView(scene) {

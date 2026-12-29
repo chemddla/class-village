@@ -2,7 +2,7 @@
 // 뒤 가운데: 단장 책상과 의자, 그 위 발바닥 방패와 깃발 둘 · 뒤 왼쪽: 의뢰판 · 뒤 오른쪽: 용병 모두의 얼굴 명패
 // 왼쪽: 무기 걸이와 사냥터 지도 탁자 · 오른쪽: 벽난로와 차 탁자 (들른 용병이 쉬는 곳) · 앞 구석: 무기 통과 짐 상자. 자리·막힘은 shared/house.js MERC_*
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeParts } from './weld.js';
 import { MERC_ROOM, MERC_COUNTER } from '../../shared/house.js';
 import { MERCS, GROUNDS } from '../../shared/mercs.js';
 import { CAT_COATS } from './villager/animal-head.js';
@@ -161,7 +161,7 @@ function roomGeometry() {
   }
   // 옆 벽 창 (하늘빛 유리)
   for (const [x, z] of [[L + LOG_R, oz + 2.2], [R - LOG_R, oz - 2.2], [R - LOG_R, oz + 2.4]]) parts.push(box(0.07, 0.96, 1.06, x, 1.7, z, WOOD_D), box(0.09, 0.8, 0.9, x, 1.7, z, 0xbfe6f5), box(0.11, 0.8, 0.05, x, 1.7, z, WOOD_D), box(0.11, 0.05, 0.9, x, 1.7, z, WOOD_D), box(0.2, 0.07, 1.16, x, 1.2, z, WOOD));
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+  return mergeParts(parts);
 }
 
 export function createMercRoomView(scene) {

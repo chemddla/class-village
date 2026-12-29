@@ -5,7 +5,7 @@
 // 과수원 관리소: 뒤 벽 저울 계산대 (접시 저울 · 사과 바구니 · 가격표) 와 위 과일 그림판 · 왼쪽 벽 층층 과일 상자 (사과 · 배 · 귤)
 //   오른쪽 벽 농기구 걸이 (갈퀴 · 삽 · 가지치기 가위) · 물뿌리개와 통 · 가운데 과일 고르는 탁자 · 뒤 벽 위 말린 과일 줄
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeParts } from './weld.js';
 import { RANCH_ROOM, RANCH_COUNTER, ORCHARD_ROOM, ORCHARD_COUNTER } from '../../shared/house.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
 
@@ -118,7 +118,7 @@ function ranchGeometry() {
     parts.push(cyl(0.38, 0.55, wx, 0.375, wz, PLANK_D, 0.4, 14), cyl(0.405, 0.04, wx, 0.25, wz, IRON, 0.405, 14), cyl(0.405, 0.04, wx, 0.52, wz, IRON, 0.405, 14), cyl(0.35, 0.02, wx, 0.6, wz, 0x9ed4e8, 0.35, 14)); }
   // 앞 왼쪽 구석: 기댄 울타리 판자 몇 장 (고칠 것)
   for (let i = 0; i < 3; i++) parts.push(paint(new THREE.BoxGeometry(0.16, 1.1, 0.04).rotateX(-0.2).translate(L + 0.3 + i * 0.2, 0.62, F - 0.75), i % 2 ? PLANK : PLANK_D));
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+  return mergeParts(parts);
 }
 
 function orchardGeometry() {
@@ -174,7 +174,7 @@ function orchardGeometry() {
   { const px = Rx - 0.5, pz = F - 0.55;
     parts.push(cyl(0.18, 0.34, px, 0.27, pz, 0xc8714a, 0.22, 12), rod(0.03, 0.6, 'y', px, 0.7, pz, LOG_D, 6), ball(0.3, px, 1.15, pz, 0x6fae4a), ball(0.2, px + 0.15, 1.05, pz + 0.1, 0x5fa443));
     for (let i = 0; i < 4; i++) parts.push(ball(0.04, px + Math.cos(i * 1.6) * 0.26, 1.08 + (i % 2) * 0.1, pz + Math.sin(i * 1.6) * 0.26, APPLE[i % 3])); }
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+  return mergeParts(parts);
 }
 
 // 들어갔을 때만 만들어 보여 준다

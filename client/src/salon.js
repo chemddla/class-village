@@ -1,7 +1,7 @@
 // 미용실 안 (화면): 분홍 벽 · 체크무늬 바닥 · 오른쪽 벽 거울 선반 · 거울을 보는 미용실 의자 둘 · 뒤 벽 시계와 화분 선반
 // 왼쪽 뒤 샴푸대 (세면대 + 눕는 의자 · 위에 수건 선반) · 서서 쓰는 드라이어 · 의자 사이 도구 수레 · 왼쪽 벽 머리 모양 그림 셋 · 바닥에 잘린 머리카락. 자리·막힘은 shared/house.js SALON_*
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeParts } from './weld.js';
 import { SALON_ROOM, SALON_CHAIRS, SALON_SHELF } from '../../shared/house.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
 import { SALON_QUIZ, SALON_PRICE, SALON_PICK_PRICE, SALON_COLORS, salonHairs, LOOK_EYES, LOOK_NOSES, LOOK_MOUTHS, LOOK_BLUSHES, LOOK_BEARDS } from '../../shared/world.js';
@@ -122,7 +122,7 @@ function salonGeometry() {
       const a = r() * Math.PI * 2, d = 0.35 + r() * 0.3;
       parts.push(paint(new THREE.BoxGeometry(0.06, 0.004, 0.012).rotateY(r() * 3).translate(cx + Math.cos(a) * d, 0.103, cz + Math.sin(a) * d * 0.8), [0x6a4a3a, 0x2e2420, 0xe8b84a][i % 3]));
     } }
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+  return mergeParts(parts);
 }
 
 export function createSalonView(scene) {

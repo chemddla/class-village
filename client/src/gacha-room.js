@@ -4,6 +4,7 @@
 // 왼쪽 벽 캡슐 뽑기 기계 셋 · 오른쪽 벽 인형 진열장. 자리·막힘은 shared/house.js GACHA_*
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeParts } from './weld.js';
 import { GACHA_ROOM, GACHA_COUNTER, GACHA_MACHINES, GACHA_MACHINE_W, GACHA_MACHINE_D } from '../../shared/house.js';
 import { DOLLS, clawLayout, CLAW_BOX, CHUTE } from '../../shared/gacha.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
@@ -128,7 +129,7 @@ function gachaGeometry() {
   for (let k = 0; k < 15; k++) { const x = L + 0.25 + k * ((W - 0.5) / 14), y = WALL_H - 0.05 - Math.abs(Math.sin((k / 14) * Math.PI * 3)) * 0.12; parts.push(ball(0.035, x, y, B + 0.14, [0xffe08a, 0xffb0c0, 0xa8e8d0, 0xb8d0ff][k % 4])); }
   // 앞 구석 작은 화분 둘
   for (const x of [L + 0.35, R - 0.35]) parts.push(cyl(0.13, 0.28, x, FLOOR + 0.14, F - 0.35, 0xc97a4f, 0.16, 10), ball(0.18, x, FLOOR + 0.42, F - 0.35, 0x5f9a3e));
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+  return mergeParts(parts);
 }
 // 기계 유리판 (반투명 · 따로): 앞·옆·뒤 네 판
 function glassGeometry() {
