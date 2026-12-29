@@ -22,6 +22,7 @@ const SOFT = 0.008; // 몸에 닿는 팔을 밀어낼 때 남겨 두는 최대 �
 const TWIST_RATE = 6; // 팔꿈치 비틀기가 따라가는 최대 빠르기 (라디안/초)
 const TWIST_FOLLOW = 30; // 팔꿈치 비틀기가 새 각을 따라가는 빠르기 (클수록 바짝)
 
+// 아래 두 셈은 한 장면에 수백 번 불린다: 배열 풀기([a, b] = …)는 부를 때마다 메모리를 버려서 쓰지 않는다
 // 회전체 몸 부피(lathe): prof는 위→아래 [반지름, 높이], zs는 앞뒤 납작한 비율. 안쪽이면 +깊이와 바깥 방향을 돌려준다
 function latheDepth(c, p, nOut) {
   const { prof, zs } = c;
@@ -32,9 +33,9 @@ function latheDepth(c, p, nOut) {
   const y = Math.min(prof[0][1], Math.max(prof[prof.length - 1][1], p.y));
   let r = prof[0][0];
   for (let i = 1; i < prof.length; i++) {
-    const [r1, y1] = prof[i];
+    const r1 = prof[i][0], y1 = prof[i][1];
     if (y >= y1) {
-      const [r0, y0] = prof[i - 1];
+      const r0 = prof[i - 1][0], y0 = prof[i - 1][1];
       r = r0 + ((r1 - r0) * (y - y0)) / (y1 - y0 || 1);
       break;
     }
@@ -49,7 +50,7 @@ const CAP_BAND = 0.05;
 
 // 타원체 몸 부피(머리): ell = [x, y, z] 반지름
 function ellDepth(c, p, nOut) {
-  const [a, b, e] = c.ell;
+  const a = c.ell[0], b = c.ell[1], e = c.ell[2];
   const k = Math.hypot(p.x / a, p.y / b, p.z / e);
   if (k < 1e-6) { nOut.set(0, 1, 0); return a; }
   nOut.set(p.x / (a * a), p.y / (b * b), p.z / (e * e)).normalize();
@@ -129,7 +130,7 @@ function measure(el, hand, colliders, only) {
     if (only && smp.kind !== only) continue;
     const j = smp.joint === 'elbow' ? el : hand;
     const e = j.matrixWorld.elements; // 팔 행렬은 돌릴 때마다 바로 갱신해 둔다 (rotateWorld·apply)
-    pw.set(...smp.at).applyMatrix4(j.matrixWorld);
+    pw.fromArray(smp.at).applyMatrix4(j.matrixWorld);
     deepest(colliders, pw, smp.r * Math.sqrt(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]), hit); // 세계 배율(x): getWorldScale 과 같은 값
     if (hit.depth > best.depth + 1e-5) {
       best.depth = hit.depth;
@@ -208,7 +209,7 @@ function twistElbow(sh, el, hand, colliders, prev = 0, dt = 1 / 60) {
   return ang;
 }
 
-// 한 쪽 팔(s = 'R'|'L')을 몸 밖으로. 반환값: 마지막에 남은 최대 깊이(점검용)
+// 한 쪽 팔(s = 'R'|'L')을 몸 밖으로
 // hold 0→1: 두 손 쥐기에 손이 묶인 정도. 1이면 손 자리는 그대로(팔꿈치만 비틂), 0이면 팔째 밀어낸다.
 // 그 사이는 밀어낸 자세를 그만큼만 섞어, 쥐는 중·놓는 중에 보정이 켜졌다 꺼지며 손이 튀지 않게 한다
 function resolveArm(rig, s, colliders, hold, dt) {
@@ -219,14 +220,15 @@ function resolveArm(rig, s, colliders, hold, dt) {
   // 1) 팔꿈치가 박혔으면 먼저 비틀어 본다 (손 자리 유지). 안 박혔으면 앞 장면에 비튼 각을 서서히 푼다
   (rig.twist ??= {})[s] = twistElbow(sh, el, hand, colliders, rig.twist[s] ?? 0, dt);
   // 2) 그래도 남으면 어깨째 몸 밖으로 민다. 두 손 쥐기 중에는 도구를 놓치지 않게 손 자리를 그대로 둠
-  if (hold >= 1) return measure(el, hand, colliders);
+  if (hold >= 1) return;
   shQ0.copy(sh.quaternion);
   // 닿기 시작할 때는 살짝만 민다: 남겨 두는 깊이 SOFT·(1 - e^(-깊이/SOFT)) (최대 SOFT). 닿자마자 다 밀면 빠르게 휘두르던 팔이
   // 몸에 닿는 장면에 한 번에 밀려 손이 멈칫했다 (쌍검 1·2타 내리베기가 가슴 앞을 지날 때)
-  const d0 = measure(el, hand, colliders);
-  const keep = SOFT * (1 - Math.exp(-d0 / SOFT));
+  let d = measure(el, hand, colliders);
+  const keep = SOFT * (1 - Math.exp(-d / SOFT));
   for (let it = 0; it < ITER; it++) {
-    if (measure(el, hand, colliders) < keep + 1e-4) break;
+    if (it) d = measure(el, hand, colliders); // 첫 번은 방금 잰 그대로
+    if (d < keep + 1e-4) break;
     // 박힌 점이 바깥 방향으로 움직이도록 (어깨→점) × 바깥 축으로 어깨를 돌린다
     sh.getWorldPosition(S);
     arm.subVectors(best.p, S);
@@ -240,13 +242,12 @@ function resolveArm(rig, s, colliders, hold, dt) {
     sh.quaternion.copy(shQ1.copy(sh.quaternion)).copy(shQ0).slerp(shQ1, 1 - hold);
     sh.updateMatrixWorld(true);
   }
-  return measure(el, hand, colliders);
 }
 
 // rig.colliders 가 있으면 두 팔을 몸 밖으로 바로잡는다. 행렬은 이미 갱신된 상태여야 한다.
 export function resolveArmCollision(rig, dt = 1 / 60) {
   const colliders = rig.colliders;
-  if (!colliders?.length) return [0, 0];
+  if (!colliders?.length) return;
   const hold = THREE.MathUtils.smoothstep(rig.twoHandW ?? 0, 0.15, 0.85);
   for (const c of colliders) {
     c.joint.updateWorldMatrix(true, false);
@@ -255,7 +256,8 @@ export function resolveArmCollision(rig, dt = 1 / 60) {
   }
   fixed = true;
   try {
-    return ['R', 'L'].map((s) => resolveArm(rig, s, colliders, hold, dt));
+    resolveArm(rig, 'R', colliders, hold, dt);
+    resolveArm(rig, 'L', colliders, hold, dt);
   } finally {
     fixed = false;
   }
