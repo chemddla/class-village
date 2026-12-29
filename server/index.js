@@ -13,7 +13,7 @@ import {
   PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, shareBonus, levelOf, xpAt, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
   ELEMENTS, TELEPORT, canTeleport, PLAYER_STATUS,
   MQ_VER, mqMigrate, mainTalked, jobActive, questList, MAIN_QUEST, TUT_VER, tutMigrate,
-  DOG_NAME, DOG_COATS, DOG_ON, dogCoat, dogOn,
+  DOG_NAME, DOG_COATS, DOG_ON, dogCoat, dogOn, AURA_OFF,
   huntXp,
 } from '../shared/world.js';
 // 11-30 꽃 키우기 전 꺾은 꽃 이름 → 지금 이름 (보라 장미는 없어서 보라 튤립)
@@ -193,7 +193,7 @@ const Player = schema({
   bl: 'uint8', // 인벤토리 가방 Lv (0 = 처음 가방). 작업장에서 다음 Lv 가방을 만들면 오르고 가방 칸이 는다 (shared/shop.js bagSlots)
   qk: 'uint8', // 강타 스킬 퀘스트: 나무 몽둥이로 몬스터를 맞힌 수 (SKILL_QUESTS), 배운 뒤에는 단계 (STRIKE_QK)
   dog: 'string', // 사냥개 이름 (사냥꾼만)
-  dg: 'uint8', // 사냥개 패시브: 털색+1 (0 = 아직 안 고름) · DOG_ON 비트면 켬 (shared/world.js dogCoat·dogOn)
+  dg: 'uint8', // 사냥개 패시브: 털색+1 (0 = 아직 안 고름) · DOG_ON 비트면 켬 (shared/world.js dogCoat·dogOn) · 사제·음유시인은 AURA_OFF 비트면 오라 끔 (auraOn)
   j2: 'string', // 2차 직업 (shared/world.js JOB2 열쇠, 비어 있으면 아직). 2차 전직 퀘스트 마지막 단계에 무기를 만들면 정해지고, 바꾸려면 마을회관에서 돈을 낸다 (server/job2.js · jobchange.js)
   jq: 'string', // 2차 전직 퀘스트: 진행 중인 갈래 (JOB2 열쇠, 비어 있으면 안 고름). 포기하면 비운다
   js: 'uint8', // 2차 전직 퀘스트: 진행 중인 단계 (1~3, 0 = 안 고름)
@@ -2231,7 +2231,7 @@ class VillageRoom extends Room {
     const j2ok = (k) => typeof k === 'string' && Object.hasOwn(JOB2, k) && JOB2[k].base === p.job;
     p.j2 = j2ok(save.j2) ? save.j2 : '';
     p.dog = p.j2 === 'hunt' && typeof save.dog === 'string' ? cleanDog(save.dog) : '';
-    p.dg = p.j2 === 'hunt' && dogCoat(n(save.dg, 15)) < DOG_COATS ? n(save.dg, 15) : 0;
+    p.dg = p.j2 === 'hunt' && dogCoat(n(save.dg, 15)) < DOG_COATS ? n(save.dg, 15) : JOB2[p.j2]?.aura ? n(save.dg, 255) & AURA_OFF : 0;
     p.jq = !p.j2 && j2ok(save.jq) ? save.jq : '';
     p.js = p.jq ? Math.max(1, Math.min(JOB2[p.jq].steps.length, n(save.js, 255))) : 0;
     p.jn = p.jq ? n(save.jn, 65535) : 0;

@@ -1,10 +1,10 @@
 // 힐러 (서버): 힐·축복을 파티 친구에게 전하고, 환영·환대로 더할 몫을 알려 준다 (수치는 shared/healer.js · SKILLS)
 // 학생 체력은 그 학생 화면이 세므로, 서버는 누구에게 얼마인지만 정해 알리고 화면이 자기 체력에 더한다
-// 화면에서 받는 것: 'healer' 'heal' | 'bless' (나무 십자가를 든 순간) · 'healAll' | 'protect' (사제, 십장을 든 순간) · 'braveSong' | 'swiftSong' (음유시인, 하프를 든 순간) · 'healGot' 실제로 찬 체력 (환영 퀘스트용)
+// 화면에서 받는 것: 'healer' 'heal' | 'bless' (나무 십자가를 든 순간) · 'healAll' | 'protect' (사제, 십장을 든 순간) · 'braveSong' | 'swiftSong' (음유시인, 하프를 든 순간) · 'auraOn' 켜기/끄기 (치유의 오라 · 신나는 가락) · 'healGot' 실제로 찬 체력 (환영 퀘스트용)
 // 화면으로 보내는 것: 'healed' [힐러 sid, [[sid, 회복량], …]] · 'blessed' [힐러 sid, [sid, …], { hp, atk, def }] (둘 다 모두에게: 빛 효과를 함께 본다)
 //   음유시인: 'song' [음유시인 sid, [sid, …], 스킬 이름] (모두에게) · 'tune' (신나는 가락을 듣는 학생에게만)
 //   사제: 'barrier' [사제 sid, [sid, …], 보호막 양, { hp, def }] (모두에게) · 'aura' 회복량 (받는 학생에게만)
-import { JOB2, SKILLS, TOOLS, fromCm, inField, knowsSkill, levelOf, upList } from '../shared/world.js';
+import { AURA_OFF, JOB2, SKILLS, TOOLS, auraOn, fromCm, inField, knowsSkill, levelOf, upList } from '../shared/world.js';
 import { inDungeon } from '../shared/dungeon.js';
 import { enhOf } from '../shared/forge.js';
 import { crossAtk, healAmount, blessAmount, barrierAmount, wardAmount, auraAmount } from '../shared/healer.js';
@@ -35,9 +35,9 @@ export function setupHealer(room, now = Date.now) {
   // 지금 든 무기로 셈한 십자가 공격력 (extra: 받고 있는 축복)
   const atkNow = (sid, p, extra = blessNow(sid)?.atk ?? 0) => crossAtk(levelOf(p.xp).lv, { sk: skillList(p.sk), up: upList(p.up), en: enhOf(p.en), tool: TOOLS[p.t], extra });
 
-  // 그 2차 무기를 들고 서 있는 j2 직업 학생마다 fn(sid, p, [나와 range m 안의 파티 친구 sid …])
+  // 오라를 켜 두고 그 2차 무기를 들고 서 있는 j2 직업 학생마다 fn(sid, p, [나와 range m 안의 파티 친구 sid …])
   const eachAura = (j2, fn) => players.forEach((p, sid) => {
-    if (p.j2 === j2 && TOOLS[p.t] === JOB2[j2].tool && !p.cuff && room.party.hp(sid) > 0) fn(sid, p, [sid, ...near(sid, JOB2[j2].aura.range).map(([m]) => m)]);
+    if (p.j2 === j2 && auraOn(p.dg) && TOOLS[p.t] === JOB2[j2].tool && !p.cuff && room.party.hp(sid) > 0) fn(sid, p, [sid, ...near(sid, JOB2[j2].aura.range).map(([m]) => m)]);
   });
   // 치유의 오라 (사제 특성): 십장을 든 사제와 둘레의 파티 친구. 사제가 여럿이면 가장 센 것 하나만
   const A = JOB2.priest.aura;
@@ -56,6 +56,10 @@ export function setupHealer(room, now = Date.now) {
     if (on.size) for (const c of room.clients) if (on.has(c.sessionId)) c.send('tune');
   }, JOB2.bard.aura.every * 1000);
 
+  room.onMessage('auraOn', (client, on) => {
+    const p = players.get(client.sessionId);
+    if (JOB2[p?.j2]?.aura) p.dg = on ? 0 : AURA_OFF;
+  });
   room.onMessage('healer', (client, id) => {
     const sid = client.sessionId;
     const p = players.get(sid);

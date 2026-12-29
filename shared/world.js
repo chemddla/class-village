@@ -152,6 +152,9 @@ export const DOG_COATS = 3;
 export const DOG_ON = 8;
 export const dogCoat = (dg) => ((dg ?? 0) & 7) - 1; // -1 = 아직 안 고름
 export const dogOn = (dg) => !!((dg ?? 0) & DOG_ON) && dogCoat(dg) >= 0;
+// 치유의 오라(사제)·신나는 가락(음유시인)도 같은 dg 에: 비트가 있으면 끔. 전직하면 0 이라 처음에는 켜져 있다
+export const AURA_OFF = 16;
+export const auraOn = (dg) => !((dg ?? 0) & AURA_OFF);
 export const ARROW = { max: 999, speed: 24, range: 20, test: 999 }; // test: 테스트 서버 궁수 전직 명령(/archer · /long)으로 넣어 주는 수 · 서버 저장 한도 (서버 q·ar 는 uint16, AMMO_OLD 보다 작게)
 // 마법 지팡이: 에너지 볼 한 발에 드는 마나 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
 // 전격술사 기본 공격 '전격' (나무 팔찌): 앞쪽 가장 가까운 몬스터에게 번개를 잇고, 이어진 동안 tick 초마다 다단히트 (전기 속성)

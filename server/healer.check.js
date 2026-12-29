@@ -1,6 +1,6 @@
 // 힐러 검사: node server/healer.check.js
 import assert from 'node:assert/strict';
-import { ANIM, SKILLS, TOOLS, FIELD, toCm, xpAt, killXp, shareXp, shareBonus, statsOf, abilitiesOf, WEAPON_MULT, passiveId, canWield, knowsSkill, PASSIVE_QUESTS, STONE_UP, WOODS } from '../shared/world.js';
+import { ANIM, AURA_OFF, SKILLS, TOOLS, FIELD, toCm, xpAt, killXp, shareXp, shareBonus, statsOf, abilitiesOf, WEAPON_MULT, passiveId, canWield, knowsSkill, PASSIVE_QUESTS, STONE_UP, WOODS } from '../shared/world.js';
 import { RECIPES, cannotMake } from '../shared/shop.js';
 import { rollLoot, LOOT, LOOT_CHANCE } from '../shared/loot.js';
 import { MATS } from '../shared/ages.js';
@@ -184,6 +184,12 @@ console.log('healer.check: ok', { '힐 Lv10·20·30': [10, 20, 30].map((l) => he
   assert.deepEqual(auras.filter(([s]) => s === 'b'), [['b', 'aura', strong]], '사제가 둘이어도 센 것 하나만');
   hp.b = 0; auras.length = 0; auraTick();
   assert.ok(!auras.some(([s]) => s === 'b'), '쓰러진 친구는 빼고'); hp.b = 40;
+  // 켜고 끄기: 처음에는 켜져 있고(dg 0), 끄면 그 사제의 오라만 그친다. 오라가 없는 직업은 아무 일도 없다
+  players.get('a').j2 = ''; auras.length = 0;
+  say('h', 'auraOn', false); say('b', 'auraOn', false); auraTick();
+  assert.deepEqual([auras.length, h2.dg, players.get('b').dg], [0, AURA_OFF, undefined], '끄면 그친다');
+  say('h', 'auraOn', true); auraTick();
+  assert.deepEqual([auras.length, h2.dg], [3, 0], '다시 켜면 나온다');
   console.log('사제: ok', { '다수 회복 Lv30': all, '오라 Lv30': auraAmount(staff) });
   // 음유시인: 신나는 가락 (하프를 든 동안 곁의 파티 친구에게) · 용기의 노래 (나 + 10m 안의 파티 친구)
   {
@@ -195,6 +201,8 @@ console.log('healer.check: ok', { '힐 Lv10·20·30': [10, 20, 30].map((l) => he
     assert.ok(!auras.length && !say('h', 'healer', 'braveSong'), '하프를 들어야 한다');
     h2.t = TOOLS.indexOf('woodHarp'); tuneTick();
     assert.deepEqual(auras.map(([s, k]) => [s, k]), ['h', 'a', 'b'].map((s) => [s, 'tune']), '먼 친구·파티 아닌 친구는 빼고');
+    auras.length = 0; say('h', 'auraOn', false); tuneTick();
+    assert.equal(auras.length, 0, '가락도 끌 수 있다'); say('h', 'auraOn', true);
     assert.deepEqual(say('h', 'healer', 'braveSong'), ['song', ['h', ['h', 'a', 'b'], 'braveSong']]);
     assert.equal(say('h', 'healer', 'braveSong'), undefined, '대기 시간');
     assert.ok(B.aura.hold > B.aura.every, '다음 소식이 오기 전에 가락이 끊기지 않는다');
