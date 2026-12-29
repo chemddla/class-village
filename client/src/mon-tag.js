@@ -7,7 +7,7 @@ import { headTop } from './execute.js';
 const MAX = 8; // 동시에 뜨는 수 (넘으면 가장 오래전에 때린 것부터 내린다)
 const SHOW = 4, FADE = 0.4; // 마지막으로 때린 뒤 떠 있는 시간 · 그 끝에 흐려지는 시간 (초)
 const REMEASURE = 0.3; // 잇달아 때려도 머리 높이는 이 간격(초)으로만 다시 잰다 (날던 몬스터가 내려앉으면 높이가 바뀐다)
-const TALL = 0.27, GAP = 0.2; // 표 높이 · 머리와의 사이 (m)
+const TALL = 0.18, GAP = 0.34; // 표 높이 · 머리와의 사이 (m)
 const HIDE_OVER = 5; // 나보다 이만큼 넘게 높은 몬스터는 레벨을 '?' 로
 const FONT = 'bold 30px "Maplestory","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
 const H = 42, PAD = 6, SPACE = 11; // 그림 높이 · 양옆 여백 · 레벨과 이름 사이 (px)
@@ -45,8 +45,7 @@ export function createMonTags(scene) {
     else {
       const tex = new THREE.CanvasTexture(document.createElement('canvas'));
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.minFilter = THREE.LinearFilter;
-      tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearMipmapLinearFilter; // 작게 줄여 그려도 글자가 깨지지 않게
       draw(a = { tex, w: 0, lv, name });
     }
     texs.set(key, a);
