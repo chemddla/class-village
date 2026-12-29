@@ -1105,6 +1105,7 @@ body:has(:is(#shop-panel, #build-panel):not(.hidden, [style*="left"])) #actions,
 #party-hud span i { width: 9px; height: 9px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1.5px var(--line); }
 #party-hud .bar { position: relative; height: 14px; border: 2px solid var(--line); border-radius: 4px 9px 9px 4px; overflow: hidden; background: #fffdf7; box-shadow: var(--lift); }
 #party-hud .bar b { position: absolute; inset: 0 auto 0 0; width: 100%; background: url(/hud/hp.webp) left / 124px 100%; transition: width 0.3s ease-out; }
+#party-hud .bar u { position: absolute; top: 0; bottom: 0; background: url(/hud/shield.webp) left / 124px 100%; transition: left 0.3s ease-out, width 0.3s ease-out; } /* 보호막: 체력 끝에 이어 붙는 하늘빛 */
 #party-hud .pm.low span { color: #c93a36; }
 #party-hud .pm.merc span { margin-bottom: 0; } /* 고양이 용병: 체력 막대 없이 이름과 남은 시간 */
 #party-hud .pm.merc svg { width: 13px; height: 13px; flex: none; }

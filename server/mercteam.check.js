@@ -4,7 +4,7 @@ import { MERCS, GROUNDS, mercPlaces, MERC_ALL, MERC_JOIN, TEAM, mercNo, mercOpen
 import { catDmg } from '../shared/cats.js';
 import { BUILDINGS, buildLevel } from '../shared/ages.js';
 import { TUT_STEPS, toCm, xpAt } from '../shared/world.js';
-import { PARTY_XP, PARTY_LOOT, PARTY_MAX } from '../shared/party.js';
+import { PARTY_XP, PARTY_LOOT, PARTY_MAX, PARTY_POS_EVERY } from '../shared/party.js';
 import { setupMercTeam } from './mercteam.js';
 import { setupParty } from './party.js';
 
@@ -42,9 +42,10 @@ const world = (lv, n = 2) => {
   room.mercTeam = setupMercTeam(room);
   const by = (sid) => clients.find((c) => c.sessionId === sid);
   const step = (sec, hunters = []) => { for (let k = 0; k < sec; k++) { clock += 1000; for (const s of hunters) room.mercTeam.hunt(s, 'f1'); for (const [f, ms] of ticks) if (ms === 1000) f(); } };
+  const pos = () => { for (const [f, ms] of ticks) if (ms === PARTY_POS_EVERY) f(); };
   const last = (sid, t) => sent.filter((m) => m[0] === sid && m[1] === t).at(-1)?.[2];
   const did = (sid, t) => sent.filter((m) => m[0] === sid && m[1] === t).length;
-  return { room, on, sent, cast, players, by, step, last, did, say: (sid, t, m) => on[t](by(sid), m) };
+  return { room, on, sent, cast, players, by, step, pos, last, did, say: (sid, t, m) => on[t](by(sid), m) };
 };
 
 // 사무소가 없으면 · 사냥하지 않으면 · 튜토리얼 전이면 · 마을에서는 묻지 않는다
@@ -126,6 +127,13 @@ const world = (lv, n = 2) => {
   w.say('c', 'mercBye', i); assert.equal(room.mercTeam.owner(i), 'b', '아무나 돌려보낼 수 없다');
   w.say('a', 'mercBye', i); assert.equal(room.mercTeam.owner(i), null, '파티장은 돌려보낼 수 있다');
   assert.equal(w.last('a', 'party').members.length, 3, '친구들 파티는 그대로');
+}
+// 파티원 체력바: 체력 %와 보호막 %가 함께 간다 · 숫자만 오면(옛 화면) 보호막 없음 · 엉뚱한 값은 막는다
+{
+  const w = world(0), bar = () => { const n = w.did('a', 'partyPos'); w.pos(); assert.equal(w.did('a', 'partyPos'), n + 1); return w.last('a', 'partyPos')[0].slice(3); };
+  w.say('a', 'partyCreate'); w.say('a', 'partyInvite', 'b'); w.say('b', 'partyAnswer', ['a', true]);
+  assert.deepEqual(bar(), [100, 0]);
+  for (const [msg, want] of [[[80, 20], [80, 20]], [50, [50, 0]], [[100, 1e9], [100, 999]], [[-5, -5], [0, 0]], [['x', 30], [0, 0]], [[70, 'x'], [70, 0]]]) { w.say('b', 'partyHp', msg); assert.deepEqual(bar(), want); }
 }
 const asked = (w) => { for (let k = 0; k < 400 && !w.did('a', 'mercAsk'); k++) w.step(1, ['a']); assert.equal(w.did('a', 'mercAsk'), 1); }; // 콩이가 사무소에 들른 사이면 돌아올 때까지
 for (const how of ['partyLeave', 'partyDisband', 'gone']) {

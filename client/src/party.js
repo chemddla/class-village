@@ -20,8 +20,9 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
   const hud = document.getElementById('party-hud');
   let party = null; // { leader, members: [[sid, 이름, 색], …], mercs: [{ i 용병 번호, sid 함께 싸우는 친구, until }, …] }
   const pos = new Map(); // 파티원 sid → { x, z } (서버가 0.5초마다 알려 줌, m)
-  const hpOf = new Map(); // 파티원 sid → 체력 % (서버가 자리와 같이 알려 줌)
+  const hpOf = new Map(); // 파티원 sid → [체력 %, 보호막 %] (서버가 자리와 같이 알려 줌)
   let sentHp = -1; // 마지막으로 서버에 알린 내 체력 %
+  let sentSh = 0; // 그때 같이 알린 보호막 %
   let sentAt = 0;
   let hudAt = 0;
   let hudOff = false; // 대결장 등에서는 숨긴다
@@ -103,13 +104,13 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
       hud.dataset.key = key;
       hud.innerHTML = mates.map(([sid, name, color]) => `<div class="pm" data-sid="${esc(sid)}">
           <span><i style="background:${hex(COLORS[color % COLORS.length])}"></i>${party.leader === sid ? ei('👑') : ''}${esc(name)}</span>
-          <div class="bar"><b></b></div></div>`).join('') + pals.map((m) => `<div class="pm merc"><span>${ICO.merc}${MERCS[m.i].name} <small>${mins(m.until)}분</small></span></div>`).join(''); // 고양이 용병은 다치지 않는다: 이름과 남은 시간만
+          <div class="bar"><b></b><u></u></div></div>`).join('') + pals.map((m) => `<div class="pm merc"><span>${ICO.merc}${MERCS[m.i].name} <small>${mins(m.until)}분</small></span></div>`).join(''); // 고양이 용병은 다치지 않는다: 이름과 남은 시간만
     }
     for (const row of hud.querySelectorAll('.pm[data-sid]')) {
-      const v = hpOf.get(row.dataset.sid) ?? 100;
-      const w = `${v}%`;
-      const b = row.querySelector('b');
-      if (b.style.width !== w) b.style.width = w;
+      const [v, sh] = hpOf.get(row.dataset.sid) ?? [100, 0];
+      const full = Math.max(100, v + sh); // 내 막대처럼: 보호막은 체력 끝에 잇고, 최대 체력을 넘으면 막대 전체가 그만큼을 담는다
+      row.querySelector('b').style.width = row.querySelector('u').style.left = `${(v / full) * 100}%`;
+      row.querySelector('u').style.width = `${(sh / full) * 100}%`;
       row.classList.toggle('low', v < 25);
     }
   }
@@ -186,9 +187,9 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
       });
       r.onMessage('partyPos', (list) => {
         pos.clear();
-        for (const [sid, x, z, hp] of list ?? []) {
+        for (const [sid, x, z, hp, sh] of list ?? []) {
           pos.set(sid, { x: fromCm(x), z: fromCm(z) });
-          if (Number.isFinite(hp)) hpOf.set(sid, hp);
+          if (Number.isFinite(hp)) hpOf.set(sid, [hp, sh || 0]);
         }
         renderHud();
       });
@@ -236,18 +237,20 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
       }
     },
     render,
-    // 장면마다: 내 체력 비율(0~1)을 파티원에게 알리고 (바뀌었을 때만, 0.3초에 한 번까지), 대결장에서는 체력바를 숨긴다
+    // 장면마다: 내 체력·보호막 비율(최대 체력 = 1)을 파티원에게 알리고 (바뀌었을 때만, 0.3초에 한 번까지), 대결장에서는 체력바를 숨긴다
     // healed: 체력을 채워 주는 용병 곁 (파티가 없어도 체력을 알린다)
-    tick(hpFrac, hidden, healed = false) {
+    tick(hpFrac, shFrac, hidden, healed = false) {
       if (hidden !== hudOff) { hudOff = hidden; renderHud(); }
       if (party?.mercs.length && performance.now() - hudAt > 5000) { hudAt = performance.now(); renderHud(); } // 용병의 남은 시간
       if ((!party || party.members.length < 2) && !healed && sentHp >= 100) return; // 다쳤다고 알렸으면 다 나을 때까지는 알린다 (옛 체력이 서버에 남지 않게)
       const v = Math.ceil(Math.max(0, Math.min(1, hpFrac)) * 100); // 0 은 쓰러졌을 때만 (힐이 쓰러진 친구를 건너뛴다)
+      const sh = Math.ceil(shFrac * 100);
       const now = performance.now();
-      if (v === sentHp || now - sentAt < 300) return;
+      if ((v === sentHp && sh === sentSh) || now - sentAt < 300) return;
       sentHp = v;
+      sentSh = sh;
       sentAt = now;
-      send('partyHp', v);
+      send('partyHp', [v, sh]);
     },
     // P: 내가 파티장이고 파티 밖 친구 곁에 있으면 초대하고 true (아니면 false → 내 정보 창)
     invite() {

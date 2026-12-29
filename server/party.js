@@ -3,8 +3,8 @@
 // 화면으로 보내는 것:
 //   'party'    { leader: 파티장 sid, members: [[sid, 이름, 색 번호], …], mercs: [[용병 번호, 함께 싸우는 학생 sid, 남은 ms], …], auto: 용병과 단둘이라 다른 파티에 갈 수 있다 } 또는 null (파티 없음)
 //   'partyAsk' [초대한 파티장 sid, 파티장 이름] · 'partyReq' [가입 신청한 sid, 이름] (파티장에게) · 'partyList' [[파티 번호, 파티장 sid, [[sid, 이름, 색], …]], …]
-//   'partyPos' [[sid, x cm, z cm, 체력 %], …] (나 빼고) · 'partyMsg' 알림 글
-// 화면에서 받는 것: 'partyHp' 내 체력 % (0~100, 체력은 화면이 셈한다. 파티원 미니 체력바용)
+//   'partyPos' [[sid, x cm, z cm, 체력 %, 보호막 %], …] (나 빼고) · 'partyMsg' 알림 글
+// 화면에서 받는 것: 'partyHp' [내 체력 % (0~100), 보호막 % (최대 체력에 견준 양, 100 을 넘을 수 있다)] (둘 다 화면이 셈한다. 파티원 미니 체력바용)
 import { fromCm, inField } from '../shared/world.js';
 import { mapKey } from '../shared/house.js';
 import { PARTY_MAX, PARTY_ASK_TIME, PARTY_POS_EVERY, PARTY_NEAR, partyBonus } from '../shared/party.js';
@@ -16,6 +16,7 @@ export function setupParty(room) {
   const asks = new Map(); // 초대받은 sid → { from: 파티장 sid, id: 파티 번호, until: 시각 }
   const reqs = new Map(); // 가입 신청한 sid → { id: 파티 번호, until: 시각 } (파티장이 받아 주면 들어간다)
   const hpOf = new Map(); // sid → 체력 % (화면이 알려 준 것. 파티원 미니 체력바용)
+  const shOf = new Map(); // sid → 보호막 % (hpOf 와 같이 온다)
   let nextId = 0;
   const players = room.state.players;
   const clientOf = (sid) => room.clients.find((c) => c.sessionId === sid);
@@ -92,8 +93,10 @@ export function setupParty(room) {
 
   // 내 체력 % (파티에 있거나, 체력을 채워 주는 용병 곁에 있을 때 화면이 보낸다)
   room.onMessage('partyHp', (client, v) => {
-    const n = Math.round(Number(v));
-    if (Number.isFinite(n)) hpOf.set(client.sessionId, Math.max(0, Math.min(100, n)));
+    const [n, sh] = [v].flat().map((e) => Math.round(Number(e))); // 새로 고치지 않은 화면은 체력만 숫자로 보낸다
+    if (!Number.isFinite(n)) return;
+    hpOf.set(client.sessionId, Math.max(0, Math.min(100, n)));
+    shOf.set(client.sessionId, Number.isFinite(sh) ? Math.max(0, Math.min(999, sh)) : 0);
   });
 
   room.onMessage('partyCreate', (client) => {
@@ -217,14 +220,14 @@ export function setupParty(room) {
     for (const [sid, r] of reqs) if (r.until < now) reqs.delete(sid);
     for (const pt of parties.values()) {
       if (pt.members.length < 2) continue;
-      const pos = pt.members.map((sid) => { const p = players.get(sid); return p ? [sid, p.x, p.z, hpOf.get(sid) ?? 100] : null; }).filter(Boolean);
+      const pos = pt.members.map((sid) => { const p = players.get(sid); return p ? [sid, p.x, p.z, hpOf.get(sid) ?? 100, shOf.get(sid) ?? 0] : null; }).filter(Boolean);
       for (const sid of pt.members) send(sid, 'partyPos', pos.filter((e) => e[0] !== sid));
     }
   }, PARTY_POS_EVERY);
 
   return {
     // 완전히 나간 학생 (다시 붙기를 기다리는 동안은 그대로 둔다)
-    gone(sid) { asks.delete(sid); reqs.delete(sid); hpOf.delete(sid); remove(sid); },
+    gone(sid) { asks.delete(sid); reqs.delete(sid); hpOf.delete(sid); shOf.delete(sid); remove(sid); },
     // 같은 파티 친구 sid 들 모두 (나 빼고, 어디 있든)
     members(sid) { return (parties.get(partyOf.get(sid))?.members ?? []).filter((o) => o !== sid); },
     hp(sid) { return hpOf.get(sid) ?? 100; }, // 체력 % (0 이면 쓰러져 있음)
