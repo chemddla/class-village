@@ -19,7 +19,7 @@ for (const [name, base] of [['harpWalk', 'walk'], ['harpRun', 'run']]) ACTIONS[n
 
 // 기본 공격 '울림': 몸을 틀며 줄을 바깥으로 크게 훑고 → 안쪽으로 되훑기를 번갈아 한다. 훑는 순간(hit) 음파가 앞으로 나간다 (arrows.js wave)
 // 초: 당긴 때 up · 버틴 때 hold · 훑어 소리 나는 때 hit · 다음 타로 넘어가는 때 next · 끝 end
-export const STRUM = { up: 0.15, hold: 0.18, hit: 0.27, next: 0.5, end: 0.78 };
+export const STRUM = { up: 0.18, hold: 0.22, hit: 0.33, next: 0.62, end: 0.95 };
 function strum(from, side) { // from: 앞 타가 멈춘 손 자리 · side: 1 바깥으로 · -1 안쪽으로
   const T = STRUM;
   return {

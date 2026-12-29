@@ -1259,9 +1259,16 @@ function onMercCare([i, list]) {
     toast(S.heal ? `${mercName(i)}의 치유! 곁에 있으면 가끔 체력을 채워 줘요` : `${mercName(i)}의 ${JOB2.bard.trait}! ${S.tune}초 동안 공격력 +${pc(A.atk)}% · 공격 속도·이동 속도 +${pc(A.move)}%`);
   }, AID_AT[m.job]);
 }
-// 치유의 오라 (사제 특성): 다쳤을 때만 차고, 찬 만큼만 숫자로 보인다
+// 치유의 오라 (사제 특성): 다쳤을 때만 차고, 찬 만큼만 숫자로 보인다. 오라 안에 있는지는 체력이 가득해도 보인다 (사제에게서 번지는 안개 · 내 발치의 안개)
+const auraOn = (char, j2, tool) => j2 === 'priest' && TOOLS[tool] === JOB2.priest.tool && char.anim !== ANIM.FAINT; // 오라를 두른 사제인가
 function onAura(n) {
   if (!me || isDown()) return;
+  const A = JOB2.priest.aura;
+  if (auraOn(me, myJ2, local.tool)) HealerFx.mist(me, A.range);
+  for (const [sid, { char: c }] of others) {
+    if (c && party.has(sid) && auraOn(c, room.state.players.get(sid)?.j2, c.tool) && Math.hypot(c.x - me.x, c.z - me.z) <= A.range + 1) HealerFx.mist(c, A.range); // 1: 자리가 늦게 오는 만큼
+  }
+  HealerFx.floatOn(me, 'aura', A.every + 1); // 다음 소식이 올 때까지
   const got = Math.round(Math.min(n, ab.hpMax - stats.hp));
   if (got < 1) return;
   stats.hp = Math.min(ab.hpMax, stats.hp + n);
@@ -1773,6 +1780,7 @@ function loseHp(dmg) {
   for (const k in heard) hear(k, 0);
   HealerFx.floatOff(me, 'brave');
   HealerFx.floatOff(me, 'swift');
+  HealerFx.floatOff(me, 'aura');
   clearMyStatus();
   local.act = ANIM.FAINT;
   local.actLeft = local.hurt = actTime(ANIM.FAINT);
@@ -2636,6 +2644,7 @@ function rogueStep(now, dt) {
     const swift = char.swiftUntil > now;
     char.tempo = char === me ? songTempo() : swift ? 1 + SKILLS.swiftSong.song.aspd : 1; // 친구가 가락을 듣는지는 모른다
     char.aspd = rogueSpeed(char, p ? p.j2 : myJ2, tool, now);
+    if (auraOn(char, p ? p.j2 : myJ2, tool)) HealerFx.floatOn(char, 'aura', 1); // 십장을 든 사제는 누구에게나 보이고, 넣으면 바로 사라진다
     const haste = hasteOn(char) && TOOLS[tool] === 'windDagger'; // 단도를 들고 있을 때만 바람 자국
     stealthFade(char, dt);
     const full = char === me && rogueOn() && rogueHasteK(now) >= JOB2.rogue.haste.max - 1e-6;

@@ -1,5 +1,5 @@
 // 힐러 이펙트: 십자가에서 둥근 빛과 작은 조각이 퍼지고, 받은 사람 둘레로도 떠오른다. 힐은 초록 더하기(+), 축복은 금빛 별, 보호(사제)는 하늘빛 방패. 기본 공격은 다른 직업과 같은 별 조각이라 여기 없다 (main.js)
-// 1차 전직(힐·축복)은 단순하게 둔다 (빛기둥·바닥 무늬·고리 같은 화려한 것은 넣지 않는다). 바닥 고리(wave)는 2차 스킬 '보호'만
+// 1차 전직(힐·축복)은 단순하게 둔다 (빛기둥·바닥 무늬·고리 같은 화려한 것은 넣지 않는다). 바닥 고리(wave)는 2차 스킬 '보호'만, 치유의 오라는 은은한 안개(mist)
 // 그림은 진한 테두리 + 같은 빛깔 속: 풀밭 위에서 번진 빛만 쓰면 색이 묻혀 안 보인다
 import * as THREE from 'three';
 import { FX } from './fx.js';
@@ -8,6 +8,7 @@ import { ANIM } from '../../shared/world.js';
 const PI = Math.PI;
 const C = {
   heal: { main: '#5fdc78' },
+  aura: { main: '#c9ffdc' }, // 치유의 오라: 안개라 옅은 풀빛 흰색
   bless: { main: '#ffd24a' },
   protect: { main: '#8fd4fb' },
   song: { main: '#86d6ff' }, // 신나는 가락
@@ -61,6 +62,15 @@ const DRAW = {
     g.lineWidth = 18; g.stroke();
     g.beginPath(); g.ellipse(-r * 0.27, r * 0.68, r * 0.47, r * 0.36, -0.4, 0, PI * 2); g.fill();
   }),
+  // 안개: 옅은 뭉게 여럿을 겹쳐 얼룩지게. 가장자리는 완전히 녹는다
+  fog: (k) => picture(256, (g, R) => {
+    for (let i = 0; i < 26; i++) {
+      const a = i * 2.4, d = R * 0.6 * Math.sqrt(i / 26), r = R * (0.24 + 0.14 * ((i * 7) % 5) / 4), x = Math.cos(a) * d, y = Math.sin(a) * d;
+      const f = g.createRadialGradient(x, y, 0, x, y, r);
+      f.addColorStop(0, `${k.main}48`); f.addColorStop(0.5, `${k.main}20`); f.addColorStop(1, `${k.main}00`);
+      g.fillStyle = f; g.fillRect(-R, -R, R * 2, R * 2);
+    }
+  }),
   plus: (k) => picture(64, (g, R) => {
     const r = R * 0.7, w = R * 0.25;
     g.beginPath();
@@ -75,7 +85,7 @@ const DRAW = {
 let scene = null;
 const live = [], spare = {}, tex = {};
 const PLANE = new THREE.PlaneGeometry(1, 1);
-const BIT = { heal: 'plus', bless: 'star', protect: 'shield', song: 'note', brave: 'note', swift: 'note' }; // 흩날리는 조각: 힐은 더하기, 축복은 별, 보호는 방패
+const BIT = { heal: 'plus', aura: 'fog', bless: 'star', protect: 'shield', song: 'note', brave: 'note', swift: 'note' }; // 흩날리는 조각: 힐은 더하기, 축복은 별, 보호는 방패
 function piece(shape, kind, life, fn, wait = 0) { // fn(m, k): k = 0 → 1
   if (!scene || live.length > 120) return; // 여럿이 한꺼번에 써도 그리기가 끝없이 늘지 않게
   const id = `${shape}_${kind}`;
@@ -179,6 +189,19 @@ function waveAll(dt) {
     w.m.material.opacity = 0.9 * (1 - smooth((k - 0.45) / 0.55));
   }
 }
+// 치유의 오라: 회복할 때마다 사제 발밑에서 옅은 안개가 radius m (닿는 넓이)까지 바닥에 깔리며 천천히 번졌다가 스러진다
+const LAY = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -PI / 2), turnQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 0, 1);
+export function mist(char, radius) {
+  if (!seen(char) || live.some((p) => p.m.userData.id === 'fog_aura')) return; // 한 번에 하나만: 화면을 넓게 덮어 겹치는 만큼 무겁다 (사제가 여럿이거나 다른 탭에 가 있는 동안 소식이 밀렸을 때)
+  const turn = Math.random() * PI * 2;
+  piece('fog', 'aura', 3.6, (m, k) => {
+    const p = char.root.position;
+    m.position.set(p.x, p.y + 0.1, p.z);
+    m.quaternion.copy(LAY).multiply(turnQ.setFromAxisAngle(UP, turn + k * 0.5));
+    m.scale.setScalar(radius * 2 * (0.25 + 0.75 * out3(k)));
+    m.material.opacity = smooth(k / 0.25) * (1 - smooth((k - 0.4) / 0.6));
+  });
+}
 // 힐·축복을 받은 사람: 발치에서 머리 위까지 조각이 몸을 감싸며 떠오른다
 export function received(char, kind) {
   if (!seen(char)) return;
@@ -194,13 +217,14 @@ export function received(char, kind) {
   }
 }
 
-// ── 버프가 이어지는 동안 몸 둘레를 천천히 떠다니는 조각: 축복은 별, 용기·신속의 노래는 음표, 보호는 방패 (둥근 막이 다 깎인 뒤에만) ── 반 전체가 받아도 종류마다 한 번에 그린다
+// ── 버프가 이어지는 동안 몸 둘레를 천천히 떠다니는 조각: 축복은 별, 용기·신속의 노래는 음표, 보호는 방패 (둥근 막이 다 깎인 뒤에만), 치유의 오라는 발치의 안개 ── 반 전체가 받아도 종류마다 한 번에 그린다
 const EACH = 4, MAX = 160;
-// on: 캐릭터 → { from 나타나는 때, until 끝나는 때 } (ms) · spin 도는 빠르기 · r 반지름 · y 높이 · 둘을 함께 받아도 겹치지 않게 서로 반대로, 다른 높이로 돈다
+// on: 캐릭터 → { from 나타나는 때, until 끝나는 때 } (ms) · spin 도는 빠르기 · r 반지름 · y 높이 · up 하나 걸러 더 높이 (없으면 0.5) · 둘을 함께 받아도 겹치지 않게 서로 반대로, 다른 높이로 돈다
 const FLOAT = {
   bless: { on: new Map(), mesh: null, spin: 0.9, r: 0.58, y: 0.45, size: 0.12 },
   brave: { on: new Map(), mesh: null, spin: -0.75, r: 0.68, y: 0.6, size: 0.16 },
   swift: { on: new Map(), mesh: null, spin: 2.4, r: 0.56, y: 0.2, size: 0.14 }, // 다리 높이에서 빠르게
+  aura: { on: new Map(), mesh: null, spin: -0.5, r: 0.5, y: 0.32, size: 1.15, up: 0.12 }, // 크고 옅은 뭉게가 낮게 겹쳐 돈다
   protect: { on: new Map(), mesh: null, spin: 0.6, r: 0.66, y: 0.4, size: 0.24, wait: (char, now) => char.shieldUntil > now }, // wait: 이러는 동안은 나오지 않는다
 };
 let time = 0;
@@ -235,7 +259,7 @@ function floatKind(kind, F) {
     const p = char.root.position;
     for (let i = 0; i < EACH && n < MAX; i++) {
       const a = time * F.spin + (i / EACH) * PI * 2, r = F.r + 0.06 * Math.sin(time * 1.3 + i * 2);
-      pos.set(p.x + Math.sin(a) * r, p.y + F.y + (i % 2) * 0.5 + 0.13 * Math.sin(time * 1.7 + i * 1.9), p.z + Math.cos(a) * r);
+      pos.set(p.x + Math.sin(a) * r, p.y + F.y + (i % 2) * (F.up ?? 0.5) + (F.up ?? 0.13) * Math.sin(time * 1.7 + i * 1.9), p.z + Math.cos(a) * r);
       F.mesh.setMatrixAt(n++, m4.compose(pos, face, size.setScalar((F.size + 0.02 * Math.sin(time * 4 + i * 2.3)) * show)));
     }
   }

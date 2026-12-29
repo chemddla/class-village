@@ -674,18 +674,18 @@ export const SKILLS = {
   // 보호 (사제 Lv 35 액티브): dur 초 동안 나와 range m 안의 파티 친구 모두에게 보호막을 씌우고 최대 체력·방어력을 올린다
   //   보호막 = 십장 공격력 × barrier, 체력·방어력 = 십장 공격력 × buff (Lv 35 보호막 143 · 체력 +71 · 방어력 +14.3)
   //   보호막은 체력보다 먼저 깎이고(client/src/shield.js), 다 깎여도 체력·방어력은 dur 초를 채운다. 누구에게 얼마인지는 서버가 정한다 (server/healer.js)
-  protect: { name: '보호', icon: '🛡️', type: 'active', job: 'healer', j2: 'priest', lv: 35, mp: 50, cool: 60, dur: 20, range: 10, barrier: 2, buff: { hp: 1, def: 0.2 }, key: 'F',
+  protect: { name: '보호', icon: '🛡️', type: 'active', job: 'healer', j2: 'priest', lv: 35, mp: 50, cool: 40, dur: 20, range: 10, barrier: 2, buff: { hp: 1, def: 0.2 }, key: 'F',
     weapons: { crossStaff: ANIM.PROTECT_CAST },
     desc: '20초 동안 나와 10m 안의 파티 친구들에게 보호막을 씌우고 체력·방어력을 올려요. 보호막은 체력보다 먼저 깎여요. 십장 공격력이 셀수록 많이 올라요' },
   // 용기의 노래 (음유시인 Lv 30 액티브): dur 초 동안 나와 range m 안의 파티 친구 모두의 공격력 +song.atk(비율) · 모든 속성 공격력 +song.elemAtk
   //   비율이라 누가 불러도 같다: 음유시인이 여럿이어도 겹치지 않고 시간만 새로 센다. 축복(더하는 공격력)·신나는 가락과는 함께 듣는다
-  braveSong: { name: '용기의 노래', icon: '🎶', type: 'active', job: 'healer', j2: 'bard', lv: 30, mp: 40, cool: 40, dur: 20, range: 10, song: { atk: 0.1, elemAtk: 0.15 }, key: 'D',
+  braveSong: { name: '용기의 노래', icon: '🎶', type: 'active', job: 'healer', j2: 'bard', lv: 30, mp: 40, cool: 30, dur: 20, range: 10, song: { atk: 0.1, elemAtk: 0.15 }, key: 'D',
     weapons: { woodHarp: ANIM.BRAVE_SONG },
     desc: '20초 동안 나와 10m 안의 파티 친구들의 공격력을 10%, 모든 속성 공격력을 15% 올려요' },
   // 신속의 노래 (음유시인 Lv 35 액티브): dur 초 동안 나와 range m 안의 파티 친구 모두의 공격 속도 +song.aspd · 이동 속도 +song.move (신나는 가락과 더한다)
   //   공격 속도는 땅에서 하는 기본 공격에만 듣는다 (client/src/character.js BASIC_SWINGS). 음유시인이 여럿이어도 겹치지 않는다. 로그의 쾌속과 겹치면 이동은 큰 쪽만 (main.js rogueMove)
   //   move 를 올리면 서버의 이동 허용치도 따라 오른다 (server/index.js 'm')
-  swiftSong: { name: '신속의 노래', icon: '🎼', type: 'active', job: 'healer', j2: 'bard', lv: 35, mp: 40, cool: 40, dur: 20, range: 10, song: { aspd: 0.2, move: 0.15 }, key: 'F',
+  swiftSong: { name: '신속의 노래', icon: '🎼', type: 'active', job: 'healer', j2: 'bard', lv: 35, mp: 40, cool: 30, dur: 20, range: 10, song: { aspd: 0.2, move: 0.15 }, key: 'F',
     weapons: { woodHarp: ANIM.SWIFT_SONG },
     desc: '20초 동안 나와 10m 안의 파티 친구들의 공격 속도를 20%, 이동 속도를 15% 올려요. 공격 속도는 땅에서 하는 기본 공격에 들어요' },
   // 심판의 일격 (성전사 Lv 30 액티브): 앞으로 dist m 뛰어올라 땅을 내려찍어, 찍은 자리 둘레 radius m 의 몬스터를 모두 치고 stun 초 동안 기절시킨다. 뛰는 동안은 맞아도 끊기지 않는다
