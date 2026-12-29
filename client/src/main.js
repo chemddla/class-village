@@ -4907,7 +4907,7 @@ function renderShop() {
   else if (shopOpen === 'ranch') renderRanchPanel(shopPanel, { tab: inRoom === RANCH_LOT ? ranchTab : null, list: villageBuild?.ranch, lv: buildLevel(villageBuild, 'ranch'), bag, me: room?.state.players.get(room?.sessionId)?.name ?? '', send });
   else if (shopOpen === 'orchard') renderOrchardPanel(shopPanel, { trees: plants, me: room?.state.players.get(room?.sessionId)?.name ?? '', send });
   else if (shopOpen === 'gacha') renderGachaPanel(shopPanel, { lv: buildLevel(villageBuild, 'gacha'), money, dex });
-  else if (shopOpen === 'train') renderTrainPanel(shopPanel, { me: { lv: levelOf(myXp).lv, job: myJob, j2: myJ2, jq: myJq, sk: mySkills, qk: myQuestHits }, tq: myTq, ico: (id) => skillIco(id, mySkill(id)), send, onJob: pickMyJob, onJob2: pickMyJob2 });
+  else if (shopOpen === 'train') renderTrainPanel(shopPanel, { me: { lv: levelOf(myXp).lv, job: myJob, j2: myJ2, jq: myJq, sk: mySkills, qk: myQuestHits }, tq: myTq, pick: jobPick() ? { name: JOBS[jobPick()].name, obj: JOB_INFO[jobPick()].obj } : null, ico: (id) => skillIco(id, mySkill(id)), send, onJob: pickMyJob, onJob2: pickMyJob2 });
   else if (shopOpen === 'merc') renderMercPanel(shopPanel, { lv: buildLevel(villageBuild, 'mercs'), team: mercs.team(), now: mercs.now(), me: room?.sessionId });
   else if (shopOpen === 'cafe') renderCafePanel(shopPanel, { lv: buildLevel(villageBuild, 'cafe'), money, cf: room?.state.players.get(room?.sessionId)?.cf ?? '', send });
   else if (shopOpen === 'pharm') renderPharmPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'pharmacy'), shop: buildLevel(villageBuild, 'shop'), money, send });
@@ -4966,7 +4966,7 @@ function tutCtx() {
   if (onForest) tutFlags.forest = true;
   if (onSwamp) tutFlags.swamp = true;
   if (onDesert) tutFlags.desert = true;
-  return { bag, money, bl: myBl, own: ownTools, up: myUp, dex, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, dc: myDc, mt: mtSaved, mercOk: mercs.today() > 0, worn: myWorn, armors: myArmors, skills: mySkills, toTrain: buildLevel(villageBuild, 'training') >= 1 && (notTaken('job') || notTaken('job2')), flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), forgeLv: buildLevel(villageBuild, 'forge'), en: myEn, storeLv: villageBuild?.store?.lv ?? 0, hasDoor: !!myHome()?.at, hasKit: !!myHome()?.kit, houseLv: myHome()?.lv ?? 0, debt: myHome()?.debt ?? 0, furnN: myHome()?.furn?.length ?? 0, yardN: myHome()?.yard?.length ?? 0,
+  return { bag, money, bl: myBl, own: ownTools, up: myUp, dex, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, dc: myDc, mt: mtSaved, mercOk: mercs.today() > 0, worn: myWorn, armors: myArmors, skills: mySkills, training: trainOn(), toTrain: trainOn() && (notTaken('job') || notTaken('job2') || needPick('job') || needPick('job2')), flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), forgeLv: buildLevel(villageBuild, 'forge'), en: myEn, storeLv: villageBuild?.store?.lv ?? 0, hasDoor: !!myHome()?.at, hasKit: !!myHome()?.kit, houseLv: myHome()?.lv ?? 0, debt: myHome()?.debt ?? 0, furnN: myHome()?.furn?.length ?? 0, yardN: myHome()?.yard?.length ?? 0,
     seedLv: buildLevel(villageBuild, 'seed'), cafeLv: buildLevel(villageBuild, 'cafe'), pharmLv: buildLevel(villageBuild, 'pharmacy'), forgeWait: siteOpen('forge') ? '' : builtAge(villageBuild, 'forge') >= BUILDINGS.forge.ages.length ? '제련소는 벌써 끝까지 다 지었어요.' : waitText(villageBuild, 'forge'), site: ['townhall', ...Object.keys(BUILDINGS).filter((id) => !BRIDGE_PLOTS.includes(id)), ...BRIDGE_PLOTS].find(siteOpen) ?? '' }; // site: 지금 재료를 낼 수 있는 공사 하나
 }
 function renderTut() {
@@ -5697,10 +5697,10 @@ function trackList() {
   const mobs = (mon) => `Lv ${mon[0]}~${mon[1]} 몬스터`;
   for (const id of trainQuests({ lv: levelOf(myXp).lv, job: myJob, j2: myJ2, sk: mySkills, qk: myQuestHits })) {
     if (!myTq.includes(id) && !(id === 'strike' && strikeNow() > 1)) continue; // 아직 훈련소에서 안 받음
-    if (id === 'job') { add(id, '전직', jobPick() ? `작업대에서 ${JOB_INFO[jobPick()].obj} 만들기` : '퀘스트 창에서 직업 고르기'); continue; }
+    if (id === 'job') { add(id, '전직', jobPick() ? `작업대에서 ${JOB_INFO[jobPick()].obj} 만들기` : `${pickWhere()} 직업 고르기`); continue; }
     if (id === 'job2') {
       const j = JOB2[myJq], st = j?.steps[(myJs || 1) - 1];
-      if (!st) add(id, '2차 전직', '퀘스트 창에서 2차 직업 고르기');
+      if (!st) add(id, '2차 전직', `${pickWhere()} 2차 직업 고르기`);
       else add(id, `2차 전직 · ${j.name}`, st.what.split(': ').pop(), myJn, st.by === 'make' ? 0 : st.n);
       continue;
     }
@@ -5805,17 +5805,18 @@ function renderQuests() {
         on ? `<p>${ps.name} 스킬을 배웠어요! (${ps.effect})</p>`
           : `<div class="q-head"><span>${pq.mon ? `Lv ${pq.mon[0]}~${pq.mon[1]} ` : ''}${pq.what}</span><b class="q-num">${Math.min(myPassiveKills, pq.n).toLocaleString()} / ${pq.n.toLocaleString()}${pq.unit ?? ''}</b></div>${bar(myPassiveKills, pq.n)}<p class="inv-help">${brHtml(pq.tip, 30)}</p><p>배우면 ${ps.effect}</p>`, pid === nowPid ? 'passive' : null);
     }).join('');
-  // 전직 퀘스트
+  // 전직 퀘스트 (직업은 훈련소 접수대에서 고른다. 훈련소가 아직 없는 마을만 여기서 고른다)
+  const pickHere = !trainOn();
   const jobHtml = !myJob && lv < JOB_LEVEL ? '' : !myJob && !myTq.includes('job') ? goTake('job', '전직 퀘스트', 'job') : card(!!myJob, '전직 퀘스트', myJob ? '완료' : `Lv ${JOB_LEVEL}`,
     myJob ? `<p>${JOBS[myJob].name} 전직을 마쳤어요!${myJ2 ? '' : `<br>마을회관에서 ${fmtC(JOB_CHANGE_PRICE[1])}을 내면 직업을 바꿀 수 있어요.`}</p>`
-      : !jobPick() ? '<p>전사·궁수·마법사·도적·힐러 가운데 내 직업을 골라 퀘스트를 시작해요.</p><button type="button" data-job-pick>직업 고르기</button>'
-        : `<p>${JOBS[jobPick()].name}의 길: 작업대에서 <b>${JOB_INFO[jobPick()].obj}</b> 만들면 전직해요.</p>${need([RECIPES.find((r) => r.job === jobPick())?.id])}<p>전직한 뒤에는 마을회관에서 돈을 내고 바꿔요.</p><button type="button" data-job-pick>다시 고르기</button>`, 'job');
+      : !jobPick() ? '<p>전사·궁수·마법사·도적·힐러 가운데 내 직업을 골라 퀘스트를 시작해요.</p>' + (pickHere ? '<button type="button" data-job-pick>직업 고르기</button>' : '<p><b>훈련소</b> 접수대에서 골라요.</p>')
+        : `<p>${JOBS[jobPick()].name}의 길: 작업대에서 <b>${JOB_INFO[jobPick()].obj}</b> 만들면 전직해요.</p>${need([RECIPES.find((r) => r.job === jobPick())?.id])}<p>${pickHere ? '' : '다른 직업은 훈련소에서 다시 골라요.<br>'}전직한 뒤에는 마을회관에서 돈을 내고 바꿔요.</p>${pickHere ? '<button type="button" data-job-pick>다시 고르기</button>' : ''}`, 'job');
   // 2차 전직 퀘스트 (1차 직업 Lv 30: 셋 중 하나를 골라 3단계 · 몇 번이든 포기하고 바꿀 수 있음 · 3단계 무기를 만들면 정해짐)
   const opts2 = job2Options(myJob);
   const j2now = JOB2[myJq];
   const job2Html = !opts2.length || (!myJ2 && lv < JOB2_LEVEL) ? '' : !myJ2 && !myTq.includes('job2') ? goTake('job2', '2차 전직 퀘스트', 'job2') : card(!!myJ2, '2차 전직 퀘스트', myJ2 ? '완료' : j2now ? `${j2now.name} ${myJs} / ${j2now.steps.length}단계` : `Lv ${JOB2_LEVEL}`,
     myJ2 ? `<p>${JOB2[myJ2].name} 2차 전직을 마쳤어요! (${JOB2[myJ2].hold})<br>마을회관에서 ${fmtC(JOB_CHANGE_PRICE[2])}을 내면 다른 2차 직업으로 바꿀 수 있어요.</p><p>특성 · ${JOB2[myJ2].trait}<br>${JOB2[myJ2].traitDesc.split(' · ').join('<br>')}</p>`
-      : !j2now ? `<p>${opts2.length}갈래 중 하나를 골라 3단계를 마치면 2차 전직해요.<br>도중에 다른 길로 바꿀 수 있어요.</p><button type="button" data-job2-open>2차 직업 고르기</button>`
+      : !j2now ? `<p>${opts2.length}갈래 중 하나를 골라 3단계를 마치면 2차 전직해요.<br>도중에 다른 길로 바꿀 수 있어요.</p>${pickHere ? '<button type="button" data-job2-open>2차 직업 고르기</button>' : '<p><b>훈련소</b> 접수대에서 골라요.</p>'}`
           : `<ul class="quest-steps">${j2now.steps.map((st, i) => {
             const at = i + 1;
             if (at < myJs) return `<li class="ok">✔ ${st.what}</li>`;
@@ -5824,8 +5825,8 @@ function renderQuests() {
             return `<li><div class="q-head"><span>▶ <b>${st.what}</b></span>${st.by !== 'make' && st.n > 1 ? `<b class="q-num">${Math.min(myJn, st.n)} / ${st.n}</b>` : ''}</div>${st.by === 'make' ? `${rc ? need([rc.id]) : ''}<small>작업대에서 만들어요.<br>만들면 2차 전직이 정해져요</small>`
               : `${st.n > 1 ? bar(myJn, st.n) : ''}<small>${brHtml(st.tip, 30)}</small>`}</li>`;
           }).join('')}</ul>`
-            + (job2QuitAsk ? '<p>지금까지 한 것이 사라져요.<br>정말 포기할까요?</p><button type="button" class="job2-quit" data-job2-quit="yes">포기하기</button> <button type="button" data-job2-quit="no">계속하기</button>'
-              : '<button type="button" class="job2-quit" data-job2-quit="ask">포기하고 다른 길 고르기</button>'));
+            + (job2QuitAsk ? `<p>지금까지 한 것이 사라져요.<br>${pickHere ? '' : '다른 길은 훈련소에서 골라요.<br>'}정말 포기할까요?</p><button type="button" class="job2-quit" data-job2-quit="yes">포기하기</button> <button type="button" data-job2-quit="no">계속하기</button>`
+              : '<button type="button" class="job2-quit" data-job2-quit="ask">포기하고 다른 길 고르기</button>'), 'job2');
   // 우리 집 꾸미기 퀘스트 (첫 오두막을 지으면 열림)
   const myH = myHome();
   const homeOpen = !!myH && homeQuestOpen(myH);
@@ -5904,16 +5905,24 @@ function renderQuests() {
   if (jp) jp.onclick = pickMyJob;
   for (const b of questPanel.querySelectorAll('[data-guide]')) b.onclick = () => setGuide(guideQuest === b.dataset.guide ? '' : b.dataset.guide);
 }
-// 직업 고르기 · 2차 직업 고르기 (퀘스트 창 · 훈련소 접수대)
-const pickMyJob = () => openJobPick({ name: myPName(), look: myLook(), onPick: (j) => { toast(`${JOBS[j].name}의 길! 작업대에서 ${JOB_INFO[j].obj} 만들어 전직해요`); renderQuests(); renderShop(); } });
+// 직업 고르기 · 2차 직업 고르기 (훈련소 접수대 · 훈련소가 아직 없는 마을은 퀘스트 창)
+const pickMyJob = () => openJobPick({ name: myPName(), look: myLook(), onPick: (j) => { toast(`${JOBS[j].name}의 길! 작업대에서 ${JOB_INFO[j].obj} 만들어 전직해요`); guideWait = 0; renderQuests(); renderShop(); renderTut(); } });
 const pickMyJob2 = () => openJob2Pick({ look: myLook(), ids: job2Options(myJob), onPick: (k) => room?.send('job2Pick', k) });
 
 // ── 길 안내 (튜토리얼 카드·퀘스트 창에서 켬): 켜 둔 퀘스트에서 지금 할 일이 있는 곳을 캐릭터 둘레 노란 화살표로 가리킨다 (client/src/guide.js) ──
-// guideQuest: 'tut' · 'main' · 'home' · 'strike' · 'job' · 'active' · 'passive' · 'job2'(훈련소에서 받을 때까지) 또는 '' (꺼짐). 이 기기에 기억한다
+// guideQuest: 'tut' · 'main' · 'home' · 'strike' · 'job' · 'active' · 'passive' · 'job2'(훈련소에서 받고 길을 고를 때까지) 또는 '' (꺼짐). 이 기기에 기억한다
 // 켜 둔 퀘스트를 다 깨면 다음으로 할 수 있는 퀘스트로 저절로 넘어간다 (QUEST_ORDER 차례)
 const QUEST_ORDER = ['tut', 'main', 'home', 'strike', 'job', 'active', 'passive', 'job2'];
 // 길 안내 이름의 퀘스트를 아직 훈련소에서 안 받았나 (열렸는데 받지 않음): 훈련소로 안내한다
 function notTaken(key) { const id = { strike: 'strike', job: 'job', active: jobActive(myJob), passive: myPassive(), job2: 'job2' }[key]; return !!id && !myTq.includes(id) && trainQuests({ lv: levelOf(myXp).lv, job: myJob, j2: myJ2, sk: mySkills }).includes(id); }
+function trainOn() { return buildLevel(villageBuild, 'training') >= 1; } // 훈련소가 섰나
+// 전직 퀘스트('job' · 'job2')를 받았지만 아직 직업을 안 골랐나: 훈련소에 가서 골라야 한다 (훈련소가 없는 마을은 퀘스트 창에서 고르니 false)
+function needPick(key) {
+  if (!trainOn() || !myTq.includes(key)) return false;
+  const lv = levelOf(myXp).lv;
+  return key === 'job' ? !myJob && lv >= JOB_LEVEL && !jobPick() : key === 'job2' && !myJq && job2Open(myJob, lv, myJ2);
+}
+function pickWhere() { return trainOn() ? '훈련소에서' : '퀘스트 창에서'; } // 직업을 고르는 곳 (안내 글)
 let guideQuest = store.get(localStorage, 'guideQuest') ?? '';
 if (!QUEST_ORDER.includes(guideQuest) && !TALE_BY_ID[guideQuest.slice(5)]) guideQuest = ''; // 고양이 이야기는 'tale:이야기 id'
 const guide = createGuide(scene);
@@ -5931,9 +5940,9 @@ function setGuide(key) {
 function questActive(key) {
   const lv = levelOf(myXp).lv;
   if (key.startsWith('tale:')) return !!taleNow(TALE_BY_ID[key.slice(5)]);
-  if (notTaken(key)) return true;
+  if (notTaken(key) || needPick(key)) return true;
   if (key === 'tut') return tutSaved >= 0 && tutStep < TUT.length;
-  if (key === 'main') return tutSaved >= 0 && mqSaved >= 0 && tutStep >= TUT.length && (questNow.say === 'take' || questNow.say === 'done' || (mqStep < MAIN_FLAT.length && mainLock(mqStep, tutCtx()) !== 'j2')); // 2차 전직을 기다릴 때는 가리킬 곳이 없다
+  if (key === 'main') return tutSaved >= 0 && mqSaved >= 0 && tutStep >= TUT.length && (questNow.say === 'take' || questNow.say === 'done' || (mqStep < MAIN_FLAT.length && (mainLock(mqStep, tutCtx()) !== 'j2' || tutCtx().toTrain))); // 2차 전직을 기다릴 때는 훈련소에 갈 일이 없으면 가리킬 곳이 없다
   if (key === 'strike') return lv >= SKILLS.strike.lv && !mySkills.includes('strike');
   if (key === 'job') return lv >= JOB_LEVEL && !myJob && !!jobPick(); // 직업을 골라야 작업대로 안내
   if (key === 'passive') { const pid = myPassive(); return !!pid && lv >= SKILLS[pid].lv; }
@@ -6046,7 +6055,7 @@ function guideTarget() {
   if (guideQuest === 'tut') at = guidePlace(tutGo(tutStep, tutCtx()));
   else if (guideQuest === 'main') at = questNow.say === 'take' || questNow.say === 'done' ? questCatAt() : guidePlace(mainGo(mqStep, tutCtx()));
   else if (guideQuest.startsWith('tale:')) at = talePlace(TALE_BY_ID[guideQuest.slice(5)]);
-  else if (notTaken(guideQuest)) at = guidePlace('training');
+  else if (notTaken(guideQuest) || needPick(guideQuest)) at = guidePlace('training');
   else if (guideQuest === 'strike') at = guidePlace('strike');
   else if (guideQuest === 'job') at = guidePlace('workbench');
   else if (guideQuest === 'active') { const st = ACTIVE_QUEST.steps[activeStep(myActiveKills) - 1]; at = st.mon ? nearMob(st.mon[0], st.mon[1]) : guidePlace('boss'); }
@@ -6162,7 +6171,7 @@ function renderInfo() {
   infoPanel.innerHTML = `<h3>내 정보 <small>(U)</small></h3>
     <div class="who">${room?.state.players.get(room.sessionId)?.name ?? ''} <small>Lv ${lv} · ${jobTitle(myJob, myJ2)}</small></div>
     ${row('경험치', `${xp} / ${need}`)}
-    ${myJob ? '' : lv >= JOB_LEVEL ? `<p class="note">전직 퀘스트: ${notTaken('job') ? '훈련소에서 퀘스트를 받고 ' : ''}작업대에서 직업 무기를 만들면 그 직업이 돼요.<br>전직한 뒤에는 마을회관에서 돈을 내고 바꿀 수 있어요.<br>전직하면 그 직업 스킬(강베기·관통 화살·명상·올려베기·힐)을 배워요. 몽둥이와 강타는 그대로 써요.</p>
+    ${myJob ? '' : lv >= JOB_LEVEL ? `<p class="note">전직 퀘스트: ${notTaken('job') ? '훈련소에서 퀘스트를 받아 직업을 고르고 ' : needPick('job') ? '훈련소에서 직업을 고르고 ' : ''}작업대에서 직업 무기를 만들면 그 직업이 돼요.<br>전직한 뒤에는 마을회관에서 돈을 내고 바꿀 수 있어요.<br>전직하면 그 직업 스킬(강베기·관통 화살·명상·올려베기·힐)을 배워요. 몽둥이와 강타는 그대로 써요.</p>
       <div class="job-pick">${Object.entries(JOBS).filter(([, j]) => j.main).map(([k, j]) => `<button type="button" disabled>${JOB_ICON[k]} ${j.name} · ${WEAPON_NAMES[j.weapon]}<small>${STAT_NAMES[j.main]}·${STAT_NAMES[j.sub]}</small></button>`).join('')}</div>`
     : `<p class="inv-help">Lv ${JOB_LEVEL}에 전직 퀘스트가 열려요</p>`}
     <h4>스텟 <small>(${myJob ? '레벨이 오르면 저절로 올라요' : '모험가는 힘만 올라요'})</small></h4>
@@ -8510,9 +8519,11 @@ function attach(r) {
         myJq = v ?? '';
         job2QuitAsk = false;
         if (prev !== undefined && v && JOB2[v]) toast(`${JOB2[v].name}의 길을 골랐어요! J 퀘스트 창에서 할 일을 봐요`);
-        else if (prev && !v && !p.j2) toast('2차 전직 퀘스트를 포기했어요. 다른 길을 골라 봐요');
+        else if (prev && !v && !p.j2) toast(`2차 전직 퀘스트를 포기했어요. ${pickWhere()} 다른 길을 골라 봐요`);
+        guideWait = 0;
         renderShop(); // 훈련소 창의 '2차 직업 고르기'
         renderQuests();
+        renderTut(); // 2차 전직이 먼저인 메인 퀘스트 카드
       });
       $(p).listen('dog', (v) => { myDog = v ?? ''; renderSkills(); });
       $(p).listen('dg', (v, prev) => {

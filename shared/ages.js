@@ -207,7 +207,7 @@ export const BUILDINGS = {
   // 훈련소: 직업·스킬 퀘스트를 받는 곳 (shared/world.js trainQuests · 화면 client/src/train.js)
   training: { name: '훈련소', ages: [
     { look: '통나무 훈련소 (짚 허수아비 · 방패 간판)', steps: [{ oak: 30, graystone: 15, fluff: 5 }, { pine: 40, birch: 20, graystone: 20, fluff: 10 }, { oak: 50, hardwood: 15, redstone: 30, flint: 10, spring: 10 }, { pine: 60, hardwood: 20, darkstone: 40, ironore: 10, crayon: 10 }, { wood: 100, hardwood: 25, shinystone: 10, ironore: 15, fluff: 20 }],
-      opens: ['훈련 접수대: 스킬 · 전직 · 2차 전직 퀘스트 받기', '허수아비 치기 (준비 중)', '활쏘기 과녁 (준비 중)', '대련장 (준비 중)', '오늘의 훈련 (준비 중)'] },
+      opens: ['훈련 접수대: 1차 · 2차 직업 고르기 · 스킬 퀘스트 받기', '허수아비 치기 (준비 중)', '활쏘기 과녁 (준비 중)', '대련장 (준비 중)', '오늘의 훈련 (준비 중)'] },
     { look: '돌블록 훈련소 (깃발 망루)', steps: [{ stoneblock: 40, plank: 30, foak: 20 }, { stoneblock: 50, plank: 40, fir: 30, quill: 10 }, { stoneblock: 60, plank: 50, owl: 15, moss: 15 }, { stoneblock: 80, plank: 60, glowstone: 20, pincer: 10 }, { stoneblock: 100, plank: 70, wolf: 20, mane: 2 }],
       opens: ['숲 훈련 (준비 중)', '늪 훈련 (준비 중)', '모의 던전 (준비 중)', '마을 대련 대회 (준비 중)', '훈련 대장 칭호 (준비 중)'] },
   ] },

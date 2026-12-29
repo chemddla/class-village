@@ -1,10 +1,12 @@
 // 2차 전직 퀘스트 (서버): 갈래 고르기 · 포기하기 · 단계 쌓기 · 무기를 만들면 2차 직업이 됨 (데이터는 shared/world.js JOB2, 설계는 docs/2차_전직_설계.md)
 // 학생 저장 항목: j2 2차 직업 (정해지면 마을회관에서만 바꿈: server/jobchange.js) · jq 진행 중인 갈래 · js 진행 중인 단계(1~) · jn 지금 단계에 쌓은 양
 // 화면과 주고받는 것:
-//   학생 → 서버  job2Pick: 2차 직업 id (그 갈래로 시작) · job2Quit (진행 중인 갈래 포기) · job2Multi: 공격 한 번에 맞힌 몬스터 번호들
+//   학생 → 서버  job2Pick: 2차 직업 id (그 갈래로 시작 · 훈련소 안에서만) · job2Quit (진행 중인 갈래 포기) · job2Multi: 공격 한 번에 맞힌 몬스터 번호들
 //   1·2단계 세기: 몬스터 처치·피해·쓰러짐은 server/index.js 가 job2Kill · job2Hurt · job2Died 로 알려 준다 · 3단계는 작업대 제작(server/shop.js make)
 //   서버 → 학생  job2No: 못 한 까닭 · job2Step: [갈래 id, 마친 단계, 받은 경험치] (단계를 마쳤을 때)
-import { levelOf, JOB2, job2Open } from '../shared/world.js';
+import { levelOf, JOB2, job2Open, fromCm } from '../shared/world.js';
+import { buildLevel } from '../shared/ages.js';
+import { TRAIN_LOT, roomAt } from '../shared/house.js';
 import { ownList, ownText } from '../shared/shop.js';
 import { FOREST_MOBS, FOREST_BOSSES, inForest } from '../shared/forest.js';
 import { SWAMP_MOBS, SWAMP_BOSSES, inSwamp } from '../shared/swamp.js';
@@ -174,7 +176,8 @@ export function setupJob2(room) {
   room.onMessage('job2Pick', (client, id) => {
     const p = room.state.players.get(client.sessionId);
     if (!p || typeof id !== 'string') return;
-    const why = questTaken(p, 'job2') ? job2Pick(p, id) : '훈련소에서 2차 전직 퀘스트를 먼저 받아요';
+    const away = buildLevel(room.village, 'training') >= 1 && roomAt(fromCm(p.x), fromCm(p.z)) !== TRAIN_LOT; // 훈련소가 아직 없는 마을은 어디서나 고른다
+    const why = !questTaken(p, 'job2') ? '훈련소에서 2차 전직 퀘스트를 먼저 받아요' : away ? '2차 직업은 훈련소 안에서 골라요' : job2Pick(p, id);
     if (why) client.send('job2No', why);
   });
   room.onMessage('job2Quit', (client) => {
