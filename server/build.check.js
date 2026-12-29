@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { toCm } from '../shared/world.js';
 import { signOf, buildLevel, BUILDINGS } from '../shared/ages.js';
-import { setupBuild } from './build.js';
+import { setupBuild, readVillage } from './build.js';
 import * as classes from './classes.js';
 
 const CODE = 'ZZ-CHECK';
@@ -201,6 +201,12 @@ assert.equal(v.work.shop.got.plank, 5, '상점 Lv6 공사');
   ranchDrop(() => 0);
   assert.equal(room.put.length, ranchMax(1) * 2, '주워 가면 다시 떨어뜨림');
 }
+
+// 저장했다 다시 읽어도 빠지는 것이 없다 (선생님 화면이 빈 방 마을을 고칠 때도 이것으로 읽는다)
+v.donate.c = 12345; v.donate.by['시험'] = 12345; v.museum.fish.medaka = '시험'; v.store.lv = 1;
+const plain = (o) => ({ ...JSON.parse(JSON.stringify(o)), open: [...new Set(o.open)].sort() }); // 열린 공사는 차례가 다르거나 겹쳐도 같다 (위에서 시험하느라 겹쳐 넣었다)
+classes.storeVillage(CODE, JSON.parse(JSON.stringify(v)));
+assert.deepEqual(plain(readVillage(CODE)), plain(v), '마을 저장을 읽을 때 빠지는 것 없음');
 
 console.log('build.check: ok');
 fs.rmSync(file, { force: true });

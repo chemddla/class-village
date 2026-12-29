@@ -23,9 +23,9 @@ import { DESERT, DESERT_PATH_HALF, DESERT_BOSSES, OASES, inDesert, desertPathDis
 import { setupBugs } from './bugs.js';
 import { setupCats } from './cats.js';
 import { DAY_LEN, PHASES, PHASE_AT, WEATHER_BY_ID, pickWeather, weatherLast } from '../shared/weather.js';
-import { setupBuild } from './build.js';
+import { setupBuild, readVillage } from './build.js';
 import { setupHome } from './home.js';
-import { decorSolid, cleanDecor, DECOR, DECOR_SPOTS, spotOpen } from '../shared/decor.js'; // 마을 꾸밈도 막힌 곳 (처음 자리·끼임 탈출)
+import { decorSolid, DECOR, DECOR_SPOTS, spotOpen } from '../shared/decor.js'; // 마을 꾸밈도 막힌 곳 (처음 자리·끼임 탈출)
 import { setupDaily } from './daily.js';
 import { setupMercs } from './mercs.js';
 import { setupMercTeam } from './mercteam.js';
@@ -62,7 +62,7 @@ import { PARTY_SHARE } from '../shared/party.js';
 import { MONEY_MAX, SHOP_REACH, ownList, ownText, bagRoom, BAG_INF, POTION_BY_ID, POTION_CD, setBagFree } from '../shared/shop.js';
 import { setupHealer } from './healer.js';
 import { rollLoot, LOOT, bossExtraLoot, dgBoxId, dgBoxDiff, dgBoxKind, rollDgBox } from '../shared/loot.js';
-import { BUILDINGS, ALWAYS_OPEN, WOOD_LEVELS, cleanVillage, onNewBridge, standing, inBuilt, CRAFTED, buildLevel, signOf } from '../shared/ages.js';
+import { BUILDINGS, ALWAYS_OPEN, WOOD_LEVELS, onNewBridge, standing, inBuilt, CRAFTED, buildLevel, signOf } from '../shared/ages.js';
 import * as classes from './classes.js';
 import { ORCHARD_COUNTER } from '../shared/house.js';
 import { warpTo } from './warp.js';
@@ -2498,8 +2498,7 @@ const TEACHER_API = {
 // 학급 마을 건설 상태: 마을이 열려 있으면 그 방의 것, 아니면 저장해 둔 것
 function villageOf(code) {
   for (const r of rooms) if (r.classCode === code) return { v: r.village, r };
-  const saved = classes.loadVillage(code); // 방에서 읽을 때(server/build.js)처럼 꾸밈·창고도 함께: 빼먹으면 다시 저장할 때 지워진다
-  return { v: { ...cleanVillage(saved), decor: cleanDecor(saved?.decor), store: cleanStore(saved?.store) }, r: null };
+  return { v: readVillage(code), r: null };
 }
 function changeVillage(code, fn, after) {
   const { v, r } = villageOf(code);

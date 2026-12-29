@@ -36,14 +36,21 @@ const GIVE_GAP = 250; // 너무 빠른 연속 내기는 무시 (ms)
 const GIVE_MAX = 999; // 한 번에 낼 수 있는 가장 많은 개수 ('전부')
 const CRAFT_MAX = 33; // 한 번에 다듬을 수 있는 가장 많은 개수
 
+// 저장해 둔 마을 전체 읽기. 마을 방과 선생님 화면(index.js villageOf)이 함께 쓴다: 읽을 때 빠뜨린 것은 다시 저장할 때 지워지므로, 마을 저장에 새것을 더하면 여기에만 넣는다
+export function readVillage(key, all = false) {
+  const saved = classes.loadVillage(key);
+  return {
+    ...cleanVillage(saved, all),
+    decor: cleanDecor(saved?.decor), // 마을 꾸미기 (shared/decor.js): { 자리 id: [꾸밈 id, 만든 학생] }
+    store: cleanStore(saved?.store), // 마을 창고 (shared/store.js): { lv, items }
+    donate: cleanDonate(saved?.donate), // 학급 기부함 (shared/donate.js): { c, until, n, by }
+    museum: cleanMuseum(saved?.museum), // 박물관 기증 (shared/museum.js): { fish, bug, fossil: { id: 낸 학생 } }
+  };
+}
+
 export function setupBuild(room, { all }) {
   const key = room.classCode || '_guest'; // 체험 마을도 저장해 둔다 (테스트 서버에서 껐다 켜도 이어서 시험)
-  const saved = classes.loadVillage(key);
-  room.village = cleanVillage(saved, all);
-  room.village.decor = cleanDecor(saved?.decor); // 마을 꾸미기 (shared/decor.js): { 자리 id: [꾸밈 id, 만든 학생] }
-  room.village.store = cleanStore(saved?.store); // 마을 창고 (shared/store.js): { lv, items }
-  room.village.donate = cleanDonate(saved?.donate); // 학급 기부함 (shared/donate.js): { c, until, n, by }
-  room.village.museum = cleanMuseum(saved?.museum); // 박물관 기증 (shared/museum.js): { fish, bug, fossil: { id: 낸 학생 } }
+  room.village = readVillage(key, all);
   if (all) room.village.open = Object.keys(BUILDINGS); // 체험 마을은 늘 모든 공사가 열려 있다
   const v = room.village;
   const save = () => classes.storeVillage(key, v);
