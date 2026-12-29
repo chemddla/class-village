@@ -24,4 +24,8 @@ for (let t = 0; t < li.length; t += 3) {
   const [a, b, c] = [v(li[t]), v(li[t + 1]), v(li[t + 2])];
   assert(b.clone().sub(a).cross(c.clone().sub(a)).dot(a.add(b).add(c)) > 0, '뒤집힌 외곽선 삼각형');
 }
+// 면 방향이 없는 꼭짓점은 대표로 뽑히지 않는다 (까만 얼룩)
+const plane = new THREE.PlaneGeometry(1, 1, 20, 20).rotateY(-Math.PI / 2), n = plane.attributes.normal; // 방향이 0 이면 옆(-x) 면과 한 묶음이 된다
+for (let i = 0; i < n.count; i++) if (i % 4) n.setXYZ(i, 0, 0, 0);
+assert(lodGeometry(plane, 0.1, false, 1 / 5).index.array.every((i) => i % 4 === 0), '면 방향이 없는 꼭짓점이 대표가 됐다');
 console.log('lod.check: ok', g.index.count / 3, '→', lo.index.count / 3);

@@ -3,6 +3,7 @@
 // 펼친 책: 책등이 Z 줄(책 위쪽 +Z), 두 쪽이 ±X 로 펼쳐지고 책장 면이 +Y. 책장 한 장이 바람에 넘어갔다 돌아오고, 왼쪽 책장 위 서리 마법진이 돈다
 // 손이 어떻게 돌아가든 책은 늘 몸 앞에서 펼친 면이 위·얼굴 쪽을 보게 세운다 (equipment.js 갱신이 매 장면 BOOK_TILT 로 맞춤)
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeIceCharge } from '../ice-fx.js';
 
 const PI = Math.PI;
@@ -122,11 +123,10 @@ export function frostBook() {
   vane.add(tip);
   anim.push((t) => { fe.rotation.z = Math.sin(t * 3) * 0.12; });
   // 마법진 위로 떠오르는 눈송이 (여섯 갈래 얇은 막대)
-  const fgeo = new THREE.BoxGeometry(0.014, 0.0025, 0.0025);
+  const fgeo = mergeGeometries([0, 1, 2].map((j) => new THREE.BoxGeometry(0.014, 0.0025, 0.0025).rotateZ((j / 3) * PI)));
   const FM = basic('#8fd0ff', 0.95);
   for (let i = 0; i < 4; i++) {
-    const f = new THREE.Group();
-    for (let j = 0; j < 3; j++) { const b = new THREE.Mesh(fgeo, FM); b.rotation.z = (j / 3) * PI; f.add(b); }
+    const f = new THREE.Mesh(fgeo, FM);
     g.add(f);
     const ph = i / 4, a = i * 2.4, r = 0.06 * (0.4 + 0.6 * ((i * 0.37) % 1));
     anim.push((t) => {

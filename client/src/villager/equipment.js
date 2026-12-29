@@ -945,7 +945,7 @@ const FS = { BOTTOM: -0.24, TOP: 0.42 };
 // 점들을 잇는 관 (굵기는 길이 비율 t 마다 rf(t)). cap: 양 끝을 공으로 막음
 function bentTube(g, material, pts, rf, name, cap = true) {
   const curve = new THREE.CatmullRomCurve3(pts);
-  const SEG = 64, RAD = 8;
+  const SEG = 32, RAD = 8;
   const geo = new THREE.TubeGeometry(curve, SEG, 1, RAD);
   const p = geo.attributes.position, c = V();
   for (let i = 0; i <= SEG; i++) {

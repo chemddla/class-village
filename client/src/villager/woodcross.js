@@ -56,7 +56,7 @@ export function woodCross() {
     return m;
   };
   const DEPTH = 0.02, B = 0.0035;
-  const body = new THREE.ExtrudeGeometry(crossShape(0.009, 0.0135, 0.0125, 0.004), { depth: DEPTH - B * 2, bevelEnabled: true, bevelThickness: B, bevelSize: B, bevelOffset: -B, bevelSegments: 3, curveSegments: 10 });
+  const body = new THREE.ExtrudeGeometry(crossShape(0.009, 0.0135, 0.0125, 0.004), { depth: DEPTH - B * 2, bevelEnabled: true, bevelThickness: B, bevelSize: B, bevelOffset: -B, bevelSegments: 2, curveSegments: 4 });
   add(body.translate(0, 0, -DEPTH / 2 + B), new THREE.MeshStandardMaterial({ color: '#b98349', roughness: 0.8 }), '십자가').castShadow = true;
   const bead = new THREE.SphereGeometry(0.0115, 16, 12);
   const BEAD = new THREE.MeshStandardMaterial({ color: '#9be88f', roughness: 0.3, emissive: '#2f9a3c', emissiveIntensity: 0.5 });

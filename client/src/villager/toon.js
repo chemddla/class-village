@@ -401,7 +401,8 @@ export function lodGeometry(geo, ratio = 0.4, uvSplit = true, maxCell = 1 / 15, 
       const ix = Math.floor(fx), iy = Math.floor(fy), iz = Math.floor(fz);
       const at = (ix * 512 + iy) * 512 + iz, c = cls[i];
       const d = fx - ix - 0.5, e = fy - iy - 0.5, f = fz - iz - 0.5; // 칸 가운데에 가장 가까운 꼭짓점이 대표
-      const dd = d * d + e * e + f * f - seam[i]; // 이음매 꼭짓점이 먼저 대표가 된다: 양쪽이 같은 자리로 모인다
+      const flat = nor.getX(i) || nor.getY(i) || nor.getZ(i) ? 0 : 4; // 면 방향이 없는 꼭짓점(찌그러진 면·안 쓰는 점)은 맨 나중에: 대표가 되면 그 둘레가 까맣게 칠해진다 (단발머리 옆·후드티)
+      const dd = d * d + e * e + f * f - seam[i] + flat; // 이음매 꼭짓점이 먼저 대표가 된다: 양쪽이 같은 자리로 모인다
       cells[i] = at;
       let h = Math.imul(at, 0x9e3779b1) ^ Math.imul(c, 0x85ebca6b);
       h = (h ^ (h >>> 15)) & (cap - 1);

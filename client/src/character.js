@@ -354,11 +354,12 @@ export class Character {
   }
 
   // 먼 거리용 가벼운 몸: 그리는 몸 메시(합친 몸·관절에 붙은 굳은 묶음)와 외곽선마다 삼각형을 줄인 모양을 만들어 둔다 (toon.js lodGeometry).
-  // 손에 든 도구·등에 멘 것은 작고 자주 바뀌어 그대로. 몸을 새로 만들면(옷 바꾸기) 떨어져 나간 옛 메시의 가벼운 모양은 버린다
+  // 손에 든 도구·등에 멘 것은 작고 자주 바뀌어 그대로. 몸을 새로 만들면(옷 바꾸기) 옛 몸(rig 가 다르다)의 모양은 버린다: 관절에 붙은 메시는 parent 가 남아 있어 그것으로 가리면 옷을 바꿀 때마다 0.5MB 씩 쌓였다
   // 조각내어 만들기: 메시 하나에 한 조각 (큰 몸 메시 하나가 이 PC 에서 몇 ms 라, 아직 장면에 없는 학생은 장면마다 나눠 만든다)
   *lodSteps() {
-    this.lods = (this.lods ?? []).filter(([m, , lo]) => m.parent || (lo.dispose(), false));
-    const { rightSocket, leftSocket } = this.villager.rig;
+    const { rig } = this.villager;
+    this.lods = (this.lods ?? []).filter(([, , lo, , of]) => of === rig || (lo.dispose(), false));
+    const { rightSocket, leftSocket } = rig;
     const todo = [];
     const walk = (o) => {
       if (o === rightSocket || o === leftSocket || o.userData.back || o.userData.belt) return;
@@ -372,7 +373,7 @@ export class Character {
       // 캐릭터 재질은 그림이 없어도 uv 로 명암·무늬를 그려서 늘 uv 조각을 나눈다. 외곽선은 몸을 감싼 얇은 껍데기라 칸을 더 작게 (몸과 어긋나 끊기지 않게)
       // 외곽선이 잘게는 안 줄면(고양이 머리·몸 외곽선: 먼 고양이 한 마리에 7천 삼각형이 그대로였다, 2026-12-18) 몸과 같은 칸으로 한 번 더
       const lo = lodGeometry(o.geometry, 0.4, true, line ? 1 / 30 : 1 / 15, line) ?? (line ? lodGeometry(o.geometry, 0.4, true, 1 / 15, true) : null);
-      if (lo) { this.lods.push([o, o.geometry, lo, line]); if ((this.lodLv ?? 0) >= (line ? 1 : 2)) o.geometry = lo; }
+      if (lo) { this.lods.push([o, o.geometry, lo, line, rig]); if ((this.lodLv ?? 0) >= (line ? 1 : 2)) o.geometry = lo; }
       yield;
     }
   }

@@ -39,11 +39,11 @@ export const crossShape = ({ w, e = w, up, arm = up, down = up, r = 0.004 }) => 
   [w, w], [e, up], [-e, up], [-w, w], [-arm, e], [-arm, -e], [-w, -w], [-e, -down], [e, -down], [w, -w], [arm, -e], [arm, e]], r);
 // 윤곽을 두께 depth 로 뽑고 앞뒤 모서리를 둥글린다 (가운데가 z = 0)
 export function slab(shape, depth, bevel = 0.0035) {
-  return new THREE.ExtrudeGeometry(shape, { depth: depth - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 3, curveSegments: 16 }).translate(0, 0, -depth / 2 + bevel);
+  return new THREE.ExtrudeGeometry(shape, { depth: depth - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 2, curveSegments: 4 }).translate(0, 0, -depth / 2 + bevel);
 }
 // 점들을 잇는 굽은 나무 (rad(0~1): 자리마다 굵기, 두 끝은 둥글게)
 export function limb(g, M, pts, rad, name) {
-  const curve = new THREE.CatmullRomCurve3(pts), N = 48, S = 12;
+  const curve = new THREE.CatmullRomCurve3(pts), N = 24, S = 8;
   const geo = new THREE.TubeGeometry(curve, N, 1, S), p = geo.attributes.position, c = V();
   for (let i = 0; i <= N; i++) {
     const r = rad(i / N);
@@ -72,7 +72,7 @@ export function halo(g, [x, y], r, z) {
 // 앞뒤로 살짝 튀어나온 초록 구슬 + 빛무리
 export function bead(g, [x, y], r, z, glow = r * 2.9) {
   const M = greenMat();
-  for (const s of [1, -1]) part(new THREE.SphereGeometry(r, 18, 12), M, g, '초록구슬', [x, y, z * s]);
+  for (const s of [1, -1]) part(new THREE.SphereGeometry(r, 14, 8), M, g, '초록구슬', [x, y, z * s]);
   halo(g, [x, y], glow, z + r * 0.75);
 }
 // 손에 쥐는 틀: 도구 +Y 를 손의 +Z 로 (equipment.js grip 과 같음)
@@ -98,7 +98,7 @@ export function ringStaff() {
   c.position.y = CY + 0.012;
   c.scale.setScalar(1.12);
   g.add(c);
-  part(new THREE.TorusGeometry(0.057, 0.0088, 12, 48), wood(PALE), c, '고리');
+  part(new THREE.TorusGeometry(0.057, 0.0088, 8, 36), wood(PALE), c, '고리');
   part(slab(crossShape({ w: 0.0095, e: 0.0165, up: 0.088, arm: 0.084, down: 0.075 }), 0.023), M, c, '십자');
   bead(c, [0, 0], 0.0145, 0.006);
   return hold(g);

@@ -1,6 +1,7 @@
 // 고품질 마을 주민 캐릭터 (모두 코드로 생성: 회전체 + 변형 구 + 캔버스 텍스처)
 // 키 약 1.0, 약 2.6등신. 정면은 +Z.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {
   aoGradient, liveTexture, drawFace, drawEye, hairTexture, clothTexture, clothBump,
@@ -1428,9 +1429,9 @@ function buildGlasses(head, o = {}) {
   const shine = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false });
   // 색 렌즈 위 하이라이트: 보는 쪽 왼쪽 위에 비스듬한 빛줄기 + 작은 점 (렌즈 판 기준 자리)
   const highlight = (parent, x, y) => {
-    const a = mesh(new THREE.CircleGeometry(1, 20).scale(0.015, 0.0065, 1).rotateZ(0.6).translate(x, y, 0.0015), shine, parent, '렌즈빛');
-    const b = mesh(new THREE.CircleGeometry(0.0042, 12).translate(x + 0.019, y - 0.012, 0.0015), shine, parent, '렌즈빛');
-    for (const m of [a, b]) { m.castShadow = false; m.renderOrder = 2; }
+    const m = mesh(mergeGeometries([new THREE.CircleGeometry(1, 20).scale(0.015, 0.0065, 1).rotateZ(0.6).translate(x, y, 0.0015),
+      new THREE.CircleGeometry(0.0042, 12).translate(x + 0.019, y - 0.012, 0.0015)]), shine, parent, '렌즈빛');
+    m.castShadow = false; m.renderOrder = 2;
   };
   const Z = V(0, 0, 1);
   const R = 0.054;
@@ -2649,13 +2650,26 @@ function* buildBody(root, o, live, detail) {
       sp.needsUpdate = true;
       if (nl) nl.needsUpdate = true;
       sg.computeVertexNormals();
+      // 모자를 매끈하게 부풀리려고 촘촘히 짠 면이라, 다 만든 뒤 마을에서는 줄을 건너뛰며 그린다 (자리·면 방향은 그대로):
+      // 상의 하나가 삼각형 1.3만이라 후드티·우비를 입으면 학생 한 명이 두 배로 무거웠다.
+      // 접힌 목둘레와 밑단은 모든 줄을 남긴다: 건너뛰면 접힌 골을 외곽선이 가로질러 까만 줄이 생긴다
+      if (SEG < 1) {
+        const n = bodyProf.length, m = sp.count / n - 1, I = [], hem = SHIRT.length - 12 + 48; // hem: 촘촘히 나눈 구간(SHIRT_DENSE)이 끝나는 줄
+        const cols = [...Array(m + 1).keys()].filter((i) => i % 2 === 0 || i === m);
+        const rows = [...Array(n).keys()].filter((v) => { const i = n - 1 - v; return i <= SHIRT_RIM + 2 || i >= hem - 2 || (hem - i) % (i > hem - 48 ? 3 : 2) === 0; });
+        for (let i = 1; i < cols.length; i++) for (let j = 1; j < rows.length; j++) {
+          const a = cols[i - 1] * n, b = cols[i] * n, p = rows[j - 1], q = rows[j];
+          I.push(a + p, b + p, a + q, b + q, a + q, b + p); // LatheGeometry 와 같은 차례
+        }
+        sg.setIndex(I);
+      }
     }
     yield;
     const hoodMat = style.coat ? coatMat(patternTexture('plain', shade(top, 0.88), { gloss: true })) : clothMat(clothTexture('hood', shade(top, 0.88)), clothBump('hood'));
     const seamCol = new THREE.MeshStandardMaterial({ color: shade(top, 0.72), roughness: 0.8 });
     // 얼굴 구멍 테두리: 목둘레를 감싸며 뒤쪽에서 주머니 윗변과 겹치는 도톰한 띠
     // 목을 한 바퀴 도는 닫힌 고리: 앞에서 끊기면 끝이 바늘처럼 뾰족해진다. 앞쪽은 가는 목둘레 띠, 뒤로 갈수록 도톰하게
-    const TN = 72, RN = 10;
+    const TN = 48, RN = 8;
     const rimAt = (u) => {
       const phi = PI + u * PI * 2, back = Math.cos(phi - PI);
       const r = RIM_R(back);
@@ -2681,7 +2695,7 @@ function* buildBody(root, o, live, detail) {
     // 줄마다 점을 면 바깥으로 조금 띄워 한 관으로 잇는다 (몇 줄 건너 곧은 막대로 이으면 둥근 면 속으로 파묻혀 선이 끊겨 보인다)
     const hnn = hg.attributes.normal;
     for (let j = 4; j <= NV - 8; j++) { const v = j * (NU + 1) + NU / 2; seamPts.push(V(hp.getX(v), hp.getY(v), hp.getZ(v)).addScaledVector(V(hnn.getX(v), hnn.getY(v), hnn.getZ(v)), 0.0008)); }
-    mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(seamPts), 96, 0.0012, 6, false), seamCol, torso, '후드솔기').userData.noOutline = true;
+    mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(seamPts), 48, 0.0012, 4, false), seamCol, torso, '후드솔기').userData.noOutline = true;
     if (outfit === 'hoodie') {
       // 앞가슴으로 내려오는 후드 끈 두 줄 (끝은 매듭)
       const cord = new THREE.MeshStandardMaterial({ color: '#fffaf2', roughness: 0.7 });

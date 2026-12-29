@@ -10290,6 +10290,8 @@ const BODY_FAR = 16; // 내게서 이보다 먼 몬스터는 가벼운 몸으로
 // 경계에서 오락가락하지 않게 가벼워진 쪽은 조금 더 다가와야 돌아온다
 // fine: 몸은 곱게 두고 외곽선만 (나와 8m 안 친구: 가벼운 몸은 앞머리 가르마가 뭉툭해진다)
 const FRIEND_FINE = 8;
+const FINE_MAX = 5; // 이보다 많이 모이면 고운 몸으로 그리는 거리를 좁힌다: 레이드에 스무 명이 붙어 서면 학생들만 삼각형 29만이었다
+let fineNear = 0; // 지난 장면에 FRIEND_FINE 안에 보이던 친구 수
 const lodLv = (char, fine = false) => {
   const d = Math.hypot(char.x - camera.position.x, camera.position.y - 0.7, char.z - camera.position.z);
   return !fine && d > 10 - (char.lodLv === 2 ? 1 : 0) ? 2 : d > 7 - (char.lodLv ? 1 : 0) ? 1 : 0;
@@ -10595,6 +10597,8 @@ function frame() {
   // 내게서 FAR_ANIM(m)보다 먼 학생은 두 장면에 한 번만 움직인다 (그동안 흐른 시간을 모아서): 팔·도구 자세 계산이 한 명당 0.2ms 라 여럿이면 크다
   frameNo++;
   let nth = 0;
+  const fineR = FRIEND_FINE * Math.min(1, Math.sqrt(FINE_MAX / Math.max(1, fineNear)));
+  fineNear = 0;
   for (const [sid, { char }] of others) {
     viewSphere.center.set(char.x, 1, char.z);
     char.root.visible = viewFrustum.intersectsSphere(viewSphere) && !hidesTalk(char);
@@ -10603,7 +10607,8 @@ function frame() {
     const far = Math.hypot(char.x - camTarget.x, char.z - camTarget.z);
     const lines = !noLines && far < LINE_FAR + (char.noLine ? 0 : 2); // +2m: 경계에서 켜졌다 꺼졌다 깜빡이지 않게
     if (lines === !!char.noLine) char.setOutline(lines);
-    char.setLod(lodLv(char, far < FRIEND_FINE - (char.lodLv === 2 ? 2 : 0)));
+    if (char.root.visible && far < FRIEND_FINE) fineNear++;
+    char.setLod(lodLv(char, far < fineR - (char.lodLv === 2 ? Math.min(2, fineR / 4) : 0)));
     if ((frameNo + nth++) % 2 && far > FAR_ANIM) continue;
     char.update(Math.min(char.lag, 0.2)); // 화면 밖에 오래 있다 돌아왔으면 한꺼번에 넘기지 않는다
     char.lag = 0;
