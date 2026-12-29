@@ -98,8 +98,9 @@ button, input, textarea, select { font-family: inherit; }
 #people-wrap { position: relative; pointer-events: auto; }
 #people { border: 0; font: inherit; font-weight: 700; color: inherit; cursor: pointer; }
 #people-list {
-  position: absolute; top: calc(100% + 6px); right: 0; min-width: 120px; max-height: calc(100vh - 80px); overflow: auto; margin: 0; padding: 8px 14px;
+  position: fixed; top: max(56px, calc(env(safe-area-inset-top) + 44px)); right: 124px; /* 일일·우편 창처럼 메뉴 단추 왼쪽 */ min-width: 120px; max-height: calc(100vh - 80px); overflow: auto; margin: 0; padding: 8px 14px;
   list-style: none; font-weight: 700; font-size: 14px; white-space: nowrap; }
+#hud:has(#people-list:not(.hidden)) { z-index: 6; } /* 펼친 동안은 메뉴 목록·던전 나가기 단추(5)보다 위 */
 #people-list li { padding: 3px 0; }
 #people-list li[data-sid] { cursor: pointer; }
 #people-list li[data-sid]:hover { text-decoration: underline; }
@@ -1496,7 +1497,7 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
   body:has(#duel-hud:not(.hidden)) #toast { top: 256px; }
   /* 창을 열면 안내 카드보다 위에 보인다 (좁아서 자리가 겹치므로 창의 제목·닫기 단추가 가려지지 않게) */
   #quest-panel, #info-panel, #skill-panel, #equip-panel, #inv-panel, #dex-panel, #shop-panel, #build-panel, #party-panel, #look-panel, #cloth-panel, #salon-panel { z-index: 6; }
-  #people-list { top: 0; right: calc(100% + 6px); } /* 아래로 펴면 메뉴 단추 뒤에 깔린다 */
+  #people-list { position: absolute; top: 0; right: calc(100% + 6px); } /* 아래로 펴면 메뉴 단추 뒤에 깔린다 */
 }
 
 /* 키 설정 창 (메뉴): 자판 그림 + 아래 행동 아이콘 */
