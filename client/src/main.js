@@ -1086,7 +1086,7 @@ function questPopup(name) {
   clearTimeout(qpTimer);
   qpTimer = setTimeout(closeQuestPop, QP_SHOW);
 }
-questPop.onclick = () => { closeQuestPop(); if (questPanel.classList.contains('hidden')) toggleQuestPanel(); };
+questPop.onclick = () => { const kind = qpNames.some((n) => !n.startsWith('메인 퀘스트')) ? 'sub' : 'main'; closeQuestPop(); openQuests(kind); };
 function updateStats(dt) {
   if (myBless && performance.now() >= myBless.until) endBless();
   if (myWard && performance.now() >= myWard.until) endWard();
@@ -5486,7 +5486,7 @@ const questPanel = $id('quest-panel');
 const taleNow = (t) => (t && talesIn && dailyOpen() && mqSaved >= 0 ? taleSay(myTales, t, { lv: levelOf(myXp).lv, ch: mainChDone(mqStep), bag }) : '');
 const taleCat = (t) => CATS.findIndex((c) => c.coat === t.cat);
 const catName = (t) => CATS[taleCat(t)].name;
-// 지금 할 수 있는 서브 퀘스트: [이름, 할 일, 받을 경험치] (퀘스트 창의 메인 퀘스트 칸. 뒤쪽 장일수록 다음 장 레벨까지 서브로 채운다)
+// 지금 할 수 있는 서브 퀘스트: [이름, 할 일, 받을 경험치] (퀘스트 창 서브 퀘스트 탭 맨 위. 뒤쪽 장일수록 다음 장 레벨까지 서브로 채운다)
 function subQuests() {
   const lv = levelOf(myXp).lv, out = [];
   const daily = (myDaily?.q ?? []).filter((d) => !d.ok);
@@ -5669,6 +5669,13 @@ function renderDaily() {
 }
 let questLockOpen = false; // '잠긴 퀘스트'를 펼쳐 두었나
 let questTab = 'doing'; // 퀘스트 창 탭: 'doing' 진행중 · 'done' 완료
+let questKind = 'main'; // 그 안의 세부 탭: 'main' 메인 퀘스트(튜토리얼도) · 'sub' 서브 퀘스트(고양이·용병단·집·스킬·전직)
+// 알림·진행 상황 줄을 눌러 열 때: 그 퀘스트가 있는 세부 탭으로
+function openQuests(kind) {
+  questTab = 'doing';
+  questKind = kind;
+  if (questPanel.classList.contains('hidden')) toggleQuestPanel(); else renderQuests();
+}
 function toggleQuestPanel() {
   questPanel.classList.toggle('hidden');
   infoPanel.classList.add('hidden'); // 내 정보·스킬·퀘스트 창은 같은 자리에 열려서 하나만
@@ -5679,7 +5686,7 @@ function toggleQuestPanel() {
 }
 // 화면 오른쪽에 늘 떠 있는 진행 중인 퀘스트 창 (client/src/quest-track.js): 받아서 하는 중인 것만
 // 튜토리얼·메인 퀘스트는 위쪽 안내 카드에, 일일 퀘스트는 일일 단추에 따로 있다
-const questTrack = createQuestTrack({ store, onOpen: () => { if (questPanel.classList.contains('hidden')) toggleQuestPanel(); } });
+const questTrack = createQuestTrack({ store, onOpen: () => openQuests('sub') }); // 여기 뜨는 것은 모두 서브 퀘스트
 function trackList() {
   const out = [];
   const add = (id, title, what, n = 0, of = 0, more = {}) => out.push({ id, title, what, n, of, ...more });
@@ -5754,7 +5761,6 @@ function renderQuests() {
       return `<li><span class="q-chap">${k + 1}장 · ${ch.title}</span><p class="q-tale">${ch.intro}</p><div class="q-head"><span>▶ <b>${st.title}</b></span><span class="q-num q-xp">경험치 +${MAIN_STEPS[mqStep].xp}</span></div>${st.make ? need(st.make(tutCtx()), st.any) : ''}</li>`;
     }).join('')}${mqDone ? `<li>▶ <b>${MAIN.length + 1}장</b><small>${ei('🔒')} 새 지역과 함께 열려요 · 조금만 기다려 줘요!</small></li>` : ''}</ul>`
       + `<p class="inv-help">${mqDone ? `${MAIN.length}장까지 모두 마쳤어요! 다음 장을 기다리는 동안 사냥·던전·일일 퀘스트로 더 강해져요.` : xpPace(mqStep, lv) < 1 ? `레벨이 이야기보다 앞서 있어 사냥·생활·일일·용병단 경험치를 <b>${Math.round(xpPace(mqStep, lv) * 100)}%</b>만 받아요. <b>${paceFreeCh(mqStep, lv)}장</b>까지 마치면 다시 모두 받아요.` : mqCh < 6 ? '한 장을 마치면 다음 장 레벨까지 서브 퀘스트도 하며 레벨을 올려요.' : '이제 메인 퀘스트만으로는 다음 장 레벨이 모자라요.<br>서브 퀘스트를 함께 하며 레벨을 올려요.'}</p>`
-      + (tutDone && xpPace(mqStep, lv) === 1 ? subListHtml() : '')
       + (tutSkipped && tutDone && !mqDone ? '<button type="button" data-tut-again>안내 다시 보기</button>' : ''), 'main');
   // 강타 스킬 퀘스트
   const q = SKILL_QUESTS.strike;
@@ -5847,20 +5853,30 @@ function renderQuests() {
   // 일일 퀘스트는 이 창에 없다: 오른쪽 일일 단추의 창 (renderDaily)
   // 진행중 / 완료 탭: 카드를 한 번 그린 뒤 done 표시로 나눈다
   const box = document.createElement('div');
-  box.innerHTML = `${tutDone ? mainHtml + tutHtml : tutHtml /* 튜토리얼 중에는 메인 퀘스트를 숨김 */}${talesHtml}${mercHtml}${homeHtml}${skillHtml}${jobHtml}${activeHtml}${job2Html}${passiveHtml}`;
-  const cards = [...box.children];
+  const mainCards = tutDone ? mainHtml + tutHtml : tutHtml; // 튜토리얼 중에는 메인 퀘스트를 숨김
+  box.innerHTML = `<div>${mainCards}</div><div>${talesHtml}${mercHtml}${homeHtml}${skillHtml}${jobHtml}${activeHtml}${job2Html}${passiveHtml}</div>`;
+  const [mainBox, subBox] = box.children;
+  const cards = [...mainBox.children, ...subBox.children];
   const doneCards = cards.filter((c) => c.classList.contains('done'));
   const lockCards = cards.filter((c) => c.querySelector('[data-lock]')); // 아직 안 열린 퀘스트: 맨 아래에 접어 둔다
   const doingCards = cards.filter((c) => !c.classList.contains('done') && !lockCards.includes(c));
-  const shown = questTab === 'done' ? doneCards : doingCards;
+  const tabCards = questTab === 'done' ? doneCards : doingCards;
+  const inKind = (c) => c.parentNode === (questKind === 'sub' ? subBox : mainBox);
+  const shown = tabCards.filter(inKind);
+  const locked = questTab === 'done' ? [] : lockCards.filter(inKind);
+  const subList = questTab !== 'done' && questKind === 'sub' && tutDone && xpPace(mqStep, lv) === 1 ? subListHtml() : '';
+  const none = questTab === 'done' ? '아직 완료한 퀘스트가 없어요.' : '지금 진행 중인 퀘스트가 없어요.';
   questPanel.innerHTML = `<h3>퀘스트 <small>(J)</small></h3><div class="shop-tabs">`
     + `<button type="button" data-quest-tab="doing" class="${questTab === 'done' ? '' : 'on'}">진행중 ${doingCards.length}</button>`
     + `<button type="button" data-quest-tab="done" class="${questTab === 'done' ? 'on' : ''}">완료 ${doneCards.length}</button></div>`
-    + (shown.length ? shown.map((c) => c.outerHTML).join('') : `<p class="inv-help">${questTab === 'done' ? '아직 완료한 퀘스트가 없어요.' : '지금 진행 중인 퀘스트가 없어요.'}</p>`)
-    + (questTab !== 'done' && lockCards.length ? `<details class="quest-lock"${questLockOpen ? ' open' : ''}><summary>잠긴 퀘스트 ${lockCards.length}</summary>${lockCards.map((c) => c.outerHTML).join('')}</details>` : '');
+    + `<div class="shop-tabs tool-tabs">${[['main', '메인 퀘스트', mainBox], ['sub', '서브 퀘스트', subBox]].map(([k, name, b]) => `<button type="button" data-quest-kind="${k}" class="${questKind === k ? 'on' : ''}">${name} ${tabCards.filter((c) => c.parentNode === b).length}</button>`).join('')}</div>`
+    + (subList && `<div class="quest-card">${subList}</div>`)
+    + (shown.length ? shown.map((c) => c.outerHTML).join('') : subList ? '' : `<p class="inv-help">${none}</p>`)
+    + (locked.length ? `<details class="quest-lock"${questLockOpen ? ' open' : ''}><summary>잠긴 퀘스트 ${locked.length}</summary>${locked.map((c) => c.outerHTML).join('')}</details>` : '');
   const lk = questPanel.querySelector('.quest-lock');
   if (lk) lk.ontoggle = () => { questLockOpen = lk.open; };
   for (const b of questPanel.querySelectorAll('[data-quest-tab]')) b.onclick = () => { questTab = b.dataset.questTab; renderQuests(); };
+  for (const b of questPanel.querySelectorAll('[data-quest-kind]')) b.onclick = () => { questKind = b.dataset.questKind; renderQuests(); };
   const again = questPanel.querySelector('[data-tut-again]');
   if (again) again.onclick = () => { tutSkipped = false; store.set(sessionStorage, 'tutSkip', '0'); renderTut(); renderQuests(); };
   const sso = questPanel.querySelector('[data-strike-slot]'); // 강타 퀘스트: 스킬 창을 열고 키 고르기까지 펼친다
