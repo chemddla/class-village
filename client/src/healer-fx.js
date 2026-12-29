@@ -194,6 +194,7 @@ export function sound(char, radius) {
   if (waves.some((w) => w.R === SOUND && w.char === char && w.t < 0.3)) return; // 막 퍼지기 시작했으면 건너뛴다: 다른 탭에 가 있는 동안 소식이 밀려도 겹치지 않게. 다 사라질 때까지 기다리면 느린 기기에서는 하나씩 걸러진다
   for (let i = 0; i < 3; i++) {
     ring(SOUND, char, 1.4, (m, k) => {
+      m.position.copy(char.root.position).y += 0.08; // 걸어가도 따라간다
       m.scale.setScalar(Math.max(0.05, radius * (1 - (1 - k) ** 1.6))); // 거의 고른 빠르기로 나아가다 끝에서 조금 느려진다
       m.material.opacity = (0.85 - 0.2 * i) * smooth(k / 0.12) * (1 - k) ** 1.2;
     }, i * 0.2);
