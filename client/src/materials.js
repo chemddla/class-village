@@ -537,9 +537,10 @@ export function updateShown(o) {
 }
 
 // 한 덩어리 도형(지형지물 묶음 등)도 둥근 지평선·언덕에 맞춰 화면 밖이면 빠지게 하고, 둥근 지평선 너머면 안 그린다
-export function cullMesh(mesh, tall = 3) {
-  mesh.geometry.computeBoundingSphere();
-  const s = mesh.geometry.boundingSphere;
+// s: 둘레 공을 직접 줄 때 (꼭짓점을 여럿이 함께 쓰는 조각, 겹쳐 그리는 것끼리 같은 공을 쓰게 할 때)
+export function cullMesh(mesh, tall = 3, s = null) {
+  if (s) mesh.geometry.boundingSphere = s;
+  else { mesh.geometry.computeBoundingSphere(); s = mesh.geometry.boundingSphere; }
   cullCurved(s, mesh);
   for (const o of mesh.children) if (o.isMesh) { o.geometry.boundingSphere = s; }
   farCells.push({ mesh, s, tall, r: s.radius });
