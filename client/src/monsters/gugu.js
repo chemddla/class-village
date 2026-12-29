@@ -157,7 +157,7 @@ export function makePigeon({ grey = '#a9b0bd', wingC = '#a5acb9', tipC = '#5d647
   // 깃털처럼 말랑한 판(날개·꼬리): 2D 모양(x 바깥, y 앞)을 아주 둥글게 부풀려 뽑고,
   // 뿌리는 두툼·끝은 얇게, 위로 살짝 불룩하게 휘게 한 뒤 무늬는 그림(텍스처)으로 얹는다
   // smooth(): 찍은 점들을 지나는 매끈한 닫힌 곡선 위의 점들 (각진 데 없이)
-  const smooth = (pts, n = 64) => new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(x, y, 0)), true, 'centripetal')
+  const smooth = (pts, n = 48) => new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(x, y, 0)), true, 'centripetal')
     .getPoints(n).slice(0, -1).map((v) => [v.x, v.y]);
   // warp(u, v): u 뿌리→끝(0~1), v 뒤→앞(0~1) 자리에서 [두께 배율, 위아래 옮김]
   const softPlate = (pts, s, warp) => {
@@ -166,9 +166,10 @@ export function makePigeon({ grey = '#a9b0bd', wingC = '#a5acb9', tipC = '#5d647
     if (!PLATES.has(key)) PLATES.set(key, makePlate(pts, s, warp));
     return PLATES.get(key).clone();
   };
+  // 둘레 48점·둥글림 2칸이면 넉넉하다: 더 촘촘했을 때는 짹짹이 삼각형의 절반이 날개·꽁지 외곽선이었다
   const makePlate = (pts, s, warp) => {
     const sh =new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
-    let geo = new THREE.ExtrudeGeometry(sh, { depth: 0.001, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.002, bevelSegments: 5, curveSegments: 4 })
+    let geo = new THREE.ExtrudeGeometry(sh, { depth: 0.001, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.002, bevelSegments: 2, curveSegments: 4 })
       .translate(0, 0, -0.0005).rotateX(PI / 2);
     geo.deleteAttribute('uv');
     geo.deleteAttribute('normal');
@@ -417,8 +418,8 @@ export function makePigeon({ grey = '#a9b0bd', wingC = '#a5acb9', tipC = '#5d647
     // 비둘기 발: 짧은 분홍빛 빨간 다리, 앞으로 쫙 벌어진 긴 발가락 셋(가운데가 제일 김) + 뒤로 난 짧은 발가락 하나, 끝엔 까만 발톱
     const R = mat(legC, 0.55);
     const CLAW = mat('#3a3036', 0.5);
-    const leg = mesh(new THREE.CapsuleGeometry(0.0015, 0.0105, 4, 10).translate(0, -0.007, 0), R, f, '발');
-    mesh(ball(0.0019, 12).translate(0, -0.0135, 0), R, f, '발'); // 발바닥 가운데 볼록
+    const leg = mesh(new THREE.CapsuleGeometry(0.0015, 0.0105, 2, 8).translate(0, -0.007, 0), R, f, '발');
+    mesh(ball(0.0019, 8).translate(0, -0.0135, 0), R, f, '발'); // 발바닥 가운데 볼록
     const toes = [[-0.55, 0.009], [0, 0.011], [0.55, 0.009], [PI, 0.006]].map(([yaw, len]) => {
       const tg = new THREE.Group();
       tg.position.set(0, -0.0135, 0);
@@ -426,7 +427,7 @@ export function makePigeon({ grey = '#a9b0bd', wingC = '#a5acb9', tipC = '#5d647
       tg.rotation.y = yaw;
       tg.userData.len = len;
       f.add(tg);
-      mesh(new THREE.CapsuleGeometry(0.0009, len, 3, 8).rotateX(PI / 2).translate(0, 0, len / 2), R, tg, '발가락');
+      mesh(new THREE.CapsuleGeometry(0.0009, len, 2, 6).rotateX(PI / 2).translate(0, 0, len / 2), R, tg, '발가락');
       mesh(new THREE.ConeGeometry(0.0008, 0.0025, 8).rotateX(PI / 2).translate(0, -0.0002, len + 0.0017), CLAW, tg, '발톱');
       return tg;
     });
