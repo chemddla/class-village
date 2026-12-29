@@ -34,7 +34,7 @@ import { createTrainView } from './train-room.js';
 import { renderTrainPanel, questName } from './train.js';
 import { TRAIN_LOT, MERC_LOT, MERC_ROOM, visitOpen } from '../../shared/house.js';
 import { createMercRoomView } from './merc-room.js';
-import { CAFE_TERRACE, CAFE_DECK, TRAIN_BENCH, MERC_BENCH, jobActive, trainQuests, questList, xpPace, paceFreeCh, pacedXp, skillQuestXp, xpAt, mainChDone } from '../../shared/world.js';
+import { CAFE_TERRACE, CAFE_DECK, TRAIN_BENCH, MERC_BENCH, jobActive, trainQuests, questList, xpPace, paceFreeCh, pacedXp, skillQuestXp, xpAt, mainChDone, MAIN_QUEST } from '../../shared/world.js';
 import { renderCafePanel, createCafeTables, createCafeBar, bookTitle, seatCafe, cafeAnim } from './cafe.js';
 import { CAFE_BY_ID, CAFE_EAT_TIME } from '../../shared/cafe.js';
 import { createGalleryView } from './gallery-room.js';
@@ -5668,6 +5668,7 @@ function renderDaily() {
   for (const b of dailyPanel.querySelectorAll('[data-daily-claim]')) b.onclick = () => room?.send('dailyClaim', Number(b.dataset.dailyClaim));
 }
 let questLockOpen = false; // '잠긴 퀘스트'를 펼쳐 두었나
+const questChOpen = new Set(); // 완료 탭에서 '거쳐 온 단계'를 펼쳐 둔 메인 퀘스트 장
 let questTab = 'doing'; // 퀘스트 창 탭: 'doing' 진행중 · 'done' 완료
 let questKind = 'main'; // 그 안의 세부 탭: 'main' 메인 퀘스트(튜토리얼도) · 'sub' 서브 퀘스트(고양이·용병단·집·스킬·전직)
 // 알림·진행 상황 줄을 눌러 열 때: 그 퀘스트가 있는 세부 탭으로
@@ -5853,7 +5854,11 @@ function renderQuests() {
   // 일일 퀘스트는 이 창에 없다: 오른쪽 일일 단추의 창 (renderDaily)
   // 진행중 / 완료 탭: 카드를 한 번 그린 뒤 done 표시로 나눈다
   const box = document.createElement('div');
-  const mainCards = tutDone ? mainHtml + tutHtml : tutHtml; // 튜토리얼 중에는 메인 퀘스트를 숨김
+  // 메인 퀘스트 내역: 고양이에게 알려 주기까지 마친 장마다 한 칸, 최근 장이 위로 (완료 탭)
+  // 단계는 '나중에 할래요'로 넘긴 것도 있어 '했다'(✔)고 하지 않고 거쳐 온 단계로만 보인다
+  const chHtml = MAIN.slice(0, Math.max(0, mtSaved) >> 1).map((ch, k) => card(true, `${k + 1}장 · ${ch.title}`, `${CATS.find((c) => c.coat === MAIN_QUEST[k].cat)?.name ?? ''}의 부탁`,
+    `<p class="q-tale">${ch.intro}</p><details class="done-fold" data-ch="${k}"${questChOpen.has(k) ? ' open' : ''}><summary>거쳐 온 단계 ${ch.steps.length}</summary><ul class="quest-steps">${ch.steps.map((st) => `<li>· ${st.title}</li>`).join('')}</ul></details>`)).reverse().join('');
+  const mainCards = tutDone ? mainHtml + chHtml + tutHtml : tutHtml; // 튜토리얼 중에는 메인 퀘스트를 숨김
   box.innerHTML = `<div>${mainCards}</div><div>${talesHtml}${mercHtml}${homeHtml}${skillHtml}${jobHtml}${activeHtml}${job2Html}${passiveHtml}</div>`;
   const [mainBox, subBox] = box.children;
   const cards = [...mainBox.children, ...subBox.children];
@@ -5875,6 +5880,7 @@ function renderQuests() {
     + (locked.length ? `<details class="quest-lock"${questLockOpen ? ' open' : ''}><summary>잠긴 퀘스트 ${locked.length}</summary>${locked.map((c) => c.outerHTML).join('')}</details>` : '');
   const lk = questPanel.querySelector('.quest-lock');
   if (lk) lk.ontoggle = () => { questLockOpen = lk.open; };
+  for (const d of questPanel.querySelectorAll('[data-ch]')) d.ontoggle = () => { if (d.open) questChOpen.add(Number(d.dataset.ch)); else questChOpen.delete(Number(d.dataset.ch)); };
   for (const b of questPanel.querySelectorAll('[data-quest-tab]')) b.onclick = () => { questTab = b.dataset.questTab; renderQuests(); };
   for (const b of questPanel.querySelectorAll('[data-quest-kind]')) b.onclick = () => { questKind = b.dataset.questKind; renderQuests(); };
   const again = questPanel.querySelector('[data-tut-again]');
