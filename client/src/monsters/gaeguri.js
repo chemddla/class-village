@@ -48,6 +48,7 @@ export function createGaeguri({ fxParent = null, onDone = null, outlineScale = 1
   const SAC = mat('#f3efc8', 0.8); // 배와 같은 색·결 (부풀어도 한 덩이처럼)
   const SKIN = mat('#ffffff', 0.55); // 빛깔은 꼭짓점마다
   SKIN.vertexColors = true;
+  // 칸 수는 작게: 손톱만 한 부품까지 촘촘해 한 마리 삼각형이 2.8만 개로 학생의 몇 배였고, 숲에서 셋만 보여도 장면의 17%였다 (2026-12-29)
   const sph = (r, w = 18, h = 12) => new THREE.SphereGeometry(r, w, h);
 
   // 몸 빛깔: 등 진초록 → 옆 연두 → 배 크림 (등 가운데 줄은 꼭짓점 색으로는 번져 보여서 뺌)
@@ -57,10 +58,10 @@ export function createGaeguri({ fxParent = null, onDone = null, outlineScale = 1
     else if (sy > -0.25) c.copy(SIDEC);
     else c.copy(SIDEC).lerp(BELLYC, Math.min(1, (-0.25 - sy) / 0.25));
   };
-  add(loft(BODY, paint, { sub: 5, seg: 32 }), SKIN, core, '몸');
+  add(loft(BODY, paint, { sub: 3, seg: 24 }), SKIN, core, '몸');
 
   // 등줄기 융기 둘: 눈 뒤에서 엉덩이까지 등 가장자리를 따라 작은 돌기가 한 줄로 (매끈한 막대는 긁힌 자국처럼 보였다)
-  const BUMP = sph(1, 10, 8);
+  const BUMP = sph(1, 7, 5);
   for (const s of [-1, 1]) {
     [0.006, -0.003, -0.012, -0.021, -0.03, -0.038].forEach((z, n) => {
       const { p, nrm } = surf(z, PI / 2 - s * (0.6 + 0.05 * n)); // 뒤로 갈수록 조금씩 옆으로
@@ -72,7 +73,7 @@ export function createGaeguri({ fxParent = null, onDone = null, outlineScale = 1
     });
   }
   // 등 얼룩: 등과 옆구리에 짙은 길쭉한 점 (좌우 조금 엇갈리게)
-  const SPOTG = sph(1, 12, 8);
+  const SPOTG = sph(1, 10, 4);
   for (const [z, a, r] of [[-0.012, 1.15, 0.0062], [-0.03, 1.05, 0.0052], [0.004, 0.62, 0.0055], [-0.02, 0.48, 0.0068], [-0.036, 0.55, 0.0045], [0.012, 0.3, 0.0048], [-0.006, 0.18, 0.0058]]) {
     for (const s of [-1, 1]) {
       const zz = z + (s > 0 ? 0.003 : 0);
@@ -86,7 +87,7 @@ export function createGaeguri({ fxParent = null, onDone = null, outlineScale = 1
   // 고막: 눈 뒤 옆머리에 둥근 갈색 판
   for (const s of [-1, 1]) {
     const { p, nrm } = surf(0.006, s > 0 ? 0.62 : PI - 0.62);
-    const o = add(sph(1, 16, 10), DRUM, core, '고막', 0.0006);
+    const o = add(sph(1, 14, 5), DRUM, core, '고막', 0.0006);
     o.scale.set(0.0068, 0.0016, 0.0068);
     o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), nrm);
     o.position.copy(p);
@@ -94,19 +95,19 @@ export function createGaeguri({ fxParent = null, onDone = null, outlineScale = 1
   // 콧구멍: 주둥이 끝 위에 작은 점 둘
   for (const s of [-1, 1]) {
     const { p, nrm } = surf(0.047, PI / 2 - s * 0.32);
-    const o = add(sph(0.0016, 8, 6), NOSE, core, '콧구멍', 0);
+    const o = add(sph(0.0016, 6, 4), NOSE, core, '콧구멍', 0);
     o.position.copy(p).addScaledVector(nrm, -0.0004);
   }
   // 눈알 둘: 머리 위 양옆으로 툭 (눈 그림은 눈알 앞에) · 눈두덩 아래에 둥근 받침
   const EYE_C = (s) => [s * 0.0225, 0.063, 0.02];
   const bumps = [-1, 1].map((s) => {
-    const o = add(sph(0.0135, 18, 14), GREEN, core, '눈알');
+    const o = add(sph(0.0135, 16, 11), GREEN, core, '눈알');
     o.position.set(...EYE_C(s));
     return o;
   });
   const eyeShapes = [-1, 1].map((s) => ({ parent: core, c: EYE_C(s), r: [0.0135, 0.0135, 0.0135] }));
   // 목주머니 (개굴개굴 할 때 턱 밑이 볼록)
-  const sac = add(sph(0.016, 16, 12).scale(1, 0.75, 0.8), SAC, core, '목주머니');
+  const sac = add(sph(0.016, 14, 9).scale(1, 0.75, 0.8), SAC, core, '목주머니');
   sac.position.set(0, 0.026, 0.028); // 쉴 때는 턱 속에 묻히고 부풀면 아래·앞으로 볼록
   // 혀: 입속에 말려 있다가 스킬 때 쭉 (분홍 납작한 띠 + 끈끈한 동그란 끝)
   const TONGUE = mat('#ff7aa8', 0.45);
@@ -123,9 +124,9 @@ export function createGaeguri({ fxParent = null, onDone = null, outlineScale = 1
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
     const len = A.distanceTo(B);
     const geo = mergeGeometries([
-      new THREE.CylinderGeometry(rb, ra, len, 14, 1, true).translate(0, len / 2, 0),
-      sph(ra, 14, 10),
-      sph(rb, 14, 10).translate(0, len, 0),
+      new THREE.CylinderGeometry(rb, ra, len, 10, 1, true).translate(0, len / 2, 0),
+      sph(ra, 10, 7),
+      sph(rb, 10, 7).translate(0, len, 0),
     ].map((g) => g.toNonIndexed()));
     const o = add(geo, m, parent, nm, outline);
     o.position.copy(A);
@@ -136,7 +137,7 @@ export function createGaeguri({ fxParent = null, onDone = null, outlineScale = 1
   // skinW(t): 주면 0~1 = 두 번째 뼈(무릎)를 따르는 정도 → skinIndex·skinWeight 를 넣어 둠 (뼈로 접었다 폈다)
   const sweep = (pts, radii, m, parent, nm, outline, skinW = null) => {
     const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.5);
-    const N = 96, M = 24, n = pts.length - 1;
+    const N = 36, M = 14, n = pts.length - 1;
     // 굵기도 점 사이를 매끈한 곡선으로 (점마다 멈칫하며 울퉁불퉁해지지 않게)
     const R = (i) => radii[Math.max(0, Math.min(n, i))];
     const radAt = (t) => {
@@ -166,7 +167,7 @@ export function createGaeguri({ fxParent = null, onDone = null, outlineScale = 1
     tube.setIndex(idx);
     tube.computeVertexNormals();
     // 두 끝은 같은 굵기 공으로 둥글게 막음
-    const ends = [0, 1].map((t) => sph(radAt(t), 16, 12).translate(...curve.getPoint(t).toArray()));
+    const ends = [0, 1].map((t) => sph(radAt(t), 14, 8).translate(...curve.getPoint(t).toArray()));
     if (skinW) {
       const setSkin = (g, wOf) => {
         const n2 = g.getAttribute('position').count, si = [], sw = [];
@@ -199,9 +200,9 @@ export function createGaeguri({ fxParent = null, onDone = null, outlineScale = 1
     sh.quadraticCurveTo(wid * 0.55, len * 0.4, wid * 0.3, 0);
     sh.quadraticCurveTo(0, -len * 0.16, -wid * 0.3, 0);
     const T = 0.0012;
-    const plate = new THREE.ExtrudeGeometry(sh, { depth: T, bevelEnabled: true, bevelThickness: 0.0008, bevelSize: 0.0011, bevelSegments: 3, curveSegments: 10 })
+    const plate = new THREE.ExtrudeGeometry(sh, { depth: T, bevelEnabled: true, bevelThickness: 0.0008, bevelSize: 0.0011, bevelSegments: 1, curveSegments: 5 })
       .rotateX(PI / 2).translate(0, T + 0.0008, 0); // 판이 바닥(y=0) 위에 눕도록
-    const pads = toes.map(([x, z]) => sph(pad, 10, 8).scale(1, 0.6, 1).translate(x, 0.0016, z));
+    const pads = toes.map(([x, z]) => sph(pad, 7, 5).scale(1, 0.6, 1).translate(x, 0.0016, z));
     const geo = mergeGeometries([plate, ...pads].map((g) => { const q = g.index ? g.toNonIndexed() : g; if (q.getAttribute('uv')) q.deleteAttribute('uv'); return q; }));
     return add(geo, m, parent, nm, 0.0011);
   };
@@ -225,7 +226,7 @@ export function createGaeguri({ fxParent = null, onDone = null, outlineScale = 1
     leg.bind(new THREE.Skeleton([hip, knee]));
     // 허벅지 줄무늬: 짙은 띠 둘 (참개구리 다리 무늬)
     for (const q of [[s * 0.003, 0.0205, -0.005], [s * 0.009, 0.0195, 0.005]]) {
-      const b = add(sph(1, 12, 8), SPOT, hip, '다리 무늬', 0);
+      const b = add(sph(1, 8, 4), SPOT, hip, '다리 무늬', 0);
       b.scale.set(0.0055, 0.0015, 0.0022);
       b.position.copy(V3(q).sub(V3(pts[0])));
     }

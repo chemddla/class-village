@@ -139,7 +139,7 @@ function* buildTrees(group, low, from, live) {
 }
 
 // 덤불 밑동: 덩이마다 낮고 둥근 덤불을 둘러 (나무 사이가 비어 보이지 않게)
-const PROP_CELL = 40;
+const PROP_CELL = 20; // 40m 였을 때 화면 구석에 조금만 걸친 칸도 통째로 그려, 숲 한가운데 장면 삼각형의 3분의 1이 덤불·버섯이었다
 function* buildUnder(group, from) {
   const rand = seeded(20261210);
   const props = [];
