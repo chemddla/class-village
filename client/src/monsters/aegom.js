@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { canvasTexture, disposeTree, anisoAt } from '../villager/textures.js';
 import { angerMark, angerPulse } from './anger.js';
-import { syncToon } from '../villager/toon.js';
+import { syncToon, batchRigid } from '../villager/toon.js';
 import { FX } from '../fx.js';
 import { createVillager, SHOULDER } from '../villager/villager.js';
 import { curveDrop } from '../materials.js';
@@ -1678,7 +1678,8 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
   scene.add(root);
   syncToon(root, true, OUTLINE_SCALE);
   aegomLook(root); // 시안과 같은 밝은 털빛
-  root.userData.batches = []; // 부품을 묶지 않음 (얼굴·꿀단지가 따로 움직임)
+  batchRigid(root); // 재질이 같은 부품끼리 한 번에 그린다
+  root.userData.batches = []; // main.js 가 거리에 따라 외곽선을 끄지 않게 비워 둔다
 
   // 땅에 그리는 것: 꿀 웅덩이 (둥근 지평선을 따라 매 장면 높이를 맞춤)
   const spots = [0, 1].map((i) => {

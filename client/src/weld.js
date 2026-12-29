@@ -15,16 +15,24 @@ export function weld(geo, tol = 1e-4) {
   const rows = new Int32Array(vc * stride); // 무리마다 반올림한 값 한 줄
   const next = new Int32Array(vc); // 같은 해시의 다음 무리 (-1 끝)
   const cls = new Int32Array(vc);
-  const head = new Map();
+  let bits = 4;
+  while (1 << bits < vc * 2) bits++;
+  const head = new Int32Array(1 << bits).fill(-1); // 해시 칸 → 첫 무리
+  // 값은 배열에서 바로 읽는다 (getComponent 를 부르면 몇 배 느리다). 정수로 눌러 담은 속성(normalized)만 풀어서 읽는다
+  const cols = attrs.map((a) => ({ arr: a.array, s: a.itemSize, a: a.normalized ? a : null }));
   let groups = 0;
   for (let v = 0; v < vc; v++) {
     const at = groups * stride;
     let h = 0, c = at;
-    for (const a of attrs) for (let k = 0; k < a.itemSize; k++) { const q = ~~(a.getComponent(v, k) * mul + add); rows[c++] = q; h = (Math.imul(h, 31) + q) | 0; }
-    const first = head.get(h) ?? -1;
+    for (let t = 0; t < cols.length; t++) {
+      const { arr, s, a } = cols[t];
+      for (let k = 0; k < s; k++) { const q = ~~((a ? a.getComponent(v, k) : arr[v * s + k]) * mul + add); rows[c++] = q; h = (Math.imul(h, 31) + q) | 0; }
+    }
+    h = Math.imul(h, 0x9e3779b1) >>> (32 - bits);
+    const first = head[h];
     let j = first;
     for (; j >= 0; j = next[j]) { let k = 0; while (k < stride && rows[j * stride + k] === rows[at + k]) k++; if (k === stride) break; }
-    if (j < 0) { j = groups++; next[j] = first; head.set(h, j); }
+    if (j < 0) { j = groups++; next[j] = first; head[h] = j; }
     cls[v] = j;
   }
   // 2) 삼각형 순서대로 처음 나온 무리부터 새 번호를 매긴다 (mergeVertices 와 같은 순서, 값도 처음 나온 꼭짓점 것)
@@ -46,6 +54,28 @@ export function weld(geo, tol = 1e-4) {
   });
   g.setIndex(new THREE.BufferAttribute(count > 65535 ? out : new Uint16Array(out), 1));
   return g;
+}
+
+// geo.computeVertexNormals() 와 같은 값을 낸다 (같은 순서·같은 반올림, 번호 붙은 도형만). 꼭짓점을 Vector3 로 꺼냈다 넣는 걸 없애 몇 배 빠르다:
+// 마을 땅(72만 삼각형)에서 그 계산이 들어올 때 0.12초였고, 외곽선 껍질(캐릭터·몬스터마다 수십 개)에도 쓴다.
+// 한 삼각형이 같은 꼭짓점을 두 번 써도(합친 껍질의 뾰족한 끝) 그 삼각형은 넓이가 0이라 더하는 값이 없어 같다
+export function indexedNormals(geo) {
+  const p = geo.attributes.position.array, ix = geo.index.array;
+  const n = new Float32Array(p.length);
+  for (let i = 0; i < ix.length; i += 3) {
+    const a = ix[i] * 3, b = ix[i + 1] * 3, c = ix[i + 2] * 3;
+    const cx = p[c] - p[b], cy = p[c + 1] - p[b + 1], cz = p[c + 2] - p[b + 2];
+    const ax = p[a] - p[b], ay = p[a + 1] - p[b + 1], az = p[a + 2] - p[b + 2];
+    const x = cy * az - cz * ay, y = cz * ax - cx * az, z = cx * ay - cy * ax;
+    n[a] += x; n[a + 1] += y; n[a + 2] += z;
+    n[b] += x; n[b + 1] += y; n[b + 2] += z;
+    n[c] += x; n[c + 1] += y; n[c + 2] += z;
+  }
+  for (let i = 0; i < n.length; i += 3) {
+    const x = n[i], y = n[i + 1], z = n[i + 2], k = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+    n[i] = x * k; n[i + 1] = y * k; n[i + 2] = z * k;
+  }
+  geo.setAttribute('normal', new THREE.BufferAttribute(n, 3));
 }
 
 // 색칠한 조각(paint: position·normal·color)들을 한 도형으로. 꼭짓점을 삼각형마다 복사하지 않고 번호(index)만 이어 붙인다:

@@ -5,6 +5,7 @@
 // 보스 몸·자세: 티라노 (아이들 그림에서 고른 디자인). 다른 보스가 생기면 몸·자세만 따로 만들고 틀(self)은 그대로 쓴다
 import * as THREE from 'three';
 import { toon, addOutline } from '../materials.js';
+import { batchRigid } from '../villager/toon.js';
 import { warning } from './groundmark.js';
 import { FX } from '../fx.js';
 import { defCut } from '../../../shared/world.js';
@@ -26,7 +27,7 @@ function tyrannoBody() {
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const UP = V(0, 1, 0), FWD = V(0, 0, 1);
   const ball = (r, mat, sx = 1, sy = 1, sz = 1, line = LINE) => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 28, 20).scale(sx, sy, sz), mat);
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, r < 0.5 ? 16 : 28, r < 0.5 ? 12 : 20).scale(sx, sy, sz), mat);
     return line ? addOutline(m, line) : m;
   };
   const put = (parent, mesh, x, y, z) => { mesh.position.set(x, y, z); parent.add(mesh); return mesh; };
@@ -93,7 +94,7 @@ function tyrannoBody() {
     return V(a.z * Math.sin(phi), a.x, a.y + r * c);
   };
   {
-    const N = 90, M = 56, pos = [], idx = [];
+    const N = 48, M = 40, pos = [], idx = [];
     for (let i = 0; i <= N; i++) for (let j = 0; j < M; j++) { const p = bodyPt(i / N, (j / M) * Math.PI * 2); pos.push(p.x, p.y, p.z); }
     for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
       const a = i * M + j, b = i * M + (j + 1) % M, c = a + M, d = b + M;
@@ -137,7 +138,7 @@ function tyrannoBody() {
     return q;
   };
   const headCut = socket;
-  neck.add(addOutline(new THREE.Mesh(blobGeo(HEAD, HO, 128, 96, HP, headCut), skin), LINE));
+  neck.add(addOutline(new THREE.Mesh(blobGeo(HEAD, HO, 80, 60, HP, headCut), skin), LINE));
   const at = surf(HEAD, HO, HP, headCut);
   // 아래턱: 위턱과 거의 같은 폭으로 둥글게 이어지는 통통한 턱 (위턱 밑으로 살짝만 들어간다). 깨물 때 뒤쪽 경첩으로 내려간다
   const JAW_AT = V(0, 1.35, 0.2); // 경첩 자리
@@ -145,12 +146,12 @@ function tyrannoBody() {
   const JAW = [[V(0, -0.31, 1.4), V(1.67, 0.45, 2.05), 4.5], [V(0, -0.6, 0.0), V(1.89, 0.6, 1.9), 2]], JO = V(0, -0.45, 0.8); // 턱뼈: 앞은 얇은 각진 판, 뒤는 둥근 덩어리 (머리 뒤로 삐져나오지 않게 짧게) · 밑선이 앞에서 목까지 부드럽게 내려간다
   // 입을 벌렸을 때 모양: 뒤 덩어리 밑면을 앞판 밑선 높이로 끌어올려, 벌려도 턱 밑이 아래로 꺾이지 않는다 (닫았을 때 모양은 그대로)
   const JAW_OPEN = [JAW[0], [V(0, -0.38, 0.3), V(1.85, 0.45, 1.6), 2], [V(0, -0.8, 0.3), V(1.7, 0.85, 1.5), 2]]; // 셋째: 벌리면 턱 밑과 목 사이를 채우는 목살 · 둘 다 뒤로 짧게 해서 벌릴 때 뒤끝이 뒤통수 밖으로 솟지 않게
-  const jawMesh = addOutline(new THREE.Mesh(blobGeo(JAW, JO, 80, 56, HP), skin), LINE);
+  const jawMesh = addOutline(new THREE.Mesh(blobGeo(JAW, JO, 76, 44, HP), skin), LINE);
   jaw.add(jawMesh);
   {
     // 벌린 정도에 따라 닫힌 모양 → 벌린 모양으로 꼭짓점을 섞는다 (몸통과 외곽선 껍질 둘 다)
     // 외곽선 껍질은 겹친 꼭짓점을 합친 따로 된 모양이라, 껍질 꼭짓점마다 같은 자리의 몸 꼭짓점을 찾아 따라가게 한다
-    const gA = jawMesh.geometry, gB = blobGeo(JAW_OPEN, JO, 80, 56, HP);
+    const gA = jawMesh.geometry, gB = blobGeo(JAW_OPEN, JO, 76, 44, HP);
     const mix = ['position', 'normal'].map((k) => [gA.attributes[k], gA.attributes[k].array.slice(), gB.attributes[k].array]);
     // 외곽선 등 딸린 메시마다: 꼭짓점별로 같은 자리의 몸 꼭짓점을 찾아 둔다
     const key = (x, y, z) => `${x.toFixed(4)},${y.toFixed(4)},${z.toFixed(4)}`, idx = new Map(), pA = gA.attributes.position;
@@ -199,7 +200,7 @@ function tyrannoBody() {
   // 기울기에 비례해 당기는 값(factor)은 비스듬히 볼 때 머리 너머로 비쳐 보이게 해서 쓰지 않는다 · 겉면에서 띄운 높이로 가려짐을 막는다
   const decalMat = (mat, k = 1) => { const m = mat.clone(); m.onBeforeCompile = mat.onBeforeCompile; m.customProgramCacheKey = mat.customProgramCacheKey; m.polygonOffset = true; m.polygonOffsetFactor = 0; m.polygonOffsetUnits = -4 * k; m.side = THREE.DoubleSide; return m; }; // 양면: 굽은 겉면에서 삼각형이 뒤집혀도 구멍이 나지 않게
   const decal = (c, rx, ry, mat, { lift = 0.02, dome = 0, rot = 0 } = {}) => {
-    const g = new THREE.RingGeometry(0.0001, 1, 40, 8), p = g.attributes.position;
+    const g = new THREE.RingGeometry(0.0001, 1, 32, 4), p = g.attributes.position;
     const n = c.n, t1 = V(0, 0, 0).crossVectors(UP, n).normalize(), t2 = V(0, 0, 0).crossVectors(n, t1);
     const cs = Math.cos(rot), sn = Math.sin(rot);
     for (let i = 0; i < p.count; i++) {
@@ -232,7 +233,7 @@ function tyrannoBody() {
   const eyeMat = decalMat(ink), shineMat = decalMat(white, 2), blushMat = decalMat(blush), spotMat = decalMat(dark);
   // 몸 점무늬: 등과 옆구리에 겉면을 따라 납작하게 그린다 (붙인 판이 아니다)
   const bodySpot = (c, rx, ry) => {
-    const g = new THREE.RingGeometry(0.0001, 1, 40, 6), p = g.attributes.position;
+    const g = new THREE.RingGeometry(0.0001, 1, 32, 4), p = g.attributes.position;
     const t1 = V(0, 0, 0).crossVectors(UP, c.n).normalize(), t2 = V(0, 0, 0).crossVectors(c.n, t1);
     for (let i = 0; i < p.count; i++) {
       const q = onBody(...c.at.clone().addScaledVector(t1, p.getX(i) * rx).addScaledVector(t2, p.getY(i) * ry).toArray());
@@ -352,6 +353,8 @@ function tyrannoBody() {
     tail.add(new THREE.Mesh(g, spotMat));
   };
   for (const k of [-1, 1]) for (const u of [0.15, 0.33, 0.52, 0.7]) tailSpot(u, k * 1.0, 0.45 * (1 - u * 0.8));
+  jawMesh.traverse((o) => { o.userData.noBatch = true; }); // 벌릴 때 모양이 바뀌므로 묶지 않음
+  batchRigid(root); // 재질이 같은 부품끼리 한 번에 그린다 (따로 그리면 티라노 혼자 111번)
   return { root, hips, torso: torsoJ, neck, jaw, mouth, arms, legs, tail };
 }
 
@@ -368,7 +371,7 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
   root.visible = true;
   root.position.set(0, 0, 0);
   root.rotation.set(0, 0, 0);
-  root.userData.batches = []; // 부품을 묶지 않음
+  root.userData.batches = []; // main.js 가 거리에 따라 외곽선을 끄지 않게 비워 둔다
   const S = BS.size ?? 1; // 화면 몸 배율 (관절·자세는 원래 크기로 잡고 통째로 줄인다) · 이펙트 크기·높이도 이만큼
   root.scale.setScalar(S);
   scene.add(root);
@@ -458,7 +461,7 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
   const groundPts = [];
   root.updateMatrixWorld(true);
   root.traverse((o) => {
-    if (!o.isMesh || o.material?.side === THREE.BackSide) return; // 외곽선 껍질은 빼고
+    if (!o.isMesh || o.isSkinnedMesh || o.material?.side === THREE.BackSide) return; // 외곽선 껍질과 묶음은 빼고
     const pos = o.geometry.attributes.position, step = Math.max(1, Math.floor(pos.count / 24));
     const pts = [];
     for (let i = 0; i < pos.count; i += step) pts.push(new THREE.Vector3().fromBufferAttribute(pos, i));

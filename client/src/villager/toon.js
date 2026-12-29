@@ -1,7 +1,7 @@
 // 카툰 모드 (쇼룸·마을 공용): 역법선(Inverted Hull) 외곽선 + 반-툰 명암
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { weld } from '../weld.js';
+import { weld, indexedNormals } from '../weld.js';
 import { OUTLINE_MIN, LINES, lineMat } from '../materials.js';
 
 export const OUTLINE_COLOR = 0x4a3525; // 검정 대신 따뜻한 짙은 갈색
@@ -82,7 +82,7 @@ function hullGeometry(geo) {
     for (const k of ['position', 'skinIndex', 'skinWeight', 'noLine', 'armSeam']) if (geo.attributes[k]) g.setAttribute(k, geo.attributes[k]);
     if (geo.index) g.setIndex(geo.index);
     h = weld(g);
-    h.computeVertexNormals();
+    indexedNormals(h);
     hullCache.set(geo, h);
   }
   return h;
