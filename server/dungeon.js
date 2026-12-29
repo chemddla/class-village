@@ -1,16 +1,16 @@
 // 던전 (서버, 던전 셋이 칸을 함께 씀 · 판마다 kind): 들어가고 나가기, 파티 함께 가기, 출발, 판 상태(쓰러뜨린 몬스터 · 열린 문), 구역을 다 잡으면 다음 문 열기,
 // 아무도 없으면 판 끝 (규칙·맵은 shared/dungeon.js)
-// 판은 메모리에 두고(방마다 칸마다 하나), 서버가 다시 켜져도(배포) 이어 하도록 파일에도 적어 둔다 (맨 아래 '서버가 다시 켜져도'). 판마다 함께하는 사람(members)이 정해진다: 처음 들어간 학생 + 출발 전에 따라 들어온 파티원
-// 화면 → 서버  'dgEnter' 난이도 번호 또는 [난이도, 던전 번호] (그 던전 들어가는 포탈 앞에서) · 'dgJoin' 함께 갈 파티원 sid (함께 갈까요? 에 '함께 가기')
+// 판은 메모리에 두고(방마다 칸마다 하나), 서버가 다시 켜져도(배포) 이어 하도록 파일에도 적어 둔다 (맨 아래 '서버가 다시 켜져도'). 판마다 함께하는 사람(members)이 정해진다: 혼자이거나, 파티장과 파티원 모두 (모두 수락하면 한꺼번에 들어간다)
+// 화면 → 서버  'dgEnter' 난이도 번호 또는 [난이도, 던전 번호] (그 던전 들어가는 포탈 앞에서, 파티면 파티장만) · 'dgJoin' [파티장 sid, 입장이면 true · 거절이면 false] (dgAsk 의 답)
 //              'dgGo' 출발 (0구역에서) · 'dgPortal' 1 나가기(던전 0구역 포탈 앞) · 'dgLeave' 나가기 (던전 안 어디서든, ESC 메뉴)
 //              'dg' 내 칸 판 상태 달라고 하기
 // 서버 → 화면  'dg' [칸, 열린 길목(비트, dgOpenMask), [쓰러뜨린 몬스터 차례…], 난이도, 사람 수, 출발했으면 1, 던전 번호] (바뀔 때마다 그 칸에 있는 학생에게)
-//              'dgOpen' [칸, 열린 길목] 문이 막 열림 · 'dgNo' 못 들어간 까닭 · 'dgAsk' [들어간 파티원 sid, 이름, 난이도, 던전 번호] 함께 갈까요?
+//              'dgOpen' [칸, 열린 길목] 문이 막 열림 · 'dgNo' 못 들어간 까닭 · 'dgAsk' [파티장 sid, 이름, 난이도, 던전 번호] 함께 들어갈까요? · 'dgAskEnd' 그 물음이 끝남 (거절 · 시간 지남 · 파티가 바뀜)
 //              'dgMsg' 알림 글 (입장료 · 보스를 쓰러뜨림 등)
 import { stBump } from '../shared/title.js';
 import { fromCm, portalArrive, dgGateOf, PORTAL, PORTALS, levelOf } from '../shared/world.js';
 import {
-  DG_SLOTS, DG_OPEN, DG_KIND, DG_DIFFS, DG_MAX, DG_ASK_NEAR, dgDiffOk, dgKindOk, dgSlot, dgMobOf, dgMobMul, dgXpRate, dgOpenMask, dgReach, dgExitPortal, dgClearPortal, dgArrive, DG_PORTAL, dgClearBit, forestOpen,
+  DG_SLOTS, DG_OPEN, DG_KIND, DG_DIFFS, DG_MAX, DG_ASK_NEAR, DG_ASK_TIME, dgDiffOk, dgKindOk, dgSlot, dgMobOf, dgMobMul, dgXpRate, dgOpenMask, dgReach, dgExitPortal, dgClearPortal, dgArrive, DG_PORTAL, dgClearBit, forestOpen,
   dgEntryLv, dgFee, DUNGEONS,
 } from '../shared/dungeon.js';
 import { buildLevel } from '../shared/ages.js';
@@ -26,6 +26,7 @@ export function setupDungeon(room) {
   const players = room.state.players;
   const fresh = () => ({ kind: 0, diff: -1, dead: new Set(), way: -1, open: 0, started: false, members: new Set(), back: new Map(), n: 1, emptyAt: 0, paid: new Map() }); // paid: 낸 입장료 (sid → C, 출발 전에 나가면 돌려준다) · back: 서버가 다시 켜지기 전에 하던 학생 (저장 열쇠 → [x, z, 방향])
   const runs = DG_SLOTS.map(fresh); // diff: 난이도 (-1 = 비어 있는 칸)
+  const asks = new Map(); // 파티원의 답을 기다리는 입장: 파티장 sid → { d, kind, sids: [파티장, 파티원…], yes: 수락한 sid, until }
   const slotOf = (p) => (p ? dgSlot(fromCm(p.x), fromCm(p.z)) : -1);
   const clientOf = (sid) => room.clients.find((c) => c.sessionId === sid);
   const view = (k) => { const r = runs[k]; return [k, r.open, [...r.dead], r.diff, r.started ? r.n : r.members.size, r.started ? 1 : 0, r.kind]; };
@@ -85,41 +86,57 @@ export function setupDungeon(room) {
     }
     return opened;
   }
-  const lvOk = (client, p, d, kind) => {
-    const D = DG_DIFFS[d], lv = dgEntryLv(kind, d);
-    if (levelOf(p.xp).lv >= lv) return true;
-    client.send('dgNo', `${DUNGEONS[kind].name} ${D.name}은 Lv ${lv}부터 들어갈 수 있어요`);
-    return false;
-  };
-  // 입장료: 낼 수 있으면 금액(0 이면 공짜), 모자라면 알리고 -1. 실제로 빼는 것은 pay
-  const feeOf = (client, p, d, kind) => {
-    const fee = dgFee(kind, d, buildLevel(room.village, 'shop'));
-    if ((p.c ?? 0) >= fee) return fee;
-    client.send('dgNo', `${DUNGEONS[kind].name} ${DG_DIFFS[d].name} 입장료는 ${fee}원이에요. ${fee - (p.c ?? 0)}원 더 모아 봐요`);
-    return -1;
-  };
+  // 이 학생들(sids, 첫째가 고른 학생)이 함께 들어갈 수 없는 까닭 (들어갈 수 있으면 '')
+  function whyNot(sids, d, kind) {
+    const D = DUNGEONS[kind], lv = dgEntryLv(kind, d), fee = dgFee(kind, d, buildLevel(room.village, 'shop'));
+    for (const sid of sids) {
+      const p = players.get(sid), name = p?.name ?? '친구', who = sid === sids[0] ? '' : `${name}님: `;
+      if (!p || !clientOf(sid) || !nearGate(p, DG_ASK_NEAR, kind)) return `${name}님이 ${D.name} 포탈 가까이에 없어요. 모두 모이면 다시 들어가요`;
+      if (runOf(sid) >= 0) return `${name}님은 하던 던전이 아직 안 끝났어요`;
+      if (levelOf(p.xp).lv < lv) return `${who}${D.name} ${DG_DIFFS[d].name}은 Lv ${lv}부터 들어갈 수 있어요`;
+      if ((p.c ?? 0) < fee) return `${who}${D.name} ${DG_DIFFS[d].name} 입장료는 ${fee}원이에요. ${fee - (p.c ?? 0)}원 더 모아 봐요`;
+    }
+    return runs.some((r) => r.diff < 0) ? '' : '지금은 던전 칸이 모두 탐험 중이에요. 조금 뒤에 다시 와요'; // 던전들이 칸을 함께 쓴다. 아무도 없는 판은 EMPTY_END 뒤에 비워진다
+  }
   const pay = (client, p, r, fee) => {
     if (fee <= 0) return;
     p.c = Math.max(0, (p.c ?? 0) - fee);
     r.paid.set(client.sessionId, fee);
     client.send('dgMsg', `입장료 ${fee}원을 냈어요 (출발 전에 나가면 돌려받아요)`);
   };
-  // 출발 전인 판에 함께 들어감
-  function join(client, p, k) {
+  // 빈 칸에 새 판을 펼치고 모두 한꺼번에 들어간다 (whyNot 이 '' 일 때만)
+  function openRun(sids, d, kind) {
+    const k = runs.findIndex((r) => r.diff < 0);
+    reset(k);
     const r = runs[k];
-    if (r.started) { client.send('dgNo', '친구들이 벌써 출발했어요. 다음 판에 함께 가요'); return; }
-    if (r.members.size >= DG_MAX) { client.send('dgNo', `한 번에 ${DG_MAX}명까지 들어갈 수 있어요`); return; }
-    if (!lvOk(client, p, r.diff, r.kind)) return;
-    const fee = feeOf(client, p, r.diff, r.kind);
-    if (fee < 0) return;
-    pay(client, p, r, fee);
-    r.members.add(client.sessionId);
-    warpIn(client, p, k);
-    tell(k);
+    r.kind = kind;
+    r.diff = d;
+    const { ways, zoneMobs } = DUNGEONS[kind];
+    if (ways.length) { // 진짜 샛길 뽑기: 그 샛길 몬스터는 처음부터 쓰러진 것으로 쳐서 안 나온다
+      r.way = ways[Math.floor(Math.random() * ways.length)];
+      for (const i of zoneMobs[r.way]) r.dead.add(i);
+    }
+    r.open = openOf(r);
+    use(k);
+    const fee = dgFee(kind, d, buildLevel(room.village, 'shop'));
+    for (const sid of sids) { r.members.add(sid); pay(clientOf(sid), players.get(sid), r, fee); }
+    for (const sid of sids) warpIn(clientOf(sid), players.get(sid), k);
   }
+  // 기다리던 입장을 그만둔다: 파티원 창을 닫고 까닭을 알린다 (except: 거절한 학생). 파티장은 포탈에서 다시 골라야 한다
+  function endAsk(lead, text, except) {
+    const a = asks.get(lead);
+    asks.delete(lead);
+    for (const sid of a.sids) {
+      const c = clientOf(sid);
+      if (sid !== lead) c?.send('dgAskEnd');
+      if (sid !== except) c?.send('dgNo', text);
+    }
+  }
+  // 묻는 사이 파티원이나 파티장이 바뀌었나
+  const partyChanged = (lead, sids) => { const now = room.party.members(lead); return !room.party.leads(lead, lead) || now.length !== sids.length - 1 || now.some((q) => !sids.includes(q)); };
 
   // 들어가기: 들판 포탈 앞에서 난이도를 골랐다
-  // 이미 함께하는 판이 있으면 그리로 (접속이 끊겼다 돌아옴. 스스로 나가면 판에서 빠지므로 새 판) · 출발 전인 파티원의 판이 있으면 함께 · 아니면 빈 칸에 새 판
+  // 이미 함께하는 판이 있으면 그리로 (접속이 끊겼다 돌아옴. 스스로 나가면 판에서 빠지므로 새 판) · 혼자면 바로 새 판 · 파티면 파티장만, 파티원 모두 수락해야 한꺼번에
   // 받는 것: 난이도 번호, 또는 [난이도, 던전 번호] (던전 번호가 없으면 애기곰의 숲길)
   room.onMessage('dgEnter', (client, m) => {
     const sid = client.sessionId;
@@ -129,45 +146,29 @@ export function setupDungeon(room) {
     if (!p || !dgDiffOk(d) || !dgKindOk(kind) || !nearGate(p, PORTAL.reach + 2.5, kind)) return;
     const mine = runOf(sid);
     if (mine >= 0) { warpIn(client, p, mine); return; }
-    const mates = room.party.members(sid);
-    // 출발 전인 파티원 판(같은 던전)이 있으면 함께 (그 판 난이도에 레벨이 모자라면 내가 고른 난이도로 새 판)
-    const friend = runs.findIndex((r) => r.diff >= 0 && r.kind === kind && !r.started && r.members.size < DG_MAX && mates.some((q) => r.members.has(q)) && levelOf(p.xp).lv >= dgEntryLv(kind, r.diff));
-    if (friend >= 0) { join(client, p, friend); return; }
-    if (!lvOk(client, p, d, kind)) return;
-    const k = runs.findIndex((r) => r.diff < 0); // 빈 칸 (아무도 없는 판은 EMPTY_END 뒤에 비워진다). 던전 셋이 칸을 함께 쓴다
-    if (k < 0) { client.send('dgNo', `지금은 던전 칸이 모두 탐험 중이에요. 조금 뒤에 다시 와요`); return; }
-    const fee = feeOf(client, p, d, kind);
-    if (fee < 0) return;
-    reset(k);
-    const r = runs[k];
-    pay(client, p, r, fee);
-    r.kind = kind;
-    r.diff = d;
-    r.members.add(sid);
-    const { ways, zoneMobs } = DUNGEONS[kind];
-    if (ways.length) { // 진짜 샛길 뽑기: 그 샛길 몬스터는 처음부터 쓰러진 것으로 쳐서 안 나온다
-      r.way = ways[Math.floor(Math.random() * ways.length)];
-      for (const i of zoneMobs[r.way]) r.dead.add(i);
-    }
-    r.open = openOf(r);
-    use(k);
-    warpIn(client, p, k);
-    // 포탈 둘레의 파티원에게 함께 갈지 묻는다 (이미 다른 판에 있으면 빼고)
-    for (const q of mates) {
-      const pq = players.get(q);
-      if (pq && runOf(q) < 0 && nearGate(pq, DG_ASK_NEAR, kind)) clientOf(q)?.send('dgAsk', [sid, p.name, d, kind]);
-    }
+    const sids = [sid, ...room.party.members(sid)];
+    if (sids.length > 1 && !room.party.leads(sid, sid)) { client.send('dgNo', '파티 중에는 파티장만 던전에 들어갈 수 있어요'); return; }
+    if (asks.has(sid)) { client.send('dgNo', '파티원이 고르는 중이에요. 조금만 기다려요'); return; }
+    const no = whyNot(sids, d, kind);
+    if (no) { client.send('dgNo', no); return; }
+    if (sids.length === 1) { openRun(sids, d, kind); return; }
+    asks.set(sid, { d, kind, sids, yes: new Set([sid]), until: Date.now() + DG_ASK_TIME * 1000 });
+    for (const q of sids.slice(1)) clientOf(q).send('dgAsk', [sid, p.name, d, kind]);
+    client.send('dgMsg', '파티원에게 물어봤어요. 모두 수락하면 함께 들어가요');
   });
-  room.onMessage('dgJoin', (client, leader) => {
-    const p = players.get(client.sessionId);
-    if (!p || typeof leader !== 'string' || runOf(client.sessionId) >= 0) return;
-    const mates = room.party.members(client.sessionId);
-    if (!mates.includes(leader)) { client.send('dgNo', '그 판은 벌써 끝났어요'); return; }
-    let k = runOf(leader);
-    if (k < 0) k = runs.findIndex((r) => r.diff >= 0 && !r.started && mates.some((m) => r.members.has(m))); // 처음 들어간 친구가 나갔어도 파티원이 남은 판으로
-    if (k < 0) { client.send('dgNo', '그 판은 벌써 끝났어요'); return; }
-    if (!nearGate(p, DG_ASK_NEAR + 3, runs[k].kind)) { client.send('dgNo', `${DUNGEONS[runs[k].kind].name} 포탈 가까이에서 함께 갈 수 있어요`); return; }
-    join(client, p, k);
+  // 파티원의 답 (새로 고치지 않은 화면은 수락할 때 파티장 sid 만 보낸다)
+  room.onMessage('dgJoin', (client, m) => {
+    const sid = client.sessionId;
+    const [lead, yes = true] = [m].flat();
+    const a = asks.get(lead);
+    if (!a || sid === lead || !a.sids.includes(sid)) return;
+    if (!yes) { endAsk(lead, `${players.get(sid)?.name ?? '친구'}님이 거절해서 던전에 들어가지 않았어요`, sid); return; }
+    a.yes.add(sid);
+    if (a.yes.size < a.sids.length) return;
+    const no = partyChanged(lead, a.sids) ? '파티가 바뀌어서 던전에 들어가지 않았어요' : whyNot(a.sids, a.d, a.kind); // 묻는 사이 멀어지거나 돈을 썼을 수 있다
+    if (no) { endAsk(lead, no); return; }
+    asks.delete(lead);
+    openRun(a.sids, a.d, a.kind);
   });
   // 출발: 0번 문이 열리고 사람 수가 정해진다 (몬스터 체력·경험치 배수)
   room.onMessage('dgGo', (client) => {
@@ -206,6 +207,10 @@ export function setupDungeon(room) {
   // 아무도 없는 칸은 잠시 뒤 판을 끝낸다
   room.clock.setInterval(() => {
     const now = Date.now();
+    for (const [lead, a] of asks) {
+      if (partyChanged(lead, a.sids)) endAsk(lead, '파티가 바뀌어서 던전에 들어가지 않았어요');
+      else if (now > a.until) endAsk(lead, '모두 수락하지 않아서 던전에 들어가지 않았어요');
+    }
     const n = here();
     runs.forEach((r, k) => {
       if (r.diff < 0) return;

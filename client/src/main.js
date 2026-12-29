@@ -452,7 +452,7 @@ const dungeon = createDungeon({
   scene, maps: { field, forest, swamp }, // (사막은 처음 들어갈 때 만들므로 showDesert 가 attach) · 던전마다 들어가는 포탈을 붙일 맵 (shared/dungeon.js DUNGEONS 의 gate.map)
   onPick: (d, kind) => room?.send('dgEnter', [d, kind]),
   onGo: () => room?.send('dgGo'),
-  onJoin: (sid) => room?.send('dgJoin', sid),
+  onJoin: (sid, yes) => room?.send('dgJoin', [sid, yes]),
   onLeave: () => room?.send('dgLeave'),
 });
 // 놀이터: 광장의 놀이터 포탈 · 놀이 고르기 창 · 섬 동쪽 하늘의 장애물 달리기 경주장 (client/src/race.js)
@@ -8886,7 +8886,8 @@ function attach(r) {
   r.onMessage('dg', (st) => { if (Array.isArray(st)) { dgDead = dungeon.setState(st); inkBlind.classList.toggle('sand', onDesert || dungeon.cave); dgFill(); } });
   r.onMessage('dgNo', (text) => toast(text));
   r.onMessage('dgOpen', ([k, open]) => { const text = k === dungeon.slot && onDungeon && dungeon.openText(k, open); if (text) toast(text); });
-  r.onMessage('dgAsk', ([sid, name, d, kind]) => dungeon.ask(sid, name, d, kind)); // 파티원이 숲길에 들어감: 함께 갈까요?
+  r.onMessage('dgAsk', ([sid, name, d, kind]) => dungeon.ask(sid, name, d, kind)); // 파티장이 던전에 들어가려 함: 입장 / 거절
+  r.onMessage('dgAskEnd', () => dungeon.closeAsk());
   r.onMessage('dgMsg', (text) => toast(text));
   // 레이드 (server/raid.js): 보스 자리·체력은 서버 것 그대로, 패턴은 받는 순간 튼다
   r.onMessage('raidInfo', (msg) => showRaidPop(msg));

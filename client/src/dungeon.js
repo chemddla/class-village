@@ -489,7 +489,7 @@ function* buildSlot(group, k, kind) {
   return { kind, gates, clues, cull, traps, exit, clear, clearT: 0, labels: [exit.label, clear.label], fresh: true };
 }
 
-// onPick(난이도, 던전 번호) · onGo() 출발 · onJoin(파티원 sid) 함께 가기 · onLeave() 던전 나가기
+// onPick(난이도, 던전 번호) · onGo() 출발 · onJoin(파티장 sid, 입장이면 true) 파티장의 물음에 답하기 · onLeave() 던전 나가기
 // maps: 들어가는 포탈을 붙일 맵 { field, forest } (그 맵과 함께 보이고 숨는다)
 export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
   const slots = new Map(); // '칸:던전' → { group, steps: 만드는 중이면 buildSlot, 다 되면 null, …buildSlot 이 돌려준 것 }
@@ -547,12 +547,11 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
   // 출발 단추: 출발 전, 던전 안에 있는 동안 (함께 갈 친구를 기다렸다가 누른다)
   const go = makeBox('dgGo', '<button type="button" data-act="go">출발!</button><span></span>', { go: () => onGo() });
   const goSpan = go.querySelector('span');
-  // 파티원이 들어감: 함께 갈까요? (20초 뒤 저절로 닫힘)
-  let ask = null;
-  const askBox = makeBox('dgAsk', '<p></p><div><button type="button" data-act="yes">함께 가기</button><button type="button" data-act="no">괜찮아요</button></div>', {
-    yes: () => { if (ask) onJoin(ask.sid); askBox.classList.add('hidden'); ask = null; },
-    no: () => { askBox.classList.add('hidden'); ask = null; },
-  });
+  // 파티장이 들어가려 함: 입장·거절 (시간이 지나면 서버가 'dgAskEnd' 로 닫는다)
+  let asker = null; // 물어본 파티장 sid
+  const closeAsk = () => { askBox.classList.add('hidden'); asker = null; };
+  const answer = (yes) => { if (asker) onJoin(asker, yes); closeAsk(); };
+  const askBox = makeBox('dgAsk', '<p></p><div><button type="button" data-act="yes">입장</button><button type="button" data-act="no">거절</button></div>', { yes: () => answer(true), no: () => answer(false) });
   // ESC 메뉴: 던전 안에서만
   const menu = makeBox('dgMenu', `<h3></h3><p></p><button type="button" data-act="leave" class="dg-leave">던전 나가기</button><button type="button" data-act="close">계속하기</button>`, {
     leave: () => { menu.classList.add('hidden'); onLeave(); },
@@ -598,7 +597,7 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
     if (on && st && !st[5] && goSpan.textContent !== n2(st[4])) goSpan.textContent = n2(st[4]); // 바뀔 때만: 같은 글자라도 매 장면 쓰면 화면 배치를 다시 계산한다
     if (!on) menu.classList.add('hidden');
   }
-  const n2 = (n) => (n > 1 ? `${n}명이 함께 가요` : '혼자 가요 · 파티원은 포탈에서 따라올 수 있어요');
+  const n2 = (n) => (n > 1 ? `${n}명이 함께 가요` : '혼자 가요');
 
   const api = {
     get slot() { return slot; },
@@ -663,18 +662,20 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
       showSlot();
       if (k >= 0) {
         picker.close();
-        askBox.classList.add('hidden');
+        closeAsk();
         if (state?.[0] === k) api.setState([k, state[1], [...state[2]], state[3], state[4], state[5], state[6]]); // 순간이동보다 판 상태가 먼저 왔으면
       }
       renderHud();
     },
-    // 파티원이 들어갔다: 함께 갈까요?
+    // 파티장이 들어가려 한다: 입장 / 거절
     ask(sid, name, d, kind = 0) {
       const D = DG_DIFFS[d], DN = DUNGEONS[kind] ?? DUNGEONS[0];
-      ask = { sid, until: performance.now() + 20000 };
-      askBox.querySelector('p').textContent = `${name}님이 ${D?.name ?? ''} ${DN.name}에 들어갔어요. 함께 갈까요?`;
+      asker = sid;
+      picker.close();
+      askBox.querySelector('p').textContent = `${name}님이 ${D?.name ?? ''} ${DN.name}에 들어가려고 해요. 함께 들어갈까요?`;
       askBox.classList.remove('hidden');
     },
+    closeAsk,
     // ESC: 던전 안이면 메뉴를 열고 닫는다. 연 것이 있으면 true
     toggleMenu() {
       if (slot < 0) return false;
@@ -690,7 +691,6 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
     // ctx: 방 기믹이 쓰는 것 (dungeon-traps.js update): 같은 칸 학생들 · 몬스터 · 내 캐릭터에게 하는 일
     update(t, dt, me, ctx = null) {
       for (const g of entries) g.update(t);
-      if (ask && performance.now() > ask.until) { askBox.classList.add('hidden'); ask = null; }
       if (making) buildStep();
       const s = cur();
       if (!s) return;
