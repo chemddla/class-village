@@ -297,58 +297,60 @@ function yardParts(lot, h) {
     const d = yardDef(id);
     if (!d) continue;
     const [w, l] = rot % 2 ? [d.size[1], d.size[0]] : d.size;
-    const x = q.x - q.w / 2 + cx + w / 2, z = q.z - q.d / 2 + cz + l / 2;
-    const rand = rng(`y${lot}:${id}:${cx}:${cz}`);
-    const wd = woodOf(id);
-    const pond = (rx, rz, lotus) => { // 돌 둘레 + 물 + 연잎
-      const n = Math.round((rx + rz) * 7);
-      for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2; out.push(rock(0.16 + rand() * 0.06, x + Math.cos(a) * rx, 0.06, z + Math.sin(a) * rz, STONES3[k % 4], rand)); }
-      out.push(paint(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2).scale(rx - 0.08, 1, rz - 0.08).translate(x, 0.05, z), WATER));
-      for (let k = 0; k < (lotus ? 5 : 3); k++) { const a = rand() * 6.28, r = rand() * 0.55; out.push(dot(0.12, x + Math.cos(a) * r * rx, 0.065, z + Math.sin(a) * r * rz, 0x5f9e45)); if (lotus && k % 2 === 0) out.push(sphere(0.07, x + Math.cos(a) * r * rx, 0.1, z + Math.sin(a) * r * rz, 0xf2a0c0, 1, 0.7, 1, 6)); }
-    };
-    switch (d.id) {
-      case 'yfence': { // 기둥 + 옆 울타리 칸 쪽으로 가로대 둘 (혼자면 동서로 한 칸)
-        out.push(cyl(0.06, 0.8, x, 0.4, z, wd.bark, 'y', 6), paint(new THREE.ConeGeometry(0.06, 0.12, 6).translate(x, 0.86, z), dark(wd.bark, 0.85)));
-        let dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dz]) => fence.has(`${cx + dx},${cz + dz}`));
-        if (!dirs.length) dirs = [[1, 0], [-1, 0]];
-        for (const [dx, dz] of dirs) for (const y of [0.3, 0.6]) out.push(box(dx ? 0.5 : 0.05, 0.08, dz ? 0.5 : 0.05, x + dx * 0.25, y, z + dz * 0.25, wd.inner));
-        break;
-      }
-      case 'ystep': out.push(paint(new THREE.CylinderGeometry(0.34, 0.36, 0.06, 7).scale(1, 1, 0.8 + rand() * 0.2).rotateY(rand() * 3).translate(x, 0.03, z), STONES3[Math.floor(rand() * 3)])); break;
-      case 'ygravel':
-        out.push(box(0.98, 0.03, 0.98, x, 0.015, z, 0xc9c2b6));
-        for (let k = 0; k < 7; k++) out.push(dot(0.06 + rand() * 0.04, x + (rand() - 0.5) * 0.8, 0.032, z + (rand() - 0.5) * 0.8, STONES3[k % 4]));
-        break;
-      case 'ydeck': for (let k = 0; k < 4; k++) out.push(box(0.98, 0.06, 0.23, x, 0.03, z - 0.375 + k * 0.25, k % 2 ? wd.inner : dark(wd.inner, 0.9))); break;
-      case 'yflower':
-        out.push(box(0.9, 0.04, 0.9, x, 0.02, z, 0x6b4a30));
-        for (let k = 0; k < 9; k++) { const fx = x - 0.3 + (k % 3) * 0.3 + (rand() - 0.5) * 0.08, fz = z - 0.3 + Math.floor(k / 3) * 0.3 + (rand() - 0.5) * 0.08, y = 0.22 + rand() * 0.1; out.push(cyl(0.012, y, fx, y / 2, fz, LEAF, 'y', 3), cyl(0.07, 0.03, fx, y, fz, PETALS[k % PETALS.length], 'y', 5), dot(0.03, fx, y + 0.016, fz, 0xffd84a)); }
-        break;
-      case 'ywood':
-        for (const [dy, dz2, n] of [[0.11, 0, 3], [0.3, 0, 2]]) for (let k = 0; k < n; k++) out.push(cyl(0.11, 0.8, x + (k - (n - 1) / 2) * 0.23, dy, z + dz2, BRANCH.bark, 'z', 7), cyl(0.09, 0.81, x + (k - (n - 1) / 2) * 0.23, dy, z + dz2, BRANCH.inner, 'z', 7));
-        break;
-      case 'ypond': pond(w / 2 - 0.1, l / 2 - 0.1, false); break;
-      case 'ybigpond': pond(w / 2 - 0.1, l / 2 - 0.1, true); break;
-      case 'ybench': { // 긴 쪽으로 판자 셋 + 다리 넷
-        const along = w >= l, L = Math.max(w, l) - 0.3;
-        for (let k = 0; k < 3; k++) out.push(along ? box(L, 0.05, 0.12, x, 0.42, z - 0.14 + k * 0.14, k % 2 ? wd.inner : dark(wd.inner, 0.9)) : box(0.12, 0.05, L, x - 0.14 + k * 0.14, 0.42, z, k % 2 ? wd.inner : dark(wd.inner, 0.9)));
-        for (const s1 of [-1, 1]) for (const s2 of [-1, 1]) out.push(box(0.07, 0.42, 0.07, x + (along ? s1 * (L / 2 - 0.1) : s2 * 0.16), 0.21, z + (along ? s2 * 0.16 : s1 * (L / 2 - 0.1)), wd.bark));
-        break;
-      }
-      case 'ygarden': // 흙 두둑 + 새싹 줄 + 당근 머리
-        out.push(box(w - 0.1, 0.12, l - 0.1, x, 0.06, z, 0x6b4a30));
-        for (let i = 0; i < w * 2; i++) for (let j = 0; j < l * 2; j++) { const gx = x - w / 2 + 0.25 + i * 0.5, gz = z - l / 2 + 0.25 + j * 0.5; out.push(sphere(0.1, gx, 0.17, gz, (i + j) % 2 ? LEAF : 0x7fc45a, 1, 0.7, 1, 5)); if ((i + j) % 3 === 0) out.push(cyl(0.04, 0.05, gx + 0.08, 0.13, gz, 0xf08a2a, 'y', 5)); }
-        break;
-      case 'ytree':
-        out.push(cyl(0.09, 1.2, x, 0.6, z, 0x7a5234, 'y', 6), sphere(0.5, x, 1.45, z, LEAF, 1, 0.9, 1, 7), sphere(0.34, x + 0.28, 1.65, z + 0.1, 0x7fc45a, 1, 0.9, 1, 6), sphere(0.32, x - 0.25, 1.62, z - 0.12, 0x5fa443, 1, 0.9, 1, 6));
-        for (let k = 0; k < 5; k++) { const a = rand() * 6.28; out.push(sphere(0.06, x + Math.cos(a) * 0.42, 1.3 + rand() * 0.4, z + Math.sin(a) * 0.42, 0xff7a5a, 1, 1, 1, 5)); }
-        break;
-      case 'ylamp':
-        out.push(cyl(0.05, 1.3, x, 0.65, z, wd.bark, 'y', 6), box(0.24, 0.04, 0.24, x, 1.3, z, dark(wd.bark, 0.8)), box(0.2, 0.26, 0.2, x, 1.45, z, 0xffd98a), paint(new THREE.ConeGeometry(0.18, 0.14, 4).rotateY(Math.PI / 4).translate(x, 1.65, z), dark(wd.bark, 0.8)));
-        break;
-    }
+    yardPiece(out, f, d, q.x - q.w / 2 + cx + w / 2, q.z - q.d / 2 + cz + l / 2, w, l, fence, rng(`y${lot}:${id}:${cx}:${cz}`));
   }
   return out;
+}
+// 꾸밈 하나를 (x, z) 에 w × l 크기로 빚어 out 에 넣는다 · fence: 울타리가 놓인 칸 'x,z' 들
+function yardPiece(out, [id, cx, cz], d, x, z, w, l, fence, rand) {
+  const wd = woodOf(id);
+  const pond = (rx, rz, lotus) => { // 돌 둘레 + 물 + 연잎
+    const n = Math.round((rx + rz) * 7);
+    for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2; out.push(rock(0.16 + rand() * 0.06, x + Math.cos(a) * rx, 0.06, z + Math.sin(a) * rz, STONES3[k % 4], rand)); }
+    out.push(paint(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2).scale(rx - 0.08, 1, rz - 0.08).translate(x, 0.05, z), WATER));
+    for (let k = 0; k < (lotus ? 5 : 3); k++) { const a = rand() * 6.28, r = rand() * 0.55; out.push(dot(0.12, x + Math.cos(a) * r * rx, 0.065, z + Math.sin(a) * r * rz, 0x5f9e45)); if (lotus && k % 2 === 0) out.push(sphere(0.07, x + Math.cos(a) * r * rx, 0.1, z + Math.sin(a) * r * rz, 0xf2a0c0, 1, 0.7, 1, 6)); }
+  };
+  switch (d.id) {
+    case 'yfence': { // 기둥 + 옆 울타리 칸 쪽으로 가로대 둘 (혼자면 동서로 한 칸)
+      out.push(cyl(0.06, 0.8, x, 0.4, z, wd.bark, 'y', 6), paint(new THREE.ConeGeometry(0.06, 0.12, 6).translate(x, 0.86, z), dark(wd.bark, 0.85)));
+      let dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dz]) => fence.has(`${cx + dx},${cz + dz}`));
+      if (!dirs.length) dirs = [[1, 0], [-1, 0]];
+      for (const [dx, dz] of dirs) for (const y of [0.3, 0.6]) out.push(box(dx ? 0.5 : 0.05, 0.08, dz ? 0.5 : 0.05, x + dx * 0.25, y, z + dz * 0.25, wd.inner));
+      break;
+    }
+    case 'ystep': out.push(paint(new THREE.CylinderGeometry(0.34, 0.36, 0.06, 7).scale(1, 1, 0.8 + rand() * 0.2).rotateY(rand() * 3).translate(x, 0.03, z), STONES3[Math.floor(rand() * 3)])); break;
+    case 'ygravel':
+      out.push(box(0.98, 0.03, 0.98, x, 0.015, z, 0xc9c2b6));
+      for (let k = 0; k < 7; k++) out.push(dot(0.06 + rand() * 0.04, x + (rand() - 0.5) * 0.8, 0.032, z + (rand() - 0.5) * 0.8, STONES3[k % 4]));
+      break;
+    case 'ydeck': for (let k = 0; k < 4; k++) out.push(box(0.98, 0.06, 0.23, x, 0.03, z - 0.375 + k * 0.25, k % 2 ? wd.inner : dark(wd.inner, 0.9))); break;
+    case 'yflower':
+      out.push(box(0.9, 0.04, 0.9, x, 0.02, z, 0x6b4a30));
+      for (let k = 0; k < 9; k++) { const fx = x - 0.3 + (k % 3) * 0.3 + (rand() - 0.5) * 0.08, fz = z - 0.3 + Math.floor(k / 3) * 0.3 + (rand() - 0.5) * 0.08, y = 0.22 + rand() * 0.1; out.push(cyl(0.012, y, fx, y / 2, fz, LEAF, 'y', 3), cyl(0.07, 0.03, fx, y, fz, PETALS[k % PETALS.length], 'y', 5), dot(0.03, fx, y + 0.016, fz, 0xffd84a)); }
+      break;
+    case 'ywood':
+      for (const [dy, dz2, n] of [[0.11, 0, 3], [0.3, 0, 2]]) for (let k = 0; k < n; k++) out.push(cyl(0.11, 0.8, x + (k - (n - 1) / 2) * 0.23, dy, z + dz2, BRANCH.bark, 'z', 7), cyl(0.09, 0.81, x + (k - (n - 1) / 2) * 0.23, dy, z + dz2, BRANCH.inner, 'z', 7));
+      break;
+    case 'ypond': pond(w / 2 - 0.1, l / 2 - 0.1, false); break;
+    case 'ybigpond': pond(w / 2 - 0.1, l / 2 - 0.1, true); break;
+    case 'ybench': { // 긴 쪽으로 판자 셋 + 다리 넷
+      const along = w >= l, L = Math.max(w, l) - 0.3;
+      for (let k = 0; k < 3; k++) out.push(along ? box(L, 0.05, 0.12, x, 0.42, z - 0.14 + k * 0.14, k % 2 ? wd.inner : dark(wd.inner, 0.9)) : box(0.12, 0.05, L, x - 0.14 + k * 0.14, 0.42, z, k % 2 ? wd.inner : dark(wd.inner, 0.9)));
+      for (const s1 of [-1, 1]) for (const s2 of [-1, 1]) out.push(box(0.07, 0.42, 0.07, x + (along ? s1 * (L / 2 - 0.1) : s2 * 0.16), 0.21, z + (along ? s2 * 0.16 : s1 * (L / 2 - 0.1)), wd.bark));
+      break;
+    }
+    case 'ygarden': // 흙 두둑 + 새싹 줄 + 당근 머리
+      out.push(box(w - 0.1, 0.12, l - 0.1, x, 0.06, z, 0x6b4a30));
+      for (let i = 0; i < w * 2; i++) for (let j = 0; j < l * 2; j++) { const gx = x - w / 2 + 0.25 + i * 0.5, gz = z - l / 2 + 0.25 + j * 0.5; out.push(sphere(0.1, gx, 0.17, gz, (i + j) % 2 ? LEAF : 0x7fc45a, 1, 0.7, 1, 5)); if ((i + j) % 3 === 0) out.push(cyl(0.04, 0.05, gx + 0.08, 0.13, gz, 0xf08a2a, 'y', 5)); }
+      break;
+    case 'ytree':
+      out.push(cyl(0.09, 1.2, x, 0.6, z, 0x7a5234, 'y', 6), sphere(0.5, x, 1.45, z, LEAF, 1, 0.9, 1, 7), sphere(0.34, x + 0.28, 1.65, z + 0.1, 0x7fc45a, 1, 0.9, 1, 6), sphere(0.32, x - 0.25, 1.62, z - 0.12, 0x5fa443, 1, 0.9, 1, 6));
+      for (let k = 0; k < 5; k++) { const a = rand() * 6.28; out.push(sphere(0.06, x + Math.cos(a) * 0.42, 1.3 + rand() * 0.4, z + Math.sin(a) * 0.42, 0xff7a5a, 1, 1, 1, 5)); }
+      break;
+    case 'ylamp':
+      out.push(cyl(0.05, 1.3, x, 0.65, z, wd.bark, 'y', 6), box(0.24, 0.04, 0.24, x, 1.3, z, dark(wd.bark, 0.8)), box(0.2, 0.26, 0.2, x, 1.45, z, 0xffd98a), paint(new THREE.ConeGeometry(0.18, 0.14, 4).rotateY(Math.PI / 4).translate(x, 1.65, z), dark(wd.bark, 0.8)));
+      break;
+  }
 }
 export function homeGeometry(lot, h) {
   if (!h.at) return null;
@@ -1065,6 +1067,38 @@ export function furnShape(id, W, L, held, rand) {
     default: out.push(box(W * 0.8, 0.4, L * 0.8, 0, 0.2, 0, inner));
   }
   return out;
+}
+// 집 물건 하나의 모양 (땅에 버린 것: ground-items.js). 벽에 거는 액자·창문은 앞이 하늘을 보게 눕히고, 벽지는 펼친 두루마리, 바닥재는 1m 조각
+export function houseItemParts(id) {
+  const { def: d, furn } = houseItem(id);
+  const rand = rng(id);
+  const out = [];
+  if (d.skin === 'floor') return tileParts(id, 0, 0, 1, 1, false, rand);
+  if (d.skin === 'wall') {
+    return [...paperParts(id, 1, 0.95, 0, 1, rand).map((g) => g.rotateX(-Math.PI / 2)), // 무늬(+z)가 위로
+      cyl(0.1, 1.04, 0, 0.18, -1, PAPER[id], 'x', 14), cyl(0.05, 1.06, 0, 0.18, -1, 0xd8c8a8, 'x', 10)];
+  }
+  if (d.yard) { yardPiece(out, [id, 0, 0, 0], d, 0, 0, ...d.size, new Set(), rand); return out; }
+  if (furn) {
+    const g = furnShape(id, d.size[0] * 0.5, d.size[1] * 0.5, null, rand);
+    return d.wall && d.id !== 'wallshelf' ? g.map((p) => p.rotateX(Math.PI / 2)) : g;
+  }
+  const wd = woodOf(id);
+  if (d.kind === 'deco') return decoParts(id, rand);
+  if (d.kind === 'floor') { // 널빤지 넉 장
+    for (let k = 0; k < 4; k++) out.push(box(1, 0.08, 0.23, 0, 0.04, -0.375 + k * 0.25, k % 2 ? wd.inner : dark(wd.inner, 0.88)), ...onTop(grain(wd, wd.inner, 1, 0.23, rand, 1), 0, 0.082, -0.375 + k * 0.25));
+    return out;
+  }
+  if (d.kind === 'roof') { // 비스듬한 지붕 한 조각: 풀 다발 줄 · 통나무 줄
+    const grass = d.id === 'roof_grass';
+    for (let k = 0; k < 5; k++) out.push(cyl(grass ? 0.1 : 0.085, 1, 0, 0.1 + k * 0.1, 0.36 - k * 0.18, grass ? (k % 2 ? 0xc9b25a : 0xb39c48) : k % 2 ? wd.bark : dark(wd.bark, 0.85), 'x', 7));
+    return out;
+  }
+  if (d.kind === 'trim') { // 주춧돌 한 줄
+    for (let k = 0; k < 7; k++) out.push(rock(0.14, -0.36 + (k % 4) * 0.24 + (k > 3 ? 0.12 : 0), k > 3 ? 0.24 : 0.08, 0, STONES3[k % 4], rand));
+    return out;
+  }
+  return edgeParts(id, d.kind, 0.1, rand); // 벽 · 창문 벽 · 문
 }
 function furnGeometry(lot, h, f) {
   const d = houseItem(f[0]).def;

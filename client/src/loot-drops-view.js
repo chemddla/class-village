@@ -1,10 +1,15 @@
 // 바닥에 떨어진 몬스터 부산물을 나란히 보는 화면 (client/loot-drops.html). 게임과 같은 모형·재질·외곽선
+// 주소에 ?k=fish|bug|flower|seed|dug|mush|pot|home|yard|part|pet|etc 를 붙이면 학생이 가방에서 버린 물건을 본다
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { groundItem } from './village.js';
-import { toon, addOutline, setCurveStrength } from './materials.js';
+import { groundMesh } from './village.js';
+import { setCurveStrength } from './materials.js';
 import { LOOT, dgBoxId, DG_BOXES } from '../../shared/loot.js';
 import { DG_DIFFS } from '../../shared/dungeon.js';
+import { FISH_ALL, BUGS_ALL, FLOWER_ITEMS, SEEDS, MUSHROOMS, FRUITS, WOODS, STONES } from '../../shared/world.js';
+import { POTIONS, itemName } from '../../shared/shop.js';
+import { PARTS, FURNITURE } from '../../shared/house.js';
+import { CRAFTED, ranchKinds, petKey } from '../../shared/ages.js';
 
 setCurveStrength(0); // 둥근 지평선을 끈다: 땅이 평평한 판이라, 가운데에서 먼 줄의 납작한 부산물이 땅 아래로 내려가 안 보였다
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -23,16 +28,23 @@ const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 20);
 camera.position.set(0, 7.5, 9);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 0, 2);
-const mat = toon(0xffffff, { vertexColors: true });
+const house = (list) => list.map((d) => ({ id: 'tree' in d.cost ? `${d.id}_oak` : d.id, name: d.name }));
+const TOSSED = {
+  fish: () => FISH_ALL, bug: () => BUGS_ALL, flower: () => FLOWER_ITEMS, seed: () => SEEDS, mush: () => MUSHROOMS, pot: () => POTIONS,
+  dug: () => [...FRUITS, 'seed_tulip_red', 'seed_cosmos_pink', 'seed_pansy_blue'].flatMap((f) => [1, 2].map((g) => ({ id: `${f}@${g}`, name: `${itemName(f)} ${g}단계` }))),
+  home: () => house(FURNITURE.filter((d) => !d.yard && !d.skin)), yard: () => house(FURNITURE.filter((d) => d.yard || d.skin)), part: () => house(PARTS),
+  pet: () => ranchKinds(10).map((k) => ({ id: petKey(k, 3), name: itemName(petKey(k, 3)) })),
+  etc: () => [...CRAFTED, { id: 'woodnet', name: '나무 그물' }, ...WOODS, ...STONES],
+}[new URLSearchParams(location.search).get('k')]?.();
+const COLS = TOSSED ? 8 : 5;
 const labels = [];
 // 부산물 + 던전 보상 상자 (던전마다 · 난이도마다 색이 다름)
-[...LOOT, ...DG_BOXES.flatMap((B, kind) => DG_DIFFS.map((d, k) => ({ id: dgBoxId(k, kind), name: `${B.name} (${d.name})` })))].forEach((l, i) => {
-  const m = new THREE.Mesh(groundItem(l.id), mat);
-  const col = i % 5, row = Math.floor(i / 5);
+(TOSSED ?? [...LOOT, ...DG_BOXES.flatMap((B, kind) => DG_DIFFS.map((d, k) => ({ id: dgBoxId(k, kind), name: `${B.name} (${d.name})` })))]).forEach((l, i) => {
+  const m = groundMesh(l.id);
+  const col = i % COLS, row = Math.floor(i / COLS);
   const W = location.search.includes('mon') ? 1.3 : 0.8; // 몬스터를 옆에 세울 때는 넓게
-  m.position.set((col - 2) * W, 0, (row - 0.5) * W * 1.3);
-  m.rotation.y = 0.9 + i * 0.5;
-  addOutline(m, 0.005);
+  m.position.set((col - (COLS - 1) / 2) * W, 0, (row - 0.5) * W * 1.3);
+  m.rotation.y = TOSSED ? 0.35 : 0.9 + i * 0.5;
   scene.add(m);
   const el = document.createElement('div');
   el.className = 'lb';

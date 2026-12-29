@@ -11,7 +11,7 @@ const WAIT = 2.5; // 결과가 안 오면(다른 학생이 던진 것) 이만큼
 const SHRINK = { ok: 0.7, miss: 0.4 };
 
 // 반지름·높이 1 인 아래가 열린 돔 그물: 위도 고리 3줄 + 가장자리 굵은 줄 + 경도 줄 8개 + 꼭대기 매듭 + 가장자리 추 8개
-function netGeometry() {
+export function netGeometry() {
   const parts = [];
   const add = (g, color) => parts.push(paint(g.index ? g.toNonIndexed() : g, color));
   for (const th of [0.45, 0.9, 1.3]) add(new THREE.TorusGeometry(Math.sin(th), 0.03, 4, 24).rotateX(Math.PI / 2).translate(0, Math.cos(th), 0), ROPE);

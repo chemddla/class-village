@@ -453,6 +453,41 @@ export function exhibitBug(b) {
   return g;
 }
 
+// ── 땅에 버린 것 (ground-items.js): 전시 모형을 도형 하나로 ──
+// 물고기는 옆으로 눕힌다 (가자미는 본디 납작하다)
+export function flatFish(f) {
+  const { body, tail } = fishGeos(f);
+  const g = merge([body.clone(), ...(tail ? [tail.clone().translate(-0.5, 0, 0)] : [])]);
+  if (FISH_LOOK[f.id]?.shape !== 'flat') g.rotateX(Math.PI / 2);
+  const k = Math.min(1.05, 0.2 + f.size * 0.36);
+  return g.scale(k, k, k);
+}
+// 곤충은 날개를 편 채로. 비치는 날개는 밝은 색으로 칠하고, 뒤집어 만든 왼쪽 날개는 면 방향을 법선에 맞춰 바로잡는다 (재질이 앞면만 그린다)
+export function flatBug(b) {
+  if (!bugCache.has(b.id)) bugCache.set(b.id, bugBuild(b));
+  const { body, wings } = bugCache.get(b.id);
+  const parts = wings.map(([geo, mat, , at]) => {
+    const g = (geo.index ? geo.toNonIndexed() : geo.clone()).translate(...at);
+    if (mat.transparent) paint(g, light(mat.color, 0.6));
+    const { position: p, normal: n } = g.attributes;
+    const [a, u, v, w] = [V(), V(), V(), V()];
+    for (let i = 0; i < p.count; i += 3) {
+      a.fromBufferAttribute(p, i);
+      u.fromBufferAttribute(p, i + 1).sub(a);
+      v.fromBufferAttribute(p, i + 2).sub(a);
+      if (u.cross(v).dot(w.fromBufferAttribute(n, i)) >= 0) continue;
+      for (const at3 of Object.values(g.attributes)) for (let k = 0; k < 3; k++) {
+        const t = at3.array[(i + 1) * 3 + k];
+        at3.array[(i + 1) * 3 + k] = at3.array[(i + 2) * 3 + k];
+        at3.array[(i + 2) * 3 + k] = t;
+      }
+    }
+    return g;
+  });
+  const k = 0.16 + b.size * 0.12;
+  return merge([body.clone(), ...parts]).scale(k, k, k);
+}
+
 // ── 화석 (밑이 y 0) ──
 let rseed = 3;
 const rnd = () => ((rseed = (rseed * 16807) % 2147483647) / 2147483647);

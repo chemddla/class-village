@@ -44,8 +44,9 @@ import { createMeok } from './meok.js';
 import { createJangeo } from './jangeo.js';
 import { createGeobuk } from './geobuk.js';
 import { createGeomi } from './geomi.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { canvasTexture, disposeTree } from '../villager/textures.js';
-import { syncToon, batchRigid, lodGeometry } from '../villager/toon.js';
+import { syncToon, batchRigid, lodGeometry, bakePart } from '../villager/toon.js';
 import { findPath, lineClear } from './path.js';
 import { createSkill } from './monskill.js';
 import { MON_SKILLS } from '../../../shared/monskill.js';
@@ -578,6 +579,73 @@ function shareBatches(kind, batches) {
   return batches;
 }
 
+// 가만히 서 있는 몸 하나 (땅에 버린 잡은 몬스터: ground-items.js). 움직이지 않으므로 도형 둘로 구워 낸다:
+//   solid = 몸 (위치·법선·색) · face = 얼굴·볼처럼 비치는 그림 조각 (위치·법선·색·uv) 과 그 그림들을 모은 한 장(sheet)
+// 몬스터 재질은 둥근 지평선에 휘지 않아(몸 전체를 내려 그린다) 그대로 쓰면 멀리서 땅 위에 떠 보인다: 부른 쪽이 땅 물건 재질로 그린다
+const SHEET_CELL = 128; // 그림 한 칸 (땅에서는 0.5m 라 이만하면 넉넉하다)
+// 뼈대로 휘는 몸(구구·짹짹이·깍깍이 몸통)을 지금 자세 그대로 굳힌 부품
+function posed(o) {
+  const geometry = o.geometry.clone(), p = geometry.attributes.position, n = geometry.attributes.normal;
+  const a = new THREE.Vector3(), b = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    a.fromBufferAttribute(p, i);
+    b.fromBufferAttribute(n, i).multiplyScalar(0.01).add(a);
+    o.applyBoneTransform(i, a);
+    o.applyBoneTransform(i, b);
+    b.sub(a).normalize();
+    p.setXYZ(i, a.x, a.y, a.z);
+    n.setXYZ(i, b.x, b.y, b.z);
+  }
+  return { geometry, material: o.material, matrixWorld: o.matrixWorld };
+}
+// 면의 앞뒤를 바꾼다
+const turn = (g) => { const a = g.index.array; for (let i = 0; i < a.length; i += 3) { const t = a[i]; a[i] = a[i + 2]; a[i + 2] = t; } };
+export function monsterStill(kind) {
+  const mon = KINDS[kind].create({ fxParent: new THREE.Group(), outlineScale: OUTLINE_SCALE });
+  mon.update?.(0.016); // 쉬는 자세 잡기
+  mon.root.updateMatrixWorld(true);
+  const solid = [], face = [], maps = [];
+  mon.root.traverseVisible((o) => {
+    const m = o.material;
+    if (!o.isMesh || o.userData.isOutline || Array.isArray(m) || !o.geometry.attributes.normal) return;
+    const pic = m.transparent && m.map;
+    if (m.transparent && !pic && m.isMeshBasicMaterial) return; // 물결·빛무리
+    const g = bakePart(o.isSkinnedMesh ? posed(o) : o, !pic);
+    if (m.emissive?.getHex()) { // 스스로 빛나는 색(반딧불이 등불)은 밝은 색으로
+      const c = g.attributes.color, e = m.emissive, k = m.emissiveIntensity;
+      for (let i = 0; i < c.count; i++) c.setXYZ(i, Math.min(1, c.getX(i) + e.r * k), Math.min(1, c.getY(i) + e.g * k), Math.min(1, c.getZ(i) + e.b * k));
+    }
+    if (pic) {
+      if (!maps.includes(m.map)) maps.push(m.map);
+      g.userData.map = m.map;
+    }
+    if (o.matrixWorld.determinant() < 0) turn(g); // 거울처럼 뒤집어 붙인 부품 (한쪽 날개·귀)
+    (pic ? face : solid).push(g);
+    if (m.side === THREE.DoubleSide) { // 얇은 날개: 뒷면도 한 벌. 살짝 띄워 두께를 준다 (앞뒤가 딱 겹치면 외곽선 껍질이 날개에 얼룩덜룩 비친다)
+      const back = g.clone(), n = back.attributes.normal.array, q = back.attributes.position.array;
+      turn(back);
+      for (let i = 0; i < n.length; i++) { n[i] = -n[i]; q[i] += n[i] * 0.01; }
+      back.userData.map = g.userData.map;
+      (pic ? face : solid).push(back);
+    }
+  });
+  let sheet = null;
+  if (face.length) {
+    const n = Math.ceil(Math.sqrt(maps.length));
+    sheet = document.createElement('canvas');
+    sheet.width = sheet.height = n * SHEET_CELL;
+    const ctx = sheet.getContext('2d');
+    maps.forEach((t, i) => ctx.drawImage(t.image, (i % n) * SHEET_CELL, Math.floor(i / n) * SHEET_CELL, SHEET_CELL, SHEET_CELL));
+    for (const g of face) {
+      const i = maps.indexOf(g.userData.map), uv = g.attributes.uv;
+      for (let k = 0; k < uv.count; k++) uv.setXY(k, ((i % n) + uv.getX(k)) / n, 1 - (Math.floor(i / n) + 1 - uv.getY(k)) / n);
+    }
+  }
+  const out = { solid: mergeGeometries(solid), face: face.length ? mergeGeometries(face) : null, sheet };
+  mon.dispose?.();
+  disposeTree(mon.root);
+  return out;
+}
 export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z, r: R = 3.0, phase = 0, kind = 'nalgae', lv, temper, onAttack, prey, onSwat, perches = null, blocked: blockedAt = () => false, pen = false, stay = false, hpMul = 1, grow = 1, onSlow, onStun, onPush, onStatus, roam = null } = {}) {
   const f = { x, z };
   const K = KINDS[kind];

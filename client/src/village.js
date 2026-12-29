@@ -6,18 +6,18 @@ import {
   islandN, shoreN, islandRadius, BEACH, FISH_BY_ID, FISH_APPROACH, LURE_HESITATE, NIBBLE_MS, shadowLen, rollFish, NOTICE,
   fruitOf, FIELD_POND, MUSHROOMS, inField, FRUIT_MAX, PORTALS, WOOD_BY_ID, LIFE_SPOTS, STONE_BY_ID, rockStone, DIG_HOLE, ROCKS_GONE, TREES_DOWN,
   FOSSIL_BY_ID, RELIC_BY_ID, FLOWER_BY_ID, SEED_BY_ID, FLOWER_COLORS, WILD_ROSE_COLORS, balloonAt, BUG_BY_ID, GIFT_TIERS, giftTier,
-  inOrchard,
+  inOrchard, MUSH_BY_ID, plantItem,
 } from '../../shared/world.js';
 import { LOOT_BY_ID, dgBoxDiff, dgBoxKind } from '../../shared/loot.js';
 import { inForest, FOREST_SPRINGS } from '../../shared/forest.js';
 import { SWAMP_MAP, inSwamp } from '../../shared/swamp.js';
 import { inDesert, OASES } from '../../shared/desert.js';
-import { CRAFT_BY_ID } from '../../shared/ages.js';
 import { VISITS } from '../../shared/house.js';
 import { buildPortal } from './portal.js';
 import { drawFossil } from './fossil-art.js';
+import { tossedGeometry, tossedPet, slim, lowered, faceWarmer } from './ground-items.js';
 import {
-  toon, windToon, swayToon, hangToon, reedToon, buryToon, noSnow, basic, paint, vertexColorToon, vertexColorToonMany, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, gridGeometry, indexedNormals, curveDrop, TREE_TALL, CURVE, VIEW,
+  LOD_NEAR, toon, windToon, swayToon, hangToon, reedToon, buryToon, noSnow, basic, paint, vertexColorToon, vertexColorToonMany, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, gridGeometry, indexedNormals, curveDrop, TREE_TALL, CURVE, VIEW,
   LINES,
 } from './materials.js';
 import { propParts, stoneGeometry, shadeFacets } from './props.js';
@@ -1108,6 +1108,32 @@ function buildRocks(group) {
 // 손바닥 선인장: 넓적한 몸 [x, y, z, 반지름, 기울기] · 그 끝의 열매 [x, y, z, 기울기]
 const PEAR_PAD = [[0, 0.15, 0, 0.16, 0], [0.13, 0.35, 0.01, 0.12, -0.5], [-0.12, 0.36, -0.01, 0.125, 0.45]];
 const PEAR_FRUIT = [[0.02, 0.35, 0.02, 0], [0.17, 0.51, 0.01, -0.5], [0.24, 0.44, 0.01, -0.9], [-0.14, 0.53, -0.01, 0.3], [-0.22, 0.46, -0.01, 0.8]];
+// 버섯·늪 풀·선인장 열매 하나의 모양 (땅에 난 것 · 땅에 버린 것)
+function mushGeometry(M) {
+  if (M.plant === 'cattail') return mergeGeometries([0, 1, 2].flatMap((k) => { // 부들: 가는 줄기 셋 끝에 갈색 이삭
+    const x = Math.cos(k * 2.1) * 0.05, z = Math.sin(k * 2.1) * 0.05, h = 0.42 + k * 0.08;
+    return [tint(new THREE.CylinderGeometry(0.008, 0.012, h, 4).translate(x, h / 2, z), 0x7a9a4a), tint(new THREE.CylinderGeometry(0.025, 0.025, 0.12, 6).translate(x, h - 0.05, z), M.cap)];
+  }));
+  if (M.plant === 'lotus') return mergeGeometries([ // 연꽃: 물가에 뜬 연잎 위 분홍 꽃잎
+    tint(new THREE.CylinderGeometry(0.2, 0.2, 0.015, 12).translate(0, 0.01, 0), 0x5f9a4a),
+    ...[0, 1, 2, 3, 4, 5].map((k) => tint(new THREE.SphereGeometry(0.05, 6, 4).scale(0.7, 1.4, 0.35).translate(0, 0.07, 0.03).rotateX(-0.35).rotateY(k * 1.047), M.cap, (c, x, y) => c.lerp(new THREE.Color(0xffffff), Math.max(0, 0.12 - y) * 4))),
+    tint(new THREE.SphereGeometry(0.025, 6, 4).translate(0, 0.07, 0), 0xf2c84a),
+  ]);
+  if (M.plant === 'cactus') return mergeGeometries(PEAR_FRUIT.map(([x, y, z, a]) => tint(new THREE.SphereGeometry(0.05, 7, 5).scale(0.85, 1.25, 0.85).rotateZ(a).translate(x, y, z), M.cap, (c, X, Y) => c.multiplyScalar(0.86 + (Y - y) * 3)))); // 선인장 열매: 아래 선인장 끝에 열린 것만
+  if (M.plant === 'root') return mergeGeometries([ // 연근: 진흙에서 마디가 비죽 나온 뿌리 + 둥근 잎 하나
+    ...[0, 1, 2].map((k) => tint(new THREE.SphereGeometry(0.045, 8, 6).scale(1.6, 0.9, 0.9).translate(-0.08 + k * 0.08, 0.025, 0), M.cap)),
+    tint(new THREE.CylinderGeometry(0.006, 0.006, 0.3, 4).translate(0.05, 0.15, 0), 0x6a8a3a),
+    tint(new THREE.CylinderGeometry(0.11, 0.11, 0.01, 10).rotateX(0.3).translate(0.05, 0.3, 0), 0x5f9a4a),
+  ]);
+  const coral = M.id === 'mush_coral';
+  const parts = coral
+    ? [0, 1, 2, 3, 4].map((k) => tint(new THREE.ConeGeometry(0.035, 0.2, 5).translate(Math.cos(k * 1.3) * 0.04, 0.1, Math.sin(k * 1.3) * 0.04), M.cap, (c, x, y) => c.multiplyScalar(0.8 + y * 1.6))) // 싸리버섯: 가지가 갈라진 산호 모양
+    : [
+      tint(new THREE.CylinderGeometry(0.03, 0.04, 0.14, 7).translate(0, 0.07, 0), 0xf4ead6),
+      tint(new THREE.SphereGeometry(0.1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, M.id === 'mush_oyster' ? 0.45 : 0.7, 1).translate(0, 0.13, 0), M.cap, (c, x, y) => c.multiplyScalar(0.85 + (y - 0.13) * 3)),
+    ];
+  return mergeGeometries(parts);
+}
 function buildMushrooms(group) {
   const all = WORLD.flowers;
   const spots = all.map((f, i) => ({ f, i })).filter(({ f }) => f.m);
@@ -1116,31 +1142,6 @@ function buildMushrooms(group) {
   const sc = new THREE.Vector3();
   const pos = new THREE.Vector3();
   const Y = new THREE.Vector3(0, 1, 0);
-  const geoOf = (M) => {
-    if (M.plant === 'cattail') return mergeGeometries([0, 1, 2].flatMap((k) => { // 부들: 가는 줄기 셋 끝에 갈색 이삭
-      const x = Math.cos(k * 2.1) * 0.05, z = Math.sin(k * 2.1) * 0.05, h = 0.42 + k * 0.08;
-      return [tint(new THREE.CylinderGeometry(0.008, 0.012, h, 4).translate(x, h / 2, z), 0x7a9a4a), tint(new THREE.CylinderGeometry(0.025, 0.025, 0.12, 6).translate(x, h - 0.05, z), M.cap)];
-    }));
-    if (M.plant === 'lotus') return mergeGeometries([ // 연꽃: 물가에 뜬 연잎 위 분홍 꽃잎
-      tint(new THREE.CylinderGeometry(0.2, 0.2, 0.015, 12).translate(0, 0.01, 0), 0x5f9a4a),
-      ...[0, 1, 2, 3, 4, 5].map((k) => tint(new THREE.SphereGeometry(0.05, 6, 4).scale(0.7, 1.4, 0.35).translate(0, 0.07, 0.03).rotateX(-0.35).rotateY(k * 1.047), M.cap, (c, x, y) => c.lerp(new THREE.Color(0xffffff), Math.max(0, 0.12 - y) * 4))),
-      tint(new THREE.SphereGeometry(0.025, 6, 4).translate(0, 0.07, 0), 0xf2c84a),
-    ]);
-    if (M.plant === 'cactus') return mergeGeometries(PEAR_FRUIT.map(([x, y, z, a]) => tint(new THREE.SphereGeometry(0.05, 7, 5).scale(0.85, 1.25, 0.85).rotateZ(a).translate(x, y, z), M.cap, (c, X, Y) => c.multiplyScalar(0.86 + (Y - y) * 3)))); // 선인장 열매: 아래 선인장 끝에 열린 것만
-    if (M.plant === 'root') return mergeGeometries([ // 연근: 진흙에서 마디가 비죽 나온 뿌리 + 둥근 잎 하나
-      ...[0, 1, 2].map((k) => tint(new THREE.SphereGeometry(0.045, 8, 6).scale(1.6, 0.9, 0.9).translate(-0.08 + k * 0.08, 0.025, 0), M.cap)),
-      tint(new THREE.CylinderGeometry(0.006, 0.006, 0.3, 4).translate(0.05, 0.15, 0), 0x6a8a3a),
-      tint(new THREE.CylinderGeometry(0.11, 0.11, 0.01, 10).rotateX(0.3).translate(0.05, 0.3, 0), 0x5f9a4a),
-    ]);
-    const coral = M.id === 'mush_coral';
-    const parts = coral
-      ? [0, 1, 2, 3, 4].map((k) => tint(new THREE.ConeGeometry(0.035, 0.2, 5).translate(Math.cos(k * 1.3) * 0.04, 0.1, Math.sin(k * 1.3) * 0.04), M.cap, (c, x, y) => c.multiplyScalar(0.8 + y * 1.6))) // 싸리버섯: 가지가 갈라진 산호 모양
-      : [
-        tint(new THREE.CylinderGeometry(0.03, 0.04, 0.14, 7).translate(0, 0.07, 0), 0xf4ead6),
-        tint(new THREE.SphereGeometry(0.1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, M.id === 'mush_oyster' ? 0.45 : 0.7, 1).translate(0, 0.13, 0), M.cap, (c, x, y) => c.multiplyScalar(0.85 + (y - 0.13) * 3)),
-      ];
-    return mergeGeometries(parts);
-  };
   // 손바닥 선인장 (열매를 따도 남는다): 열매와 같은 자리·방향·크기로 둔다
   const padGeo = mergeGeometries(PEAR_PAD.map(([x, y, z, r, a], i) => tint(new THREE.SphereGeometry(r, 10, 7).scale(0.85, 1.12, 0.34).rotateZ(a).translate(x, y, z), i % 2 ? 0x7fb56a : 0x6aa45c, (c, X, Y) => c.multiplyScalar(0.82 + Y * 0.5))));
   const glowMat = basic(0xffffff, { vertexColors: true });
@@ -1154,7 +1155,7 @@ function buildMushrooms(group) {
       q.setFromAxisAngle(Y, (f.x * 7.3 + f.z * 3.1) % 6.28);
       return m.compose(pos.set(f.x, 0, f.z), q, sc.setScalar(f.s * 1.6));
     };
-    const geo = geoOf(M);
+    const geo = mushGeometry(M);
     if (M.plant === 'cactus') instancedCells(group, list.map((o) => o.f), (n) => addOutline(new THREE.InstancedMesh(padGeo, mat, n), 0.02), (mesh, j, k) => mesh.setMatrixAt(j, pose(k)), { tall: 0 });
     const slot = instancedCells(group, list.map((o) => o.f), (n) => { const mesh = new THREE.InstancedMesh(geo, M.glow ? glowMat : mat, n); return M.glow ? mesh : addOutline(mesh, 0.02); },
       (mesh, j, k) => mesh.setMatrixAt(j, pose(k)), { tall: 0, near: 8, far: 30, cell: 15 });
@@ -2562,6 +2563,77 @@ function dgBoxParts(diff, kind = 0) {
   }
   return p;
 }
+// 모양을 모르는 물건 (새 물건을 넣고 모형을 빠뜨렸을 때만): 작은 보따리
+const bundleParts = () => [
+  tint(new THREE.SphereGeometry(0.13, 12, 9).scale(1, 0.8, 1).translate(0, 0.1, 0), 0xd8b98a),
+  tint(new THREE.ConeGeometry(0.06, 0.09, 8).translate(0, 0.22, 0), 0xc9a26b), // 묶은 매듭
+];
+// 버린 꽃 한 송이: 줄기째 누워 있고 꽃은 하늘을 본다
+function cutFlowerParts(fl) {
+  const parts = [
+    tint(new THREE.CylinderGeometry(0.011, 0.014, 0.36, 6).rotateZ(Math.PI / 2).translate(-0.1, 0.02, 0), 0x5fa83c),
+    ...[[-0.14, 0.5], [-0.05, -0.6]].map(([x, a]) => tint(new THREE.SphereGeometry(0.07, 8, 5).scale(1.3, 0.2, 0.5).translate(0.07, 0, 0).rotateY(a + Math.PI / 2 * Math.sign(a)).translate(x, 0.025, 0), 0x6cb84a)),
+  ];
+  const head = [];
+  if (fl.species === 'dandelion') { // 가는 꽃잎 세 겹
+    for (const [n, len, tilt, y] of [[16, 0.1, 0.1, 0], [13, 0.075, 0.45, 0.012], [9, 0.05, 0.9, 0.024]]) for (let k = 0; k < n; k++) {
+      head.push(tint(new THREE.SphereGeometry(0.5, 5, 4).scale(len, 0.012, 0.02).translate(len / 2, 0, 0).rotateZ(tilt).rotateY(((k + y * 40) / n) * Math.PI * 2).translate(0, y, 0), fl.color,
+        (c, x, Y, z) => c.lerp(new THREE.Color(0xf2a020), Math.max(0, 0.6 - Math.hypot(x, z) * 8))));
+    }
+    head.push(tint(new THREE.SphereGeometry(0.022, 8, 5).translate(0, 0.03, 0), 0xf5ae30));
+  } else {
+    bloomParts(head, fl.species, new THREE.Color(fl.color), 0, 0, 0, { tulip: 2.4, cosmos: 2.6, pansy: 2.5 }[fl.species] ?? 2.5);
+    const lay = { tulip: (g) => g.rotateZ(-1.35), cosmos: (g) => g.rotateX(-0.6), pansy: (g) => g.rotateX(-0.8) }[fl.species];
+    if (lay) head.forEach(lay);
+  }
+  const low = Math.min(...head.map((g) => { g.computeBoundingBox(); return g.boundingBox.min.y; }));
+  return [...parts, ...head.map((g) => g.translate(0.1, 0.005 - low, 0))];
+}
+// 꽃씨 봉투: 앞면(하늘을 봄)에 그 꽃이 그려진 종이 봉투 + 흘러나온 씨 몇 알
+function seedPacketParts(sd) {
+  const face = [];
+  bloomParts(face, sd.species, new THREE.Color(sd.color), 0, 0, 0, { tulip: 1.25, cosmos: 1.3, pansy: 1.25 }[sd.species] ?? 1.3);
+  const up = { tulip: (g) => g.rotateX(-Math.PI / 2).translate(0, 0, 0.06), cosmos: (g) => g.rotateX(-0.8), pansy: (g) => g.rotateX(-1) }[sd.species];
+  if (up) face.forEach(up);
+  const low = Math.min(...face.map((g) => { g.computeBoundingBox(); return g.boundingBox.min.y; }));
+  return [
+    tint(new THREE.BoxGeometry(0.26, 0.04, 0.34).translate(0, 0.02, 0), 0xf8efd8),
+    tint(new THREE.BoxGeometry(0.266, 0.046, 0.06).translate(0, 0.02, -0.15), 0xc99a5c), // 접은 윗단
+    tint(new THREE.CylinderGeometry(0.1, 0.1, 0.006, 20).translate(0, 0.042, 0.03), 0x9ccf7a), // 꽃 뒤 초록 동그라미 (하얀 꽃도 보이게)
+    ...face.map((g) => g.scale(1, 0.6, 1).translate(0, 0.044 - low * 0.6, 0.03)),
+    ...[[0.17, 0.02, 0.4], [0.2, -0.07, 1.6], [0.16, -0.14, 2.6]].map(([x, z, a]) => tint(new THREE.SphereGeometry(0.018, 7, 5).scale(1.5, 0.7, 0.9).rotateY(a).translate(x, 0.012, z), 0x8a6238)),
+  ];
+}
+// 삽으로 캐낸 모종 ('심은것@단계'): 뿌리를 싼 자루째 비스듬히
+function dugPlantParts(item, g) {
+  const plant = plantGeometry(item, g, 0, 3, true).clone();
+  if (!SEED_BY_ID[item]) plant.scale(0.55, 0.55, 0.55);
+  return [
+    tint(new THREE.SphereGeometry(0.13, 12, 9).scale(1, 0.85, 1).translate(0, 0.1, 0), 0xc9a878, (c, x, y, z) => c.multiplyScalar(0.92 + 0.08 * Math.sin(Math.atan2(z, x) * 9))),
+    tint(new THREE.TorusGeometry(0.075, 0.012, 5, 14).rotateX(Math.PI / 2).translate(0, 0.19, 0), 0x8a5a34), // 묶은 끈
+    tint(new THREE.CylinderGeometry(0.08, 0.07, 0.03, 12).translate(0, 0.205, 0), 0x6b4a30), // 흙
+    plant.translate(0, 0.21, 0),
+    ...(SEED_BY_ID[item] ? [] : FRUIT_MODELS[item]().map((p) => p.scale(0.5, 0.5, 0.5).translate(0.02, 0.19, 0.13))), // 어린 나무는 다 똑같이 생겨서, 어떤 과일인지 자루에 하나 달아 둔다
+  ].map((p) => p.rotateZ(-0.32));
+}
+// 꽃·꽃씨·캐낸 모종·버섯이면 그 도형 (아니면 null)
+function greenItem(f) {
+  const { item, g } = plantItem(f);
+  if (g > 0 && (SEED_BY_ID[item] || FRUIT_MODELS[item])) return mergeGeometries(dugPlantParts(item, g));
+  if (FLOWER_BY_ID[item]) return mergeGeometries(cutFlowerParts(FLOWER_BY_ID[item]));
+  if (SEED_BY_ID[item]) return mergeGeometries(seedPacketParts(SEED_BY_ID[item]));
+  const M = MUSH_BY_ID[item];
+  if (!M) return null;
+  if (M.plant === 'cactus') { // 열매 둘만 나란히
+    return mergeGeometries([[-0.07, 0, 0.3], [0.07, 0.04, -0.5]].flatMap(([x, z, a]) => [
+      tint(new THREE.SphereGeometry(0.075, 12, 9).scale(0.85, 1.25, 0.85), M.cap, (c, X, Y) => c.multiplyScalar(0.9 + Y * 1.5)),
+      tint(new THREE.CylinderGeometry(0.035, 0.03, 0.02, 9).translate(0, 0.09, 0), 0x9a3050),
+      ...[0, 1, 2, 3, 4].map((k) => tint(new THREE.ConeGeometry(0.006, 0.03, 4).rotateX(Math.PI / 2).translate(0, (k % 3) * 0.04 - 0.04, 0.07).rotateY(k * 1.26), 0xf6ead0)), // 가시
+    ].map((p) => p.rotateZ(a).translate(x, 0, z))));
+  }
+  const geo = mushGeometry(M).scale(1.7, 1.7, 1.7);
+  return M.plant === 'cattail' ? geo.rotateZ(-1.45) : geo; // 부들은 꺾어 눕힌다
+}
 export function groundItem(f) {
   const bd = dgBoxDiff(f);
   if (bd >= 0) {
@@ -2621,15 +2693,12 @@ export function groundItem(f) {
   }
   const w = WOOD_BY_ID[f];
   if (!w && FRUIT_MODELS[f]) return groundFruit(f);
-  if (!w) {
-    // 그 밖에 학생이 버린 물건 (물고기·곤충·꽃·부산물 등): 그 물건 색의 작은 보따리
+  if (!w) { // 그 밖에 학생이 버린 물건
     if (!groundItemCache.has(f)) {
-      const id = f.split('@')[0];
-      const it = FISH_BY_ID[id] ?? BUG_BY_ID[id] ?? FLOWER_BY_ID[id] ?? SEED_BY_ID[id] ?? LOOT_BY_ID[id] ?? CRAFT_BY_ID[id];
-      const g = mergeGeometries([
-        tint(new THREE.SphereGeometry(0.13, 12, 9).scale(1, 0.8, 1).translate(0, 0.1, 0), it?.color ?? 0xd8b98a),
-        tint(new THREE.ConeGeometry(0.06, 0.09, 8).translate(0, 0.22, 0), 0xc9a26b), // 묶은 매듭
-      ].map((x) => (x.index ? x.toNonIndexed() : x)));
+      const g = slim(greenItem(f) ?? tossedGeometry(f) ?? mergeGeometries(bundleParts()), 3000);
+      g.computeBoundingBox();
+      const { min, max } = g.boundingBox;
+      g.translate(-(min.x + max.x) / 2, -min.y, -(min.z + max.z) / 2); // 가운데가 떨어진 자리에 오게 (벽에 거는 가구는 원점에서 멀다)
       groundItemCache.set(f, g);
     }
     return groundItemCache.get(f);
@@ -2642,26 +2711,44 @@ export function groundItem(f) {
   }
   return groundItemCache.get(f);
 }
+// 외곽선 굵기: 부산물(작은 것이 많다)은 가늘게, 화석은 잎맥·마디 같은 잔무늬가 묻히지 않게 가늘게, 버린 물건도 꽃잎·날개·눈이 묻히지 않게 가늘게
+function groundLine(f) {
+  if (LOOT_BY_ID[f.split('@')[0]]) return 0.005;
+  if (FOSSIL_BY_ID[f] || RELIC_BY_ID[f]) return 0.008;
+  return STONE_BY_ID[f] || WOOD_BY_ID[f] || FRUIT_MODELS[f] || giftTier(f) >= 0 || dgBoxDiff(f) >= 0 ? 0.018 : 0.006;
+}
+const groundMat = toon(0xffffff, { vertexColors: true });
+// 땅에 놓을 물건 하나 (외곽선까지)
+export function groundMesh(f) {
+  const mesh = tossedPet(f) ?? addOutline(new THREE.Mesh(lowered(groundItem(f)), groundMat), groundLine(f));
+  for (const o of mesh.children) lowered(o.geometry);
+  return mesh;
+}
 function buildDrops(group) {
-  const mat = toon(0xffffff, { vertexColors: true });
+  group.add(faceWarmer());
   const list = new Map(); // 번호 → { mesh, t, from, to, gone }
   const FALL = 0.55;
   return {
     // from: 떨어지기 시작하는 자리(나무 잎 높이·찍은 줄기), 없으면 이미 땅에 있던 것
     add(id, fruit, x, z, from = null) {
-      const mesh = new THREE.Mesh(groundItem(fruit), mat);
+      const mesh = groundMesh(fruit);
       mesh.rotation.y = Math.random() * Math.PI * 2;
       mesh.position.set(x, 0, z);
-      addOutline(mesh, LOOT_BY_ID[fruit.split('@')[0]] ? 0.005 : FOSSIL_BY_ID[fruit] || RELIC_BY_ID[fruit] ? 0.008 : 0.018); // 부산물(작은 것이 많다)은 더 가늘게, 화석·부산물은 잎맥·마디 같은 잔무늬가 외곽선에 묻히지 않게 가늘게
       group.add(mesh);
-      list.set(id, { mesh, t: from ? 0 : FALL, from, to: new THREE.Vector3(x, 0, z), gone: -1 });
+      const line = mesh.children.find((o) => o.material.side === THREE.BackSide);
+      list.set(id, { mesh, line, t: from ? 0 : FALL, from, to: new THREE.Vector3(x, 0, z), gone: -1 });
     },
     remove(id) {
       const d = list.get(id);
       if (d) d.gone = 0;
     },
     update(dt) {
+      const { x: cx, y: cz } = CURVE.center;
       for (const [id, d] of list) {
+        // 멀면 안 그리고, 조금 멀면 외곽선만 뺀다 (여럿이 사냥한 자리에는 떨어진 것이 수백 개 쌓인다)
+        const dx = d.to.x - cx, dz = d.to.z - cz, far = dx * dx + dz * dz;
+        d.mesh.visible = far < VIEW.reach * VIEW.reach;
+        if (d.line) d.line.visible = far < LOD_NEAR * LOD_NEAR;
         if (d.gone >= 0) { // 주우면 쏙 작아짐
           d.gone += dt;
           const s = Math.max(0, 1 - d.gone / 0.18);
@@ -2834,8 +2921,9 @@ function bushParts(parts, species, n, r, y, size, seg = [9, 6]) {
 }
 
 const plantGeoCache = new Map();
-export function plantGeometry(item, stage, wet = 0, n = 3) {
-  const key = `${item}:${stage}:${wet ? 1 : 0}:${n}`;
+// bare: 과일나무 밑의 흙 자리를 빼고 (캐낸 모종)
+export function plantGeometry(item, stage, wet = 0, n = 3, bare = false) {
+  const key = `${item}:${stage}:${wet ? 1 : 0}:${n}${bare ? ':b' : ''}`;
   if (plantGeoCache.has(key)) return plantGeoCache.get(key);
   const LEAF = 0x6cc04a;
   const soil = tint(new THREE.CircleGeometry(0.3, 18).rotateX(-Math.PI / 2).translate(0, 0.012, 0), wet ? 0x4d3220 : 0x7a5536,
@@ -2850,7 +2938,7 @@ export function plantGeometry(item, stage, wet = 0, n = 3) {
   // 꽃: 종류마다 포기 모양이 다르다 (BLOOM_SPOTS · bushParts · bloomParts): 장미 덤불 · 줄기 끝 튤립 · 키 큰 코스모스 · 낮은 팬지
   //   새싹: 떡잎 두 장 · 줄기: 잎 + 초록 봉오리 · 꽃: 잎 + 꽃송이
   // 과일나무는 덮은 흙 자리 + 떡잎 → 어린 나무 → 열매 (물 준 날은 흙이 짙다)
-  const parts = fl ? [] : [soil, mound];
+  const parts = fl || bare ? [] : [soil, mound];
   const sp = fl?.species ?? 'rose';
   if (stage === 0) parts.push(...sprout(fl ? 0.05 : 0.07));
   else if (fl) {

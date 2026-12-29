@@ -285,6 +285,16 @@ function mergePart(m, paint) {
   } else g.setAttribute('uv', src.attributes.uv.clone());
   return g;
 }
+// 부품 하나를 부모 자리까지 구운 도형: 색은 꼭짓점 색으로. 그림까지 색으로 옮기지 않으면(paint = false) uv 와 재질 색을 남긴다 (땅에 버린 몬스터: plaza-monsters.js monsterStill)
+export function bakePart(m, paint = true) {
+  const g = mergePart(m, paint);
+  if (!paint) {
+    const n = g.attributes.position.count, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) m.material.color.toArray(col, i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  }
+  return g.applyMatrix4(m.matrixWorld);
+}
 export function mergeMeshes(root, skip = () => false, isJoint = () => true) {
   const walk = (parent) => {
     if (skip(parent)) return;
