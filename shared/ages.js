@@ -110,7 +110,7 @@ export const BUILDINGS = {
   bridgeE: { name: '동쪽 다리', ages: [BRIDGE_WOOD] }, // 다리는 Lv5 가 끝
   shop: { name: '상점', ages: [
     { look: '통나무 가판대 + 천막', steps: [{ pine: 30, graystone: 10 }, { pine: 50, birch: 30, branch: 30, fruit: 15, flower: 15 }, { pine: 50, oak: 50, graystone: 30, redstone: 30, fluff: 20, crayon: 10 }, { birch: 30, peachwood: 110, maple: 25, hardwood: 20, spring: 15, fossil: 5, bug: 15 }, { wood: 120, oldwood: 5, graystone: 40, redstone: 40, fluff: 30, fossil: 8, bug: 15, fish: 20 }],
-      opens: ['계산대: 과일·꽃 팔기', '곤충 팔기', '물고기 팔기', '꽃씨 사기', '화석 팔기'] },
+      opens: ['계산대: 과일·꽃·몬스터 부산물 팔기', '곤충 팔기', '물고기 팔기', '꽃씨 사기', '화석 팔기'] },
     { look: '판자 가게 (진열창)', steps: [{ plank: 50, foak: 30, acorn: 20, mush: 20 }, { plank: 60, stoneblock: 30, fir: 30, fbug: 10, spore: 15, reed: 15 }, { plank: 80, stoneblock: 40, cfish: 15, frogegg: 15, fhard: 15 }, { plank: 90, stoneblock: 60, glowstone: 30, glowmush: 20, glow: 15 }, { plank: 120, stoneblock: 80, fold: 5, wolf: 20, paint: 2, goldacorn: 2 }],
       opens: ['숲 곤충·계곡 물고기 팔기 (준비 중)', '진열창 (준비 중)', '숲 씨앗 사기 (준비 중)', '빛나는 물건 팔기 (준비 중)', '특별 할인 날 (준비 중)'] },
   ] },

@@ -1,7 +1,7 @@
 import { GIFT_REWARDS } from './world.js';
 
 // 몬스터 부산물: 몬스터를 쓰러뜨리면 그 종류만의 부산물이 떨어진다 (싸움에 함께한 학생마다 따로 굴림).
-// 부산물은 팔지 않고, 작업장의 작업대에서 도구·무기를 만들거나(shared/shop.js RECIPES) 마을 건물을 지을 때(shared/ages.js) 쓴다
+// 부산물은 작업장의 작업대에서 도구·무기를 만들거나(shared/shop.js RECIPES) 마을 건물을 지을 때(shared/ages.js) 쓰고, 남으면 상점에 판다 (shared/shop.js sellPrice)
 // color: 그 몬스터 몸의 대표 색 (client/src/monsters/* 의 색과 같게)
 // mat: 건축·제작 재료 묶음 이름 (깃털 세 가지는 '깃털' 하나로 묶인다)
 export const LOOT = [

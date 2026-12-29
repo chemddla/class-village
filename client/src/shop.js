@@ -95,7 +95,7 @@ export function renderShopPanel(el, { tab, icon, bag, money, own, up = [], en = 
     const all = [...bag].filter(([id, n]) => n > 0 && sellPrice(id) > 0).sort((a, b) => sellPrice(b[0]) - sellPrice(a[0]));
     const items = all.filter(([id]) => !cannotSell(id, shopLv));
     const shut = all.filter(([id]) => cannotSell(id, shopLv));
-    if (!all.length && !own.some((t) => toolSell(t, up))) h += '<p class="inv-help">아직 팔 물건이 없어요.<br>과일·꽃·곤충·물고기·화석을 모아 와요!</p>';
+    if (!all.length && !own.some((t) => toolSell(t, up))) h += '<p class="inv-help">아직 팔 물건이 없어요.<br>과일·꽃·곤충·물고기·화석·몬스터 부산물을 모아 와요!</p>';
     for (const [id, n] of items) {
       const p = sellPrice(id);
       h += `<div class="shop-row"><div class="nm">${icon(id).icon} ${esc(itemName(id))} <small>×${n}</small><span class="pr">${fmtC(p)}</span></div>`
@@ -106,7 +106,7 @@ export function renderShopPanel(el, { tab, icon, bag, money, own, up = [], en = 
       h += `<div class="shop-row owned"><div class="nm">${icon(id).icon} ${esc(itemName(id))} <small>×${n}</small><span class="pr">${fmtC(sellPrice(id))}</span></div>`
         + `<p class="note">${esc(cannotSell(id, shopLv))}</p></div>`;
     }
-    const bulk = items.filter(([id]) => !sellAllSkip(id)); // 집 부품·가구·목재는 '모두 팔기'에서 뺀다 (모아 둔 재료를 한 번에 날리지 않게, 줄마다 따로 판다)
+    const bulk = items.filter(([id]) => !sellAllSkip(id)); // 집 부품·가구·목재·광물·몬스터 부산물은 '모두 팔기'에서 뺀다 (모아 둔 재료를 한 번에 날리지 않게, 줄마다 따로 판다)
     if (bulk.length) h += `<button type="button" class="shop-all" data-sellall="1">모두 팔기 · ${fmtC(bulk.reduce((a, [id, n]) => a + sellPrice(id) * n, 0))}</button>`;
     const tools = own.map((t) => [t, toolSell(t, up)]).filter(([, x]) => x); // 도구·무기도 판다 (만든 값의 반)
     if (tools.length) h += '<p class="inv-help">도구·무기 <small>(팔면 강화도 사라져요. 작업대에서 다시 만들 수 있어요)</small></p>';
@@ -115,7 +115,7 @@ export function renderShopPanel(el, { tab, icon, bag, money, own, up = [], en = 
       h += `<div class="shop-row"><div class="nm">${gearPic(t, up)} ${esc(nm)}<span class="pr">${fmtC(x.price)}</span></div>`
         + `<div class="btns"><button type="button" data-selltool="${esc(t)}" data-nm="${esc(nm)}" data-pr="${x.price}">팔기</button></div></div>`;
     }
-    h += `<p class="inv-help">흔한 목재와 돌멩이는 팔 수 없어요.<br>목재·광물·집 부품·가구는 '모두 팔기'에서 빠져요.</p>`;
+    h += `<p class="inv-help">흔한 목재와 돌멩이는 팔 수 없어요.<br>목재·광물·몬스터 부산물·집 부품·가구는 '모두 팔기'에서 빠져요.</p>`;
   } else if (shopLv < BUY_LEVEL) {
     h += `<p class="inv-help">상점이 ${lvGa(BUY_LEVEL)} 되면 꽃씨를 살 수 있어요.<br><b>건물 업그레이드</b> 탭에서 함께 레벨을 올려요.</p>`;
   } else {

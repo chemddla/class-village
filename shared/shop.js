@@ -1,7 +1,7 @@
 // 상점·작업대와 돈 (서버·화면 같이 씀)
-// - 상점 건물 계산대 (사람 없이): 채집·낚시·곤충·화석처럼 '모은 것'과 도구·무기(toolSell)를 팔아 C(돈)를 받고, C로 꽃씨를 산다
+// - 상점 건물 계산대 (사람 없이): 채집·낚시·곤충·화석처럼 '모은 것'과 몬스터 부산물·도구·무기(toolSell)를 팔아 C(돈)를 받고, C로 꽃씨를 산다
 // - 작업장 터의 작업대 (사람 없이 물건만): 벌목·채광으로 얻은 목재·돌과 몬스터 부산물로 몽둥이와 생활 도구를 만든다. Lv10 에 직업 무기를 만들면 그 직업으로 전직 (그 뒤로 다른 직업 무기는 못 만듦)
-// - 목재·돌은 팔 수 없다: 건물을 짓고(공동 건설) 도구를 만드는 데 쓴다
+// - 흔한 목재·돌은 팔 수 없다: 건물을 짓고(공동 건설) 도구를 만드는 데 쓴다
 // 처음 들어온 학생은 아무 장비도 없이 시작해 튜토리얼(client/src/shop.js)을 따라 하나씩 해 본다
 import {
   TOOLS, FISH_BY_ID, BUG_BY_ID, WOOD_BY_ID, STONE_BY_ID, FOSSIL_BY_ID, RELIC_BY_ID, FLOWER_BY_ID, MUSH_BY_ID, SEED_BY_ID, SEEDS, FRUIT_NAMES, SHOP_COUNTER,
@@ -20,12 +20,16 @@ export const SHOP_REACH = 2.6; // 상점 계산대·작업대와 이만큼(m) �
 export const FRUIT_PRICE = 15; // 과일 하나 파는 값
 export const FLOWER_PRICE = 10; // 꺾은 꽃 하나 파는 값
 
+// 몬스터 부산물 파는 값: 그 몬스터 레벨이 높을수록 비싸다 (10 + 레벨 × 2, 5원 단위: Lv1 10원 · Lv20 50원 · Lv50 110원), 보스 것은 3배
+const LOOT_BOSS_PRICE = 3;
+const lootPrice = (l) => Math.round((10 + MONSTERS[l.mon ?? l.from].lv * 2) / 5) * 5 * (l.boss ? LOOT_BOSS_PRICE : 1);
+
 // 파는 값: 물건 id → C (팔 수 없는 것은 0). 흔한 목재·돌은 건축·제작 재료라 팔지 않는다. 꽃씨는 산 값의 반
 // 보통·희귀 목재(단단한 원목·고목·숲 원목·숲 고목)·황금 나무와 광물(반짝이는 돌·철광석·금광석)은 판다 (2026-12-17: 쓰는 곳보다 많이 나와 남으므로). '모두 팔기'에는 안 든다 (sellAllSkip)
 export function sellPrice(id) {
   if (WOOD_BY_ID[id]) return WOOD_BY_ID[id].rarity === 'common' ? 0 : WOOD_BY_ID[id].price;
   if (STONE_BY_ID[id]) return STONE_BY_ID[id].rarity === 'common' ? 0 : STONE_BY_ID[id].price; // 흔한 돌멩이·부싯돌·숲 돌은 안 판다
-  if (LOOT_BY_ID[id]) return 0; // 몬스터 부산물도 재료라 팔지 않는다
+  if (LOOT_BY_ID[id]) return lootPrice(LOOT_BY_ID[id]); // 몬스터 부산물 (상점 Lv1부터, '모두 팔기'에는 안 든다)
   const it = FISH_BY_ID[id] ?? BUG_BY_ID[id] ?? FOSSIL_BY_ID[id] ?? RELIC_BY_ID[id] ?? MUSH_BY_ID[id]; // 숲 버섯도 판다 (꽃처럼 상점 Lv1)
   if (it?.price) return it.price;
   if (FRUIT_NAMES[id]) return FRUIT_PRICE;
@@ -36,7 +40,7 @@ export function sellPrice(id) {
   if (hi && !hi.def.gift) return hi.def.lv * 5 + (hi.def.price ?? 0);
   return 0;
 }
-// 상점 레벨(shared/ages.js 상점 Lv1~5)마다 사 주는 것이 하나씩 늘어난다: Lv1 과일·꽃 · Lv2 곤충 · Lv3 물고기 · Lv4 꽃씨 사고팔기 · Lv5 화석
+// 상점 레벨(shared/ages.js 상점 Lv1~5)마다 사 주는 것이 하나씩 늘어난다: Lv1 과일·꽃·몬스터 부산물 · Lv2 곤충 · Lv3 물고기 · Lv4 꽃씨 사고팔기 · Lv5 화석
 export const BUY_LEVEL = 4; // 꽃씨 사기가 열리는 상점 레벨
 // 'Lv2가' · 'Lv3이' (숫자를 읽는 소리에 맞는 조사: 일·삼 → 이, 이·사·오 → 가)
 // 재료가 모자랄 때: 창에서는 재료 이름이 빨갛게/버튼이 꺼져 보이니 이 문구는 숨긴다 (서버 알림으로만)
@@ -50,8 +54,8 @@ export function sellLevel(id) {
   if (FOSSIL_BY_ID[id] || RELIC_BY_ID[id]) return 5;
   return 1;
 }
-// '모두 팔기'에서 빼는 것: 집 부품·가구 · 목재 · 광물 (모아 둔 재료를 한 번에 날리지 않게, 줄마다 따로 판다)
-export const sellAllSkip = (id) => !!(houseItem(id) || WOOD_BY_ID[id] || STONE_BY_ID[id]);
+// '모두 팔기'에서 빼는 것: 집 부품·가구 · 목재 · 광물 · 몬스터 부산물 (모아 둔 재료를 한 번에 날리지 않게, 줄마다 따로 판다)
+export const sellAllSkip = (id) => !!(houseItem(id) || WOOD_BY_ID[id] || STONE_BY_ID[id] || LOOT_BY_ID[id]);
 // 팔 수 없는 까닭 (팔 수 있으면 ''): shopLv = 상점 건물 레벨
 export const cannotSell = (id, shopLv) => (shopLv < sellLevel(id) ? `상점이 ${lvGa(sellLevel(id))} 되면 팔 수 있어요` : '');
 // 가방 물건 이름

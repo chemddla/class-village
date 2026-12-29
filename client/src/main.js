@@ -4449,10 +4449,10 @@ function renderInv() {
     add(`wood:${w.id}`, info(cell(itemSvg(w.id), { count: bag.get(w.id), title: `${w.name} ×${bag.get(w.id)}`, color }),
       `${w.name} ×${bag.get(w.id)} (${RARITY[w.rarity].name}): 작업장에서 무기·도구를 만드는 재료예요${w.rarity === 'common' ? '' : `. 남으면 상점에 ${w.price}원에 팔 수도 있어요`}`));
   }
-  // 몬스터 부산물: 팔지 않고 작업대 제작·건물 공사에 쓴다
+  // 몬스터 부산물: 작업대 제작·건물 공사에 쓰고, 남으면 상점에 판다
   for (const l of LOOT.filter((x) => bag.get(x.id) > 0)) {
     add(`loot:${l.id}`, info(cell(itemSvg(l.id) ?? l.icon, { count: bag.get(l.id), title: `${l.name} ×${bag.get(l.id)}`, color: `#${l.color.toString(16).padStart(6, '0')}` }),
-      `${l.name} ×${bag.get(l.id)}: 쓰는 곳: ${l.use}`));
+      `${l.name} ×${bag.get(l.id)}: 쓰는 곳: ${l.use}. 남으면 상점에 ${sellPrice(l.id)}원에 팔 수도 있어요`));
   }
   for (const b of BUGS_ALL.filter((x) => bag.get(x.id) > 0)) {
     add(`bug:${b.id}`, info(cell(itemSvg(b.id), { count: bag.get(b.id), title: `${b.name} ×${bag.get(b.id)}` }),

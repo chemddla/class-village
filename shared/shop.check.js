@@ -43,6 +43,19 @@ console.log('shop.check ok');
 }
 console.log('shop.check: potions ok');
 
+// 몬스터 부산물: 모두 상점 Lv1부터 팔 수 있고, 보스 것은 3배 · 재료라 '모두 팔기'에서는 빠진다
+{
+  const { sellPrice, sellAllSkip, cannotSell } = await import('./shop.js');
+  const { LOOT } = await import('./loot.js');
+  for (const l of LOOT) {
+    assert.ok(Number.isInteger(sellPrice(l.id)) && sellPrice(l.id) > 0, `${l.id} 파는 값`);
+    assert.equal(cannotSell(l.id, 1), '');
+    assert.ok(sellAllSkip(l.id), `${l.id} 모두 팔기에서 빠짐`);
+  }
+  assert.deepEqual(['loot_fluff', 'loot_squirrel', 'loot_wrap', 'loot_bearclaw', 'loot_goldbeard'].map(sellPrice), [10, 50, 110, 90, 330]);
+}
+console.log('shop.check: loot ok');
+
 // 고치기: 닳은 비율만큼 (다 닳기 직전이면 만든 재료·값의 반, 조금 닳으면 1개씩). 돌로 바꿨으면 돌 제작법 것. 새것·부서진 것·안 가진 것은 못 고친다
 {
   assert.deepEqual(repairRecipe('club', [], 1).cost, { oak: 2, graystone: 1 }); // 3000 중 1 남음: 반에 가깝다
