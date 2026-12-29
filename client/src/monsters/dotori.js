@@ -46,9 +46,17 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
   const LEAN = 0.14;
   const bodyCurve = new THREE.CatmullRomCurve3([[0, 0.003], [0.03, 0.006], [0.04, 0.019], [0.04, 0.034], [0.036, 0.052], [0.03, 0.068], [0.025, 0.082], [0.016, 0.094], [0, 0.099]]
     .map(([r, y]) => new THREE.Vector3(r, y, 0)), false, 'centripetal'); // 서양배 모양: 아래가 넓어 허벅지가 허리에서 툭 튀어나오지 않고, 위쪽도 넉넉해 목에서 머리로 매끄럽게 이어짐
-  const bodyProf = bodyCurve.getSpacedPoints(96).map((v) => new THREE.Vector2(Math.max(0, v.x), v.y));
+  const bodyProf = bodyCurve.getSpacedPoints(60).map((v) => new THREE.Vector2(Math.max(0, v.x), v.y));
   bodyProf[0].x = 0; bodyProf[bodyProf.length - 1].x = 0;
-  const bodyGeo = new THREE.LatheGeometry(bodyProf, 112).scale(1, 1, 0.92).rotateX(LEAN);
+  const bodyGeo = new THREE.LatheGeometry(bodyProf, 48);
+  { // 세로 칸을 배(앞) 쪽에 몰아 둔다: 크림색 경계만 촘촘하면 되는데 둘레를 고르게 나누면 몸 하나에 삼각형 2만 개가 든다
+    const p = bodyGeo.attributes.position, n = bodyGeo.attributes.normal, v = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), M = bodyProf.length;
+    for (let i = 0; i < p.count; i++) {
+      const turn = -0.65 * Math.sin((Math.floor(i / M) / 48) * PI * 2);
+      for (const at of [p, n]) { v.fromBufferAttribute(at, i).applyAxisAngle(Y, turn); at.setXYZ(i, v.x, v.y, v.z); }
+    }
+    bodyGeo.scale(1, 1, 0.92).rotateX(LEAN);
+  }
   add(paint(bodyGeo, (x, y, z) => { // 배: 턱 밑에서 다리 사이까지 앞쪽 세로로 긴 타원
     const e = (x / 0.02) ** 2 + ((y - 0.05) / 0.045) ** 2;
     return smooth(seg(1.08 - e, 0, 0.14)) * smooth(seg(z, 0.006, 0.014)); // 경계를 좁게: 넓으면 크림색이 번져 얼룩처럼 보였다 (몸 겉면을 촘촘히 나눠 경계가 계단지지 않게)
@@ -57,7 +65,7 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
   // 발: 허벅지 밑 뒤꿈치에서 땅을 따라 앞으로 뻗는 납작한 관 하나 (뒤꿈치는 허벅지 속, 발끝은 둥글게 모임) · 발가락은 작게 끝에만
   const footGeo = (s) => {
     const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.009, -0.006), new THREE.Vector3(0, 0.0062, 0.008), new THREE.Vector3(0, 0.0058, 0.024), new THREE.Vector3(0, 0.0055, 0.035)]);
-    const TUB = 28, RAD = 14, geo = new THREE.TubeGeometry(curve, TUB, 1, RAD, false), pos = geo.attributes.position;
+    const TUB = 18, RAD = 10, geo = new THREE.TubeGeometry(curve, TUB, 1, RAD, false), pos = geo.attributes.position;
     const c = new THREE.Vector3(), v = new THREE.Vector3();
     for (let j = 0; j <= TUB; j++) {
       const t = j / TUB;
@@ -73,7 +81,7 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
     geo.computeVertexNormals();
     return geo;
   };
-  const toeGeo = new THREE.CapsuleGeometry(0.0023, 0.003, 6, 12).scale(1, 1, 0.7); // 길이 방향 y → 눕히면 앞으로, 위아래로 조금 납작
+  const toeGeo = new THREE.CapsuleGeometry(0.0023, 0.003, 3, 8).scale(1, 1, 0.7); // 길이 방향 y → 눕히면 앞으로, 위아래로 조금 납작
   // 뒷다리: 허벅지·발·발가락을 엉덩이 축에 묶음 (폴짝 뛸 때 뒤로 박찼다가 앞으로 모음). 모양은 그대로, 축만 엉덩이로
   const HIP = [0.026, 0.03, 0];
   const legs = [];
@@ -85,7 +93,7 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
     legIn.position.set(-s * HIP[0], -HIP[1], -HIP[2]);
     leg.add(legIn);
     legs.push(leg);
-    add(sph(1, 28, 20).scale(0.0195, 0.026, 0.024).rotateX(0.3).translate(s * 0.026, 0.029, 0.006), FUR, legIn, '허벅지');
+    add(sph(1, 20, 14).scale(0.0195, 0.026, 0.024).rotateX(0.3).translate(s * 0.026, 0.029, 0.006), FUR, legIn, '허벅지');
     add(footGeo(s), PAW, legIn, '발');
     // 발가락: 동그란 알 대신 발끝에서 앞으로 짧게 뻗은 통통한 발가락 셋 (뿌리는 발 속에 묻히고 조금씩 부채꼴로 벌어짐)
     for (const k of [-1, 0, 1]) {
@@ -101,14 +109,14 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
   core.add(head);
   const HEAD = { parent: head, c: [0, 0.019, 0], r: [0.033, 0.03, 0.033] };
   // 머리: 턱 밑 앞쪽만 크림색 (가슴 크림색과 이어짐)
-  add(paint(sph(1, 44, 30).scale(...HEAD.r).translate(...HEAD.c), (x, y, z) => smooth(seg(0.009 - y, 0, 0.0035)) * smooth(seg(z, 0.008, 0.015)) * (1 - smooth(seg(Math.abs(x), 0.015, 0.02))) /* 경계를 좁게: 넓으면 턱 밑 크림색이 번져 보였다 */), PAINTED, head, '머리');
+  add(paint(sph(1, 36, 26).scale(...HEAD.r).translate(...HEAD.c), (x, y, z) => smooth(seg(0.009 - y, 0, 0.0035)) * smooth(seg(z, 0.008, 0.015)) * (1 - smooth(seg(Math.abs(x), 0.015, 0.02))) /* 경계를 좁게: 넓으면 턱 밑 크림색이 번져 보였다 */), PAINTED, head, '머리');
   // 주둥이: 작게, 이마에서 앞으로 살짝 나온 코끝. 위쪽(콧등)은 털빛, 아래쪽 반(입가)은 크림색
   const MUZZLE = { parent: head, c: [0, 0.0085, 0.02], r: [0.0118, 0.0095, 0.0148] };
-  add(paint(sph(1, 30, 22).scale(...MUZZLE.r).translate(...MUZZLE.c), (x, y) => smooth(seg(0.0095 - y, 0, 0.0022))), PAINTED, head, '주둥이');
+  add(paint(sph(1, 22, 18).scale(...MUZZLE.r).translate(...MUZZLE.c), (x, y) => smooth(seg(0.0095 - y, 0, 0.0022))), PAINTED, head, '주둥이');
   // 볼주머니: 볼 속에 숨어 있다가 오물오물할 때 바깥쪽·앞쪽으로 밀려 나오며 천천히 부풂 (갑자기 나타나지 않게)
   // 머리처럼 위는 털빛, 아래는 크림색으로 칠해 볼이 그대로 부푼 것처럼 보이게
   const CHEEK_IN = [0.009, 0.0052, 0.0135], CHEEK_OUT = [0.015, 0.0045, 0.0205];
-  const cheekGeo = paint(sph(1, 20, 14).scale(0.0082, 0.0068, 0.0072), (x, y) => smooth(seg(-y, -0.0015, 0.004)));
+  const cheekGeo = paint(sph(1, 14, 10).scale(0.0082, 0.0068, 0.0072), (x, y) => smooth(seg(-y, -0.0015, 0.004)));
   const cheeks = [-1, 1].map(() => add(cheekGeo, PAINTED, head, '볼', 0.0015));
   // 코: 주둥이 맨 끝에 작은 둥근 세모 (위가 넓고 아래로 좁아짐) · 새까맣지 않은 진한 밤색
   const noseGeo = sph(1, 14, 10).scale(0.0033, 0.0024, 0.0026);
@@ -123,7 +131,7 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
   const WHISK = mat('#ece6dc', 0.6);
   const whiskerGeo = (s, len, bend, back) => { // bend: 가운데가 위로 부푼 정도 (+ 위로 볼록, - 아래로 볼록) · back: 끝이 뒤로 휘는 정도
     const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(s * len * 0.5, bend, -back * 0.2), new THREE.Vector3(s * len, 0, -back));
-    const TUB = 16, RAD = 5, geo = new THREE.TubeGeometry(curve, TUB, 1, RAD, false), pos = geo.attributes.position;
+    const TUB = 8, RAD = 3, geo = new THREE.TubeGeometry(curve, TUB, 1, RAD, false), pos = geo.attributes.position;
     const c = new THREE.Vector3(), v = new THREE.Vector3();
     for (let j = 0; j <= TUB; j++) {
       const t = j / TUB, r = 0.00022 * (1 - t) ** 1.3 + 0.00003;
@@ -152,7 +160,7 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
   // 밑동은 그 높이의 귀 단면보다 가늘어 귀 속에 숨고, 굵기가 끝까지 매끄럽게 줄어 귀 끝과 이어져 보인다
   const wisp = (pts, r0, sq = 0.55) => {
     const curve = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
-    const TUB = 16, RAD = 8, geo = new THREE.TubeGeometry(curve, TUB, 1, RAD, false), pos = geo.attributes.position;
+    const TUB = 9, RAD = 7, geo = new THREE.TubeGeometry(curve, TUB, 1, RAD, false), pos = geo.attributes.position;
     const c = new THREE.Vector3(), v = new THREE.Vector3();
     for (let j = 0; j <= TUB; j++) {
       const t = j / TUB, r = r0 * (1 - t) ** 0.9 + 0.00015;
@@ -221,8 +229,8 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
     return smax(tube, hand, 0.003);
   };
   const armProf = [];
-  { const y0 = -R_SH, y1 = L1 + L2 + R_HAND / 0.9, N = 40; for (let k = 0; k <= N; k++) { const y = y0 + (y1 - y0) * k / N; armProf.push(new THREE.Vector2(k === 0 || k === N ? 0 : armR(y), y)); } }
-  const armGeoBase = new THREE.LatheGeometry(armProf, 16);
+  { const y0 = -R_SH, y1 = L1 + L2 + R_HAND / 0.9, N = 26; for (let k = 0; k <= N; k++) { const y = y0 + (y1 - y0) * k / N; armProf.push(new THREE.Vector2(k === 0 || k === N ? 0 : armR(y), y)); } }
+  const armGeoBase = new THREE.LatheGeometry(armProf, 12);
   { // 뼈 무게: 팔꿈치 둘레 ±0.009 에서 윗팔→아랫팔로, 손목 둘레에서 아랫팔→손으로 부드럽게 넘김
     const pos = armGeoBase.attributes.position, idx = [], wt = [];
     for (let k = 0; k < pos.count; k++) {
@@ -253,7 +261,7 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
     const th0 = 1.4, th1 = 1.0 + Math.abs(k) * 0.08; // 옆(손 속) → 조금만 앞으로: 손끝만 짧게 도토리에 걸침 (길면 징그러움)
     const pts = [];
     for (let i = 0; i <= 6; i++) { const th = lerp(th0, th1, i / 6); pts.push(new THREE.Vector3(-s * 0.0115 + s * R * Math.sin(th), yk - k * 0.0006 * (i / 6), 0.003 + R * Math.cos(th))); }
-    const curve = new THREE.CatmullRomCurve3(pts), TUB = 16, RAD = 10;
+    const curve = new THREE.CatmullRomCurve3(pts), TUB = 9, RAD = 7;
     const geo = new THREE.TubeGeometry(curve, TUB, 1, RAD, false), pos = geo.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
     for (let j = 0; j <= TUB; j++) {
       const t = j / TUB, r = 0.0022 * (t > 0.55 ? Math.sqrt(Math.max(0, 1 - ((t - 0.55) / 0.45) ** 2)) * 0.9 + 0.1 : 1);
@@ -284,7 +292,7 @@ export function createDotori({ fxParent = null, onDone = null, outlineScale = 1 
     new THREE.Vector3(0, 0.086, -0.036), new THREE.Vector3(0, 0.118, -0.053), new THREE.Vector3(0, 0.142, -0.08),
     new THREE.Vector3(0, 0.153, -0.11), new THREE.Vector3(0, 0.149, -0.14), // 끝이 뒤로 넘어가는 곳을 길고 완만하게 돌려야 안쪽이 접히지 않음 (급하면 뒤에서 주름처럼 패였다)
   ]);
-  const TUB = 90, RAD = 36;
+  const TUB = 64, RAD = 25;
   const tailR = (s) => (0.016 + 0.0175 * smooth(Math.min(1, s / 0.7))) * (s > 0.82 ? Math.sqrt(Math.max(0, 1 - ((s - 0.82) / 0.18) ** 2)) * 0.75 + 0.25 : 1); // 뿌리부터 제법 굵게 → 위쪽이 가장 풍성 → 끝은 둥글게 모임
   const tailGeo = new THREE.TubeGeometry(curve, TUB, 1, RAD, false);
   {

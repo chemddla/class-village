@@ -45,13 +45,13 @@ export function createMira({ fxParent = null, onDone = null, outlineScale = 1 } 
   const trunk = new THREE.Group();
   trunk.position.set(0, 0.045, 0);
   core.add(trunk);
-  add(wrap(sph(1, 48, 84).scale(0.0262, 0.0295, 0.0235), 5, 0.35, 0.07, -0.0295, 0.0295), PAINT, trunk, '몸');
+  add(wrap(sph(1, 30, 60).scale(0.0262, 0.0295, 0.0235), 5, 0.35, 0.07, -0.0295, 0.0295), PAINT, trunk, '몸');
   // 다리 · 팔
   const legs = [-1, 1].map((s) => {
     const g = new THREE.Group();
     g.position.set(s * 0.0122, HIP, 0);
     core.add(g);
-    add(wrap(new THREE.CylinderGeometry(0.0092, 0.0098, 0.02, 20, 20).translate(0, -0.008, 0), 2.5, 0.3, 0.09, -0.018, 0.002), PAINT, g, '다리');
+    add(wrap(new THREE.CylinderGeometry(0.0092, 0.0098, 0.02, 14, 14).translate(0, -0.008, 0), 2.5, 0.3, 0.09, -0.018, 0.002), PAINT, g, '다리');
     add(sph(1, 16, 10).scale(0.0105, 0.0062, 0.0135).translate(0, -0.0158, 0.0032), PAPER, g, '발', 0.0016);
     return { g, s };
   });
@@ -85,7 +85,7 @@ export function createMira({ fxParent = null, onDone = null, outlineScale = 1 } 
   head.position.set(0, 0.092, 0.003);
   core.add(head);
   const HEAD = { parent: head, c: [0, 0, 0], r: [0.0365, 0.0305, 0.0305] };
-  const hg = sph(1, 60, 96).scale(...HEAD.r);
+  const hg = sph(1, 60, 70).scale(...HEAD.r); // 가로 칸은 이마 줄무늬가 또렷할 만큼
   {
     const p = hg.attributes.position, col = [], c = new THREE.Color();
     for (let i = 0; i < p.count; i++) {
@@ -108,7 +108,7 @@ export function createMira({ fxParent = null, onDone = null, outlineScale = 1 } 
   head.add(ear);
   add(earG(), FUR, ear, '귀');
   add(new THREE.ConeGeometry(0.0078, 0.0165, 16).scale(1, 1, 0.3).translate(0, -0.002, 0.0062), INNER, ear, '귀속', 0);
-  const bump = add(wrap(sph(1, 24, 24).scale(0.0135, 0.0125, 0.0105), 2.4, 0.3, 0.08, -0.0125, 0.0125), PAINT, head, '감긴 귀');
+  const bump = add(wrap(sph(1, 16, 18).scale(0.0135, 0.0125, 0.0105), 2.4, 0.3, 0.08, -0.0125, 0.0125), PAINT, head, '감긴 귀');
   bump.position.set(-0.0225, 0.0265, -0.002);
   bump.rotation.z = 0.5;
   const flag = add(strip(0.026, 0.0085), PAPER, head, '머리 끝자락', 0.0013); // 뒤통수에서 나풀

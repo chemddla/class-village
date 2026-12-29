@@ -59,7 +59,7 @@ export function createWaegari({ fxParent = null, onDone = null, outlineScale = 1
     c.copy(BACK).lerp(PALE, smooth(THREE.MathUtils.clamp(-0.15 - ny * 1.1 + nz * 0.9, 0, 1))); // 등·옆은 잿빛, 앞가슴 아래만 옅게
   }), PAINT, trunk, '몸');
   // 앞가슴의 늘어진 흰 장식깃
-  const featherGeo = (len, wid, th = 0.0012) => new THREE.SphereGeometry(1, 16, 10).rotateX(PI / 2).scale(wid / 2, th, len / 2).translate(0, 0, -len / 2);
+  const featherGeo = (len, wid, th = 0.0012) => new THREE.SphereGeometry(1, 10, 7).rotateX(PI / 2).scale(wid / 2, th, len / 2).translate(0, 0, -len / 2);
   const PLUME = mat(COL.white, 0.85);
   // 앞가슴 장식깃: 가슴 곡면에 착 붙은 부드러운 깃털 덮개 한 장. 목 밑에서 시작해 아래로 늘어지고, 아래 끝만 뾰족뾰족 갈라짐
   const PLUME_V = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85, vertexColors: true });
@@ -98,7 +98,7 @@ export function createWaegari({ fxParent = null, onDone = null, outlineScale = 1
   }
 
   // ── 목: 한 덩어리 관을 매 프레임 마디 각도에 맞춰 다시 휜다 (이음새 없음, 외곽선도 같은 모양) ──
-  const NR = 30, NA = 24;
+  const NR = 30, NA = 16;
   const neckGeo = new THREE.BufferGeometry();
   {
     const idx = [], col = new Float32Array((NR + 1) * NA * 3), c = new THREE.Color(), WHITE = c3(COL.white), BLK = c3(COL.black);
@@ -126,7 +126,7 @@ export function createWaegari({ fxParent = null, onDone = null, outlineScale = 1
   const head = new THREE.Group();
   trunk.add(head);
   const WHITE = c3(COL.white), BLK = c3(COL.black);
-  add(paint(new THREE.SphereGeometry(1, 40, 30).scale(...HEAD.r).translate(...HEAD.c), (x, y, z, c) => {
+  add(paint(new THREE.SphereGeometry(1, 32, 24).scale(...HEAD.r).translate(...HEAD.c), (x, y, z, c) => {
     const nx = (x - HEAD.c[0]) / HEAD.r[0], ny = (y - HEAD.c[1]) / HEAD.r[1], nz = (z - HEAD.c[2]) / HEAD.r[2];
     // 검은 줄: 눈 바로 뒤에서 가늘게 시작해 뒤로 갈수록 굵어지며 뒤통수의 댕기 깃 뿌리까지 한 줄로 이어짐
     const k = THREE.MathUtils.clamp((0.72 - nz) / 1.5, 0, 1); // 0 눈 → 1 뒤통수
@@ -141,7 +141,7 @@ export function createWaegari({ fxParent = null, onDone = null, outlineScale = 1
   // 뿌리는 머리 속에 묻혀 얼굴과 이어지고, 옆면 가운데에 위아래 부리가 맞닿는 입선, 윗부리는 조금 짙은 황갈색
   const BEAK_L = 0.05;
   const beakGeo = (() => {
-    const g = new THREE.CylinderGeometry(1, 1, 1, 20, 24, false).translate(0, 0.5, 0); // y 0 뿌리 → 1 끝
+    const g = new THREE.CylinderGeometry(1, 1, 1, 16, 14, false).translate(0, 0.5, 0); // y 0 뿌리 → 1 끝
     const P = g.attributes.position, col = new Float32Array(P.count * 3), c = new THREE.Color();
     const UP = c3('#cf9e2e'), LO = c3('#f2c14b'), LINE = c3('#6e5420');
     for (let i = 0; i < P.count; i++) {
@@ -208,9 +208,9 @@ export function createWaegari({ fxParent = null, onDone = null, outlineScale = 1
     else { g.filter = 'blur(2px)'; g.fillStyle = '#2a2e35'; g.beginPath(); g.ellipse(w * 0.1, h * 0.8, w * 0.12, h * 0.25, 0, 0, PI * 2); g.fill(); } // 어깨의 검은 점 (왜가리 날개 굽이)
   }) });
   const covert = (pts, s) => { // 찍은 점을 지나는 둥근 윤곽을 두툼하게 뽑은 덮깃 판 (x 바깥, 두 번째 값이 앞)
-    const P2 = new THREE.CatmullRomCurve3(pts.map(([x, z]) => V(s * x * W, z * W, 0)), true, 'centripetal').getPoints(64).slice(0, -1);
+    const P2 = new THREE.CatmullRomCurve3(pts.map(([x, z]) => V(s * x * W, z * W, 0)), true, 'centripetal').getPoints(40).slice(0, -1);
     let geo = new THREE.ExtrudeGeometry(new THREE.Shape(P2.map((v) => new THREE.Vector2(v.x, v.y))),
-      { depth: 0.0004, bevelEnabled: true, bevelThickness: 0.0014, bevelSize: 0.0018, bevelSegments: 4, curveSegments: 4 }).rotateX(PI / 2);
+      { depth: 0.0004, bevelEnabled: true, bevelThickness: 0.0014, bevelSize: 0.0018, bevelSegments: 2, curveSegments: 4 }).rotateX(PI / 2);
     geo.deleteAttribute('uv'); geo.deleteAttribute('normal');
     geo = mergeVertices(geo);
     geo.computeBoundingBox();

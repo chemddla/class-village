@@ -37,7 +37,7 @@ export function makeMagpie({ fat = 1, len = 1, neckH = 1, wing = 1.1, tail = 2.4
   mesh(new THREE.ConeGeometry(0.0034, 0.015, 10).rotateX(PI / 2).translate(0, 0, 0.0075), BEAK, P.jaw, '부리');
   // ── 까치 날개·꽁지: 비둘기의 통판 대신 깃털을 한 장씩 ──
   // 깃털 한 장: 뿌리(z=0)에서 뒤(-z)로 len 만큼 뻗은 납작한 타원. 그림은 위쪽이 뿌리, 아래쪽이 깃 끝
-  const featherGeo = (len, wid, th = 0.0011) => ball(1, 18).rotateX(PI / 2).scale(wid / 2, th, len / 2).translate(0, 0, -len / 2);
+  const featherGeo = (len, wid, th = 0.0011) => new THREE.SphereGeometry(1, 10, 8).rotateX(PI / 2).scale(wid / 2, th, len / 2).translate(0, 0, -len / 2);
   const fMat = (key, stops) => new THREE.MeshStandardMaterial({ roughness: 0.5, map: canvasTexture(`magpieFeather:${key}`, 8, 128, (g2, w, h) => {
     const gr = g2.createLinearGradient(0, 0, 0, h);
     stops.forEach(([o, c]) => gr.addColorStop(o, c));
@@ -58,9 +58,9 @@ export function makeMagpie({ fat = 1, len = 1, neckH = 1, wing = 1.1, tail = 2.4
     return COVERTS.get(key).clone();
   };
   const makeCovert = (pts, s) => {
-    const P2 = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(s * x * W, z * W, 0)), true, 'centripetal').getPoints(64).slice(0, -1);
+    const P2 = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(s * x * W, z * W, 0)), true, 'centripetal').getPoints(44).slice(0, -1);
     let geo = new THREE.ExtrudeGeometry(new THREE.Shape(P2.map((v) => new THREE.Vector2(v.x, v.y))),
-      { depth: 0.0004, bevelEnabled: true, bevelThickness: 0.0013, bevelSize: 0.0018, bevelSegments: 5, curveSegments: 4 }).rotateX(PI / 2);
+      { depth: 0.0004, bevelEnabled: true, bevelThickness: 0.0013, bevelSize: 0.0018, bevelSegments: 2, curveSegments: 4 }).rotateX(PI / 2);
     geo.deleteAttribute('uv');
     geo.deleteAttribute('normal');
     geo = mergeVertices(geo); // 모서리를 이어 붙여 매끈한 그늘
@@ -210,7 +210,7 @@ export function makeMagpie({ fat = 1, len = 1, neckH = 1, wing = 1.1, tail = 2.4
   // 납작한 판은 가장자리가 머리 곡면에서 떠서 튀어나와 보이므로, 머리와 거의 같은 반지름 R 의 곡면으로 만든다. 외곽선 없음
   // 눈썹도 검은 선으로 그려서 안쪽으로 내리깐다 (성난 눈)
   const R = 0.016; // 눈 자리의 머리 겉면 곡률 반지름쯤
-  const cap = (r, out) => new THREE.SphereGeometry(R + out, 24, 6, 0, PI * 2, 0, Math.asin(r / R)).rotateX(PI / 2).translate(0, 0, -R); // 꼭대기가 z=out
+  const cap = (r, out) => new THREE.SphereGeometry(R + out, 20, 4, 0, PI * 2, 0, Math.asin(r / R)).rotateX(PI / 2).translate(0, 0, -R); // 꼭대기가 z=out
   const paint = (geo, color, e, name = '눈') => { const m = mesh(geo, mat(color, 0.4), e, name); m.userData.noOutline = true; return m; };
   P.brows = P.eyes.map((e, i) => {
     const s = i ? 1 : -1;
@@ -388,7 +388,7 @@ kmotion('공격 (할퀴기)', '솟구쳤다 발톱 내밀고 덮쳐 할퀴고 �
 // 깃털 몇 장: 까치는 검은 깃·흰 깃이 섞여 펑. 얇은 깃 모양(가운데 깃대, 끝이 뾰족)에 외곽선 없이,
 // 펑 튀어 나간 뒤 나뭇잎처럼 좌우로 흔들리며 천천히 내려앉다가 작아지며 사라짐
 const KFEATHER = (() => {
-  const g = ball(1, 14).scale(0.0026, 0.0003, 0.0075);
+  const g = ball(1, 8).scale(0.0026, 0.0003, 0.0075);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { // 뿌리 쪽(-z)은 좁고 끝(+z)은 둥글게, 살짝 휘게
     const t = p.getZ(i) / 0.0075;

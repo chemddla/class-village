@@ -40,12 +40,12 @@ const APC = tubeAt(0, 0, 0); // 입구 가운데
 const AP_N = new THREE.Vector3(KS * R, -KS * D, -R).normalize(); // 입구가 보는 쪽 (관이 빠져나가는 쪽)
 
 function shellGeometry() {
-  const N = 300, M = 30, TH = TURNS * PI * 2;
+  const N = 190, M = 20, TH = TURNS * PI * 2;
   const pos = [], col = [], idx = [];
   const c = new THREE.Color();
   const OLIVE = new THREE.Color('#556035'), DARKO = new THREE.Color('#3a4224'), WORN = new THREE.Color('#9a8460'), LIGHT = new THREE.Color('#7d8752');
   for (let i = 0; i <= N; i++) {
-    const th = (i / N) * TH;
+    const k = i / N, th = (0.6 * k + 0.4 * k * k) * TH; // 큰 바퀴는 촘촘히, 콩알만 한 꼭대기는 성기게
     for (let j = 0; j <= M; j++) {
       const ph = (j / M) * PI * 2;
       const v = tubeAt(th, ph);
@@ -189,11 +189,11 @@ export function createUreong({ fxParent = null, onDone = null, outlineScale = 1 
   const bodyH = (k) => mix2(neckH(k), headR(k, HEAD.r[1]));
   // 빛깔: 등 잿빛 밤색에 노란 깨알 점 · 옆구리 아래와 발바닥은 옅게 · 주둥이 앞은 살짝 밝게
   const TOPC = new THREE.Color('#6a6156'), SOLE = new THREE.Color('#b0a692'), DOT = new THREE.Color('#d8c27a'), SNOUT = new THREE.Color('#857b6c');
-  add(slugGeometry(path, bodyW, bodyH, 120, 26, (c, k, a, v) => {
+  add(slugGeometry(path, bodyW, bodyH, 80, 20, (c, k, a, v) => {
     const sa = Math.sin(a);
     c.copy(TOPC).lerp(SOLE, smooth(clamp01((-sa - 0.1) / 0.6)));
     if (k > 0.86) c.lerp(SNOUT, smooth(seg(k, 0.86, 0.95)) * 0.8);
-    if (sa > -0.2 && hash(Math.round(v.x * 900), Math.round(v.y * 900), Math.round(v.z * 900)) > 0.95) c.lerp(DOT, 0.6);
+    if (sa > -0.2 && hash(Math.round(v.x * 900), Math.round(v.y * 900), Math.round(v.z * 900)) > 0.92) c.lerp(DOT, 0.6);
   }), SKIN, body, '몸', 0.0015);
   C.makeFace({ parent: body, ...HEAD }, { eye: 0.0095, gap: 0.0058, y: HEAD.c[1] + 0.0025, sclera: 1.14, mouthY: HEAD.c[1] - 0.0045, mouthW: 0.006, blush: [0.0088, HEAD.c[1] - 0.0024, 0.0062] });
   // 더듬이: 머리 위 양옆에서 뻗어 끝으로 갈수록 가늘고 뾰족 (살짝 바깥으로 휨)
@@ -203,7 +203,7 @@ export function createUreong({ fxParent = null, onDone = null, outlineScale = 1 
     const g = new THREE.Group();
     g.position.set(s * 0.0062, HEAD.c[1] + 0.006, HEAD.c[2] - 0.001);
     body.add(g);
-    const geo = slugGeometry(hornCurve, hornR, hornR, 24, 8, (c, k) => c.copy(TOPC).lerp(SNOUT, k * 0.6));
+    const geo = slugGeometry(hornCurve, hornR, hornR, 12, 6, (c, k) => c.copy(TOPC).lerp(SNOUT, k * 0.6));
     if (s < 0) geo.scale(-1, 1, 1);
     if (s < 0) { const idx = geo.getIndex().array; for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; } geo.computeVertexNormals(); }
     add(geo, SKIN, g, '더듬이', 0.0008);
