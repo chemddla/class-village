@@ -50,6 +50,11 @@ ROCKS_GONE.add(r0);
 assert.ok(!isBlocked(WORLD.rocks[r0].x, WORLD.rocks[r0].z), '깨진 들판 바위는 지나감');
 ROCKS_GONE.delete(r0);
 console.log('지형지물', Object.entries(FIELD_MAP.props.reduce((t, o) => ({ ...t, [o.kind]: (t[o.kind] ?? 0) + 1 }), {})), '꽃', FIELD_MAP.flowers.length, '사과나무', FIELD_MAP.fruitTrees.length);
+// 칸으로 나눠 본 부딪힘이 모두 훑은 것과 같은지: 부딪힘 원마다 둘레 안팎
+for (const c of FIELD_MAP.colliders) for (const r of [0.1, 0.45, 1]) for (let a = 0; a < 6.28; a += 0.5) {
+  const x = c.x + Math.sin(a) * (c.r + r - 0.01), z = c.z + Math.cos(a) * (c.r + r - 0.01);
+  assert.ok(isBlocked(x, z, r), `들판 부딪힘 ${c.x}, ${c.z}`);
+}
 console.log('world.check (들판): ok');
 
 // 깊은 숲 채집: 숲 나무·바위는 들판 다음에 붙고, 숲 안 걸을 수 있는 곳에 놓이며, 쓰러지면 밑동만, 깨지면 지나간다. 도토리는 숲 참나무에만

@@ -247,7 +247,7 @@ const BLOB_R = 0.45; // blobGeometry 반지름 (m)
 const BLEND = 0.18; // 동작이 바뀔 때 앞 자세에서 새 동작으로 이만큼(초)에 걸쳐 스르륵 넘어감 (물구나무 → 맞음처럼 자세가 툭 튀지 않게)
 const TURN_MAX = 9; // 몸이 보이게 도는 가장 빠른 빠르기 (라디안/초): 방향을 홱 틀어도 한 프레임에 확 돌아 보이지 않게
 const PUSH = 6; // 다른 몬스터와 겹쳤을 때 밀려나는 빠르기 (겹친 만큼 × 이 값 / 초)
-const ALL = new Set(); // 소환된 몬스터 모두의 자리·몸 반지름 (몬스터끼리 서로 통과하거나 겹치지 않게)
+const ALL = []; // 소환된 몬스터 모두의 자리·몸 반지름 (몬스터끼리 서로 통과하거나 겹치지 않게). 몬스터마다 매 장면 훑어서 Set 대신 배열 (Set 은 훑을 때마다 버려지는 값이 생긴다)
 const groundY = (x, z) => (Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r ? PAVE : 0);
 
 // ── 합동 모션: 몽당연필이 땅에 마구 낙서하면 가까이 있던 반쪽이가 쫓아다니며 박박 지운다 ──
@@ -592,7 +592,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   // 다른 몬스터 몸과 겹치는 자리인지 (몬스터끼리도 서로 통과하지 못한다)
   // kind·free·seen·duo·duoCool: 합동 모션 짝 찾기용 (free: 제 길을 따라 한가하게 걷거나 쉬는 중 · seen: 마지막으로 움직인 시각)
   const self = { x: 0, z: 0, r: BODY_R, solid: false, kind, free: false, seen: 0, duo: null, duoCool: DUO_COOL * 0.4, napping: false, h: 0 };
-  ALL.add(self);
+  ALL.push(self);
   const hitsMon = (bx, bz) => {
     for (const o of ALL) {
       if (o === self || !o.solid) continue;
@@ -613,7 +613,11 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   // 다른 몬스터와 가장 깊게 겹친 정도 (m, 안 겹치면 0 이하)
   const depth = (bx, bz) => {
     let d = 0;
-    for (const o of ALL) if (o !== self && o.solid) d = Math.max(d, o.r + BODY_R - Math.hypot(bx - o.x, bz - o.z));
+    for (const o of ALL) {
+      if (o === self || !o.solid) continue;
+      const R = o.r + BODY_R, dx = bx - o.x, dz = bz - o.z;
+      if (dx < R && dx > -R && dz < R && dz > -R) d = Math.max(d, R - Math.hypot(dx, dz)); // hitsMon 처럼 먼 건 hypot 없이 거름
+    }
     return d;
   };
   // 벽·분수·나무·다른 몬스터에 막힘. 이미 다른 몬스터와 겹쳐 있으면 더 파고드는 쪽으로는 못 가고 빠져나가는 쪽으로만
@@ -911,7 +915,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   function guguTrip(r) {
     if (r < FLY.far) { farTrip(r / FLY.far); return; }
     r = (r - FLY.far) / (1 - FLY.far);
-    const free = (k, near) => (kind === 'gugu' || kind === 'kkakkak') && [...ALL].find((o) => o.kind === k && o.free && Date.now() - o.seen < 500 && Math.hypot(o.x - px, o.z - pz) < near); // 날개콩·하악냥과의 장난은 구구만
+    const free = (k, near) => (kind === 'gugu' || kind === 'kkakkak') && ALL.find((o) => o.kind === k && o.free && Date.now() - o.seen < 500 && Math.hypot(o.x - px, o.z - pz) < near); // 날개콩·하악냥과의 장난은 구구만
     const cat = free('haak', CAT_NEAR);
     const nal = free('nalgae', GUGU_REACH);
     const ban = free('banjjok', DUO_NEAR);
@@ -1277,7 +1281,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     },
     // 장면에서 뺄 때 (던전 몬스터·졸개·사육장): 몬스터끼리 부딪힘 목록에서 빼고, 그래픽 장치에서도 내린다
     dispose() {
-      ALL.delete(self);
+      if (ALL.includes(self)) ALL.splice(ALL.indexOf(self), 1); // 두 번 치워도 남의 것이 빠지지 않게
       skill?.dispose();
       mon.root.removeFromParent();
       disposeTree(mon.root);
@@ -2649,7 +2653,8 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       }
       // 그래도 겹쳐 있으면(맞고 밀려났거나 같은 자리에서 다시 나타남) 서로 조금씩 밀어냄. 벽 너머로는 밀리지 않는다
       self.solid = mon.state !== 'gone' && mon.state !== 'die' && air < 0.1; // 날고 있는 구구는 다른 몬스터와 안 부딪힘
-      if (self.solid) {
+      // 닿은 것이 있을 때만 훑는다: 이 함수는 너무 길어 브라우저가 빠르게 바꾸지 못해서, 여기서 모두 훑으면 거리 셈마다 메모리가 버려졌다 (hitsMon 은 짧아 괜찮다)
+      if (self.solid && hitsMon(px, pz)) {
         for (const o of ALL) {
           if (o === self || !o.solid) continue;
           const dx = px - o.x, dz = pz - o.z, R = o.r + BODY_R;

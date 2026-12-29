@@ -2309,13 +2309,32 @@ WORLD.rocks.push(...SWAMP_GATHER.rocks);
 // 과일나무 k(WORLD.fruitTrees 순서)에 열리는 과일 (마을 복숭아·오렌지·배 · 들판 사과·체리 · 깊은 숲 도토리·머루 · 안개 늪 블루베리)
 export const fruitOf = (k) => WORLD.fruitKinds[k];
 
+// 들판 부딪힘도 숲처럼 CELL 칸으로 나눠 가까운 것만 본다: 몬스터마다 걸음마다 483개를 모두 훑었다.
+// 포탈 기둥이 나중에 붙으므로 처음 물을 때 나누고, 개수가 바뀌면 다시 나눈다
+let fieldCellMap = null, fieldCellN = -1;
+function fieldCells() {
+  if (fieldCellN === FIELD_MAP.colliders.length) return fieldCellMap;
+  fieldCellMap = new Map();
+  fieldCellN = FIELD_MAP.colliders.length;
+  for (const c of FIELD_MAP.colliders) {
+    for (let cx = Math.floor((c.x - c.r - 1) / CELL); cx <= Math.floor((c.x + c.r + 1) / CELL); cx++) {
+      for (let cz = Math.floor((c.z - c.r - 1) / CELL); cz <= Math.floor((c.z + c.r + 1) / CELL); cz++) {
+        const k = cellKey(cx, cz);
+        if (!fieldCellMap.has(k)) fieldCellMap.set(k, []);
+        fieldCellMap.get(k).push(c);
+      }
+    }
+  }
+  return fieldCellMap;
+}
 function fieldBlocked(x, z, radius) {
   if (Math.hypot(x - FIELD.x, z - FIELD.z) > fieldEdge(x, z) - radius) return true;
   if (Math.hypot(x - FIELD_POND.x, z - FIELD_POND.z) < FIELD_POND.r + radius * 0.3) return true;
-  for (const c of FIELD_MAP.colliders) {
+  const near = radius > 1 ? FIELD_MAP.colliders : fieldCells().get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL))) ?? NO_CELL; // 칸은 반지름 1m 까지만 맞다
+  for (const c of near) {
     if (c.rock !== undefined && ROCKS_GONE.has(c.rock)) continue;
-    const rr = c.r + radius;
-    if ((x - c.x) ** 2 + (z - c.z) ** 2 < rr * rr) return true;
+    const rr = c.r + radius, dx = x - c.x, dz = z - c.z;
+    if (dx * dx + dz * dz < rr * rr) return true;
   }
   return false;
 }
