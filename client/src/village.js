@@ -1280,9 +1280,10 @@ function buildMeadow(group, { low = false } = {}) {
   const rPose = (i) => m.compose(p.set(roses[i].x, 0, roses[i].z), q.setFromEuler(e.set(0, rTurn[i], 0)), s.setScalar(roses[i].s));
   const roseColor = [0, ...WILD_ROSE_COLORS.map((c) => new THREE.Color(FLOWER_COLORS[c].color))];
   const bushMat = buryToon(0xffffff, { vertexColors: true }); // 잎은 인스턴스 색 없이 (꽃송이와 재질을 나눠 둔다)
-  const bushAt = instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(roseBush(), bushMat, n), 0.012, { bury: true }), (mesh, j, i) => mesh.setMatrixAt(j, rPose(i)),
+  const bushGeo = roseBush(), headsGeo = roseHeads(1); // 모든 칸이 함께 쓴다: 칸(111개)마다 새로 만들면 똑같은 모양이 메모리를 60MB 차지했다
+  const bushAt = instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(bushGeo, bushMat, n), 0.012, { bury: true }), (mesh, j, i) => mesh.setMatrixAt(j, rPose(i)),
     { tall: 0, lo: [roseBush([6, 4]), roseBush([5, 3])], near: 5, far: 30, cell: 15, eye: true }); // 잎 덤불도 꽃송이와 같은 거리로 성기게 (덤불 540 삼각형이 광장에 80포기)
-  const roseAt = instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(roseHeads(1), roseMat, n), 0.012, { bury: true }), (mesh, j, i) => {
+  const roseAt = instancedCells(group, roses, (n) => addOutline(new THREE.InstancedMesh(headsGeo, roseMat, n), 0.012, { bury: true }), (mesh, j, i) => {
     mesh.setMatrixAt(j, rPose(i));
     mesh.setColorAt(j, roseColor[roses[i].c]);
   }, { tall: 0, lo: [roseHeads(2), roseHeads(3)], near: 5, far: 30, cell: 15, eye: true }); // 손바닥만 한 꽃이라 바로 곁 칸만 곱게, 20m 밖은 봉오리만 (멀리 보이는 장미가 마을 삼각형의 1/7이었다)
@@ -3284,6 +3285,23 @@ function shoreStrip(rows, y, uScale = 1, colorAt = null) {
   return g;
 }
 
+// 섬을 한 바퀴 두르는 띠들을 해안선을 따라 조각내서, 화면 밖·둥근 지평선 너머 조각은 안 그린다 (통째로 두면 바다가 안 보이는 광장에서도 늘 삼각형 3만).
+// 꼭짓점은 함께 쓰고 삼각형만 나눈다. strips: [[띠, 재질]] — 한 번에 준 띠끼리는 둘레 공도 함께 써서, 투명한 것이 겹치는 차례가 늘 준 차례 그대로다
+const SEA_PARTS = 16; // shoreStrip 의 N 을 나누어떨어지게
+function addShore(group, strips) {
+  const v = new THREE.Vector3();
+  for (let k = 0; k < SEA_PARTS; k++) {
+    const box = new THREE.Box3();
+    const meshes = strips.map(([geo, mat]) => {
+      const n = geo.index.count / SEA_PARTS, g = new THREE.BufferGeometry();
+      for (const name in geo.attributes) g.setAttribute(name, geo.attributes[name]);
+      g.setIndex(new THREE.BufferAttribute(geo.index.array.slice(k * n, (k + 1) * n), 1));
+      for (const i of g.index.array) box.expandByPoint(v.fromBufferAttribute(geo.attributes.position, i));
+      return new THREE.Mesh(g, mat);
+    });
+    for (const mesh of meshes) group.add(cullMesh(mesh, 3, box.getBoundingSphere(new THREE.Sphere())));
+  }
+}
 
 // ── 파도·물거품은 그림을 밀어 움직이는 대신 화면 셰이더로 그린다 ──
 // 해안선을 따라(u, m) 구간마다 파도 박자가 달라서, 온 바닷가가 한꺼번에 똑같이 움직이지 않는다
@@ -3323,18 +3341,18 @@ function buildSea(group) {
   const DEEP = new THREE.Color(0x2f7fc4);
   const c = new THREE.Color();
   const seaColor = (d) => (d < 8 ? c.copy(SHALLOW).lerp(MID, THREE.MathUtils.clamp(d / 8, 0, 1)) : c.copy(MID).lerp(DEEP, THREE.MathUtils.clamp((d - 8) / 22, 0, 1)));
-  group.add(new THREE.Mesh(shoreStrip([-2, 0, 2, 4, 7, 11, 18, 30, 60, 120, 220], SEA_Y, 6, seaColor), noSnow(toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide }))));
+  addShore(group, [[shoreStrip([-2, 0, 2, 4, 7, 11, 18, 30, 60, 120, 220], SEA_Y, 6, seaColor), noSnow(toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide }))]]);
   // 물결 반짝임: 강과 같은 물살 무늬를 바다 위에 옅게 겹쳐 천천히 일렁이게
   const glint = flowTexture(13, 30);
   glint.repeat.set(1, 3);
-  group.add(new THREE.Mesh(shoreStrip([0, 6, 14, 30], SEA_Y + 0.005, 9), basic(0xffffff, {
+  const shine = [shoreStrip([0, 6, 14, 30], SEA_Y + 0.005, 9), basic(0xffffff, {
     map: glint, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide,
-  })));
+  })];
   // 밀려오는 파도: 먼바다에서 부드러운 물마루가 생겨 바닷가로 다가올수록 느려지고 하얗게 부서지다가,
   // 바닷가에 닿는 순간(박자 0) 물거품이 모래 위로 올라온다. 물마루는 군데군데 끊겨 있다
   const W0 = 0.5;
   const W1 = 14;
-  group.add(new THREE.Mesh(shoreStrip([W0, 1, 1.6, 2.4, 3.4, 4.6, 6, 7.6, 9.4, 11.5, W1], SEA_Y + 0.008, 1), seaShader('sea-waves', `
+  const waves = [shoreStrip([W0, 1, 1.6, 2.4, 3.4, 4.6, 6, 7.6, 9.4, 11.5, W1], SEA_Y + 0.008, 1), seaShader('sea-waves', `
     float u = vMapUv.x;
     float d = mix(${W0.toFixed(1)}, ${W1.toFixed(1)}, vMapUv.y);
     float c = seaPhase(u);
@@ -3349,7 +3367,7 @@ function buildSea(group) {
     }
     a *= smoothstep(0.5, 1.4, d) * (1.0 - smoothstep(9.0, 13.5, d));
     diffuseColor = vec4(vec3(1.0), clamp(a, 0.0, 0.9) * diffuseColor.a);
-  `)));
+  `)];
   // 해안선 물거품: 파도가 닿으면 모래 위로 빠르게 올라왔다가 천천히 빠져나간다.
   // 앞 가장자리는 레이스처럼 들쭉날쭉하고, 그 뒤로 얇은 물막이 모래를 덮어 젖은 듯 반짝인다
   // (모래 위로 올라오므로 띠 높이는 땅 높이를 따라간다: 땅은 해안선 0.5m 안쪽부터 바다 쪽으로 내려감)
@@ -3358,7 +3376,7 @@ function buildSea(group) {
   const groundAt = (d) => -0.8 * THREE.MathUtils.clamp((0.5 + d) / 4, 0, 1);
   const surfRows = [];
   for (let d = S0; d <= S1 + 1e-6; d += 0.3) surfRows.push(+d.toFixed(2));
-  group.add(new THREE.Mesh(shoreStrip(surfRows, (d) => Math.max(groundAt(d) + 0.025, SEA_Y + 0.012), 1), seaShader('sea-surf', `
+  const surf = [shoreStrip(surfRows, (d) => Math.max(groundAt(d) + 0.025, SEA_Y + 0.012), 1), seaShader('sea-surf', `
     float u = vMapUv.x;
     float d = mix(${S0.toFixed(1)}, ${S1.toFixed(1)}, vMapUv.y);
     float c = seaPhase(u);
@@ -3376,7 +3394,8 @@ function buildSea(group) {
     vec3 col = mix(vec3(0.6, 0.87, 0.85), vec3(1.0), clamp(foam * 1.6, 0.0, 1.0));
     float a = clamp(foam + sheet, 0.0, 0.92) * (1.0 - smoothstep(1.4, ${S1.toFixed(1)}, d));
     diffuseColor = vec4(col, a * diffuseColor.a);
-  `)));
+  `)];
+  addShore(group, [shine, waves, surf]);
   return (t) => {
     glint.offset.set(t * 0.02, t * 0.015);
   };

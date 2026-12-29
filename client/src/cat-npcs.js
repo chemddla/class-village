@@ -906,8 +906,10 @@ export function createCatNpcs(parent, env = {}) {
   let people = [];
   const unseen = new Map(); // 맡은 화면: 고양이 곁에 있지만 이 화면에는 안 보이는 학생 sessionId → { x, z, sid } (서버 catNear, server/cats.js)
 
+  // 돌아봐도 안 보일 만큼 멀거나 다른 맵에 있는 고양이(resting, main.js)는 말풍선을 그리지 않는다: 들판에 있는 태블릿도 마을 고양이가 말할 때마다 그림을 새로 그렸다
+  const bubble = (cat, text, secs) => { if (!cat.char.resting) cat.char.say(text, secs); };
   const say = (cat, text, secs) => {
-    cat.char.say(text, secs);
+    bubble(cat, text, secs);
     if (host) env.send?.('catSay', [cat.idx, text, secs]);
   };
 
@@ -1788,7 +1790,7 @@ export function createCatNpcs(parent, env = {}) {
       if (p) { p.x = x / 100; p.z = z / 100; } else unseen.set(sid, { sid, x: x / 100, z: z / 100 });
     }
   }
-  const sayIn = ([i, text, secs]) => cats[i]?.char.say(text, secs);
+  const sayIn = ([i, text, secs]) => { if (cats[i]) bubble(cats[i], text, secs); };
   const throwIn = ([a, b]) => throwBall(a, b, false); // 맡은 화면이 던진 눈덩이를 이 화면에도
   // 서버가 고양이 바구니에서 학생에게 줬다 (catGive): 맡은 화면이 손 흔들기·말을 걸면 모두에게 전해진다
   function gaveIn([i]) {

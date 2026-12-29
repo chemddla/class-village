@@ -155,8 +155,8 @@ function buildTrees(group, sx, D) {
   const Y = new THREE.Vector3(0, 1, 0);
   const col = new THREE.Color();
   const pose = (t) => m.compose(p.set(t.x, 0, t.z), q.setFromAxisAngle(Y, t.rot), sc.setScalar(t.s));
-  const trunkMat = toon(0xa67a4c);
-  instancedCells(group, list, (n) => addOutline(new THREE.InstancedMesh(trunkGeometry(), trunkMat, n), 0.03), (mesh, j, i) => mesh.setMatrixAt(j, pose(list[i])), { tall: 8, cell: 15, lo: [trunkGeometry(true), trunkGeometry(2)] });
+  const trunkMat = toon(0xa67a4c), trunkGeo = trunkGeometry();
+  instancedCells(group, list, (n) => addOutline(new THREE.InstancedMesh(trunkGeo, trunkMat, n), 0.03), (mesh, j, i) => mesh.setMatrixAt(j, pose(list[i])), { tall: 8, cell: 15, lo: [trunkGeometry(true), trunkGeometry(2)] });
   const leafMat = seasonLeaves(swayToon(0xffffff, { vertexColors: true })); // 날씨 따라 벚꽃·단풍·눈 (들판·마을 나무와 같이)
   const { autumn, dark } = lookOf(D); // 단풍 든 참나무 비율 · 더 짙은 숲 (엄마곰의 굴)
   // 먼 칸은 거친 잎 (마을 나무와 같은 LOD: 둘레 숲 나무가 던전 장면 삼각형의 90%였다). 던전은 좁고 길어 칸을 15m 로 잘게 (30m 칸이면 보이는 칸이 거의 다 '가까운 칸')
