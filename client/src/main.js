@@ -8163,15 +8163,24 @@ const warmJobs = [
     warmChars.push({ root: g }); // 붙잡아 둔다
     warmCompile(g);
   },
-  // 애기곰 (곰굴 보스·엄마곰 굴 도우미): 털빛 때문에 셰이더 10개를 따로 써서, 던전을 출발할 때 만들면 태블릿 화면이 1초쯤 멈췄다
-  // (2026-12-10 테스트 서버 기록: 늦은 셰이더 50개가 모두 이것). 여기서 한 마리 만들어 준비하고, 준비가 끝나면 버린다 (셰이더는 pinPrograms 가 붙잡는다)
-  () => {
+  // 던전·레이드 보스: 셰이더를 따로 쓰는데 던전·레이드를 출발할 때 만들어서 그때 태블릿 화면이 멈췄다
+  // (애기곰 10개: 2026-12-10 테스트 서버 기록, 늦은 셰이더 50개가 모두 이것 · 레이드 티라노 1개: 기록 '들판 · Mesh<Group<… MeshToonMaterial 면2' 35번 · 엄마곰 2개).
+  // 여기서 한 마리씩 만들어 준비하고, 준비가 끝나면 버린다 (셰이더는 pinPrograms 가 붙잡는다)
+  ...[() => createAegomBoss(scene, { x: 0, z: 0 }), () => createRaidBoss(scene),
+    () => createForestBoss(scene, { ...monsterOpts, kind: 'eomgom', lv: 1, x: 0, z: 0 })].map((make) => () => {
     const before = new Set(scene.children);
-    warmBear = createAegomBoss(scene, { x: 0, z: 0 });
+    warmMons.push(make());
     for (const o of scene.children) if (!before.has(o)) { warmCompile(o); o.visible = false; } // compile 은 숨긴 것도 본다
-  },
+  }),
+  // 안개 늪 찌릿 장어(3개)·테이프 거미(1개, 물감통 대장도 씀): 늪에서 처음 볼 때 멈칫했다
+  ...['jangeo', 'geomi'].map((kind) => () => {
+    const m = createPlazaMonsters(scene, { ...monsterOpts, id: `warm_${kind}`, x: 0, z: 0, kind });
+    m.root.visible = false;
+    warmMons.push(m);
+    warmCompile(m.root);
+  }),
 ];
-let warmBear = null;
+const warmMons = []; // 셰이더 준비용으로 만든 보스·몬스터
 // 한 번 만든 셰이더는 지우지 않게 붙잡는다: three 는 그 셰이더를 쓰는 재질이 모두 버려지면 셰이더도 지운다.
 // 몬스터 기술 효과·말풍선·나간 친구 캐릭터처럼 만들었다 버리는 것은 다음에 또 나올 때마다 셰이더를 새로 만들어 화면이 멈췄다
 // (2026-12-01 로컬 기록: 똑딱이·연필 낙서가 나올 때마다 셰이더 번호가 새로 붙음). 셰이더는 70개 남짓이라 붙잡아 둬도 메모리는 얼마 안 된다
@@ -8208,8 +8217,7 @@ function warmStep() {
     warm.freed = true;
     pinPrograms();
     for (const c of warmChars) c.root.removeFromParent();
-    warmBear?.dispose();
-    warmBear = null;
+    for (const m of warmMons.splice(0)) m.dispose();
     freeWarmTextures();
   }
   // 견본 캐릭터는 한 장면에 하나씩 버린다 (모양 자료 약 45MB). 이펙트 견본({ root })은 작고, 재질을 버리면 셰이더 번호가 바뀌어 다시 만들게 되므로 둔다
