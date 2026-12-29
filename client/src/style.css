@@ -731,8 +731,10 @@ body:has(:is(#equip-panel, #skill-panel, #info-panel, #quest-panel):not(.hidden,
 @media (max-width: 560px) { #daily-panel { top: max(150px, calc(env(safe-area-inset-top) + 138px)); right: 12px; width: min(330px, calc(100% - 24px)); max-height: calc(100% - 170px); } }
 /* 이벤트 레이드 단추 (일일 단추 밑) · 레이드 창 (단추 왼쪽에 뜬다, 일일 창과 같은 자리) · 레이드 안 ESC 메뉴는 화면 가운데 */
 body.no-raid #menu #raid-btn { display: none; } /* 던전·경주장·대결장 안 (레이드 안에서는 나가기 메뉴를 여니 남긴다) */
-#menu #raid-btn { background: var(--hot) var(--hatch); animation: raid-glow 2.4s ease-in-out infinite; }
-@keyframes raid-glow { 50% { box-shadow: var(--lift), 0 0 12px rgba(255, 122, 89, 0.9); } }
+#menu #raid-btn { background: var(--hot) var(--hatch); }
+/* 번지는 빛은 투명도만 바꾼다: 그림자를 움직이면 늘 떠 있는 이 단추를 매 장면 다시 칠한다 */
+#menu #raid-btn::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 12px rgba(255, 122, 89, 0.9); opacity: 0; pointer-events: none; will-change: opacity; animation: raid-glow 2.4s ease-in-out infinite; }
+@keyframes raid-glow { 50% { opacity: 1; } }
 #raid-pop { position: fixed; top: max(56px, calc(env(safe-area-inset-top) + 44px)); right: 124px; z-index: 7; width: min(300px, calc(100% - 136px)); padding: 11px 13px; }
 #raid-pop.center { top: 50%; left: 50%; right: auto; transform: translate(-50%, -50%); z-index: 60; }
 #raid-pop h3 { margin: 0 0 2px; font-size: 16px; }
