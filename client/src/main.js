@@ -92,6 +92,7 @@ import { createMinimap } from './minimap.js';
 import { createQuestTrack } from './quest-track.js';
 import { makeQuestMark, setQuestMark, floatQuestMark, MARK_LIFT } from './quest-mark.js';
 import { makeLabel } from './label.js';
+import { createMonTags } from './mon-tag.js';
 import { QUEST_TALKS } from './talks.js';
 import { TALE_TALKS, taleStepText, taleTitle } from './cat-tales.js';
 import { TALES, TALE_BY_ID, taleNew, taleOf, taleSay, taleXp, taleCoins } from '../../shared/tales.js';
@@ -1341,9 +1342,11 @@ function noteMultiHit(mon, h) {
   if (!multiHit) { multiHit = new Set(); queueMicrotask(() => { const ids = [...multiHit]; multiHit = null; if (ids.length >= (JOB2[myJq]?.steps[(myJs || 1) - 1]?.min ?? 3)) room?.send('job2Multi', ids); }); }
   multiHit.add(mon.id);
 }
+const monTags = createMonTags(scene); // 내가 때린 몬스터 머리 위 레벨·이름 (mon-tag.js)
 // bd: 덫에 묶는 시간 (초, 사냥꾼). 서버가 1/10초로 친구에게 전해 맡은 화면도 묶는다
 function reportHit(mon, h, ax, az, k, st = 0, burn = 0, el = 'neutral', frz = 0, shk = 0, bd = 0) {
   noteMultiHit(mon, h);
+  if (!onRaid) monTags.hit(mon, h.lv ?? mon.stats?.lv, levelOf(myXp).lv); // 레이드 보스 이름은 화면 위 체력 막대에 늘 있다
   if (h.dmg > 0 && burn !== -1 && mon.id) foeOf.set(room?.sessionId, { mon, at: performance.now() });
   const tail = [Math.round(st * 100), burn === -1 ? -1 : Math.round(burn * 10), Math.max(0, ELEM_IDS.indexOf(el)), Math.round(frz * 10), Math.round(shk * 10), Math.round(bd * 10)];
   while (tail.length && !tail.at(-1)) tail.pop(); // 뒤의 0 은 보내지 않는다
@@ -10718,6 +10721,7 @@ function frame() {
   arrows.update(dt);
   if (local.execMon && !(EXECUTES.has(local.act) && local.actLeft > 0)) { local.execMon = null; execute.hold(null); } // 처형이 끊겼다 (쓰러짐 등)
   execute.update(dt);
+  monTags.update(dt);
   starStorm.update(dt, camera, (char) => char.anim === ANIM.STAR_STORM);
   nets.update(dt);
   traps.update(dt, { monsters: hereMonsters(), snap: trapSnap });

@@ -84,6 +84,11 @@ function measure(m) {
   return q;
 }
 const topOf = (m) => (tops.get(m) ?? measure(m)).y;
+// 지금 머리 높이를 한 번 잰다 (맞은 몬스터 이름표 mon-tag.js). 숨은 몬스터는 못 재서 1m 로 본다
+export function headTop(m) {
+  const y = m.root.visible ? highest(m.root.children[0] ?? m.root) - m.root.position.y : NaN;
+  return Number.isFinite(y) ? THREE.MathUtils.clamp(y, 0.3, 4) : 1;
+}
 
 // deps: me() · monsters() · alive(m) · radius(m) · atk() 내 한 대 공격력 · ready() 지금 쓸 수 있는지 · blocked(x, z, r) · reach(m, 자리) 거기까지 안 막힌 길 (없으면 null)
 export function createExecute(scene, deps) {
