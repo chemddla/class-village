@@ -344,7 +344,8 @@ function skinnedBatch(list, material, part, root) {
 // 꼭짓점·뼈 연결·색·uv 는 원래 것을 함께 쓴다 (같은 뼈대로 움직이고, 그래픽 장치에는 index 만 더 올라간다).
 // 다른 뼈·다른 면 방향(앞뒤)·다른 그림 조각의 꼭짓점은 묶지 않는다: 얇은 옷·귀 앞뒤가 붙거나, 굳은 부품(batchRigid: 부품마다 제 자리 기준)끼리 섞이지 않게.
 // ratio: 남길 삼각형 비율 어림 (칸 크기를 몇 번 고쳐 맞춘다) · uvSplit: false 면 uv 조각을 나누지 않는다 (그림 없는 몬스터 재질: 칸이 크게 묶여 더 준다. 캐릭터는 그림 없이도 uv 를 써서 늘 나눔) · maxCell: 가장 큰 칸 (묶음 크기 대비, 크면 모양이 무너진다) · 돌려주는 값: 새 index 를 단 BufferGeometry (속성은 geo 것을 그대로 씀) 또는 null (줄지 않음)
-export function lodGeometry(geo, ratio = 0.4, uvSplit = true, maxCell = 1 / 15) {
+// line: 외곽선 껍데기. 묶다가 뒤집힌 삼각형은 뺀다 (안쪽 면만 그리는 껍데기라 뒤집힌 것이 겉으로 나와 머리카락에 갈색 금이 갔다)
+export function lodGeometry(geo, ratio = 0.4, uvSplit = true, maxCell = 1 / 15, line = false) {
   const pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv;
   const si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, idx = geo.index.array;
   const n = pos.count, tris = idx.length / 3;
@@ -372,6 +373,24 @@ export function lodGeometry(geo, ratio = 0.4, uvSplit = true, maxCell = 1 / 15) 
   let cap = 16;
   while (cap < n * 2) cap *= 2;
   const table = new Int32Array(cap), cells = new Int32Array(n), first = new Int32Array(n), rep = new Int32Array(n), best = new Float64Array(n);
+  // 이음매: 같은 자리에 겹친 꼭짓점(uv·면 방향이 갈리는 곳). 양쪽이 다른 대표로 모이면 틈이 벌어져 안쪽 외곽선이 비쳤다 (고양이 머리의 갈색 선)
+  const seam = new Uint8Array(n), q = size / 1e4;
+  table.fill(-1);
+  for (let i = 0; i < n; i++) {
+    const x = Math.round(rel[i * 3] / q), y = Math.round(rel[i * 3 + 1] / q), z = Math.round(rel[i * 3 + 2] / q);
+    let h = Math.imul(x, 0x9e3779b1) ^ Math.imul(y, 0x85ebca6b) ^ Math.imul(z, 0xc2b2ae35);
+    h = (h ^ (h >>> 15)) & (cap - 1);
+    for (let s; (s = table[h]) >= 0; h = (h + 1) & (cap - 1)) {
+      if (Math.round(rel[s * 3] / q) === x && Math.round(rel[s * 3 + 1] / q) === y && Math.round(rel[s * 3 + 2] / q) === z) { seam[i] = seam[s] = 1; break; }
+    }
+    if (table[h] < 0) table[h] = i;
+  }
+  const flipped = (a, b, c) => { // 면이 꼭짓점 법선들과 반대쪽을 보나
+    const ux = pos.getX(b) - pos.getX(a), uy = pos.getY(b) - pos.getY(a), uz = pos.getZ(b) - pos.getZ(a);
+    const vx = pos.getX(c) - pos.getX(a), vy = pos.getY(c) - pos.getY(a), vz = pos.getZ(c) - pos.getZ(a);
+    return (uy * vz - uz * vy) * (nor.getX(a) + nor.getX(b) + nor.getX(c)) + (uz * vx - ux * vz) * (nor.getY(a) + nor.getY(b) + nor.getY(c))
+      + (ux * vy - uy * vx) * (nor.getZ(a) + nor.getZ(b) + nor.getZ(c)) <= 0;
+  };
   const build = (cell) => {
     table.fill(-1);
     for (let i = 0; i < n; i++) {
@@ -379,7 +398,7 @@ export function lodGeometry(geo, ratio = 0.4, uvSplit = true, maxCell = 1 / 15) 
       const ix = Math.floor(fx), iy = Math.floor(fy), iz = Math.floor(fz);
       const at = (ix * 512 + iy) * 512 + iz, c = cls[i];
       const d = fx - ix - 0.5, e = fy - iy - 0.5, f = fz - iz - 0.5; // 칸 가운데에 가장 가까운 꼭짓점이 대표
-      const dd = d * d + e * e + f * f;
+      const dd = d * d + e * e + f * f - seam[i]; // 이음매 꼭짓점이 먼저 대표가 된다: 양쪽이 같은 자리로 모인다
       cells[i] = at;
       let h = Math.imul(at, 0x9e3779b1) ^ Math.imul(c, 0x85ebca6b);
       h = (h ^ (h >>> 15)) & (cap - 1);
@@ -391,7 +410,7 @@ export function lodGeometry(geo, ratio = 0.4, uvSplit = true, maxCell = 1 / 15) 
     const out = [];
     for (let t = 0; t < idx.length; t += 3) {
       const a = rep[first[idx[t]]], b = rep[first[idx[t + 1]]], c = rep[first[idx[t + 2]]];
-      if (a !== b && b !== c && a !== c) out.push(a, b, c);
+      if (a !== b && b !== c && a !== c && !(line && flipped(a, b, c))) out.push(a, b, c);
     }
     return out;
   };

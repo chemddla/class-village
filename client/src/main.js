@@ -149,7 +149,6 @@ import { coil, hoop, crawl, makeRise, drawRise, RISE } from './storm-paths.js';
 import { createNets } from './net-throw.js';
 import { setupJoin } from './join.js';
 import { ICO, fillIcons } from './icons.js';
-import { SHARP, sharpener } from './sharp.js';
 import { newVersion } from './new-version.js'; // 끊겼다 돌아올 때 새 버전이면 화면도 새로 부른다
 import { createShield } from './shield.js'; // 보호막 (체력보다 먼저 깎임)
 import { createShieldGlow } from './shield-glow.js'; // 몸을 감싸는 둥근 막 (여기서는 셰이더 미리 준비용)
@@ -4245,6 +4244,7 @@ function renderInv() {
   renderUse(); // 소모품 칸 개수도 같이
   tradeUi?.render(); // 거래 중이면 옆 가방 창도
   renderEquip(); // 장비 창도 같은 것(가진 도구·방어구·든 무기)을 보여 준다
+  if (ui.inv.classList.contains('hidden')) return; // 닫혀 있으면 안 만든다 (여는 곳에서 그린다): 재접속 한 번에 20번쯤 다시 만들어 태블릿이 0.5초 멈췄다
   const scroll = ui.inv.querySelector('.inv-grid')?.scrollTop ?? 0; // 다시 그려도 보던 자리 그대로
   ui.inv.innerHTML = `${TIP_BTN}<h3>가방 <small>(I)</small></h3>`;
   const cell = (icon, { count, title, cls = '', badge, color } = {}) => {
@@ -4987,6 +4987,7 @@ let dexTab = 'fish'; // 'fish' · 'bug' · 'doll' (가차샵 인형뽑기 인형
 // 곤충 사는 곳 (도감에서 묶어 보여 줄 때)
 const BUG_PLACE = [['fly', '날아다니는 곤충'], ['flower', '꽃에 앉는 곤충'], ['tree', '나무에 붙는 곤충'], ['ground', '풀밭에서 뛰는 곤충']];
 function renderDex() {
+  if (dexPanel.classList.contains('hidden')) return;
   const list = dexTab === 'fish' ? FISH : dexTab === 'doll' ? DOLLS : BUGS;
   const got = list.filter((f) => dex.get(f.id) > 0).length;
   dexPanel.innerHTML = `<h3>도감 <small>(B)</small></h3>`;
@@ -5026,7 +5027,6 @@ function renderDex() {
     }
   }
 }
-renderDex();
 
 // ── 스킬: 액티브(키를 눌러 쓰고 마나·대기 시간이 듦)와 패시브(배우면 늘 저절로) ──
 const skillCool = {}; // 스킬 id → 다시 쓸 수 있기까지 남은 시간(초)
@@ -5435,7 +5435,7 @@ equipPanel.addEventListener('click', (e) => {
   if (!EQUIP_SLOTS[kind]) return;
   const [arr, save] = EQUIP_SLOTS[kind];
   const t = arr[id];
-  if (t === null || !invItems.includes(t)) { ui.inv.classList.remove('hidden'); return; } // 빈칸: 넣을 것을 고르게 가방을 연다
+  if (t === null || !invItems.includes(t)) { ui.inv.classList.remove('hidden'); renderInv(); return; } // 빈칸: 넣을 것을 고르게 가방을 연다
   if (kind === 'w' && t !== local.equip) { equipTool(t); return; } // 무기: 누르면 든다 (든 무기를 또 누르면 뺀다)
   arr[id] = null;
   if (local.equip === t) equipTool(myWeapon());
@@ -7464,6 +7464,7 @@ const input = createInput({
     } else if (name === 'inv') {
       ui.inv.classList.toggle('hidden');
       dexPanel.classList.add('hidden'); // 가방과 도감은 같은 자리에 열려서 하나만
+      renderInv();
     } else if (name === 'info') {
       infoPanel.classList.toggle('hidden');
       infoDetail = false; // 열 때마다 간단히부터
@@ -7472,8 +7473,8 @@ const input = createInput({
       equipPanel.classList.add('hidden');
       renderInfo();
     } else if (name === 'dex') {
-      renderDex();
       dexPanel.classList.toggle('hidden');
+      renderDex();
       ui.inv.classList.add('hidden');
     } else if (name === 'attack') {
       // 한 번 누르면 한 번만 휘두른다: 휘두르는 중에 또 눌러도 다음 타를 예약하지 않는다 (이어 치기는 꾹 누르고 있을 때만)
@@ -10235,19 +10236,22 @@ const NO_DOTS = [];
 const viewSphere = new THREE.Sphere(new THREE.Vector3(), 3); // 캐릭터 + 머리 위 이름·든 물건·휘두른 궤적
 const FAR_ANIM = 9;
 const MON_FAR_ANIM = 15; // 화면 안 몬스터도 이보다 멀면 두 장면에 한 번만 움직인다 (가까이서 덤비는 몬스터는 늘 매 장면)
-const BODY_FAR = 16; // 내게서 이보다 먼 학생·고양이는 가벼운 몸(삼각형 약 40%)으로 그린다 (character.js setLod). 외곽선이 꺼진 뒤라 줄인 자국이 덜 보인다
-const LINE_LOD = 6; // 이보다 먼 학생·고양이는 외곽선만 가벼운 모양으로 (외곽선은 얇아 줄여도 티가 안 난다)
-// 학생·고양이를 얼마나 가볍게 그릴지 (character.js setLod): 경계에서 오락가락하지 않게 가벼워진 쪽은 조금 더 다가와야 돌아온다
-const FRIEND_BODY_FAR = 8; // 친구 학생은 이보다 멀면 가벼운 몸: 수업에 19명이 모이면 캐릭터만 50만 삼각형이 넘었다 (2026-12-17 로컬 점검, 한 명 4.6만 → 약 2만)
-const CAT_BODY_FAR = 6; // 고양이는 이보다 멀면 가벼운 몸: 광장에 열 마리가 모여 장면 삼각형의 3할이었고, 게임 화면 크기에선 두 몸이 구별되지 않았다 (2026-12-15 나란히 그려 봄)
-const lodLv = (char, far, bodyFar = BODY_FAR) => (far > bodyFar - (char.lodLv === 2 ? 2 : 0) ? 2 : far > LINE_LOD - (char.lodLv ? 1 : 0) ? 1 : 0);
+const BODY_FAR = 16; // 내게서 이보다 먼 몬스터는 가벼운 몸으로 그린다. 외곽선이 꺼진 뒤라 줄인 자국이 덜 보인다
+// 학생·고양이를 얼마나 가볍게 그릴지 (character.js setLod): 카메라에서 10m 넘으면 몸도, 7m 넘으면 외곽선만 가볍게.
+// 예전에는 내 캐릭터에서 잰 거리라, 보통 시점(카메라 15m)에서 화면에 작게 보이는 고양이도 곁에 있으면 고운 몸(3.6만 삼각형)이었다 (2026-12-29)
+// 경계에서 오락가락하지 않게 가벼워진 쪽은 조금 더 다가와야 돌아온다
+// fine: 몸은 곱게 두고 외곽선만 (나와 8m 안 친구: 가벼운 몸은 앞머리 가르마가 뭉툭해진다)
+const FRIEND_FINE = 8;
+const lodLv = (char, fine = false) => {
+  const d = Math.hypot(char.x - camera.position.x, camera.position.y - 0.7, char.z - camera.position.z);
+  return !fine && d > 10 - (char.lodLv === 2 ? 1 : 0) ? 2 : d > 7 - (char.lodLv ? 1 : 0) ? 1 : 0;
+};
 const shownMon = { far: 0 }; // showMon 이 잰 거리 (매 장면 새로 만들지 않게)
 const LINE_FAR = 12; // 내게서 이보다 먼 학생·고양이·몬스터는 외곽선을 끈다 (예전 18m: 외곽선이 고양이 한 마리 삼각형의 60%라 줄임): 손톱만 해 티가 덜 나는데, 외곽선은 캐릭터를 한 번 더 그리는 것이라 여럿이면 크다
 let frameNo = 0;
 let slowFrames = 0;
 let slowTime = 0;
 let slowFor = 0;
-const sharpen = sharpener(); // 넉넉한 기기는 1.25배로 선명하게 (sharp.js)
 let fastFor = 0; // 넉넉히 빠른 0.5초 구간이 이어진 수 (낮춘 해상도를 되돌릴 때)
 let raised = false; // 해상도를 되돌린 적이 있나
 let raiseLock = false; // 되돌렸다가 다시 느려진 적이 있으면 이 탭에서는 더 올리지 않는다 (오르내리며 깜빡이지 않게)
@@ -10533,7 +10537,7 @@ function frame() {
     local.netStuck -= realDt;
     if (local.netStuck <= 0 && NET_ANIMS.has(local.act)) local.actLeft = 0;
   }
-  if (me) me.update(local.netStuck > 0 ? 0 : myDt);
+  if (me) { me.setLod(lodLv(me, true)); me.update(local.netStuck > 0 ? 0 : myDt); }
   checkNetCatch();
   // 화면 밖 학생은 숨기고 움직이지도 않는다 (숨기지 않으면 보이지 않아도 매 장면 뼈대를 계산한다).
   // 동작 중이면 화면 밖이어도 움직인다: 화면 밖에서 쏜 화살·휘두른 타격이 그 동작의 '맞는 순간'에 나온다
@@ -10551,7 +10555,7 @@ function frame() {
     const far = Math.hypot(char.x - camTarget.x, char.z - camTarget.z);
     const lines = !noLines && far < LINE_FAR + (char.noLine ? 0 : 2); // +2m: 경계에서 켜졌다 꺼졌다 깜빡이지 않게
     if (lines === !!char.noLine) char.setOutline(lines);
-    char.setLod(lodLv(char, far, FRIEND_BODY_FAR));
+    char.setLod(lodLv(char, far < FRIEND_FINE - (char.lodLv === 2 ? 2 : 0)));
     if ((frameNo + nth++) % 2 && far > FAR_ANIM) continue;
     char.update(Math.min(char.lag, 0.2)); // 화면 밖에 오래 있다 돌아왔으면 한꺼번에 넘기지 않는다
     char.lag = 0;
@@ -10570,7 +10574,7 @@ function frame() {
       char.animEvery = !char.root.visible ? 4 : far > FAR_ANIM ? 2 : 1; // 자세 계산 간격 (cat-npcs.js)
       const lines = !noLines && far < LINE_FAR + (char.noLine ? 0 : 2);
       if (lines === !!char.noLine) char.setOutline(lines);
-      char.setLod(lodLv(char, far, CAT_BODY_FAR));
+      char.setLod(lodLv(char));
     }
     catNpcs.update(dt, catPeople);
     mercs.update(dt);
@@ -10737,7 +10741,7 @@ function frame() {
   fpsFrames++;
   fpsTime += realDt;
   if (fpsTime >= 0.5) {
-    ui.fps.textContent = `${Math.round(fpsFrames / fpsTime)} FPS${AUTO_LOW ? ' · 가벼운' : renderer.getPixelRatio() > 1 ? ' · 선명' : ''}${qStep ? ` · 화질 -${qStep}` : ''}`;
+    ui.fps.textContent = `${Math.round(fpsFrames / fpsTime)} FPS${AUTO_LOW ? ' · 가벼운' : ''}${qStep ? ` · 화질 -${qStep}` : ''}`;
     $id('quality-btn').classList.toggle('hidden', !(qStep || AUTO_LOW));
     // 자동 화질: 2초 넘게 27fps 에 못 미치면 한 단계씩 낮춘다. 고화질이면 먼저 가벼운 모드로 (풀·나무 수와 안티에일리어싱은
     // 처음 만들 때 정해져 화면을 새로 고쳐 바꾼다, 이 탭에 기억) → 다른 학생 외곽선 끄기 → 해상도 0.5배까지(20%씩)
@@ -10748,13 +10752,7 @@ function frame() {
     slowFor = slowFrames > 5 && slowTime / slowFrames > 1 / 27 ? slowFor + 1 : 0;
     fastFor = slowFrames > 5 && slowTime / slowFrames < 1 / 50 ? fastFor + 1 : 0;
     const prTop = Math.min(devicePixelRatio, LOW ? 0.75 : 1);
-    const pr = renderer.getPixelRatio();
-    const sharp = !LOW && devicePixelRatio > 1 && pr >= 1 ? sharpen(slowFrames > 5 ? slowTime / slowFrames : NaN, pr > 1) : 0;
     slowFrames = slowTime = 0;
-    if (sharp) {
-      renderer.setPixelRatio(sharp > 0 ? Math.min(devicePixelRatio, SHARP) : 1);
-      room?.send('gpu', { ev: 'sharp', on: sharp > 0 ? 1 : 0 });
-    }
     // 가벼운 모드는 10초 넘게 느릴 때만: 2초로 하니 잘 돌던 태블릿(직전 1분 평균 53fps)도 잠깐 느린 탓에 내려가 수업 기기 88%가 가벼운 모드였다 (2026-12-21 기록)
     if (slowFor >= 20 && !LOW && params.get('q') !== 'high') { // ?q=high 는 새로 고쳐도 고화질이라 되풀이되므로 아래 단계로
       // 예전에는 새로 고쳐 바꿨다: 그때마다 마을을 다시 만드느라 3~4초 멈췄다 (2026-12-01 수업: 3시간에 27번)
