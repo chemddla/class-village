@@ -60,6 +60,7 @@ export function setupStore(room, v, share, save) {
     takeMats(p.bag, STORE_LV[lv - 1].cost);
     v.store.lv = lv;
     room.broadcast('storeUp', [lv, p.name.slice(0, 12)]);
+    room.news?.('store', { w: p.name.slice(0, 12), n: lv });
     share();
   });
 

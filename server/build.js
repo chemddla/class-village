@@ -25,6 +25,7 @@ import { cleanDonate } from '../shared/donate.js';
 import { setupDonate } from './donate.js';
 import { setupMuseum } from './museum.js';
 import { setupGallery } from './gallery.js';
+import { setupBoard } from './board.js';
 import { cleanMuseum } from '../shared/museum.js';
 import { iga } from '../shared/josa.js';
 
@@ -57,6 +58,7 @@ export function setupBuild(room, { all }) {
   const share = () => { room.broadcast('village', v); save(); };
   // 화면이 받을 준비가 되면(메시지 받기를 다 걸고 나서) 달라고 한다: 들어오자마자 보내면 받기 전에 와서 버려질 수 있다
   room.onMessage('village', (client) => client.send('village', v));
+  setupBoard(room); // 마을 게시판: 선생님 공지 · 저절로 붙는 마을 소식 (server/board.js). 아래 것들이 room.news 를 쓰므로 먼저
 
   const nearSign = (p, id) => {
     const g = signOf(id), x = fromCm(p.x), z = fromCm(p.z);
@@ -109,6 +111,7 @@ export function setupBuild(room, { all }) {
       }
       const lv = buildLevel(v, id);
       room.broadcast('built', [id, lv, name]);
+      room.news('built', { w: name, s: BUILDINGS[id].name, n: lv });
       console.log(`[건설] ${room.classCode || '체험'} 마을: ${BUILDINGS[id].name} Lv${lv}`);
     }
     share();

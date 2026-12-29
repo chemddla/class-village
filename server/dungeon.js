@@ -70,7 +70,7 @@ export function setupDungeon(room) {
   // 돌려주는 것: 이번에 깊은 숲이 처음 열린 학생 sid
   function cleared(k, diff) {
     const bit = dgClearBit(runs[k].kind, diff);
-    const opened = new Set();
+    const opened = new Set(), first = []; // first: 이 난이도를 처음 깬 학생 이름 (마을 게시판 소식)
     for (const sid of runs[k].members) {
       const p = players.get(sid);
       if (!p || slotOf(p) !== k) continue;
@@ -81,9 +81,11 @@ export function setupDungeon(room) {
       if (p.dc & bit) continue;
       const before = forestOpen(p.dc);
       p.dc |= bit;
+      first.push(p.name);
       room.saveOf?.(sid);
       if (!before && forestOpen(p.dc)) opened.add(sid);
     }
+    if (first.length) room.news?.('dungeon', { w: first.join(', '), s: `${DUNGEONS[runs[k].kind].name} ${DG_DIFFS[diff].name}` });
     return opened;
   }
   // 이 학생들(sids, 첫째가 고른 학생)이 함께 들어갈 수 없는 까닭 (들어갈 수 있으면 '')

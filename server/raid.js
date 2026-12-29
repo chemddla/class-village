@@ -126,6 +126,7 @@ export function setupRaid(room) {
       S.won = wonNow();
       boss.act = null;
       tellIn('raidKill', S.killer);
+      room.news?.('raid', { s: B().name });
       send();
       // 경험치: 이번 판에 피해를 준, 지금 접속한 학생 (레벨이 낮을수록 많이 · 2026-12-18) · 그 주에 처음 잡을 때만 그대로, 두 번째부터 5분의 1 (S.xpGot)
       for (const [s, q] of players) {

@@ -17,6 +17,7 @@ const FIREBASE_CONFIG = {
 const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/10.12.2';
 
 import { askBox } from './ask.js';
+import { NOTE_MAX, agoText } from '../../shared/board.js';
 import { ALWAYS_OPEN, BUILDINGS, stepNames, MATS, siteStep, buildLevel, MAX_LEVEL } from '../../shared/ages.js';
 
 const $ = (id) => document.getElementById(id);
@@ -122,7 +123,11 @@ async function openClass(code) {
   $('arts').replaceChildren(); // 다른 학급 그림이 남지 않게
   $('art-count').textContent = '';
   $('art-load').textContent = '그림 불러오기';
+  $('note-text').value = '';
+  $('note-error').textContent = '';
+  renderNotes([]);
   render();
+  loadNotes();
 }
 $('create-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -228,6 +233,7 @@ async function loadVillage() {
 }
 function renderVillage() {
   if (!village) return;
+  $('note-hint').textContent = buildLevel(village, 'board') ? '새 공지가 붙으면 게시판 위에 느낌표가 떠요. 학생이 게시판 앞에서 X를 누르면 읽을 수 있어요.' : '아직 마을 게시판이 없어요. 반에서 게시판을 Lv1로 지으면 그때부터 공지가 보여요.';
   $('age-name').textContent = `마을회관 Lv${buildLevel(village, 'townhall')}`;
   $('age-goal').textContent = `건물은 Lv${MAX_LEVEL}까지 올라가요 (다리는 Lv5). Lv1~5 는 마을·들판 재료, Lv6~10 은 깊은 숲 재료로 지어요. 다른 건물은 마을회관 레벨까지만 올라가요.`;
   $('builds').replaceChildren(...Object.entries(BUILDINGS).map(([id, b]) => {
@@ -254,6 +260,41 @@ function renderVillage() {
     return tr;
   }));
 }
+// ── 게시판 공지: 붙이기 · 떼기 (shared/board.js) ──
+function renderNotes(list) {
+  $('note-count').textContent = `${list.length}/${NOTE_MAX}장`;
+  $('notes').replaceChildren(...list.map((e) => {
+    const d = document.createElement('div'), p = document.createElement('p'), t = document.createElement('small'), x = document.createElement('button');
+    d.className = 'note-row';
+    p.textContent = e.s;
+    t.textContent = agoText(e.t);
+    p.append(t);
+    x.type = 'button';
+    x.className = 'small bad';
+    x.textContent = '떼기';
+    x.onclick = async () => {
+      if (await askBox('이 공지를 게시판에서 뗄까요?\n되돌릴 수 없어요.', { title: '공지 떼기', yes: '떼기', no: '그만두기', danger: true })) await sendNote('noteDel', { i: e.i });
+    };
+    d.append(p, x);
+    return d;
+  }));
+}
+async function loadNotes() {
+  const code = cls.code, r = await api('notes');
+  if (r.notes && cls?.code === code) renderNotes(r.notes);
+}
+async function sendNote(name, body) {
+  const r = await api(name, body);
+  $('note-error').textContent = r.error ?? '';
+  if (r.notes) renderNotes(r.notes);
+  return !r.error;
+}
+$('note-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('note-add').disabled = true; // 두 번 눌러 두 장 붙지 않게
+  if (await sendNote('noteAdd', { text: $('note-text').value })) $('note-text').value = '';
+  $('note-add').disabled = false;
+});
 // ── 미술관 그림: 누르면 불러온다 (그림이 커서 30초마다 새로 받지 않는다) · 내리기 · 댓글 지우기 ──
 function renderArts(g) {
   const list = Object.entries(g ?? {}).sort((a, b) => a[1].f - b[1].f);

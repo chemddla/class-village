@@ -5,7 +5,7 @@
 import { fromCm } from '../shared/world.js';
 import { roomAt, MUSEUM_LOT } from '../shared/house.js';
 import { buildLevel } from '../shared/ages.js';
-import { wingOf, cannotDonate } from '../shared/museum.js';
+import { WINGS, wingOf, cannotDonate } from '../shared/museum.js';
 
 const GAP = 250; // 너무 빠른 연속 기증은 무시 (ms)
 
@@ -22,6 +22,7 @@ export function setupMuseum(room, v, share) {
     if (have - 1 > 0) p.bag.set(id, have - 1); else p.bag.delete(id);
     v.museum[wingOf(id)][id] = String(p.name || '이름 없음').slice(0, 20);
     client.send('museumOk', id);
+    room.news?.('museum', { w: p.name, s: WINGS[wingOf(id)].by[id].name });
     share();
   });
 }

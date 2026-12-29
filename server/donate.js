@@ -16,6 +16,7 @@ export function setupDonate(room, v, save) {
     if (!feastReady(v.donate)) return false;
     startFeast(v.donate, Date.now());
     room.broadcast('feast', [v.donate.until, v.donate.n]);
+    room.news?.('feast', { n: v.donate.n });
     return true;
   };
   tryFeast(); // 서버가 꺼진 동안 잔치가 끝났고 다음 몫이 차 있으면

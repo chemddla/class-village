@@ -67,5 +67,6 @@ assert.deepEqual(room2.village.decor.pS1, ['bench_log', '시험']);
 fs.rmSync(file, { force: true });
 classes.flush();
 fs.rmSync(file, { force: true });
+fs.rmSync(file.replace('.village.', '.board.'), { force: true }); // 마을 게시판 소식
 console.log('decor (서버) check: ok');
 process.exit(0);

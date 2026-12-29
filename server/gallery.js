@@ -35,6 +35,7 @@ export function setupGallery(room, v) {
       for (const e of Object.values(g)) e.like = [];
       classes.storeGallery(code, g);
       classes.storeArtWeek(code);
+      if (w.best) room.news?.('art', { w: w.best.n });
     }
     if (told !== week) { told = week; tell('galleryWeek', w.best); } // 체험 마을은 방이 여럿이라 방마다 알린다
   };

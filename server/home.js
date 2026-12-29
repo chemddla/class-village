@@ -407,6 +407,7 @@ export function setupHome(room) {
     unstick(w.lot);
     giveSpill(client, p, w); // 계단 자리에 있던 가구 중 옮길 자리가 없던 것
     award(client, p, w);
+    room.news?.('home', { w: p.name, s: STAGE_NAMES[h.lv] });
     return `${ro(STAGE_NAMES[h.lv])} 넓혔어요! 대출금 ${LOANS[h.lv].toLocaleString()}원은 이 창구에서 갚아요`;
   }));
   room.onMessage('homePay', (client, n) => desk(client, (h, p, no, w) => {
@@ -473,6 +474,7 @@ export function setupHome(room) {
     unstick(w.lot);
     room.broadcast('homeSync', [w.lot, room.homes.get(w.lot).name, h]);
     award(client, p, w);
+    if (!h.lv) room.news?.('home', { w: p.name });
     client.send('homeDone', h.lv ? '집을 다시 세웠어요! 문 앞까지 걸어가서 X로 들어가요' : '텐트를 쳤어요! 문 앞까지 걸어가서 X로 들어가 봐요');
   });
   room.onMessage('homeDoor', (client, n) => {

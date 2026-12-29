@@ -52,6 +52,9 @@
       .ticket b { font-size: 18px; }
       .ticket .k { font-size: 24px; font-weight: 800; letter-spacing: 3px; }
     }
+    .note-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; margin-top: 8px; background: #fff8c8; border: 2px solid var(--line); border-radius: 12px; }
+    .note-row p { flex: 1; margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+    .note-row small { display: block; color: var(--muted); margin-top: 4px; }
     .arts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 8px; }
     .arts figure { margin: 0; text-align: center; }
     .arts img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border: 4px solid #e0b24a; border-radius: 6px; background: #fff; box-sizing: border-box; }
@@ -132,6 +135,16 @@
           <button class="small" id="logout" type="button">로그아웃</button>
         </div>
       </div>
+
+      <form class="card" id="note-form">
+        <h2>게시판 공지 <span id="note-count" class="hint"></span></h2>
+        <label for="note-text">마을 게시판 맨 위에 붙일 글</label>
+        <textarea id="note-text" maxlength="300" style="min-height: 80px" placeholder="예: 이번 주에는 다 같이 마을회관을 지어 봐요!"></textarea>
+        <p class="hint" id="note-hint"></p>
+        <button class="main" id="note-add" type="submit">공지 붙이기</button>
+        <p class="error" id="note-error"></p>
+        <div id="notes"></div>
+      </form>
 
       <div class="card">
         <h2>학생 더하기</h2>

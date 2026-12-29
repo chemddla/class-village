@@ -4689,6 +4689,26 @@ const artFrameNear = (x, z) => (inRoom === GALLERY_LOT && galleryData ? galleryF
 // 마을 게시판 (바깥, Lv1 부터): 게시판 앞(서면 치우는 공사 표지판 자리) 2.2m 안에서 X → 게시판 창 [게시판 | 건물 업그레이드] (client/src/board.js)
 const BOARD_AT = signOf('board');
 const boardSpot = { dist: (x, z) => (inRoom || onField ? Infinity : Math.hypot(x - BOARD_AT.x, z - BOARD_AT.z)), near: (x, z) => buildLevel(villageBuild, 'board') >= 1 && boardSpot.dist(x, z) <= 2.2 };
+// 게시판 소식 (server/board.js): 안 읽은 선생님 공지가 있으면 게시판 위에 느낌표. 어디까지 읽었는지는 이 기기에 학생 이름마다 적어 둔다
+let boardData = null; // { seq, notes, news }
+const boardSeenKey = () => `boardSeen:${room?.state.players.get(room?.sessionId)?.name ?? ''}`;
+let boardNew = false;
+function boardCheck() { boardNew = (boardData?.notes[0]?.t ?? 0) > Number(store.get(localStorage, boardSeenKey()) ?? 0); }
+function boardRead() {
+  if (!boardData?.notes.length || !boardNew) return;
+  store.set(localStorage, boardSeenKey(), String(boardData.notes[0].t));
+  boardNew = false;
+}
+const boardMark = makeQuestMark();
+boardMark.visible = false;
+scene.add(boardMark);
+function boardMarkTick() {
+  const label = village.plotLabels.board;
+  boardMark.visible = boardNew && !!me && !!label && !inRoom && !onField && buildLevel(villageBuild, 'board') >= 1;
+  if (!boardMark.visible) return;
+  boardMark.position.set(label.position.x, 0, label.position.z);
+  floatQuestMark(boardMark, label);
+}
 // 마을회관 창구 (하나로 합침): 긴 창구 판 가장자리에서 1.2m 안이면 어디서든 한 창. 위 탭 [마을 꾸미기 | 건물 업그레이드 | 집 창구 | 직업 바꾸기]
 //   직업 바꾸기 = 'job' (client/src/job-change.js)
 //   마을 꾸미기 = 'town' (의자·가로등 …, client/src/decor.js) · 건물 업그레이드 = 마을회관 공사 창 · 집 창구 = 'hall' (텐트 키트 · 넓히기 · 빚 갚기 · 이사, client/src/home.js renderHallPanel)
@@ -4913,7 +4933,7 @@ function renderShop() {
   else if (shopOpen === 'pharm') renderPharmPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'pharmacy'), shop: buildLevel(villageBuild, 'shop'), money, send });
   else if (shopOpen === 'furn') renderFurnPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'workshop'), shop: buildLevel(villageBuild, 'shop'), money, tree: furnTree, setTree: (t) => { furnTree = t; renderShop(); }, built: !!myHome()?.at, send });
   else if (shopOpen === 'make') makeKinds = renderMakePanel(shopPanel, { ...makeOpts(), tab: inRoom === SMITHY_LOT ? makeTab : null, sub: makeLife, setSub: (k) => { makeLife = k; renderShop(); }, send });
-  else if (shopOpen === 'board') renderBoardPanel(shopPanel, { v: villageBuild });
+  else if (shopOpen === 'board') { renderBoardPanel(shopPanel, { v: villageBuild, board: boardData, redraw: renderShop }); boardRead(); }
   else if (shopOpen === 'forge') renderForgePanel(shopPanel, { tab: forgeTab, setTab: (t) => { forgeTab = t; renderShop(); }, bag, own: ownTools, up: myUp, armors: myArmors, en: myEn, forge: buildLevel(villageBuild, 'forge'), shop: buildLevel(villageBuild, 'shop'), money, worn: wornTools(), send });
   else if (shopOpen === 'art') renderArtPanel(shopPanel, { gallery: galleryData, mine: myArt, lv: buildLevel(villageBuild, 'gallery'), onDraw: (img) => openDrawer(img, hangArt), onPhoto: () => pickPhoto((cv) => openDrawer(cv, hangArt)), onDel: () => send('artDel') });
   bldTabs(shopPanel, shopOpen === 'hall' || shopOpen === 'job' ? 'townhall' : Object.keys(KIND_OF).find((id) => KIND_OF[id] === shopOpen));
@@ -9028,6 +9048,14 @@ function attach(r) {
   r.onMessage('village', (v) => { const st = museumStage(v.museum); if (museumWas >= 0 && st > museumWas) toast(`🏛️ 기증이 쌓여 박물관이 ${ro(`'${MUSEUM_STAGES[st].name}'`)} 커졌어요!`); museumWas = st; villageBuild = v; setTownHall(buildLevel(v, 'townhall')); donateBox.set(v.donate); museumView.update(v.museum, buildLevel(v, 'museum')); villageStanding = standing(v); minimap.setBuilt(villageStanding); syncRanch(v); renderShop(); buildSites.update(v); decorView.update(v.decor); renderPlotNames(v); renderBuild(); renderTut(); renderProgress($id('progress-list'), v); });
   r.send('village'); // 받기를 걸어 둔 뒤에 달라고 한다 (들어올 때·다시 붙을 때)
   r.send('homes');
+  r.onMessage('board', (b) => { // 마을 게시판 (server/board.js): 달라고 했을 때 · 공지나 소식이 바뀔 때
+    const fresh = boardData && (b.notes[0]?.i ?? 0) > boardData.seq;
+    boardData = b;
+    boardCheck();
+    if (shopOpen === 'board') renderShop();
+    else if (fresh && buildLevel(villageBuild, 'board') >= 1) toast('선생님 공지가 새로 붙었어요. 마을 게시판에 가서 읽어 봐요!');
+  });
+  r.send('board');
   r.onMessage('built', ([id, lv, who]) => {
     const b = BUILDINGS[id];
     if (!b || typeof lv !== 'number') return;
@@ -10816,6 +10844,7 @@ function frame() {
   guideTick(realDt); // 길 안내 노란 화살표
   taleTick(realDt); // 고양이 이야기 머리 위 표시
   questMarkTick(realDt); // 메인 퀘스트 고양이 머리 위 표시
+  boardMarkTick(); // 안 읽은 선생님 공지: 게시판 위 느낌표
   if (me) {
     const dots = onArena ? NO_DOTS : party.dots(); // 미니맵이 숨어 있어도 부른다: 파티원 이름표 색도 여기서 맞춘다
     party.tick(stats.hp / ab.hpMax, myShield.left() / ab.hpMax, onArena, mercs.healerNear(me.x, me.z)); // 파티원 미니 체력바: 내 체력·보호막 알리기 · 대결장에서는 숨기기

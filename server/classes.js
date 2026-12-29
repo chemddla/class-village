@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { cleanBoard, forgetName } from '../shared/board.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data'));
@@ -53,6 +54,7 @@ export function flush() {
       else if (key.startsWith('g:')) writeJson(path.join(SAVES_DIR, `${key.slice(2)}.garden.json`), gardens.get(key.slice(2)) ?? []);
       else if (key.startsWith('p:')) writeJson(path.join(SAVES_DIR, `${key.slice(2)}.gallery.json`), galleries.get(key.slice(2)) ?? {});
       else if (key.startsWith('w:')) writeJson(path.join(SAVES_DIR, `${key.slice(2)}.artweek.json`), artWeeks.get(key.slice(2)) ?? {});
+      else if (key.startsWith('b:')) writeJson(path.join(SAVES_DIR, `${key.slice(2)}.board.json`), boards.get(key.slice(2)) ?? {});
       else writeJson(path.join(SAVES_DIR, `${key}.json`), saves.get(key) ?? {});
     } catch (err) {
       console.error(`[저장 실패] ${key || '학급 목록'}:`, err.message);
@@ -208,6 +210,8 @@ export function resetKey(c, id) {
 }
 export function removeStudent(c, id) {
   if (!c.students[id]) return { error: '없는 학생이에요' };
+  forgetName(loadBoard(c.code), c.students[id].name); // 마을 게시판 소식에서도
+  storeBoard(c.code);
   delete c.students[id];
   const all = savesOf(c.code);
   delete all[id];
@@ -295,6 +299,14 @@ export function dropArt(code, key) {
   const w = loadArtWeek(code);
   if (w.best?.k === key) { w.best = null; storeArtWeek(code); }
 }
+// 마을 게시판 저장: 학급마다 하나 (체험 마을은 '_guest'). { seq, notes: 선생님 공지, news: 마을 소식 } (shared/board.js · server/board.js)
+// 마을 방과 선생님 화면(index.js TEACHER_API)이 같은 것을 고친다
+const boards = new Map();
+export function loadBoard(code) {
+  if (!boards.has(code)) boards.set(code, cleanBoard(readJson(path.join(SAVES_DIR, `${code}.board.json`), null)));
+  return boards.get(code);
+}
+export const storeBoard = (code) => markDirty(`b:${code}`);
 // 레이드 저장: 학급마다 하나 (체험 마을은 '_guest'). 이번 주 보스 체력·기여도·오늘 들어간 학생 (server/raid.js). 없으면 null
 const raids = new Map();
 export function loadRaid(code) {

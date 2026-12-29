@@ -850,6 +850,15 @@ body.no-raid #menu #raid-btn { display: none; } /* 던전·경주장·대결장 
 .build-goal li.ok { color: #4d7a2c; font-weight: 800; }
 .build-goal li.soon { opacity: 0.7; }
 .build-thanks { margin: 0; font-size: 13px; }
+/* 마을 게시판 (client/src/board.js): 종이쪽지 공지 · 그림 붙은 소식 줄 */
+.board-h { margin: 10px 0 6px; font-size: 14px; }
+.board-note { margin: 0 0 8px; padding: 9px 11px; border: 0 solid; border-image: var(--ink-box); border-radius: 12px; background: #fff3b8; }
+.board-note p { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.board-note small, .town-news small { color: var(--muted); font-size: 11px; font-weight: 500; }
+.town-news { list-style: none; margin: 0; padding: 0; }
+.town-news li { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; border-bottom: 2px dashed #dccdb1; font-size: 13px; line-height: 1.4; }
+.town-news li > svg { flex: none; width: 20px; height: 20px; }
+.town-news small { white-space: nowrap; }
 .build-thanks small { color: var(--muted); }
 
 /* ── 상점 창 (상인 앞에서 F) ── */

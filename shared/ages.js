@@ -135,9 +135,9 @@ export const BUILDINGS = {
   ] },
   board: { name: '마을 게시판', ages: [
     { look: '통나무 기둥 게시판', steps: [{ pine: 10 }, { pine: 20, branch: 20, lead: 10 }, { birch: 30, graystone: 15, lead: 15, crayon: 10 }, { oak: 40, graystone: 30, crayon: 15, bug: 5 }, { branch: 40, feather: 20, lead: 20, crayon: 20, fossil: 3 }],
-      opens: ['선생님 공지 붙이기 (준비 중)', '오늘의 할 일 (준비 중)', '친구에게 쪽지 (준비 중)', '반 투표 (준비 중)', '이번 주 칭찬 친구 (준비 중)'] },
+      opens: ['선생님 공지 · 마을 소식', '반 목표 (준비 중)', '반 투표 (준비 중)', '칭찬 쪽지 (준비 중)', '이번 주 기록판 (준비 중)'] /* 공지·소식은 shared/board.js */ },
     { look: '지붕 달린 판자 게시판', steps: [{ plank: 15, foak: 10 }, { plank: 20, fir: 15, owl: 5 }, { plank: 25, stoneblock: 10, moss: 10, owl: 10 }, { plank: 30, stoneblock: 15, glow: 10, glowmush: 5 }, { plank: 40, stoneblock: 20, wolf: 10, paint: 1 }],
-      opens: ['사냥 기록판 (준비 중)', '반 목표 (준비 중)', '사진 붙이기 (준비 중)', '밤에 빛나는 게시판 (준비 중)', '명예의 전당 (준비 중)'] },
+      opens: ['깊은 숲 기록판 (준비 중)', '반 목표 두 개 한꺼번에 (준비 중)', '사진 붙이기 (준비 중)', '밤에 빛나는 게시판 (준비 중)', '명예의 전당 (준비 중)'] },
   ] },
   seed: { name: '꽃집', ages: [
     { look: '통나무 꽃 수레', steps: [{ peachwood: 20, flower: 10 }, { birch: 30, branch: 25, flower: 20, fluff: 10 }, { peachwood: 30, birch: 30, flower: 30, fruit: 10, crayon: 15 }, { redstone: 40, maple: 20, flower: 40, crayon: 20, bug: 20 }, { shinystone: 5, flower: 80, fruit: 30, crayon: 25, bug: 15 }],

@@ -136,5 +136,6 @@ assert.equal(room2.village.store.c, 25, '맡긴 돈도 남는다');
 fs.rmSync(file, { force: true });
 classes.flush();
 fs.rmSync(file, { force: true });
+fs.rmSync(file.replace('.village.', '.board.'), { force: true }); // 마을 게시판 소식
 console.log('store (서버) check: ok');
 process.exit(0);

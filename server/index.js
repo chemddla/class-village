@@ -24,6 +24,7 @@ import { setupBugs } from './bugs.js';
 import { setupCats } from './cats.js';
 import { DAY_LEN, PHASES, PHASE_AT, WEATHER_BY_ID, pickWeather, weatherLast } from '../shared/weather.js';
 import { setupBuild, readVillage } from './build.js';
+import { addNote, dropNote } from '../shared/board.js';
 import { setupHome } from './home.js';
 import { decorSolid, DECOR, DECOR_SPOTS, spotOpen } from '../shared/decor.js'; // 마을 꾸밈도 막힌 곳 (처음 자리·끼임 탈출)
 import { setupDaily } from './daily.js';
@@ -626,6 +627,7 @@ class VillageRoom extends Room {
       p.dex.set(f.fish.id, Math.min(65535, (p.dex.get(f.fish.id) ?? 0) + 1));
       p.xp += huntXp(gatherXp('fish', f.fish.id, levelOf(p.xp).lv, inField(fromCm(p.x), fromCm(p.z))), p); // 물고기마다: 희귀할수록 · 높은 레벨 사냥터 것일수록 많이 (gatherXp)
       this.daily(client.sessionId, 'fish');
+      if (f.fish.rarity === 'legend') this.news('fish', { w: p.name, s: f.fish.name }); // 마을 게시판 소식
       this.broadcast('caught', [client.sessionId, f.fish.id]); // 모두의 화면에서 머리 위로 물고기를 들어 보임
     });
 
@@ -771,7 +773,8 @@ class VillageRoom extends Room {
         if (relic) this.clock.setTimeout(() => this.addRelicSpot(), RELIC_SPOTS.respawn * 1000);
         else this.clock.setTimeout(() => this.addFossilSpot(field, plaza), (plaza && TEST_FOSSIL ? TEST_FOSSIL.respawn : FOSSIL_SPOTS.respawn) * 1000);
         // 판 학생이 바로 손에 들고(가방에 넣고) 좋아한다. 가방이 꽉 찼으면 예전처럼 구덩이 옆에 놓는다
-        const fossil = pickFossil(Math.random, relic ? RELICS : undefined).id;
+        const { id: fossil, name: fossilName, rarity } = pickFossil(Math.random, relic ? RELICS : undefined);
+        if (rarity === 'legend') this.news('fossil', { w: p.name, s: fossilName }); // 마을 게시판 소식
         const have = p.bag.get(fossil) ?? 0;
         if (bagRoom(p.bag, fossil, p.bl) > 0) {
           p.bag.set(fossil, have + 1);
@@ -2489,6 +2492,10 @@ const TEACHER_API = {
     for (const r of rooms) if (r.classCode === c.code) r.broadcast('galleryTalk', [b.key, e.like ?? [], e.say]);
     return { gallery: g };
   },
+  // 마을 게시판 공지: 보기 · 붙이기 · 떼기 (server/board.js 와 같은 저장). 마을에 있는 학생에게 바로 보인다
+  notes: (c) => ({ notes: classes.loadBoard(c.code).notes }),
+  noteAdd: (c, b) => changeBoard(c.code, (d) => addNote(d, b.text)),
+  noteDel: (c, b) => changeBoard(c.code, (d) => (dropNote(d, b.i) ? '' : '이미 뗀 공지예요')),
   openBuild: (c, b) => changeVillage(c.code, (v) => {
     if (!Object.hasOwn(BUILDINGS, b.id) || (ALWAYS_OPEN.includes(b.id) && !b.on)) return; // 마을회관·상점·작업장은 닫을 수 없다
     v.open = v.open.filter((id) => id !== b.id);
@@ -2506,6 +2513,14 @@ function changeVillage(code, fn, after) {
   classes.storeVillage(code, v);
   if (r) { r.broadcast('village', v); after?.(r, v); }
   return { village: v };
+}
+function changeBoard(code, fn) { // fn 이 돌려준 글은 못 한 까닭 ('' = 했다)
+  const d = classes.loadBoard(code), error = fn(d);
+  if (!error) {
+    classes.storeBoard(code);
+    for (const r of rooms) if (r.classCode === code) r.broadcast('board', d);
+  }
+  return { notes: d.notes, ...(error ? { error } : {}) };
 }
 function online(code) {
   const ids = [];

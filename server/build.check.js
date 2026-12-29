@@ -212,4 +212,5 @@ console.log('build.check: ok');
 fs.rmSync(file, { force: true });
 classes.flush();
 fs.rmSync(file, { force: true });
+fs.rmSync(file.replace('.village.', '.board.'), { force: true }); // 마을 게시판 소식
 process.exit(0);

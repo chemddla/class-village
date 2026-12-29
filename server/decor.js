@@ -9,6 +9,7 @@ import { takeMats, buildLevel } from '../shared/ages.js';
 import { DECOR_BY_ID, SPOT_BY_ID, PICK_CATS, cannotDecor, decorPrice, freeSpot, yardName, decorCost, yardStepName } from '../shared/decor.js';
 import { hallDeskNear } from '../shared/house.js';
 import { checkQuest } from './shop.js';
+import { ro } from '../shared/josa.js';
 
 const GAP = 400; // 너무 빠른 연속 만들기는 무시 (ms)
 export const DECOR_XP = XP.give; // 재료 1개당 경험치 (마을 공사와 같음)
@@ -40,6 +41,7 @@ export function setupDecor(room, v, share) {
     checkQuest(p);
     client.send('decorMade', [kind, spot.id, cost]);
     room.broadcast('decorNew', [kind, spot.id, name]);
+    room.news?.('decor', { w: name, s: `${yardName(spot) ? `${yardName(spot)} 앞을` : '마을을'} ${ro(yardStepName(kind, spot))}` });
     if (picked) console.log(`[꾸미기] ${name} → ${yardName(spot)} 터에 ${yardStepName(kind, spot)}`);
     share();
   });

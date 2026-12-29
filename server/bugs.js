@@ -361,6 +361,7 @@ export function setupBugs(room, Bug, speedOf) {
       p.dex.set(s.sp.id, Math.min(65535, (p.dex.get(s.sp.id) ?? 0) + 1));
       p.xp += huntXp(gatherXp('bug', s.sp.id, levelOf(p.xp).lv, inField(fromCm(p.x), fromCm(p.z))), p); // 곤충마다: 희귀할수록 · 높은 레벨 사냥터(들판·숲·늪) 것일수록 많이, 내 레벨보다 많이 낮은 곳 것은 적게 (gatherXp)
       room.daily?.(client.sessionId, 'bug');
+      if (s.sp.rarity === 'legend') room.news?.('bug', { w: p.name, s: s.sp.name }); // 마을 게시판 소식
       room.broadcast('bugCaught', [client.sessionId, best, s.sp.id]); // 모두의 화면에서 머리 위로 들어 보임
       remove(best, 'caught');
       return;
