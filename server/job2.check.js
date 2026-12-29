@@ -103,7 +103,8 @@ const done = questClearAll(s, () => {}, 'warrior');
 assert.ok(done.includes('쌍검사 2차 전직'), done.join(','));
 assert.equal(s.j2, 'dual');
 const t = { ...fresh(29), tut: TUT_STEPS }; // 튜토리얼 경험치로 Lv30 이 되지 않게
-assert.ok(!questClearAll(t, () => {}, 'warrior').some((d) => d.includes('2차')), 'Lv29 는 2차 전직 안 함');
+assert.equal(questClearAll(t, () => {}, 'warrior')[0], 'Lv 35', '모자라면 Lv 35 까지 올린다');
+assert.ok(t.j2 && t.sk.split(',').some((k) => SKILLS[k].j2 === t.j2), '2차 전직과 Lv 35 스킬까지');
 
 // 기사 무기 (나무 검방패): 기사만 쥔다 · 목검·돌검도 그대로 쥔다
 const K = JOB2.knight;
@@ -137,12 +138,12 @@ for (const id of ['slash', 'whirl']) {
   assert.equal(s2.mp, s1.mp);
 }
 assert.equal(skillOf('slash', 'warrior', 'dual').weapons.knightSword, undefined);
-// 대회전 (대검사 Lv 35): 2차 전직하고 35가 되면 저절로 · 대검으로만 · 경직은 베는 사이보다 짧게
+// 대회전 (대검사 Lv 35): 2차 전직하고 Lv 35 퀘스트로 · 대검으로만 · 경직은 베는 사이보다 짧게
 {
   const { knowsSkill } = await import('../shared/world.js');
   const S = SKILLS.greatSpin;
-  assert.ok(knowsSkill('greatSpin', [], 'warrior', 35, 'great'));
-  assert.ok(!knowsSkill('greatSpin', [], 'warrior', 34, 'great') && !knowsSkill('greatSpin', [], 'warrior', 40, 'dual'));
+  assert.ok(knowsSkill('greatSpin', ['greatSpin'], 'warrior', 35, 'great'));
+  assert.ok(!knowsSkill('greatSpin', [], 'warrior', 35, 'great') && !knowsSkill('greatSpin', ['greatSpin'], 'warrior', 40, 'dual'));
   assert.deepEqual(S.weapons, { greatSword: ANIM.GREAT_WHIRL });
   assert.ok(S.stiff > 0 && S.stiff < S.gap && S.mpHit > 0);
 }
@@ -168,7 +169,7 @@ assert.ok(skillOf('whirl', 'warrior', 'dual').weapons.woodSword, '목검 회전�
 assert.equal(skillOf('whirl', 'warrior', 'knight').weapons.twinSword, undefined);
 assert.deepEqual(SKILLS.twinFlurry.weapons, { twinSword: ANIM.TWIN_FLURRY });
 const W0 = await import('../shared/world.js');
-assert.ok(W0.knowsSkill('twinFlurry', [], 'warrior', 35, 'dual') && !W0.knowsSkill('twinFlurry', [], 'warrior', 34, 'dual') && !W0.knowsSkill('twinFlurry', [], 'warrior', 40, 'great'));
+assert.ok(W0.knowsSkill('twinFlurry', ['twinFlurry'], 'warrior', 35, 'dual') && !W0.knowsSkill('twinFlurry', [], 'warrior', 35, 'dual') && !W0.knowsSkill('twinFlurry', ['twinFlurry'], 'warrior', 40, 'great'));
 // 2차 전직을 끝내면 무기를 받는다 (두 번 받지 않음)
 const w = { ...fresh(30), j2: 'dual' };
 assert.equal(giveJob2Tool(w), 'twinSword');
@@ -216,7 +217,7 @@ assert.equal(SKILLS.charge.weapons.bow, undefined);
   const { knowsSkill } = await import('../shared/world.js');
   const S = SKILLS.sureShot;
   assert.deepEqual(S.weapons, { longBow: ANIM.SURE_SHOT });
-  assert.ok(knowsSkill('sureShot', [], 'archer', 35, 'long') && !knowsSkill('sureShot', [], 'archer', 34, 'long') && !knowsSkill('sureShot', [], 'archer', 40, 'cross'));
+  assert.ok(knowsSkill('sureShot', ['sureShot'], 'archer', 35, 'long') && !knowsSkill('sureShot', [], 'archer', 35, 'long') && !knowsSkill('sureShot', ['sureShot'], 'archer', 40, 'cross'));
   assert.ok(S.power === undefined && S.dur < S.cool);
   for (const t of [`${S.dur}초`, `${S.crit * 100}%p`, `${S.critDmg}배`]) assert.ok(S.desc.includes(t), `백발백중 설명: ${t}`);
   assert.equal(new Set(Object.values(SKILLS).map((s) => s.name)).size, Object.keys(SKILLS).length, '스킬 이름은 서로 다르다');
@@ -236,7 +237,7 @@ assert.ok(Math.abs(SKILLS.streamShot.hits * SKILLS.streamShot.power - 4) < 0.05,
   const { knowsSkill } = await import('../shared/world.js');
   const S = SKILLS.buckshot;
   assert.deepEqual(S.weapons, { crossbow: ANIM.BUCKSHOT });
-  assert.ok(knowsSkill('buckshot', [], 'archer', 35, 'cross') && !knowsSkill('buckshot', [], 'archer', 34, 'cross') && !knowsSkill('buckshot', [], 'archer', 40, 'long'));
+  assert.ok(knowsSkill('buckshot', ['buckshot'], 'archer', 35, 'cross') && !knowsSkill('buckshot', [], 'archer', 35, 'cross') && !knowsSkill('buckshot', ['buckshot'], 'archer', 40, 'long'));
   assert.ok(S.range < C.range / 2 && (S.arc / (S.hits - 1)) * S.range < 0.8);
   assert.equal(S.desc.split(`${S.hits}`).length, 3, '벅샷 설명: 볼트 수');
   assert.equal(Object.values(ANIM).filter((n) => n === ANIM.BUCKSHOT).length, 1, '동작 번호가 겹치지 않게');
@@ -246,7 +247,7 @@ assert.ok(Math.abs(SKILLS.streamShot.hits * SKILLS.streamShot.power - 4) < 0.05,
   const { knowsSkill } = await import('../shared/world.js');
   const S = SKILLS.dogCall;
   assert.deepEqual(S.weapons, { huntBow: ANIM.DOG_CALL });
-  assert.ok(knowsSkill('dogCall', [], 'archer', 35, 'hunt') && !knowsSkill('dogCall', [], 'archer', 34, 'hunt') && !knowsSkill('dogCall', [], 'archer', 40, 'cross'));
+  assert.ok(knowsSkill('dogCall', ['dogCall'], 'archer', 35, 'hunt') && !knowsSkill('dogCall', [], 'archer', 35, 'hunt') && !knowsSkill('dogCall', ['dogCall'], 'archer', 40, 'cross'));
   assert.ok(S.dur < S.cool && [S.size, S.bite, S.aspd, S.move].every((v) => v > 1));
   assert.ok(JOB2.hunt.dog.every > 0.6);
   for (const t of [`${S.dur}초`, `${S.bite}배 세게`, `${S.aspd}배 빠르게`, `${S.move}배 빨리`]) assert.ok(S.desc.includes(t), `야성 해방 설명: ${t}`);
@@ -289,7 +290,7 @@ assert.equal(giveJob2Tool(ar), 'longBow');
   assert.ok(FN.j2 === 'flame' && FN.type === 'active' && FN.lv === 35 && FN.el === 'fire');
   assert.deepEqual(FN.weapons, { flameStaff: ANIM.FIRE_NOVA });
   assert.ok(FN.push > 1 && FN.radius < FB.radius, '플레임볼보다 좁은 대신 밀어낸다');
-  assert.ok(W.knowsSkill('fireNova', [], 'mage', 35, 'flame') && !W.knowsSkill('fireNova', [], 'mage', 34, 'flame') && !W.knowsSkill('fireNova', [], 'mage', 40, 'frost'));
+  assert.ok(W.knowsSkill('fireNova', ['fireNova'], 'mage', 35, 'flame') && !W.knowsSkill('fireNova', [], 'mage', 35, 'flame') && !W.knowsSkill('fireNova', ['fireNova'], 'mage', 40, 'frost'));
   // 텔레포트: 마법사 2차 전직만 (1차 마법사·다른 직업은 구르기 그대로) · 한 번에 달리기 1초 거리보다 짧게 · 마나가 든다
   assert.ok(canTeleport('mage', 'flame'));
   assert.ok(!canTeleport('mage', ''), '1차 마법사는 구르기');
@@ -351,7 +352,7 @@ console.log('2차 전직 퀘스트 검사 통과');
   const IS = SKILLS.iceStorm, ticks = Math.floor(IS.dur / IS.gap + 1e-9), mage35 = W.abilitiesOf(W.statsOf(35, 'mage'), 35, 'mage', [], 'frost');
   assert.ok(IS.j2 === 'frost' && IS.type === 'active' && IS.lv === 35 && IS.el === 'ice');
   assert.deepEqual(IS.weapons, { frostBook: ANIM.ICE_STORM });
-  assert.ok(W.knowsSkill('iceStorm', [], 'mage', 35, 'frost') && !W.knowsSkill('iceStorm', [], 'mage', 34, 'frost') && !W.knowsSkill('iceStorm', [], 'mage', 40, 'flame'));
+  assert.ok(W.knowsSkill('iceStorm', ['iceStorm'], 'mage', 35, 'frost') && !W.knowsSkill('iceStorm', [], 'mage', 35, 'frost') && !W.knowsSkill('iceStorm', ['iceStorm'], 'mage', 40, 'flame'));
   assert.ok(IS.stack > 1 && ticks >= IS.stack * 2, '톡 눌러서는 얼지 않고, 끝까지 쓰면 두 번 얼릴 수 있다');
   assert.ok(IS.mp + IS.mpHit * ticks < mage35.mpMax);
   assert.deepEqual(burnRoll(0.3, 0.2), { chance: Math.min(1, STATUS.burn.chance * 1.3 * 0.8), time: Math.min(STATUS.burn.max, Math.max(STATUS.burn.min, STATUS.burn.time * 1.3 * 0.8)) }, '화상 셈은 그대로');
@@ -380,7 +381,7 @@ console.log('2차 전직 퀘스트 검사 통과');
   // 로그는 도적 스킬을 쓰지 않는다
   assert.equal(W.skillOf('upper', 'thief', 'rogue').weapons.windDagger, undefined, '로그는 도적 스킬을 쓰지 않는다');
   assert.equal(W.skillOf('gale', 'thief', 'rogue').weapons.windDagger, undefined);
-  assert.ok(W.knowsSkill('haste', [], 'thief', 35, 'rogue') && !W.knowsSkill('haste', [], 'thief', 34, 'rogue') && !W.knowsSkill('haste', [], 'thief', 40, 'ninja'), '쾌속은 로그가 35가 되면 저절로');
+  assert.ok(W.knowsSkill('haste', ['haste'], 'thief', 35, 'rogue') && !W.knowsSkill('haste', [], 'thief', 35, 'rogue') && !W.knowsSkill('haste', ['haste'], 'thief', 40, 'ninja'), '쾌속은 로그가 퀘스트로');
   { // 가장 빠른 신발·패시브로 쾌속을 켜고 달려도 서버의 이동 허용치(1.6배 × 쾌속 몫) 안이라 뒤로 튕기지 않는다
     const { ARMORS } = await import('../shared/armor.js');
     const shoes = Math.max(...ARMORS.filter((a) => a.slot === 'feet').map((a) => a.move ?? 1));
@@ -406,7 +407,7 @@ console.log('2차 전직 퀘스트 검사 통과');
   const X = W.SKILLS.execute;
   assert.ok(X && X.type === 'active' && X.j2 === 'assassin' && X.lv === 35 && X.key !== W.SKILLS.assassinStep.key);
   assert.deepEqual(Object.keys(X.weapons), ['woodKnife']);
-  assert.ok(W.knowsSkill('execute', [], 'thief', 35, 'assassin') && !W.knowsSkill('execute', [], 'thief', 34, 'assassin') && !W.knowsSkill('execute', [], 'thief', 40, 'rogue'), '처형은 어쌔신이 35가 되면 저절로');
+  assert.ok(W.knowsSkill('execute', ['execute'], 'thief', 35, 'assassin') && !W.knowsSkill('execute', [], 'thief', 35, 'assassin') && !W.knowsSkill('execute', ['execute'], 'thief', 40, 'rogue'), '처형은 어쌔신이 퀘스트로');
   assert.ok(X.range <= W.SKILLS.assassinStep.range, '서버의 미끄러지기 허용 거리 안');
   assert.ok(EXECUTE_T.pull < X.hold && X.hold <= 5, '칼을 뽑을 때까지 멈춰 있고, 서버가 전하는 한도(5초) 안');
   assert.equal(W.executeAt(1000, 10), 200, '보통 몬스터는 전체 체력의 20%');
@@ -447,7 +448,7 @@ console.log('2차 전직 퀘스트 검사 통과');
   // 표창 난무 (Lv 35): 표창으로만 · 35가 되면 저절로 · 부채꼴 끝에서도 표창 사이로 몬스터가 새지 않게 (맞는 폭 0.8m) · 설명의 숫자가 값과 같게
   const SS = W.SKILLS.starStorm;
   assert.deepEqual(SS.weapons, { shuriken: W.ANIM.STAR_STORM });
-  assert.ok(W.knowsSkill('starStorm', [], 'thief', 35, 'ninja') && !W.knowsSkill('starStorm', [], 'thief', 34, 'ninja') && !W.knowsSkill('starStorm', [], 'thief', 40, 'rogue'));
+  assert.ok(W.knowsSkill('starStorm', ['starStorm'], 'thief', 35, 'ninja') && !W.knowsSkill('starStorm', [], 'thief', 35, 'ninja') && !W.knowsSkill('starStorm', ['starStorm'], 'thief', 40, 'rogue'));
   assert.notEqual(SS.key, W.SKILLS.stealth.key, '은신과 다른 칸');
   assert.ok(SS.range < N.range && (SS.arc / (SS.hits - 1)) * SS.range < 0.8 && SS.hits % SS.waves === 0);
   assert.ok(SS.cap * SS.power < SS.hits * SS.power / 4, '한 마리가 다 맞지는 않는다');
@@ -470,7 +471,7 @@ console.log('2차 전직 퀘스트 검사 통과');
   assert.ok(DC.j2 === 'storm' && DC.type === 'active' && DC.lv === 35 && DC.el === 'electric' && DC.shock);
   assert.deepEqual(DC.weapons, { stormBand: W.ANIM.DISCHARGE });
   assert.equal(Object.values(W.ANIM).filter((v) => v === W.ANIM.DISCHARGE).length, 1, '방전 동작 번호는 하나뿐');
-  assert.ok(W.knowsSkill('discharge', [], 'mage', 35, 'storm') && !W.knowsSkill('discharge', [], 'mage', 34, 'storm') && !W.knowsSkill('discharge', [], 'mage', 40, 'flame'));
+  assert.ok(W.knowsSkill('discharge', ['discharge'], 'mage', 35, 'storm') && !W.knowsSkill('discharge', [], 'mage', 35, 'storm') && !W.knowsSkill('discharge', ['discharge'], 'mage', 40, 'flame'));
   assert.ok(DC.hits > 1 && DC.radius > FN.radius && DC.power * (1 + (DC.hits - 1) * (1 + K0.dmg)) < FN.power);
   assert.ok(W.shockRoll(0.47, 0.6).time > DC.gap * DC.hits, '전기 내성이 높아도 마지막 물결까지는 감전되어 있다');
   const S = JOB2.storm;
@@ -637,4 +638,56 @@ console.log('job2 무기 이름: ok');
     if (STONE_UP[t]) assert.equal(STONE_UP[t].name, `돌 ${kind}`, `${t}: 돌 도구 이름`);
   }
   console.log('도구 이름: ok');
+}
+// Lv 35 2차 액티브 스킬 퀘스트 (JOB2_QUESTS): 받아야 쌓이고, 두 단계를 차례로 깨야 배운다 · 스킬 퀘스트마다 이야기가 있다
+{
+  const { JOB2_QUESTS, SKILL_QUESTS, ACTIVE_QUEST, job2Active, skillQuestXp, knowsSkill, MONSTERS } = await import('../shared/world.js');
+  const { FOREST_MOBS } = await import('../shared/forest.js');
+  const { SWAMP_MOBS } = await import('../shared/swamp.js');
+  const { SKILL_TALES } = await import('../client/src/skill-tales.js');
+  const { job2Kill, job2Multi, job2Heal, job2Cheer, job2Hurt } = await import('./job2.js');
+  const idOf = (kind) => { const i = FOREST_MOBS.findIndex((m) => m.kind === kind); return i >= 0 ? `s${i}` : `n${SWAMP_MOBS.findIndex((m) => m.kind === kind)}`; };
+  const kill = (p, kind, more) => job2Kill(p, { id: idOf(kind), dealt: 10, taken: 0, top: 0, topDealt: 10, killer: true, dist: 3, t0: Date.now(), ...more });
+  // 1단계를 세는 일마다 한 번 해내기
+  const once = {
+    tank: (p) => kill(p, 'dotori', { taken: 5, top: 5 }), brawl: (p) => kill(p, 'dotori', { taken: 5, top: 5 }), far: (p) => kill(p, 'dotori', { dist: 20 }),
+    chain: (p) => kill(p, 'dotori'), near: (p) => kill(p, 'dotori'), nohit: (p) => kill(p, 'dotori'), clean: (p) => kill(p, 'dotori'), quiet: (p) => kill(p, 'dotori'),
+    multi: (p) => job2Multi(p, 3), cheer: (p) => job2Cheer(p, idOf('dotori')), heal: (p) => job2Heal(p, 500, FOREST_MOBS[0].x, FOREST_MOBS[0].z, true),
+  };
+  for (const [j2, J] of Object.entries(JOB2)) {
+    const id = job2Active(j2), Q = JOB2_QUESTS[id];
+    assert.ok(Q && SKILLS[id].lv === 35 && Q.steps.length === 2, `${j2}: Lv 35 퀘스트`);
+    for (const st of Q.steps) assert.ok(st.n > 0 && st.what.includes(': ') && st.tip, `${id} ${st.by}`);
+    for (const k of Q.steps[1].kinds) assert.ok(MONSTERS[k].lv >= 33 && Q.steps[1].what.includes(MONSTERS[k].name) && [...FOREST_MOBS, ...SWAMP_MOBS].some((m) => m.kind === k), `${id} ${k}`);
+    const p = { ...fresh(34, J.base), j2, tq: '' };
+    once[Q.steps[0].by](p);
+    assert.equal(p.jn, 0, `${id}: Lv 34 에는 안 열림`);
+    p.xp = xpAt(35);
+    once[Q.steps[0].by](p);
+    assert.equal(p.jn, 0, `${id}: 훈련소에서 받기 전에는 안 쌓임`);
+    p.tq = id;
+    let n = 0;
+    while (!p.js && n++ < 200) once[Q.steps[0].by](p);
+    assert.deepEqual([p.js, p.jn, p.sk], [2, 0, ''], `${id}: 1단계 ${Q.steps[0].by} 를 마치면 2단계`);
+    kill(p, 'dotori');
+    assert.equal(p.jn, 0, `${id}: 2단계는 정한 몬스터만`);
+    assert.ok(!knowsSkill(id, [], J.base, 35, j2), `${id}: 저절로 배우지 않음`);
+    const xp = p.xp;
+    for (let i = 0; i < Q.steps[1].n; i++) kill(p, Q.steps[1].kinds[i % 2]);
+    assert.deepEqual([p.sk, p.js, p.jn, p.xp - xp], [id, 0, 0, skillQuestXp(id)], `${id}: 다 하면 배우고 경험치`);
+    kill(p, Q.steps[1].kinds[0]); once[Q.steps[0].by](p);
+    assert.deepEqual([p.sk, p.js, p.jn, p.xp - xp], [id, 0, 0, skillQuestXp(id)], `${id}: 배운 뒤에는 더 안 쌓임`);
+  }
+  const nj = { ...fresh(35, 'thief'), j2: 'ninja' };
+  once.nohit(nj); once.nohit(nj); job2Hurt(nj, idOf('dotori'));
+  assert.equal(nj.jn, 0, '맞지 않기는 맞으면 처음부터');
+  assert.deepEqual([job2Next(nj), nj.js, job2Next(nj), nj.sk, job2Next(nj)], [1, 2, 2, 'starStorm', 0], '시험 서버 /job2 next');
+  // 이야기: 스킬 퀘스트마다 하나, 단계 수와 같게, 짧은 문장으로
+  assert.deepEqual(Object.keys(SKILL_TALES).sort(), Object.keys(SKILL_QUESTS).sort(), '스킬 퀘스트마다 이야기 하나');
+  for (const [id, T] of Object.entries(SKILL_TALES)) {
+    const q = SKILL_QUESTS[id];
+    assert.equal(T.steps.length, id === 'strike' ? 3 : (q.active ? ACTIVE_QUEST.steps : q.steps ?? [0]).length, `${id}: 이야기 단계 수`);
+    for (const t of [T.take, ...T.steps, T.done]) for (const line of t.split(/(?<=[.!?])\s+/)) assert.ok(line.length > 3 && line.length <= 45, `${id}: ${line}`);
+  }
+  console.log('Lv 35 스킬 퀘스트 · 이야기: ok');
 }

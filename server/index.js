@@ -12,7 +12,7 @@ import {
   FOSSIL_SPOTS, pickFossil, FRUIT_HEAL, RELICS, RELIC_SPOTS, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH_ALL, BUGS_ALL, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, inOrchard, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, shareBonus, levelOf, xpAt, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
   ELEMENTS, TELEPORT, canTeleport, PLAYER_STATUS,
-  MQ_VER, mqMigrate, mainTalked, mainHunt, huntGot, huntText, jobActive, questList, MAIN_QUEST, TUT_VER, tutMigrate,
+  MQ_VER, mqMigrate, mainTalked, mainHunt, huntGot, huntText, jobActive, job2Active, JOB2_QUESTS, questList, MAIN_QUEST, TUT_VER, tutMigrate,
   DOG_NAME, DOG_COATS, DOG_ON, dogCoat, dogOn, AURA_OFF,
   huntXp,
 } from '../shared/world.js';
@@ -197,8 +197,8 @@ const Player = schema({
   dg: 'uint8', // 사냥개 패시브: 털색+1 (0 = 아직 안 고름) · DOG_ON 비트면 켬 (shared/world.js dogCoat·dogOn) · 사제·음유시인은 AURA_OFF 비트면 오라 끔 (auraOn)
   j2: 'string', // 2차 직업 (shared/world.js JOB2 열쇠, 비어 있으면 아직). 2차 전직 퀘스트 마지막 단계에 무기를 만들면 정해지고, 바꾸려면 마을회관에서 돈을 낸다 (server/job2.js · jobchange.js)
   jq: 'string', // 2차 전직 퀘스트: 진행 중인 갈래 (JOB2 열쇠, 비어 있으면 안 고름). 포기하면 비운다
-  js: 'uint8', // 2차 전직 퀘스트: 진행 중인 단계 (1~3, 0 = 안 고름)
-  jn: 'uint16', // 2차 전직 퀘스트: 지금 단계에 쌓은 양
+  js: 'uint8', // 2차 전직 퀘스트: 진행 중인 단계 (1~3, 0 = 안 고름) · 전직한 뒤에는 Lv 35 스킬 퀘스트의 단계 (0 = 1단계)
+  jn: 'uint16', // 2차 전직 퀘스트 · Lv 35 스킬 퀘스트: 지금 단계에 쌓은 양
   dc: 'uint32', // 던전 클리어 기록: 던전마다 깬 난이도 비트 (shared/dungeon.js dgClearBit). 애기곰의 숲길 매우 어려움을 깨면 깊은 숲이 열린다
   aq: 'uint8', // Lv 20 직업 액티브 스킬 퀘스트: 1단계에 쓰러뜨린 수 (shared/world.js ACTIVE_QUEST, 다 차면 2단계 필드보스)
   pk: 'uint16', // 직업 패시브 스킬 퀘스트: 지금 퀘스트에 쌓은 양 (PASSIVE_QUESTS, 전직한 뒤 Lv 15·25 패시브를 차례대로, 하나를 배우면 0부터)
@@ -1575,10 +1575,10 @@ class VillageRoom extends Room {
         giveJobWeapon();
         return;
       }
-      // 2차 전직 시험: /job2 next = 지금 단계를 바로 마침 · /job2 reset = 2차 전직을 처음부터 (2차 직업도 지움)
-      if (FREE_LOOK && t === '/job2 next') { const had = p.j2; const at = job2Next(p); if (at && !p.j2) this.job2.tell(client, p, at); if (!had && JOB2[p.j2]?.tool) client.send('job2Tool', JOB2[p.j2].tool); return; } // 무기 단계를 넘기면 화면이 j2 를 듣고 2차 직업 알림만
-      if (FREE_LOOK && t === '/job2 reset') { job2Clear(p); return; }
-      // /quest = 퀘스트를 모두 깸 (튜토리얼·강타·전직·패시브, 레벨이 모자라면 Lv 25 까지 올림). 전직은 /quest warrior 처럼 직업을 고를 수 있고, 안 고르면 아무 직업이나
+      // 2차 전직 시험: /job2 next = 지금 단계를 바로 마침 (Lv 35 스킬 퀘스트 단계도) · /job2 reset = 2차 전직을 처음부터 (2차 직업·2차 스킬도 지움)
+      if (FREE_LOOK && t === '/job2 next') { const had = p.j2; const at = job2Next(p); if (at && p.j2 === had) this.job2.tell(client, p, at); if (!had && JOB2[p.j2]?.tool) client.send('job2Tool', JOB2[p.j2].tool); return; } // 무기 단계를 넘기면 화면이 j2 를 듣고 2차 직업 알림만
+      if (FREE_LOOK && t === '/job2 reset') { job2Clear(p); p.sk = skillList(p.sk).filter((k) => !SKILLS[k].j2).join(','); return; }
+      // /quest = 퀘스트를 모두 깸 (튜토리얼·강타·전직·패시브, 레벨이 모자라면 Lv 35 까지 올림). 전직은 /quest warrior 처럼 직업을 고를 수 있고, 안 고르면 아무 직업이나
       const questCmd = FREE_LOOK && t.match(/^\/quest(?: (\S+))?$/);
       if (questCmd) {
         const want = questCmd[1] && JOB_CMD[`/${questCmd[1]}`];
@@ -2203,7 +2203,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, tutv: TUT_VER, mq: p.mq, mqv: MQ_VER, mt: p.mt, mk: p.mk || undefined, tq: p.tq, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, ti: p.ti, tt: p.tt, st: Object.fromEntries(p.st ?? []), en: p.en, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, qs: who.qs === null ? undefined : who.qs ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, mc: who.mc, oa: who.oa || undefined, tl: who.tl, ms: who.ms, ml: who.ml,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, tutv: TUT_VER, mq: p.mq, mqv: MQ_VER, mt: p.mt, mk: p.mk || undefined, tq: p.tq, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, s35: 1, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, ti: p.ti, tt: p.tt, st: Object.fromEntries(p.st ?? []), en: p.en, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, qs: who.qs === null ? undefined : who.qs ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, mc: who.mc, oa: who.oa || undefined, tl: who.tl, ms: who.ms, ml: who.ml,
     });
   }
   saveAll() {
@@ -2238,8 +2238,11 @@ class VillageRoom extends Room {
     p.dog = p.j2 === 'hunt' && typeof save.dog === 'string' ? cleanDog(save.dog) : '';
     p.dg = p.j2 === 'hunt' && dogCoat(n(save.dg, 15)) < DOG_COATS ? n(save.dg, 15) : JOB2[p.j2]?.aura ? n(save.dg, 255) & AURA_OFF : 0;
     p.jq = !p.j2 && j2ok(save.jq) ? save.jq : '';
-    p.js = p.jq ? Math.max(1, Math.min(JOB2[p.jq].steps.length, n(save.js, 255))) : 0;
-    p.jn = p.jq ? n(save.jn, 65535) : 0;
+    const sid = job2Active(p.j2); // Lv 35 스킬 퀘스트 (js·jn 을 이어 쓴다)
+    p.js = p.jq ? Math.max(1, Math.min(JOB2[p.jq].steps.length, n(save.js, 255))) : sid ? n(save.js, JOB2_QUESTS[sid].steps.length) : 0;
+    p.jn = p.jq || sid ? n(save.jn, 65535) : 0;
+    // Lv 35 액티브가 퀘스트로 바뀌기 전(저장에 s35 가 없음)에 이미 저절로 배운 학생은 그대로 배운 것으로 둔다
+    if (save.s35 === undefined && sid && levelOf(p.xp).lv >= SKILLS[sid].lv && !skillList(p.sk).includes(sid)) p.sk = [...skillList(p.sk), sid].join(',');
     // 훈련소가 생기기 전 저장(tq 없음)은 하던 직업·스킬 퀘스트를 모두 받은 것으로 이어 준다
     if (typeof save.tq === 'string') p.tq = questList(save.tq).join(',');
     else takeAllQuests(p);

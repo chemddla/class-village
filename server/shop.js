@@ -10,7 +10,7 @@
 import { titleOk } from '../shared/title.js';
 import { SMITHY_BENCH, SHOP_IN_COUNTER, FLOWER_COUNTER, FLOWER_LOT, TRAIN_LOT, roomAt } from '../shared/house.js';
 import { CATS } from '../shared/cats.js';
-import { skillQuestXp, trainQuests, questList, jobActive, SEED_BY_ID, fromCm, levelOf, xpAt, SKILLS, SKILL_QUESTS, STRIKE_QK, strikeStep, JOB_LEVEL, passiveId, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, MAIN_QUEST, mainOpen, mainMeet, mainHunt, huntGot, huntText, mainStop, holdsAll, mainTalk, mainLimit, mainGain, mainEndXp, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
+import { skillQuestXp, trainQuests, questList, jobActive, SEED_BY_ID, fromCm, levelOf, xpAt, SKILLS, SKILL_QUESTS, STRIKE_QK, strikeStep, JOB_LEVEL, passiveId, job2Active, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, MAIN_QUEST, mainOpen, mainMeet, mainHunt, huntGot, huntText, mainStop, holdsAll, mainTalk, mainLimit, mainGain, mainEndXp, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
 import { job2Complete, job2Finish } from './job2.js';
 import { SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, toolSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText, copyBagFree } from '../shared/shop.js';
 import { pickMat, takeMats, buildLevel } from '../shared/ages.js';
@@ -30,17 +30,18 @@ export const skillList = (s) => String(s ?? '').split(',').filter((k) => Object.
 //   직업 패시브 (Player.pk 가 쌓은 양, PASSIVE_QUESTS): 전직한 뒤 그 패시브 레벨(15·25)부터, 지금 직업의 패시브를 Lv 차례대로 하나씩
 //     (하나를 배우면 pk 를 0으로 비우고 다음 패시브를 센다)
 //   직업 액티브 Lv 20 (Player.aq, ACTIVE_QUEST): 전직한 뒤 Lv 20 부터 1단계(몬스터 수) → 2단계(필드보스)
+//   2차 직업 액티브 Lv 35 (Player.js·jn, JOB2_QUESTS): 2차 전직한 뒤 Lv 35 부터 두 단계. 세는 것은 server/job2.js
 const questReady = (p, id) => !!id && (SKILLS[id].job === '' || p.job === SKILLS[id].job) && levelOf(p.xp).lv >= SKILLS[id].lv && !skillList(p.sk).includes(id);
 // 훈련소에서 받은 퀘스트인지 (tq 가 아예 없으면 훈련소가 생기기 전 자료: 받은 것으로 본다)
 export const questTaken = (p, id) => p.tq === undefined || questList(p.tq).includes(id);
-const questOpen = (p, id) => questReady(p, id) && questTaken(p, id);
+export const questOpen = (p, id) => questReady(p, id) && questTaken(p, id);
 const canTake = (p) => trainQuests({ lv: levelOf(p.xp).lv, job: p.job, j2: p.j2, sk: skillList(p.sk) }).filter((id) => !questList(p.tq).includes(id));
 // 지금 할 수 있는 직업·스킬 퀘스트를 모두 받은 것으로 (훈련소가 아직 없는 마을 · 훈련소가 생기기 전 저장)
 export function takeAllQuests(p) {
   const ids = canTake(p);
   if (ids.length) p.tq = [...questList(p.tq), ...ids].join(',');
 }
-const learn = (p, id) => { p.sk = [...skillList(p.sk), id].join(','); p.xp += skillQuestXp(id); }; // 스킬 퀘스트로 배울 때만 온다
+export const learn = (p, id) => { p.sk = [...skillList(p.sk), id].join(','); p.xp += skillQuestXp(id); }; // 스킬 퀘스트로 배울 때만 온다
 // 강타: 배우면 단축키에 넣는 단계로 (경험치는 써 볼 때 준다)
 function learnStrike(p) { p.sk = [...skillList(p.sk), 'strike'].join(','); p.qk = STRIKE_QK.slot; }
 function endStrike(p) { p.qk = STRIKE_QK.done; p.xp += skillQuestXp('strike'); }
@@ -124,7 +125,7 @@ export function questDie(p) {
   if (openPassive(p)?.by === 'streak') { p.pk = 0; crumbs.delete(p); }
 }
 
-// 테스트 서버 /quest: 레벨이 모자라면 올려서 퀘스트를 모두 깬다 (튜토리얼 · 강타 · 전직 · 직업 패시브 · 2차 전직)
+// 테스트 서버 /quest: 레벨이 모자라면 올려서 퀘스트를 모두 깬다 (튜토리얼 · 강타 · 전직 · 직업 패시브 · 2차 전직 · Lv 35 스킬)
 // becomeJob(job): 전직 (index.js 의 바로 전직과 같게) · pickJob: 아직 모험가로 Lv10 이 넘었을 때 고를 직업
 // 돌려줌: 깬 퀘스트 이름들
 export function questClearAll(p, becomeJob, pickJob) {
@@ -145,6 +146,8 @@ export function questClearAll(p, becomeJob, pickJob) {
     const opts = job2Options(p.job);
     if (!job2Complete(p, p.jq || opts[Math.floor(Math.random() * opts.length)])) done.push(`${JOB2[p.j2].name} 2차 전직`);
   }
+  const bid = job2Active(p.j2);
+  if (questReady(p, bid)) { p.js = 0; p.jn = 0; learn(p, bid); done.push(`${SKILLS[bid].name} 스킬`); } // Lv 35 2차 액티브 스킬 퀘스트
   while (mainTo(p, MAIN_STEPS.length) || mainTold(p)); // 메인 퀘스트: 지금 레벨·전직으로 열린 장까지 (고양이와 이야기도 한 것으로)
   if ((p.mq ?? 0) > mq0) done.push(`메인 퀘스트 ${MAIN_STEPS[p.mq - 1].ch + 1}장까지`);
   return done;

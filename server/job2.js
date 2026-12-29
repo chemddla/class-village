@@ -3,15 +3,16 @@
 // 화면과 주고받는 것:
 //   학생 → 서버  job2Pick: 2차 직업 id (그 갈래로 시작 · 훈련소 안에서만) · job2Quit (진행 중인 갈래 포기) · job2Multi: 공격 한 번에 맞힌 몬스터 번호들
 //   1·2단계 세기: 몬스터 처치·피해·쓰러짐은 server/index.js 가 job2Kill · job2Hurt · job2Died 로 알려 준다 · 3단계는 작업대 제작(server/shop.js make)
-//   서버 → 학생  job2No: 못 한 까닭 · job2Step: [갈래 id, 마친 단계, 받은 경험치] (단계를 마쳤을 때)
-import { levelOf, JOB2, job2Open, fromCm } from '../shared/world.js';
+//   서버 → 학생  job2No: 못 한 까닭 · job2Step: [갈래 id, 마친 단계, 받은 경험치] (단계를 마쳤을 때) · skillStep: [스킬 id, 마친 단계] (Lv 35 스킬 퀘스트, 마지막 단계는 sk 로 안다)
+// 2차 전직을 마친 뒤에는 js·jn 을 Lv 35 액티브 스킬 퀘스트(shared/world.js JOB2_QUESTS)가 이어 쓴다: 세는 법이 같아서 아래 job2Add·job2Kill … 이 그대로 센다
+import { levelOf, JOB2, JOB2_QUESTS, job2Active, job2Open, fromCm } from '../shared/world.js';
 import { buildLevel } from '../shared/ages.js';
 import { TRAIN_LOT, roomAt } from '../shared/house.js';
 import { ownList, ownText } from '../shared/shop.js';
 import { FOREST_MOBS, FOREST_BOSSES, inForest } from '../shared/forest.js';
 import { SWAMP_MOBS, SWAMP_BOSSES, inSwamp } from '../shared/swamp.js';
 import { inDungeon } from '../shared/dungeon.js';
-import { questTaken } from './shop.js';
+import { questTaken, questOpen, learn } from './shop.js';
 
 // 2차 전직 퀘스트가 세는 몬스터: 깊은 숲('s' 번호) · 안개 늪('n' 번호) 몬스터와 두 곳의 필드보스 (던전 'd' · 들판 · 마을 몬스터는 안 셈)
 const WILD_BOSS = new Map([...FOREST_BOSSES, ...SWAMP_BOSSES].map((b) => [b.id, b.kind]));
@@ -24,8 +25,10 @@ export function wildKind(id) {
   return (id[0] === 's' ? FOREST_MOBS[i] : id[0] === 'n' ? SWAMP_MOBS[i] : null)?.kind ?? null;
 }
 
-// 지금 진행 중인 단계 데이터 (없으면 null)
-export const job2Step = (p) => (p?.jq && !p.j2 ? JOB2[p.jq]?.steps[(p.js || 1) - 1] ?? null : null);
+// 지금 하는 Lv 35 액티브 스킬 퀘스트의 스킬 id (안 열렸거나 안 받았거나 이미 배웠으면 null)
+const skillNow = (p) => { const id = job2Active(p?.j2); return id && questOpen(p, id) ? id : null; };
+// 지금 진행 중인 단계 데이터: 2차 전직 단계, 전직한 뒤에는 Lv 35 스킬 퀘스트 단계 (없으면 null)
+export const job2Step = (p) => (p?.j2 ? JOB2_QUESTS[skillNow(p)] : JOB2[p?.jq])?.steps[(p.js || 1) - 1] ?? null;
 
 // 고를 수 없는 까닭 (고를 수 있으면 '')
 export function job2CannotPick(p, id) {
@@ -65,10 +68,11 @@ export function job2Reset(p, by) {
   if (job2Step(p)?.by === by) p.jn = 0;
 }
 function job2StepDone(p) {
-  const done = p.js;
-  p.xp += JOB2[p.jq].steps[done - 1].xp ?? 0;
-  p.js = done + 1;
+  const done = p.js || 1, id = skillNow(p);
   p.jn = 0;
+  if (id && done === JOB2_QUESTS[id].steps.length) { p.js = 0; learn(p, id); return done; }
+  p.js = done + 1;
+  if (!id) p.xp += JOB2[p.jq].steps[done - 1].xp ?? 0;
   return done;
 }
 // 마지막 단계(무기 만들기)를 마침: 2차 직업이 정해지고 그 2차 무기를 가진다 (목검·돌검은 그대로 남는다)
@@ -81,11 +85,11 @@ export function job2Finish(p) {
   p.jn = 0;
   return true;
 }
-// 시험 서버: 지금 단계를 바로 마침 (무기 단계면 2차 직업이 됨). 돌려줌: 마친 단계 번호 (아무것도 안 했으면 0)
+// 시험 서버: 지금 단계를 바로 마침 (무기 단계면 2차 직업이 됨 · Lv 35 스킬 퀘스트 단계도). 돌려줌: 마친 단계 번호 (아무것도 안 했으면 0)
 export function job2Next(p) {
   const st = job2Step(p);
   if (!st) return 0;
-  const at = p.js;
+  const at = p.js || 1;
   if (st.by === 'make') return job2Finish(p) ? at : 0;
   p.jn = st.n;
   return job2StepDone(p);
@@ -172,7 +176,7 @@ export function job2Clear(p) {
 }
 
 export function setupJob2(room) {
-  const tell = (client, p, done) => { if (done) client.send('job2Step', [p.j2 || p.jq, done, JOB2[p.j2 || p.jq].steps[done - 1].xp ?? 0]); };
+  const tell = (client, p, done) => { if (!done) return; if (p.j2) { if (p.js) client.send('skillStep', [job2Active(p.j2), done]); } else client.send('job2Step', [p.jq, done, JOB2[p.jq].steps[done - 1].xp ?? 0]); };
   room.onMessage('job2Pick', (client, id) => {
     const p = room.state.players.get(client.sessionId);
     if (!p || typeof id !== 'string') return;

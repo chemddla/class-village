@@ -1041,6 +1041,7 @@ body:has(:is(#shop-panel, #build-panel):not(.hidden, [style*="left"])) #actions,
 .home-grid .he.full, .home-grid .ve.full { font-size: 10px; }
 /* 훈련소 접수대 창 (client/src/train.js): 왼쪽 그림 + 퀘스트 카드 */
 .train-card { display: grid; grid-template-columns: 38px 1fr; gap: 10px; align-items: start; line-height: 1.5; }
+.train-card .q-tale { margin: 4px 0 8px; } /* 이야기와 할 일을 띄운다 */
 .train-ico svg { width: 38px; height: 38px; }
 /* 용병 명부 (client/src/merc-panel.js) */
 .merc-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 14px; }

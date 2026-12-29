@@ -155,8 +155,10 @@ console.log('healer.check: ok', { '힐 Lv10·20·30': [10, 20, 30].map((l) => he
     const V = SKILLS.protect, en = h2.en, S35 = (o) => crossAtk(35, { tool: 'crossStaff', ...o });
     t += 60000;
     assert.equal(say('h', 'healer', 'protect'), undefined, 'Lv 30 은 아직 못 쓴다');
-    assert.ok(knowsSkill('protect', [], 'healer', 35, 'priest') && !knowsSkill('protect', [], 'healer', 34, 'priest') && !knowsSkill('protect', [], 'healer', 40, 'bard') && !knowsSkill('protect', [], 'healer', 40));
-    Object.assign(h2, { xp: xpAt(35), en: '', t: TOOLS.indexOf('woodCross') });
+    assert.ok(knowsSkill('protect', ['protect'], 'healer', 35, 'priest') && !knowsSkill('protect', [], 'healer', 35, 'priest') && !knowsSkill('protect', ['protect'], 'healer', 40, 'bard') && !knowsSkill('protect', ['protect'], 'healer', 40));
+    Object.assign(h2, { xp: xpAt(35), en: '', t: TOOLS.indexOf('crossStaff') });
+    assert.equal(say('h', 'healer', 'protect'), undefined, 'Lv 35 여도 스킬 퀘스트를 깨야 쓴다');
+    const sk0 = h2.sk; Object.assign(h2, { sk: `${sk0},protect`, t: TOOLS.indexOf('woodCross') });
     assert.equal(say('h', 'healer', 'protect'), undefined, '십장을 들어야 한다');
     h2.t = TOOLS.indexOf('crossStaff');
     const n = barrierAmount(S35()), w = wardAmount(S35());
@@ -172,7 +174,7 @@ console.log('healer.check: ok', { '힐 Lv10·20·30': [10, 20, 30].map((l) => he
     const sh = createShield();
     sh.give('protect', n5, V.dur, 0); sh.give('protect', n, V.dur, 5000);
     assert.deepEqual([sh.left(5001), sh.left(5000 + V.dur * 1000 - 1), sh.left(5000 + V.dur * 1000)], [n5, n5, 0]);
-    Object.assign(h2, { xp: xpAt(30), en }); hp.b = 40; t += 60000;
+    Object.assign(h2, { xp: xpAt(30), en, sk: sk0 }); hp.b = 40; t += 60000;
     console.log('보호 Lv35', n, w, '+5', n5, w5);
   }
   assert.equal(auraMs, JOB2.priest.aura.every * 1000);
@@ -210,9 +212,9 @@ console.log('healer.check: ok', { '힐 Lv10·20·30': [10, 20, 30].map((l) => he
     for (const k of ['atk', 'aspd', 'move']) assert.ok(B.traitDesc.includes(`+${B.aura[k] * 100}%`), k);
     // 신속의 노래 (Lv 35): 같은 규칙 · 듣는 동안만 서버가 이동을 더 허용한다
     const W = SKILLS.swiftSong, xp = h2.xp;
-    assert.ok(knowsSkill('swiftSong', [], 'healer', 35, 'bard') && !knowsSkill('swiftSong', [], 'healer', 34, 'bard') && !knowsSkill('swiftSong', [], 'healer', 40, 'priest'));
-    h2.xp = xpAt(34); assert.equal(say('h', 'healer', 'swiftSong'), undefined, 'Lv 35 부터');
-    h2.xp = xpAt(35); h2.t = TOOLS.indexOf('woodCross'); assert.equal(say('h', 'healer', 'swiftSong'), undefined, '하프를 들어야 한다');
+    assert.ok(knowsSkill('swiftSong', ['swiftSong'], 'healer', 35, 'bard') && !knowsSkill('swiftSong', [], 'healer', 35, 'bard') && !knowsSkill('swiftSong', ['swiftSong'], 'healer', 40, 'priest'));
+    h2.xp = xpAt(35); assert.equal(say('h', 'healer', 'swiftSong'), undefined, 'Lv 35 여도 스킬 퀘스트를 깨야 쓴다');
+    const sk0 = h2.sk; h2.sk = `${sk0},swiftSong`; h2.t = TOOLS.indexOf('woodCross'); assert.equal(say('h', 'healer', 'swiftSong'), undefined, '하프를 들어야 한다');
     h2.t = TOOLS.indexOf('woodHarp');
     assert.ok(!H.swift('h') && !H.swift('a'));
     const hpA = hp.a; hp.a = 0;
@@ -226,7 +228,7 @@ console.log('healer.check: ok', { '힐 Lv10·20·30': [10, 20, 30].map((l) => he
     H.gone('b'); assert.ok(!H.swift('b'));
     assert.ok(W.dur < W.cool);
     for (const w of [`${W.dur}초`, `${W.range}m`, `${W.song.aspd * 100}%`, `${W.song.move * 100}%`]) assert.ok(W.desc.includes(w), w);
-    h2.xp = xp;
+    h2.xp = xp; h2.sk = sk0;
     console.log('음유시인: ok');
   }
   // 성전사: 성령 회복 · 심판의 일격
@@ -247,7 +249,7 @@ console.log('healer.check: ok', { '힐 Lv10·20·30': [10, 20, 30].map((l) => he
     const R = SKILLS.maceRush;
     assert.deepEqual(R.weapons, { [E.tool]: ANIM.MACE_RUSH });
     assert.equal(Object.values(ANIM).filter((v) => v === ANIM.MACE_RUSH).length, 1, '응징의 돌격 동작 번호는 하나뿐');
-    assert.ok(knowsSkill('maceRush', [], 'healer', 35, 'exorcist') && !knowsSkill('maceRush', [], 'healer', 34, 'exorcist') && !knowsSkill('maceRush', [], 'healer', 40, 'priest'));
+    assert.ok(knowsSkill('maceRush', ['maceRush'], 'healer', 35, 'exorcist') && !knowsSkill('maceRush', [], 'healer', 35, 'exorcist') && !knowsSkill('maceRush', ['maceRush'], 'healer', 40, 'priest'));
     assert.ok(R.desc.includes(`${R.hits}번`) && R.power * R.hits > L.power, '한 마리에게는 심판의 일격보다 세다');
     console.log('성전사: ok');
   }

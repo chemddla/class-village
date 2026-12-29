@@ -747,7 +747,7 @@ export const SKILLS = {
   gale: { name: '질풍베기', icon: '⚡', type: 'active', job: 'thief', lv: 20, mp: 25, cool: 6, power: 3.0, dist: 4.5, width: 0.8, key: 'S',
     weapons: { dagger: ANIM.GALE },
     desc: '앞으로 단숨에 내달리며 지나가는 길의 몬스터를 모두 베어요' },
-  // 2차 직업 액티브: j2 로 2차 전직하고 lv 가 되면 저절로 배운다 (퀘스트 없음, knowsSkill). 첫 스킬의 lv 는 2차 전직 레벨(JOB2_LEVEL)과 같게, 두 번째는 35
+  // 2차 직업 액티브: j2 로 2차 전직하고 lv 가 되면 저절로 배운다 (퀘스트 없음, knowsSkill). 첫 스킬의 lv 는 2차 전직 레벨(JOB2_LEVEL)과 같게, 두 번째는 35 (이것은 스킬 퀘스트를 깨야 배운다, JOB2_QUESTS)
   // 대검 찌르기: 기를 모았다가 앞으로 뛰어들며 찔러, 앞으로 reach m · 좌우 width m 안의 몬스터를 모두 한 번에 power 배로 꿰뚫는다
   //   (대검 기본 공격은 넓은 부채꼴, 이것은 멀리 한 줄. 세기는 목검 기준: 대검 한 대 배수 2.8 은 붙지 않는다 · client/src/great.js)
   greatThrust: { name: '대검 찌르기', icon: '🗡️', type: 'active', job: 'warrior', j2: 'great', lv: 30, mp: 35, cool: 9, power: 4.0,
@@ -964,10 +964,64 @@ export const ACTIVE_QUEST = { lv: 20, steps: [
 ] };
 // 1단계를 다 하면 2단계 (aq: Player.aq)
 export const activeStep = (aq) => (aq >= ACTIVE_QUEST.steps[0].n ? 2 : 1);
+// Lv 35 2차 직업 액티브 스킬 퀘스트: 2차 전직한 뒤 Lv 35 가 되면 열리고 두 단계를 차례로 깨면 배운다
+//   단계 꼴과 세는 법은 2차 전직 단계(JOB2.steps)와 같다: 숲·늪 몬스터만, Player.js(단계)·jn(쌓은 양)을 이어 쓴다 (server/job2.js job2Step)
+//   1단계: 그 스킬다운 솜씨 (2차 전직 1단계보다 많이) · 2단계: 숲·늪 가장 깊은 곳 몬스터(Lv 33~40). 이야기는 client/src/skill-tales.js
+const DEEP = '숲 반딧불 숲속과 늪 안개 수렁에 있어요';
+export const JOB2_QUESTS = {
+  knightStance: { steps: [
+    { by: 'tank', n: 40, what: '맨 앞 지키기: 숲·늪 몬스터에게 가장 많이 맞으며 버티기 40번', tip: '친구보다 앞에 서서 공격을 받아 내요. 혼자 잡아도 한 대는 맞아야 쌓여요' },
+    { by: 'kinds', kinds: ['neukdae', 'geobuk'], n: 30, what: '길 막아서기: 숲 늑대(숲)·바위 거북(늪) 30마리', tip: DEEP }] },
+  twinFlurry: { steps: [
+    { by: 'chain', n: 20, gap: 8, what: '끊기지 않는 두 칼: 숲·늪 몬스터를 8초 안에 이어서 20마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요. 몬스터가 많은 숲 어귀·갈대 어귀가 좋아요' },
+    { by: 'kinds', kinds: ['neukdae', 'geomi'], n: 30, what: '둘에게는 둘로: 숲 늑대(숲)·테이프 거미(늪) 30마리', tip: DEEP }] },
+  greatSpin: { steps: [
+    { by: 'multi', n: 25, min: 3, what: '크게 휘젓기: 한 번 휘둘러 숲·늪 몬스터 셋 이상 맞히기 25번', tip: '몬스터가 모인 곳에서 휘둘러요' },
+    { by: 'kinds', kinds: ['saseum', 'geomi'], n: 30, what: '멈추지 않기: 큰 사슴벌레(숲)·테이프 거미(늪) 30마리', tip: DEEP }] },
+  sureShot: { steps: [
+    { by: 'far', n: 35, min: 15, what: '화살 믿기: 15m보다 멀리서 숲·늪 몬스터 마무리하기 35번', tip: '마지막 한 대를 멀리서 쏴요' },
+    { by: 'kinds', kinds: ['bandi', 'jangeo'], n: 30, what: '피하는 놈 맞히기: 반딧불이(숲)·찌릿 장어(늪) 30마리', tip: DEEP }] },
+  buckshot: { steps: [
+    { by: 'near', n: 35, max: 5, what: '한 발 더 가까이: 5m 안에서 숲·늪 몬스터 마무리하기 35번', tip: '마지막 한 대를 가까이 붙어서 쏴요' },
+    { by: 'kinds', kinds: ['saseum', 'geobuk'], n: 30, what: '단단한 등 뚫기: 큰 사슴벌레(숲)·바위 거북(늪) 30마리', tip: DEEP }] },
+  dogCall: { steps: [
+    { by: 'chain', n: 12, gap: 10, what: '발맞춰 달리기: 숲·늪 몬스터를 10초 안에 이어서 12마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요. 사냥개와 함께 몬스터가 많은 어귀에서 해 봐요' },
+    { by: 'kinds', kinds: ['neukdae', 'geomi'], n: 30, what: '늑대 소리 듣기: 숲 늑대(숲)·테이프 거미(늪) 30마리', tip: DEEP }] },
+  fireNova: { steps: [
+    { by: 'near', n: 30, max: 5, what: '불 품기: 5m 안에서 숲·늪 몬스터 마무리하기 30번', tip: '가까이 올 때까지 기다렸다가 쏴요' },
+    { by: 'kinds', kinds: ['saseum', 'geomi'], n: 30, what: '불씨 지키기: 큰 사슴벌레(숲)·테이프 거미(늪) 30마리', tip: DEEP }] },
+  iceStorm: { steps: [
+    { by: 'clean', n: 35, what: '아무도 못 들어오게: 한 대도 안 맞고 숲·늪 몬스터 잡기 35번', tip: '얼리고 물러나며 싸워요' },
+    { by: 'kinds', kinds: ['neukdae', 'jangeo'], n: 30, what: '빠른 놈 얼리기: 숲 늑대(숲)·찌릿 장어(늪) 30마리', tip: DEEP }] },
+  discharge: { steps: [
+    { by: 'chain', n: 20, gap: 8, what: '전기 쌓기: 숲·늪 몬스터를 8초 안에 이어서 20마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요. 몬스터가 많은 숲 어귀·갈대 어귀가 좋아요' },
+    { by: 'kinds', kinds: ['bandi', 'jangeo'], n: 30, what: '전기 나눠 받기: 반딧불이(숲)·찌릿 장어(늪) 30마리', tip: DEEP }] },
+  haste: { steps: [
+    { by: 'chain', n: 25, gap: 6, what: '멈추지 않는 발: 숲·늪 몬스터를 6초 안에 이어서 25마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요. 몬스터가 많은 숲 어귀·갈대 어귀가 좋아요' },
+    { by: 'kinds', kinds: ['neukdae', 'jangeo'], n: 30, what: '누가 더 빠른가: 숲 늑대(숲)·찌릿 장어(늪) 30마리', tip: DEEP }] },
+  starStorm: { steps: [
+    { by: 'nohit', n: 20, what: '쏟지 않기: 한 대도 안 맞고 숲·늪 몬스터 20마리 연달아 잡기', tip: '맞으면 처음부터예요. 구르기로 피하면 괜찮아요' },
+    { by: 'kinds', kinds: ['bandi', 'jangeo'], n: 30, what: '반짝이는 놈 잡기: 반딧불이(숲)·찌릿 장어(늪) 30마리', tip: DEEP }] },
+  execute: { steps: [
+    { by: 'quiet', n: 30, sec: 5, what: '말없이 끝내기: 안 맞고 5초 안에 숲·늪 몬스터 잡기 30번', tip: '첫 대를 맞힌 뒤 5초 안에 끝내요' },
+    { by: 'kinds', kinds: ['bandi', 'geomi'], n: 30, what: '눈빛 읽기: 반딧불이(숲)·테이프 거미(늪) 30마리', tip: DEEP }] },
+  protect: { steps: [
+    { by: 'heal', n: 8000, friend: 2, what: '아픈 곳 알기: 숲·늪에서 회복 스킬로 체력 8000 회복시키기', tip: '친구를 낫게 하면 두 배로 쌓여요. 다쳤을 때 써야 세요' },
+    { by: 'kinds', kinds: ['neukdae', 'geomi'], n: 25, what: '앞길 치워 주기: 숲 늑대(숲)·테이프 거미(늪) 25마리', tip: DEEP }] },
+  swiftSong: { steps: [
+    { by: 'cheer', n: 60, what: '발소리 듣기: 내 축복을 받고 숲·늪 몬스터 60마리 잡기', tip: '나도 친구도 세요. 축복을 받은 여럿이 함께 잡으면 사람 수만큼 쌓여요' },
+    { by: 'kinds', kinds: ['neukdae', 'jangeo'], n: 25, what: '빠른 박자 찾기: 숲 늑대(숲)·찌릿 장어(늪) 25마리', tip: DEEP }] },
+  maceRush: { steps: [
+    { by: 'brawl', n: 40, what: '한 걸음 더: 숲·늪 몬스터에게 맞으면서 내가 가장 많이 때려 쓰러뜨리기 40번', tip: '한 대는 맞아야 세요. 때리면 체력이 차니 물러서지 말아요' },
+    { by: 'kinds', kinds: ['saseum', 'geobuk'], n: 30, what: '문 두드리기: 큰 사슴벌레(숲)·바위 거북(늪) 30마리', tip: DEEP }] },
+};
+// 그 2차 직업이 스킬 퀘스트로 배우는 액티브 스킬 id (Lv 35 · 2차가 아니면 null)
+export const job2Active = (j2) => (j2 && Object.keys(JOB2_QUESTS).find((k) => SKILLS[k].j2 === j2)) || null;
 export const SKILL_QUESTS = {
   strike: { by: 'hit', n: 50, need: 'club', needName: '나무 몽둥이' }, // 나무 몽둥이로 몬스터를 n 번 맞히기 (몬스터 레벨은 상관없음. 2026-12-27 전에는 Lv 4~7 몬스터 20마리)
   ...PASSIVE_QUESTS,
   whirl: { active: true }, volley: { active: true }, fireball: { active: true }, gale: { active: true }, bless: { active: true }, // ACTIVE_QUEST (있으면 knowsSkill 이 저절로 배우게 하지 않는다)
+  ...JOB2_QUESTS,
 };
 // 강타 퀘스트 단계 (서버 Player.qk): 1 몽둥이로 맞히기(qk = 맞힌 수, SKILL_QUESTS.strike.n 이 되면 강타를 배운다) → 2 단축키에 넣기 → 3 한 번 쓰기
 // 배운 뒤에는 qk 가 단계 표시다. 강타를 배웠는데 qk 가 slot·use 가 아니면 다 마친 것 (단계가 생긴 2026-12-27 전에 배운 학생도)
@@ -1296,7 +1350,7 @@ export const job2Options = (job) => (job ? Object.keys(JOB2).filter((k) => JOB2[
 // 2차 전직 퀘스트가 열렸는지 (1차 직업 · 레벨 · 아직 2차가 아님)
 export const job2Open = (job, lv, j2 = '') => !j2 && lv >= JOB2_LEVEL && job2Options(job).length > 0;
 // ── 훈련소 퀘스트 ── 직업·스킬 퀘스트는 훈련소에서 받아야 쌓인다 (서버 Player.tq 에 받은 것을 쉼표로: 'strike,job,ironSkin')
-// 지금 할 수 있는 퀘스트 id: 'job' 전직 · 'job2' 2차 전직 · 나머지는 스킬 id (강타 · 다음 패시브 · Lv 20 액티브). sk: 배운 스킬 id 목록
+// 지금 할 수 있는 퀘스트 id: 'job' 전직 · 'job2' 2차 전직 · 나머지는 스킬 id (강타 · 다음 패시브 · Lv 20 액티브 · Lv 35 2차 액티브). sk: 배운 스킬 id 목록
 // qk: 강타 퀘스트 단계 (주면 배운 뒤 단축키·써 보기 단계가 남은 강타도 넣는다)
 export function trainQuests({ lv, job = '', j2 = '', sk = [], qk = 0 }) {
   const skill = (id) => id && lv >= SKILLS[id].lv && !sk.includes(id);
@@ -1305,6 +1359,7 @@ export function trainQuests({ lv, job = '', j2 = '', sk = [], qk = 0 }) {
     !job && lv >= JOB_LEVEL && 'job',
     ...[passiveId(job, sk), jobActive(job)].filter(skill).sort((a, b) => SKILLS[a].lv - SKILLS[b].lv),
     job2Open(job, lv, j2) && 'job2',
+    skill(job2Active(j2)) && job2Active(j2),
   ].filter(Boolean);
 }
 export const questList = (tq) => String(tq ?? '').split(',').filter((k) => k === 'job' || k === 'job2' || Object.hasOwn(SKILLS, k));
@@ -1322,7 +1377,7 @@ export function inGale(ax, az, rot, bx, bz, len = SKILLS.gale.dist, width = SKIL
 }
 // 스킬을 아는지: 퀘스트로 배운 것(sk · 직업 스킬은 지금 그 직업일 때만: 직업을 바꿔도 sk 에는 남아 있다) 이거나, 퀘스트가 없는 직업 스킬이면 그 직업으로 그 레벨이 됐는지
 // j2: 2차 직업. 2차 직업 액티브(SKILLS[…].j2)는 그 2차 직업이어야 안다
-export const knowsSkill = (id, sk, job, lv, j2 = '') => (sk.includes(id) && (!SKILLS[id]?.job || SKILLS[id].job === job)) || (!SKILL_QUESTS[id] && !!SKILLS[id]?.job && SKILLS[id].job === job && lv >= SKILLS[id].lv && (!SKILLS[id].j2 || SKILLS[id].j2 === j2) && !SKILLS[id].later); // later: 아직 배울 수 없는 스킬
+export const knowsSkill = (id, sk, job, lv, j2 = '') => (sk.includes(id) && (!SKILLS[id]?.job || SKILLS[id].job === job) && (!SKILLS[id]?.j2 || SKILLS[id].j2 === j2)) || (!SKILL_QUESTS[id] && !!SKILLS[id]?.job && SKILLS[id].job === job && lv >= SKILLS[id].lv && (!SKILLS[id].j2 || SKILLS[id].j2 === j2) && !SKILLS[id].later); // later: 아직 배울 수 없는 스킬
 // 강타에 맞는지: 보통 휘두르기보다 멀리·넓게 (앞쪽 1.8m · 좌우 약 69°)
 export function inStrike(ax, az, rot, bx, bz) {
   const dx = bx - ax;
