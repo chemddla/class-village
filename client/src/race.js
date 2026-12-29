@@ -11,7 +11,7 @@ import {
   punchAt, ropeAngle, ropeAt, turnAngle, applesAt, fanOn, seesawTilt, pillarY, groundAt, doorsOf, doorAt, acornAt,
   spinAngle, spinSpeed, topAt, cloudX, padDown, bridgeFront, moleU, moleUp, squirtAt, bubbleAt, respawnZ,
 } from '../../shared/race.js';
-import { paint, vertexColorToon, toon, basic, addOutline } from './materials.js';
+import { paint, vertexColorToon, vertexColorToonMany, toon, basic, addOutline } from './materials.js';
 import { makeLabel } from './label.js';
 import { buildPortal } from './portal.js';
 import { FX } from './fx.js';
@@ -373,7 +373,7 @@ function buildCourse(group, C) {
   if (C.pillars.length) {
     const g = blockSec('pillars');
     const pillarGeo = merged([paint(new THREE.CylinderGeometry(PILLAR.r, PILLAR.r, 5, 20).translate(0, -2.5, 0), 0xffffff), paint(new THREE.CylinderGeometry(PILLAR.r + 0.02, PILLAR.r + 0.02, 0.3, 20).translate(0, -0.15, 0), 0xdddddd)]);
-    const P = new THREE.InstancedMesh(pillarGeo, vertexColorToon, C.pillars.length);
+    const P = new THREE.InstancedMesh(pillarGeo, vertexColorToonMany, C.pillars.length);
     C.pillars.forEach((p, i) => P.setColorAt(i, new THREE.Color(PCOL[(p.r + p.c) % PCOL.length]).lerp(new THREE.Color(0xffffff), 0.35)));
     P.frustumCulled = false;
     addOutline(P, 0.02);
@@ -469,7 +469,7 @@ function buildCourse(group, C) {
   // 무너지는 다리 판자: 한 번에 그리는 InstancedMesh
   if (C.bridges.length) {
     const g = blockSec('bridges');
-    const P = new THREE.InstancedMesh(paint(new THREE.BoxGeometry(BRIDGE.half * 2, 0.18, 0.9), 0xffffff), vertexColorToon, C.bridges.length * BRIDGE.n);
+    const P = new THREE.InstancedMesh(paint(new THREE.BoxGeometry(BRIDGE.half * 2, 0.18, 0.9), 0xffffff), vertexColorToonMany, C.bridges.length * BRIDGE.n);
     for (let i = 0; i < P.count; i++) P.setColorAt(i, new THREE.Color(i % 2 ? 0xc89a62 : 0xb5834d));
     P.frustumCulled = false;
     addOutline(P, 0.015);

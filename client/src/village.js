@@ -17,7 +17,7 @@ import { VISITS } from '../../shared/house.js';
 import { buildPortal } from './portal.js';
 import { drawFossil } from './fossil-art.js';
 import {
-  toon, windToon, swayToon, hangToon, reedToon, buryToon, noSnow, basic, paint, vertexColorToon, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, gridGeometry, indexedNormals, curveDrop, TREE_TALL, CURVE, VIEW,
+  toon, windToon, swayToon, hangToon, reedToon, buryToon, noSnow, basic, paint, vertexColorToon, vertexColorToonMany, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, gridGeometry, indexedNormals, curveDrop, TREE_TALL, CURVE, VIEW,
   LINES,
 } from './materials.js';
 import { propParts, stoneGeometry, shadeFacets } from './props.js';
@@ -878,6 +878,7 @@ function buildTrees(group) {
     return col.setRGB(1, 1, 1);
   };
   const leafMat = seasonLeaves(swayToon(0xffffff, { vertexColors: true }));
+  const fruitMat = seasonLeaves(swayToon(0xffffff, { vertexColors: true })); // 과일나무는 한 그루씩 그려서 따로 (materials.js vertexColorToonMany 와 같은 까닭)
   const thornMat = swayToon(0xffffff, { vertexColors: true }); // 사막 가시나무는 철 따라 물들지 않는다
   const hangMat = seasonLeaves(hangToon(0xffffff, { vertexColors: true })); // 4 버드나무: 늘어진 가닥이 그네처럼
   // 멀리(LOD_NEAR) · 아주 멀리(LOD_FAR) 쓸 거친 잎. 뾰족한 나무는 갈래 수를 줄인다
@@ -908,7 +909,7 @@ function buildTrees(group) {
   const fruitMeshes = new Map(); // 나무 번호 → 잎+과일 덩어리
   for (const { t, i } of kinds[3]) {
     const b = base[i];
-    const mesh = new THREE.Mesh(fruitCanopy(fruitOf(WORLD.fruitTrees.indexOf(i))), leafMat);
+    const mesh = new THREE.Mesh(fruitCanopy(fruitOf(WORLD.fruitTrees.indexOf(i))), fruitMat);
     mesh.matrixAutoUpdate = false;
     mesh.matrix.compose(b.pos, b.q, s.setScalar(t.s));
     b.leaves = (mm) => { mesh.matrix.copy(mm); mesh.matrixWorldNeedsUpdate = true; };
@@ -1302,7 +1303,7 @@ function buildMeadow(group, { low = false } = {}) {
     paint(new THREE.SphereGeometry(0.018, 5, 3).scale(1.4, 0.6, 1).translate(-0.025, 0.03, -0.02), 0xe8d49a),
   ]);
   const sPose = (f) => m.compose(p.set(f.x, 0, f.z), q.identity(), s.setScalar(1));
-  const seedAt = instancedCells(group, plain, (n) => new THREE.InstancedMesh(seedGeo, vertexColorToon, n), (mesh, j, i) => mesh.setMatrixAt(j, sPose(plain[i])), { tall: 0 });
+  const seedAt = instancedCells(group, plain, (n) => new THREE.InstancedMesh(seedGeo, vertexColorToonMany, n), (mesh, j, i) => mesh.setMatrixAt(j, sPose(plain[i])), { tall: 0 });
   plain.forEach((f, i) => { at(f).seed = seedAt[i]; seedAt[i].mesh.setMatrixAt(seedAt[i].j, m.makeScale(0, 0, 0)); });
   const put = (sl, on, k = 1) => {
     if (!sl) return;

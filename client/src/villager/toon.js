@@ -33,6 +33,7 @@ export function outlineMaterial(thickness, color, seam = null, skinned = false) 
     // 가벼운 모드(materials.js LINES): 함께 쓰는 재질은 모아서 숨기고, 캐릭터마다의 재질은 캐릭터 setOutline 이 끈다
     if (seam) m.visible = LINES.on; else lineMat(m);
     m.userData.seam = seam;
+    m.userData.skinTwin = () => outlineMaterial(thickness, color, seam, true); // 묶어서 휘는 메시로 그릴 때 쓸 짝 (batchRigid)
     m.onBeforeCompile = (sh) => {
       // noLine: 정점마다 외곽선을 줄이는 정도(0~1). 이 속성이 없는 메시는 0으로 읽혀 평소 두께 그대로다
       // armSeam: 어깨 관절 둘레 몸통 쪽 이음새 (오른쪽 음수, 왼쪽 양수). 팔을 내리고 있을 때만(seamHide) 외곽선을 지운다
@@ -128,9 +129,11 @@ export function addOutline(mesh, thickness = 0.012, color = OUTLINE_COLOR) {
 }
 
 // 원래 재질의 색·텍스처·범프를 그대로 옮긴 툰 재질 (원래 재질이 버려지면 같이 버림)
-const toonCache = new WeakMap();
-function toonOf(src) {
-  let t = toonCache.get(src);
+// skinned: 휘는 메시용은 따로 (outlineMaterial 과 같은 까닭: 긴 머리 자락과 머리통이 한 재질)
+const toonCache = new WeakMap(), toonSkinCache = new WeakMap();
+function toonOf(src, skinned) {
+  const cache = skinned ? toonSkinCache : toonCache;
+  let t = cache.get(src);
   if (!t) {
     t = new THREE.MeshToonMaterial({
       color: src.color, map: src.map, bumpMap: src.bumpMap, bumpScale: src.bumpScale, side: src.side, vertexColors: src.vertexColors,
@@ -144,7 +147,7 @@ function toonOf(src) {
       t.customProgramCacheKey = src.customProgramCacheKey;
     }
     src.addEventListener('dispose', () => t.dispose());
-    toonCache.set(src, t);
+    cache.set(src, t);
   }
   return t;
 }
@@ -159,7 +162,7 @@ export function syncToon(root, on, widthScale = 1) {
     if (mat.transparent || NO_OUTLINE.has(m.name)) return;
     if (on) {
       m.userData.pbr = mat;
-      m.material = toonOf(mat);
+      m.material = toonOf(mat, !!m.isSkinnedMesh);
       if (!m.userData.outline && !m.userData.noOutline) {
         // 얼굴·머리·옷은 0.012, 신발끈·꽃잎 같은 작은 부품은 크기에 맞춰 더 얇게
         if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
@@ -533,7 +536,7 @@ export function batchRigid(root, skip, { paint = false, ownPaint = false } = {})
     const mat0 = list[0].material;
     const own = painted && ownPaint ? paintMaterial(mat0.side, true, !!mat0.userData.soft).clone() : null; // 셰이더는 같아 새로 짓지 않는다
     const mesh = new THREE.SkinnedMesh(mergeGeometries(parts),
-      line ? outlineMaterial(T, list[0].userData.color, null, true) : own ?? (painted ? paintMaterial(mat0.side, true, !!mat0.userData.soft) : mat0));
+      line ? outlineMaterial(T, list[0].userData.color, null, true) : own ?? (painted ? paintMaterial(mat0.side, true, !!mat0.userData.soft) : mat0.userData.skinTwin?.() ?? mat0));
     mesh.name = '묶음';
     mesh.renderOrder = list[0].renderOrder;
     mesh.frustumCulled = false;

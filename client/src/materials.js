@@ -364,8 +364,9 @@ export function setLines(on) { LINES.on = on; LINES.k.value = on ? 1 : 0; for (c
 // ── 외곽선: 법선 방향으로 부풀린 뒷면 껍질 (캐릭터와 같은 갈색, 둥근 지평선도 똑같이 적용) ──
 const OUTLINE_COLOR = 0x4a3525;
 const outlineMats = new Map();
-function outlineMaterial(t, sway = false, bury = false) {
-  const key = `${t}:${sway}:${bury}`;
+// many: InstancedMesh 용은 따로 (vertexColorToonMany 와 같은 까닭)
+function outlineMaterial(t, sway = false, bury = false, many = false) {
+  const key = `${t}:${sway}:${bury}:${many}`;
   if (!outlineMats.has(key)) {
     const m = lineMat(new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, side: THREE.BackSide }));
     // 법선 0인 꼭짓점은 NaN 대신 제자리 · 두께는 도형 안 단위라 월드 크기(olS)로 나눠 최소 두께(uOutlineMin × 카메라 거리)와 견준다
@@ -417,7 +418,7 @@ export const setHull = (geo, hull) => { hullCache.set(geo, hull); };
 export function addOutline(mesh, thickness = 0.035, { sway = false, bury = false } = {}) {
   if (!LINES.on) return mesh;
   const geo = hullGeometry(mesh.geometry);
-  const mat = outlineMaterial(thickness, sway, bury);
+  const mat = outlineMaterial(thickness, sway, bury, !!mesh.isInstancedMesh);
   let o;
   if (mesh.isInstancedMesh) {
     o = new THREE.InstancedMesh(geo, mat, mesh.count);
@@ -629,6 +630,8 @@ function coarseTile(g, seg, tx, ty, w, h) {
 
 // 꼭짓점마다 색을 넣은 도형을 하나로 합칠 때 쓰는 재질 (캐릭터 등)
 export const vertexColorToon = toon(0xffffff, { vertexColors: true });
+// 같은 것을 InstancedMesh(여럿 한꺼번에 그리기)에 쓸 때: 한 재질을 보통 메시와 함께 쓰면 three 가 번갈아 그릴 때마다 셰이더를 다시 고르느라 메모리·시간을 쓴다
+export const vertexColorToonMany = toon(0xffffff, { vertexColors: true });
 // 밤에 창에 불이 켜지는 건물·집 재질: vertexColorToon 과 같고, 유리 색(GLASS) 꼭짓점이 lit.value(0~1)만큼 노랗게 빛난다.
 // 건물·집마다 하나씩 만들어 따로 켜고 끈다 (그리기 방식은 함께 쓴다)
 export const GLASS = [0x9fd3e6, 0xcfeaf3, 0xbfe3f0, 0xcfeefa, 0xcfe6ee, 0xffd98a]; // 건물 창(C.window) · 옷가게 쇼윈도 · 집 창문 벽 · 집 안 창 · 상점 진열창 · 마당 등불·텐트 등불

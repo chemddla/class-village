@@ -8,7 +8,7 @@ import {
   desertPathDist, desertZone,
 } from '../../shared/desert.js';
 import { PORTALS, terrainH } from '../../shared/world.js';
-import { GLOWS, basic, toon, swayToon, windToon, vertexColorToon, addOutline, instancedCells, tiled, paint, cullMesh } from './materials.js';
+import { GLOWS, basic, toon, swayToon, windToon, vertexColorToon, vertexColorToonMany, addOutline, instancedCells, tiled, paint, cullMesh } from './materials.js';
 import { snowGround, edgeLayer } from './village.js';
 import { makeFx } from './build.js';
 import { FX } from './fx.js';
@@ -349,7 +349,7 @@ function flagGeometry() {
 // 굴러다니는 풀 뭉치: 바람을 따라 동쪽으로 통통 굴러간다. 내 둘레에서만 돌려쓴다 (화면에만 있고 부딪히지 않는다)
 function buildTumble(group, count) {
   const geo = merge(Array.from({ length: 7 }, (_, i) => paint(new THREE.TorusGeometry(0.36 + (i % 3) * 0.05, 0.022, 3, 11).rotateX(i * 0.9).rotateY(i * 1.7), i % 2 ? 0xb08d52 : 0xcaa766)));
-  const mesh = new THREE.InstancedMesh(geo, vertexColorToon, count);
+  const mesh = new THREE.InstancedMesh(geo, vertexColorToonMany, count);
   mesh.frustumCulled = false;
   group.add(mesh);
   const list = Array.from({ length: count }, (_, i) => ({ x: 1e6, z: 0, s: 0.75 + (i % 3) * 0.2, v: 2.2 + (i % 4) * 0.5, k: i * 1.7, wait: i * 1.5 }));
@@ -405,7 +405,7 @@ function buildLizards(group, count) {
     paint(new THREE.ConeGeometry(0.065, 0.5, 6).rotateX(-Math.PI / 2).translate(0, 0.07, -0.4), 0x7a9a4c), paint(new THREE.SphereGeometry(0.09, 6, 4).scale(0.5, 0.4, 2).translate(0, 0.155, 0), 0xf0c14b),
     ...[-1, 1].flatMap((k) => [paint(new THREE.SphereGeometry(0.03, 5, 4).translate(k * 0.07, 0.17, 0.3), 0x3a2f26), ...[0.13, -0.12].map((z) => paint(new THREE.CapsuleGeometry(0.025, 0.13, 2, 4).rotateZ(Math.PI / 2 - k * 0.35).translate(k * 0.14, 0.05, z), G))]),
   ]);
-  const mesh = new THREE.InstancedMesh(geo, vertexColorToon, count);
+  const mesh = new THREE.InstancedMesh(geo, vertexColorToonMany, count);
   mesh.frustumCulled = false;
   group.add(mesh);
   const list = Array.from({ length: count }, (_, i) => ({ x: 1e6, z: 0, a: i, run: 0 }));
@@ -569,9 +569,9 @@ export function buildDesert(scene, { low = false } = {}) {
   for (let k = 0; k < 3; k++) many(cliffs.filter((o) => o.look === k), rockGeometry(k * 2.1 + 1), rockMat, (o) => [o.r, o.h], { tall: 14, lo: rockGeometry(k * 2.1 + 1, { sides: 8 }), line: 0.011, // 크기를 곱해 늘리므로 선은 얇게
     tint: rockTint });
   many(cliffs.filter((o) => o.look === 3), rockGeometry(4.4, { sides: 22, bands: 9, taper: 0.2 }), rockMat, (o) => [o.r, o.h], { tall: 18, lo: rockGeometry(4.4, { sides: 12, bands: 9, taper: 0.2 }), line: 0.005, tint: rockTint });
-  for (const [look, near, far] of [[0, cactusGeometry(), cactusGeometry(6)], [1, barrelGeometry(), barrelGeometry(6)]]) many(cacti.filter((o) => o.look === look), near, vertexColorToon, (o) => [o.s], { tall: 3, lo: far });
+  for (const [look, near, far] of [[0, cactusGeometry(), cactusGeometry(6)], [1, barrelGeometry(), barrelGeometry(6)]]) many(cacti.filter((o) => o.look === look), near, vertexColorToonMany, (o) => [o.s], { tall: 3, lo: far });
   const heights = [...new Set(pillars.map((o) => (o.h > 5 ? o.h : Math.round(o.h * 2) / 2)))];
-  for (const h of heights) many(pillars.filter((o) => (o.h > 5 ? o.h : Math.round(o.h * 2) / 2) === h), pillarGeometry(h, h > 5), vertexColorToon, () => [1], { tall: 8 });
+  for (const h of heights) many(pillars.filter((o) => (o.h > 5 ? o.h : Math.round(o.h * 2) / 2) === h), pillarGeometry(h, h > 5), vertexColorToonMany, () => [1], { tall: 8 });
   const thinned = [];
   many(shrubs, shrubGeometry(), windToon(0xffffff, { vertexColors: true }), (o) => [o.s * 1.2], { tall: 0, thin: (mesh) => thinned.push(mesh) });
   // 무너진 벽: 벽마다 돌 덩이를 쌓아 끝으로 갈수록 낮게
@@ -590,7 +590,7 @@ export function buildDesert(scene, { low = false } = {}) {
   for (const o of OBELISKS) putOne(group, obeliskParts(o), 11, 0.035);
   for (const o of BALANCED) putOne(group, balancedParts(o), 9, 0.05);
   for (const o of OASES) { putOne(group, lilyParts(o), 1, 0.015); putOne(group, rimParts(o), 1, 0.02); }
-  for (const [kind, make] of Object.entries(FIND_GEO)) many(finds.filter((o) => o.kind === kind), merge(make()), vertexColorToon, () => [1.15], { tall: 3, line: 0.025 });
+  for (const [kind, make] of Object.entries(FIND_GEO)) many(finds.filter((o) => o.kind === kind), merge(make()), vertexColorToonMany, () => [1.15], { tall: 3, line: 0.025 });
   const [ship, hull] = shipParts();
   putOne(group, ship, 11, 0.04);
   putOne(group, hull, 11, 0);
