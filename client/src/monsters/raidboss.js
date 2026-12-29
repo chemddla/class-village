@@ -355,12 +355,19 @@ function tyrannoBody() {
   return { root, hips, torso: torsoJ, neck, jaw, mouth, arms, legs, tail };
 }
 
+// 다 쓴 몸은 두었다가 다시 쓴다: 겉면 점을 하나하나 셈해 만들어서(이 컴퓨터 0.13초, 태블릿은 열 배쯤) 레이드에 들어갈 때마다 화면이 멈췄고,
+// 나갈 때 모양 자료가 그래픽 메모리에 남아 쌓였다. 첫 몸은 로딩 때 만든다 (main.js warmJobs). 자세는 pose() 가 매 장면 처음부터 다시 정한다
+let spareBody = null;
 export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush } = {}) {
   const BS = RAID_BOSSES[boss] ?? RAID_BOSSES[RAID_BOSS_NOW];
   // lv 0: 레벨 차이 빗나감(main.js rollHit)을 받지 않는다 (반 전원이 함께 싸우는 보스라 레벨이 낮아도 맞힘)
   const stats = { name: BS.name, lv: 0, hp: 1, atk: BS.atk, def: BS.def, eva: BS.eva, crit: BS.crit, el: BS.el };
-  const body = tyrannoBody();
+  const body = spareBody ?? tyrannoBody();
+  spareBody = null;
   const root = body.root;
+  root.visible = true;
+  root.position.set(0, 0, 0);
+  root.rotation.set(0, 0, 0);
   root.userData.batches = []; // 부품을 묶지 않음
   const S = BS.size ?? 1; // 화면 몸 배율 (관절·자세는 원래 크기로 잡고 통째로 줄인다) · 이펙트 크기·높이도 이만큼
   root.scale.setScalar(S);
@@ -741,6 +748,7 @@ export function createRaidBoss(scene, { boss = RAID_BOSS_NOW, onAttack, onPush }
     setShown(on) { root.visible = !!on; if (!on) hideWarns(); },
     dispose() {
       root.removeFromParent();
+      spareBody = body;
       for (const p of fxParts) { p.m.removeFromParent(); p.m.material.dispose(); }
       for (const w of allWarns()) for (const m of w.meshes) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
     },
