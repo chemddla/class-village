@@ -7387,6 +7387,7 @@ const input = createInput({
   onAction(name) {
     if (!me || local.talk) return;
     if (isDown() && /^(attack|jump|dodge|pick|life|lifeTool|unstuck|talk|(skill|use|emote)[0-9])$/.test(name)) return; // 쓰러져 있는 동안: 창 열기·지도·채팅만 된다
+    if (onRace && race.stunned() && /^(attack|jump|dodge|skill[1-8])$/.test(name)) return; // 경주장: 장애물에 맞아 밀려나는 동안
     if (name === 'attack') name = clickAction();
     if (!name) return;
     if (name === 'menu') { if (onArena) openFpsMenu('main'); return; } // 대결장 메뉴 버튼 (Esc 와 같음)
@@ -7413,7 +7414,8 @@ const input = createInput({
     if (name === 'behind') { local.recenter = me.targetRot + Math.PI; return; } // V: 누른 순간 보던 쪽의 등 뒤로 스르르 (그 뒤에 돌아도 따라가지 않음)
     if (onArena && duel.down() && (name === 'jump' || name === 'dodge')) { duel.watchNext(); return; } // 대결장에서 쓰러져 관전하는 동안: 스페이스로 볼 팀원 바꾸기
     if (name === 'jump') {
-      if (onArena) { if (!inAir() && local.hurt <= 0 && !local.crouch) startAct(ANIM.JUMP); return; } // 대결장: 점프만 (공중제비 없음, 앉아서는 못 뜀)
+      if (onRace && !race.canJump()) return; // 경주장: 내려앉고 잠깐 쉬어야 다시 뛴다
+      if (onArena || onRace) { if (!inAir() && local.hurt <= 0 && !local.crouch) startAct(ANIM.JUMP); return; } // 대결장·경주장: 점프만 (공중제비 없음, 앉아서는 못 뜀)
       // 더블 점프: 떠 있는 동안 한 번 더 누르면 앞으로 공중제비
       const up = actTime(local.act) - local.actLeft;
       // 닌자(표창을 든 동안): 트리플 점프. 점프 → 공중에서 한 번 더 도약 → 공중제비
@@ -7431,7 +7433,7 @@ const input = createInput({
     }
     else if (name === 'dodge') {
       if (onArena) return; // 대결장: 구르기 없음 (스페이스바는 점프)
-      if (canTeleport(myJob, myJ2)) { teleport(); return; } // 마법사 2차 전직: 구르기 대신 텔레포트
+      if (canTeleport(myJob, myJ2) && !onRace) { teleport(); return; } // 마법사 2차 전직: 구르기 대신 텔레포트 (경주장은 모두 같게 구르기)
       // 맞는 중·쿨타임·떠 있는 동안(점프·공중 공격·내리찍기 착지 전)에는 못 한다.
       // 땅에서 하는 공격은 휘두르는 도중이라도 끊고 바로 구른다 (끊긴 공격은 맞히지 않는다)
       // 방향키(조이스틱)를 누르고 있으면 그쪽으로, 아니면 보던 쪽(정면)으로
@@ -7441,7 +7443,7 @@ const input = createInput({
       if (local.fishing) stopFishing();
       // 닌자(표창을 든 동안): 달리는 중이면 구르기 대신 순식간에 앞으로 내달린다 (JOB2.ninja.step). 걸을 때·서 있을 때는 구르기
       // 마나(JOB2.ninja.step.mp)를 쓴다. 모자라면 마나 칸만 깜빡이고 그냥 구른다
-      const dashing = local.tool === SHURI && myJ2 === 'ninja' && input.read().run && input.read().mag > 0;
+      const dashing = !onRace && local.tool === SHURI && myJ2 === 'ninja' && input.read().run && input.read().mag > 0;
       if (dashing && stats.mp < JOB2.ninja.step.mp) statShort('mp');
       const step = dashing && stats.mp >= JOB2.ninja.step.mp && useMana(JOB2.ninja.step.mp) ? JOB2.ninja.step : null;
       if (step) room?.send('ninjaStep'); // 서버가 대시 거리만큼 이동 허용을 더해 준다 (달리며 잇달아 쓰면 뒤로 되돌려졌다)
@@ -9525,6 +9527,11 @@ function aimTurn(inp, dt, rate = BOW_AIM_TURN) {
 function updateMe(dt) {
   input.setNoRun(!onArena && !onRace && canTeleport(myJob, myJ2)); // 마법사 2차 전직: 달리지 못한다 (텔레포트로 다닌다). 대결장·경주장은 모두 같게
   const inp = input.read();
+  if (onRace && race.stunned()) { // 경주장: 장애물에 맞아 밀려나는 동안은 못 움직인다 (구르기·달려드는 공격도 끊긴다)
+    inp.mag = 0;
+    local.dodge = Math.min(local.dodge, 0);
+    if (ATTACKS.has(local.act) && !AIRBORNE.has(local.act)) local.actLeft = 0;
+  }
   if (inp.mag === 0) local.goArmed = true; // 집 안 계단·방 문: 방향키를 떼면 다시 밀어 건너갈 수 있다
   // 대결장: 발 높이보다 낮은 짚단·망루는 넘어간다 (shared/duel.js). 점프 중 발 높이는 뛴 자리 높이 + 포물선 (공중에서 짚단에 닿아도 더 오르지 않는다)
   const lift = jumpLift();

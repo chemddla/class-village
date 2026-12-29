@@ -7,7 +7,8 @@
 //    방마다 경주장이 따로 있다 (SLOT_X 자리마다 같은 모양 길, 한꺼번에 RACE_SLOTS 방까지). 한 방은 RACE_ROOM_MAX 명까지
 // 2. 대기실에서 친구들이 '준비 완료'를 누르고, 모두 준비되면 방장이 '출발'을 누른다 (혼자면 바로 출발할 수 있다). READY 초 3·2·1 뒤 문이 열린다
 // 3. 경주 중인 방에는 들어갈 수 없다. 방장이 나가면 다음 친구가 방장, 아무도 없으면 방이 없어진다
-// 4. 장애물 구간 24종 (BLOCKS). 판마다 seed 로 섞어서 결승선까지 들어가는 만큼 차례로 놓는다 (layoutOf). 맞으면 넘어지지 않고 밀려나기만 한다
+// 4. 장애물 구간 24종 (BLOCKS). 판마다 seed 로 섞어서 결승선까지 들어가는 만큼 차례로 놓는다 (layoutOf). 맞으면 넘어지지 않고 밀려나며 잠깐 못 움직인다
+//    경주장에서는 직업에 상관없이 점프·구르기만 (공중제비·텔레포트·닌자 대시 없음), 내려앉고 잠깐 쉬어야 다시 뛴다
 //    통나무 · 쿠션 주먹 · 빙글 막대 · 줄넘기 · 회전문 · 거꾸로 길 · 십자 막대 · 선풍기 · 시소(물) · 빙글 원판 · 꽝 발판 · 종이 문
 //    · 오르락 기둥(물) · 도토리 · 흔들 망치 · 담장 원판 · 롤러 허들 · 팽이 · 둥실 구름(물) · 연잎(물) · 무너지는 다리(물) · 두더지 · 물총 꽃 · 비눗방울
 //    물에 빠지면 그 구간 앞(respawnZ)에서 다시. 물음표 발판의 꽝은 FAKE_SHAKE 초 덜덜 떨다 떨어진다
@@ -53,7 +54,7 @@ export const BLOCKS = {
   logs: { len: 26 }, punch: { len: 18 }, bar: { len: 13 }, ropes: { len: 11 }, turns: { len: 13 }, belt: { len: 15 },
   cross: { len: 12 }, fans: { len: 12 }, seesaw: { len: 13.5, water: [0.4, 13] }, disc: { len: 12.5 }, tiles: { len: 20 },
   doors: { len: 8 }, pillars: { len: 11.5, water: [0.4, 10.8] }, acorns: { len: 12 }, hammers: { len: 18 },
-  spin: { len: 12 }, rollers: { len: 13 }, tops: { len: 13 }, clouds: { len: 13, water: [0.4, 12.6] },
+  spin: { len: 12 }, rollers: { len: 15 }, tops: { len: 13 }, clouds: { len: 13, water: [0.4, 12.6] },
   pads: { len: 13, water: [0.4, 12.6] }, bridges: { len: 14, water: [0.5, 13.5] }, moles: { len: 13 }, squirts: { len: 13 }, bubbles: { len: 13 },
 };
 const GAP = 2; // 구간 사이 빈 바닥 (가운데쯤이 다시 서는 자리)
@@ -69,6 +70,8 @@ export const tileKind = (i) => TILE_KIND[Math.floor(i / TILES.cols)];
 // reach: 주먹이 뻗는 길이 (m) · size: 주먹 크기 배수 · push / time: 맞으면 밀려나는 빠르기와 시간
 export const PUNCH = { reach: 5, size: 1.3, push: 14, time: 0.55 };
 export const ROPE = { y: 1.78, r: 1.72 };
+// 줄이 (가운데에서 dx m) 자리에서 축 아래로 처진 만큼. 난간 곁에서도 발밑까지 내려오게 가운데는 평평하고 양 끝만 올라간다
+export const ropeSag = (dx) => ROPE.r * Math.max(0, 1 - (dx / (RACE.half + 0.4)) ** 8);
 export const TURN_R = 1.8;
 export const BELT = { speed: 2.4, apple: 0.55, lanes: [-3.5, 0.5, 3] };
 export const FAN = { reach: 2.4, push: 5.5 };
@@ -78,8 +81,8 @@ export const ACORN = { n: 5, period: 2.4, size: 1.6, r: 1.4 };
 export const DOORS = { xs: [-4.8, -2.4, 0, 2.4, 4.8].map((x) => RACE.x + x), w: 2.2 };
 export const DOOR_POSTS = [-3.6, -1.2, 1.2, 3.6].map((x) => RACE.x + x);
 // 새 구간: 담장 원판 · 롤러 허들 · 팽이 · 둥실 구름 · 연잎 · 무너지는 다리 · 두더지 · 물총 꽃 · 비눗방울
-export const SPIN = { r: 5, arm0: 0.8, arm1: 5, n: 3 }; // 원판 위 담장 셋 (가운데에서 arm0 ~ arm1 m)
-export const ROLLER = { r: 0.5 }; // 길을 가로질러 누운 롤러 (점프로 넘는다)
+export const SPIN = { r: 5.6, arm0: 0.8, arm1: 5.6, n: 3 }; // 원판 위 담장 셋 (가운데에서 arm0 ~ arm1 m)
+export const ROLLER = { r: 0.4 }; // 길을 가로질러 누운 롤러 (점프로 넘는다. 점프 높이 0.85m 보다 낮아야 발이 안 묻힌다)
 export const TOP = { n: 4, r: 1.2 };
 export const CLOUD = { hx: 1.9, hz: 1.3, y: 0.5 };
 export const PAD = { r: 1.25, period: 3.6, y: 0.05, pond: -0.25 };
@@ -121,7 +124,7 @@ export function courseOf(seed) {
       // 빙글 막대 (가운데에서 len m). w: 도는 빠르기(rad/s, 부호가 방향) · arms: 갈래 수 · tip: 끝 공 · disc: 바닥 원판 (서면 몸이 함께 돈다)
       case 'bar': C.sweepers.push({ kind: 'bar', z: z + 6.5, len: 5.7, w: 1.3, arms: 2 }); break;
       case 'cross': C.sweepers.push({ kind: 'cross', z: z + 6, len: 5.1, w: -0.75, arms: 4, tip: 0.42 }); break;
-      case 'disc': C.sweepers.push({ kind: 'disc', z: z + 6.25, len: 4, w: -1.5, arms: 2, disc: { r: 5.6, w: 0.5 } }); break;
+      case 'disc': C.sweepers.push({ kind: 'disc', z: z + 6.25, len: 5.4, w: -1.5, arms: 2, disc: { r: 5.6, w: 0.5 } }); break;
       // 줄넘기 둘: 줄마다 박자 ph · 빠르기 w 가 달라 같이 넘기 어렵다
       case 'ropes': C.ropes.push({ z: z + 2.5, ph: 0, w: 1 }, { z: z + 7.5, ph: 2.2, w: 1.18 }); break;
       case 'turns': for (const [x, dz, dir] of [[-4, 4, 1], [0, 4, -1], [4, 4, 1], [-2, 9.5, -1], [2, 9.5, 1]]) C.turns.push({ x: X + x, z: z + dz, dir }); break;
@@ -139,12 +142,12 @@ export function courseOf(seed) {
         { kind: 'ball', z: z + 15, ph: 4.2, hx: 1.0, hz: 1.0, push: 11, round: true },
       ].map((h) => ({ ...h, amp: 4.7, w: 1.7 }))); break;
       case 'spin': C.spins.push({ z: z + 6 }); break;
-      case 'rollers': [2.5, 6.5, 10.5].forEach((dz, k) => C.rollers.push({ z: z + dz, sp: [2.6, 4.2, 3.4][k] })); break;
+      case 'rollers': [2, 7.5, 13].forEach((dz, k) => C.rollers.push({ z: z + dz, sp: [2.6, 4.2, 3.4][k] })); break; // 한 번 뛰면 4.5m 쯤 날아가니, 내려앉아 쉬고 다시 뛸 만큼 띄운다
       case 'tops': C.tops = { z: z + 6.5 }; break;
       case 'clouds': [[2.5, 1.1], [6.5, 1.5], [10.5, 1.25]].forEach(([dz, sp], k) => C.clouds.push({ z: z + dz, sp, k })); break;
       case 'pads': [[1.9, [-4, 0, 4]], [4.7, [-2, 2]], [7.5, [-4, 0, 4]], [10.3, [-2, 2]]].forEach(([dz, xs]) => xs.forEach((x) => C.pads.push({ x: X + x, z: z + dz, k: C.pads.length }))); break;
       case 'bridges': BRIDGE.xs.forEach((x, k) => C.bridges.push({ x: X + x, z0: z + 0.5, k })); break;
-      case 'moles': { const ORDER = [0, 4, 8, 2, 6, 1, 5, 3, 7]; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) C.moles.push({ x: X + (c - 1) * 3.8, z: z + 2.5 + r * 4, off: (ORDER[r * 3 + c] % 5) / 5 }); break; } // 두 마리씩 함께
+      case 'moles': { const ORDER = [0, 4, 8, 2, 6, 1, 5, 3, 7]; [[-3.8, 0, 3.8], [-1.9, 1.9, 4.9], [-4.9, -1.9, 1.9]].forEach((xs, r) => xs.forEach((x, c) => C.moles.push({ x: X + x, z: z + 2.5 + r * 4, off: (ORDER[r * 3 + c] % 5) / 5 }))); break; } // 두 마리씩 함께 · 줄마다 어긋나게 놓아 곧장 달리면 어디로 가든 구멍을 만난다
       case 'squirts': [[-1, 1.5], [1, 4.5], [-1, 7.5], [1, 10.5]].forEach(([side, dz], k) => C.squirts.push({ side, z: z + dz, k })); break;
       case 'bubbles': C.bubbles = { z0: z }; break;
     }
@@ -172,9 +175,9 @@ export function punchAt(p, t) {
   return { ext, x: RACE.x + p.side * (RACE.half - ext - 0.3 * PUNCH.size), punching: u > 0.15 && u < 0.35 };
 }
 export const ropeAngle = (rp, t) => rp.w * 3.6 * t - 2.4 * Math.cos(0.5 * t) + rp.ph;
-// 줄의 (기준 x) 자리 높이·z: 가운데가 가장 크게 돈다
+// 줄의 (기준 x) 자리 높이·z
 export function ropeAt(rp, x, t) {
-  const r = ROPE.r * Math.max(0, 1 - ((x - RACE.x) / (RACE.half + 0.4)) ** 2);
+  const r = ropeSag(x - RACE.x);
   const a = ropeAngle(rp, t);
   return { y: ROPE.y - r * Math.cos(a), z: rp.z + r * Math.sin(a) };
 }
@@ -192,7 +195,7 @@ export const seesawTilt = (s, t) => 0.24 * Math.sin(t * 1.1 + s.k * 2.1);
 export const pillarY = (p, t) => -1.3 + 1.3 * (0.5 + 0.5 * Math.sin(t * 1.6 + p.r * 1.2 - p.c * 0.6));
 export const spinAngle = (t) => 7 * Math.sin(t * 0.24); // 멈칫했다가 거꾸로 돈다
 export const spinSpeed = (t) => 7 * 0.24 * Math.cos(t * 0.24);
-export const topAt = (C, k, t) => ({ x: RACE.x + 4 * Math.sin(t * (1 + k * 0.12) + k * 2.1), z: C.tops.z + 4.8 * Math.sin(t * (0.66 + k * 0.08) + k * 1.7) });
+export const topAt = (C, k, t) => ({ x: RACE.x + 4.5 * Math.sin(t * (1 + k * 0.12) + k * 2.1), z: C.tops.z + 4.8 * Math.sin(t * (0.66 + k * 0.08) + k * 1.7) });
 export const cloudX = (c, t) => RACE.x + 3.6 * Math.sin(t * c.sp + c.k * 2);
 // 연잎이 가라앉은 정도 (0 떠 있음 ~ 1 잠김) · 떨림
 export function padDown(p, t) {

@@ -1,6 +1,6 @@
 // 장애물 달리기 규칙 점검: node shared/race.check.js
 import assert from 'node:assert';
-import { doorsOf, groundAt, respawnZ, inWater, TILES, tilesOf, tileAt, tileCenter, raceBlocked, RACE_START, racePrize, RACE_SLOTS, slotOff, raceSlot, localX, SLOT_X, RACE, BLOCKS, layoutOf, courseOf, setCourse, blockAt } from './race.js';
+import { doorsOf, groundAt, respawnZ, inWater, TILES, tilesOf, tileAt, tileCenter, raceBlocked, RACE_START, racePrize, RACE_SLOTS, slotOff, raceSlot, localX, SLOT_X, RACE, BLOCKS, layoutOf, courseOf, setCourse, blockAt, ropeAt, SPIN, TOP, topAt, MOLE } from './race.js';
 
 // 꽝 발판: 어느 판이든 앞줄에서 끝줄까지 진짜 발판만 밟고 갈 수 있다 (옆 칸·앞 칸으로만 걷는다)
 for (let seed = 0; seed < 2000; seed++) {
@@ -54,6 +54,17 @@ for (let seed = 0; seed < 300; seed++) {
   if (see) assert.strictEqual(groundAt(C, RACE.x, see.z + 2.3, 0), null, '시소 사이 틈은 물');
   assert.ok(!blockAt(C, RACE.gate - 1) && !blockAt(C, RACE.finish + 1));
 }
+// 난간에 붙거나 구멍 사이로 곧장 달려도 그냥 지나갈 수 있는 줄이 없다 (몸 반지름 0.35)
+const has = (id) => { for (let s = 0; ; s++) if (layoutOf(s).some((b) => b.id === id)) return courseOf(s); };
+const T = Array.from({ length: 4000 }, (_, i) => i * 0.02);
+const [ropes, disc, tops, moles] = ['ropes', 'disc', 'tops', 'moles'].map(has);
+for (let dx = -5.65; dx <= 5.65; dx += 0.05) {
+  const x = RACE.x + dx;
+  for (const rp of ropes.ropes) assert.ok(T.some((t) => { const r = ropeAt(rp, x, t); return r.y < 0.8 && Math.abs(r.z - rp.z) < 0.45; }), `줄넘기 x ${dx}`);
+  assert.ok(T.some((t) => [0, 1, 2, 3].some((k) => Math.abs(topAt(tops, k, t).x - x) < TOP.r + 0.35)), `팽이 x ${dx}`);
+  assert.ok(moles.moles.some((m) => Math.abs(m.x - x) < MOLE.r + 0.35), `두더지 x ${dx}`);
+}
+assert.ok(SPIN.arm1 + 0.35 > 5.65 && disc.sweepers.find((s) => s.kind === 'disc').len + 0.35 > 5.65, '원판 막대·담장이 난간까지 닿는다');
 assert.ok(orders.size > 290, '판마다 순서가 다르다');
 assert.strictEqual(seen.size, Object.keys(BLOCKS).length, '모든 구간이 나온다');
 setCourse(0, 1);
