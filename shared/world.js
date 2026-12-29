@@ -749,7 +749,7 @@ export const SKILLS = {
     desc: '앞으로 단숨에 내달리며 지나가는 길의 몬스터를 모두 베어요' },
   // 2차 직업 액티브: j2 로 2차 전직하고 lv 가 되면 저절로 배운다 (퀘스트 없음, knowsSkill). 첫 스킬의 lv 는 2차 전직 레벨(JOB2_LEVEL)과 같게, 두 번째는 35
   // 대검 찌르기: 기를 모았다가 앞으로 뛰어들며 찔러, 앞으로 reach m · 좌우 width m 안의 몬스터를 모두 한 번에 power 배로 꿰뚫는다
-  //   (대검 기본 공격은 넓은 부채꼴, 이것은 멀리 한 줄. 세기는 목검 기준: 대검 한 대 배수 2.1 은 붙지 않는다 · client/src/great.js)
+  //   (대검 기본 공격은 넓은 부채꼴, 이것은 멀리 한 줄. 세기는 목검 기준: 대검 한 대 배수 2.8 은 붙지 않는다 · client/src/great.js)
   greatThrust: { name: '대검 찌르기', icon: '🗡️', type: 'active', job: 'warrior', j2: 'great', lv: 30, mp: 35, cool: 9, power: 4.0,
     reach: 3.2, width: 0.7, key: 'D',
     weapons: { greatSword: ANIM.GREAT_THRUST },
@@ -889,7 +889,7 @@ export const SKILLS = {
     weapons: { huntBow: ANIM.SET_TRAP },
     desc: '쇠 덫을 발 앞에 놓아요 (20초). 밟은 몬스터에게 2배 피해를 주고 3초 묶어요. 2개까지 깔 수 있어요' },
   // 야성 해방 (사냥개 버프, 이름은 임시): dur 초 동안 사냥개가 size 배로 커지고(무는 거리도) 물기 피해 bite 배 · 무는 빠르기 aspd 배 · 뛰는 빠르기 move 배
-  //   개가 곁에 있어야 쓴다. 물기 초당 0.35 → 0.79배 (JOB2.hunt.dog). 무는 간격이 물기 동작(0.6초 ÷ aspd)보다 길어야 한다
+  //   개가 곁에 있어야 쓴다. 물기 초당 0.6 → 1.35배 (JOB2.hunt.dog). 무는 간격이 물기 동작(0.6초 ÷ aspd)보다 길어야 한다
   dogCall: { name: '야성 해방', icon: '🐺', type: 'active', job: 'archer', j2: 'hunt', lv: 35, mp: 40, cool: 60, dur: 30, size: 1.3, bite: 1.5, aspd: 1.5, move: 1.3, key: 'F',
     weapons: { huntBow: ANIM.DOG_CALL },
     desc: '휘파람으로 사냥개의 야성을 깨워요. 30초 동안 사냥개가 커져서 더 멀리 물고, 1.5배 세게, 1.5배 빠르게 물며, 1.3배 빨리 달려요' },
@@ -1032,10 +1032,10 @@ export const JOB2 = {
   // 대검사: tool 손에 드는 2차 무기 · mult 한 대 배수 · atk 더해 주는 공격력 · dura 내구도 (TOOL_DURABILITY 아래에서 WEAPON_MULT·TOOL_DURABILITY 에 넣는다)
   //   특성 묵직한 날: pierce 몬스터 방어력을 무시하는 몫 · flinch 맞은 몬스터가 움찔해 공격이 늦어지는 시간(초) · move 걷는 빠르기 배수 (2차 무기를 들고 있을 때)
   //   강베기·회전베기는 대검으로 못 쓴다: 한손검(목검)을 들었을 때만 (JOB2_SKILLS.great 비어 있음)
-  //   스킬 세기는 목검과 같은 기준이다: 대검 한 대 배수(mult 2.1)는 기본 공격에만 붙는다 (client/src/great.js)
+  //   스킬 세기는 목검과 같은 기준이다: 대검 한 대 배수(mult 2.8)는 기본 공격에만 붙는다 (client/src/great.js)
   //   ready: 특성이 실제로 돌아간다 (내 정보 창에 '아직 준비 중' 을 떼는 표시)
   great: { base: 'warrior', name: '대검사', icon: '🗡️', weapon: '나무 대검', kind: '대검', hold: '두손 대검', look: '한 방이 묵직한 사람. 느리지만 넓고 세게',
-    tool: 'greatSword', mult: 2.1, atk: 18, dura: 10000, pierce: 0.3, flinch: 0.3, move: 0.95, ready: true,
+    tool: 'greatSword', mult: 2.8, atk: 18, dura: 10000, pierce: 0.3, flinch: 0.3, move: 0.95, ready: true,
     trait: '묵직한 날', traitDesc: '방어력을 30% 뚫고, 맞은 몬스터가 움찔해요 · 대신 조금 느리게 걸어요',
     steps: [
       { by: 'multi', n: 20, min: 3, xp: 1500, what: '한 번에 여럿: 한 번 휘둘러 숲·늪 몬스터 셋 이상 맞히기 20번', tip: '몬스터가 모인 곳에서 휘둘러요' },
@@ -1058,7 +1058,7 @@ export const JOB2 = {
   // 석궁수 (docs/2차_전직_궁수_설계.md 2-2): 당기기 없이 누르고 있으면 rate 초마다 한 발 · 탄창 mag 발을 다 쓰면 reload 초 장전
   //   range·speed 는 bowSpec (짧고 빠르게) · 단단한 볼트: 몬스터 방어력의 defIgnore 만큼 무시 · 맞으면 push 배 더 밀림. 화살 대신 볼트(BOLTS)를 쓴다
   cross: { base: 'archer', name: '석궁수', icon: '🎯', weapon: '나무 석궁', kind: '석궁', hold: '두 손 석궁', look: '가까이서 쉴 새 없이. 사거리는 짧고 빠르게',
-    tool: 'crossbow', toolName: '나무 석궁', mult: 0.7, atk: 18, dura: 10000, ready: true,
+    tool: 'crossbow', toolName: '나무 석궁', mult: 0.9, atk: 18, dura: 10000, ready: true,
     range: 13, speed: 34, fall: 1, rate: 0.35, mag: 6, reload: 1, defIgnore: 0.25, push: 1.5,
     trait: '단단한 볼트', traitDesc: '볼트가 방어력을 25% 뚫고, 몬스터를 더 멀리 밀어내요',
     steps: [
@@ -1159,7 +1159,7 @@ export const JOB2 = {
   //   dog: bite 내 공격력 몇 배로 · every 몇 초마다 · reach 물 수 있는 거리(m) · chase 표적이 나와 이만큼 넘게 멀어지면 그만 · leash 나와 이만큼 넘게 떨어지면 돌아옴 · warp 이만큼 넘으면 내 곁으로 순간 이동 · sitAfter 내가 서 있으면 몇 초 뒤 앉음
   hunt: { base: 'archer', name: '사냥꾼', icon: '🐕', weapon: '나무 사냥활', kind: '사냥활', hold: '사냥활과 허리 키트', look: '도구와 개로 사냥감을 몰아 잡는 사람',
     tool: 'huntBow', toolName: '나무 사냥활', mult: 0.95, atk: 18, dura: 10000, ready: true, traitReady: true,
-    dog: { bite: 0.35, every: 1, reach: 0.9, chase: 12, leash: 10, warp: 20, sitAfter: 3, walk: 2.6, run: 6.5 },
+    dog: { bite: 0.6, every: 1, reach: 0.9, chase: 12, leash: 10, warp: 20, sitAfter: 3, walk: 2.6, run: 6.5 },
     trait: '사냥개', traitDesc: '켜 두고 사냥활을 들면 사냥개가 따라다녀요 · 내 화살이 마지막으로 맞힌 몬스터를 물어요',
     steps: [
       { by: 'variety', n: 25, per: 5, xp: 1500, what: '흔적 쫓기: 숲 몬스터 다섯 종류를 5마리씩', tip: '여러 몬스터를 골고루 잡아요. 한 종류는 5마리까지만 세요' },

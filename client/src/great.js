@@ -38,7 +38,7 @@ export function inGreatThrust(ax, az, rot, bx, bz) {
 // 대회전(Lv 35 액티브): 둘레 SKILLS.greatSpin.radius m 안이면 어느 쪽이든
 const inGreatWhirl = (ax, az, _rot, bx, bz) => Math.hypot(bx - ax, bz - az) <= SKILLS.greatSpin.radius;
 
-// 동작 이름 → 대검 휘두르기 (대검 동작이 아니면 null). power: 무기 공격력(atkOf, 한 대 배수 2.1 이 이미 곱해짐)에 곱하는 값
+// 동작 이름 → 대검 휘두르기 (대검 동작이 아니면 null). power: 무기 공격력(atkOf, 한 대 배수 2.8 이 이미 곱해짐)에 곱하는 값
 // 스킬은 목검과 같은 기준이 되게 한 대 배수를 나눠 둔다 (기본 공격만 느린 만큼 한 대가 세다)
 // 기본 공격 3타: 한 번 돌 때(2.35초쯤) 0.6 + 0.6 + 1.0 = 2.2 → 예전 한 번 내려베기(1.15초에 1)를 되풀이한 것과 비슷하고, 3타가 가장 세다
 // 기 모은 3타는 0.8초 더 걸리는 대신 1.8 (같은 시간에 3타를 되풀이한 것보다 조금 세게: 붙잡고 버틴 값)
