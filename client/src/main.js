@@ -8081,7 +8081,7 @@ function warmCompile(root) {
 // 꾸미기 견본: 몸(남·여) × 옷마다 하나씩, 머리·모자·왕관·가방을 돌려 가며 (셰이더가 갈리는 것은 몸×옷·안경뿐이었다)
 // 몸도 옷과 엮어야 한다: 여자 몸에 바지 없는 옷을 입으면 치마(무늬 있는 양면 조각)가 생겨 셰이더가 하나 더 든다.
 // 예전에는 옷마다 몸을 하나만 골라 이 조합이 빠졌고, 그런 학생이 들어오면 로딩 뒤에 셰이더를 새로 만들었다 (2026-12-01 로컬 점검)
-// 버리지 않고 붙잡아 둔다: 재질을 버리면 three 가 셰이더도 지워, 그 꾸미기를 한 친구가 다시 오면 또 만든다
+// 준비가 끝날 때까지 들고 있다가 버린다 (warmStep): 셰이더는 pinPrograms 가 붙잡는다
 const warmChars = [];
 const WARM_LOOKS = LOOK_OUTFITS.flatMap((outfit, i) => LOOK_BASES.map((base, b) => {
   const j = i * LOOK_BASES.length + b;
@@ -8195,13 +8195,19 @@ function warmStep() {
   // 로딩 화면 뒤에서 한 장면에 하나씩 미리 써 둔다 (getUniforms 가 three 의 '처음 쓰기'를 지금 하게 한다)
   const cold = renderer.info.programs?.find((p) => !warm.used.has(p));
   if (cold) { warm.used.add(cold); cold.getUniforms(); return true; }
+  if (!warm.freed) {
+    warm.freed = true;
+    pinPrograms();
+    for (const c of warmChars) c.root.removeFromParent();
+    warmBear?.dispose();
+    warmBear = null;
+    freeWarmTextures();
+  }
+  // 견본 캐릭터는 한 장면에 하나씩 버린다 (모양 자료 약 45MB). 이펙트 견본({ root })은 작고, 재질을 버리면 셰이더 번호가 바뀌어 다시 만들게 되므로 둔다
+  const c = warmChars.findIndex((x) => x instanceof Character);
+  if (c >= 0) { warmChars.splice(c, 1)[0].dispose(); return true; }
   warm.done = true;
-  pinPrograms();
   warm.progs = renderer.info.programs?.length ?? 0;
-  for (const c of warmChars) c.root.removeFromParent();
-  warmBear?.dispose();
-  warmBear = null;
-  freeWarmTextures();
   performance.mark('warm-done'); // 점검용: 셰이더 미리 준비가 끝난 때
   return false;
 }
