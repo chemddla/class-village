@@ -460,9 +460,8 @@ import { dgOpenKinds, DESERT_READY } from './dungeon.js';
 assert.deepEqual(dgOpenKinds(), DESERT_READY ? ALL_DG.map((_, i) => i) : [0, 1, 2]);
 console.log('dungeon.check (열린 던전): ok');
 
-// 던전 안 받는 피해 (DG_HURT, 2026-12-29): 입장 레벨에 그 레벨 방어구를 다 입으면 어느 직업이든 던전 몬스터 보통 공격을 세 대, 보스 보통 공격을 두 대는 버틴다
-import { DG_HURT } from './dungeon.js';
-import { abilitiesOf, statsOf, defCut, JOBS, JOB_LEVEL } from './world.js';
+// 받는 피해 (HURT_ALL, 2026-12-29): 입장 레벨에 그 레벨 방어구를 다 입으면 어느 직업이든 던전 몬스터 보통 공격을 세 대, 보스 보통 공격을 두 대는 버틴다
+import { abilitiesOf, statsOf, defCut, HURT_ALL, JOBS, JOB_LEVEL } from './world.js';
 import { ARMORS, ARMOR_TIERS, armorBonus } from './armor.js';
 for (const D of ALL_DG) for (let d = 0; d < DG_DIFFS.length; d++) {
   const lv = D.lv[d];
@@ -471,7 +470,7 @@ for (const D of ALL_DG) for (let d = 0; d < DG_DIFFS.length; d++) {
   for (const job of lv < JOB_LEVEL ? [''] : Object.keys(JOBS).filter(Boolean)) {
     const ab = abilitiesOf(statsOf(lv, job), lv, job, [], '', arm);
     D.mobs.forEach((m, i) => {
-      const hits = ab.hpMax / (monsterStats(m.kind, dgMobLv(D, i, d)).atk * defCut(ab.def) * ab.hurt * DG_HURT);
+      const hits = ab.hpMax / (monsterStats(m.kind, dgMobLv(D, i, d)).atk * defCut(ab.def) * ab.hurt * HURT_ALL);
       assert.ok(hits > (m.boss || m.cub ? 2 : 3), `${D.name} ${DG_DIFFS[d].name}: ${JOBS[job].name} 이(가) ${m.kind} 에게 ${hits.toFixed(1)}대`);
     });
   }

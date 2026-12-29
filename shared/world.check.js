@@ -158,7 +158,7 @@ for (const m of PLAZA_BIRDS) for (let d = 0; d < 3000; d += 0.5) { const p = m.r
 console.log('world.check (마을 몬스터): ok');
 
 // 레벨: 경계에서 정확히 오르고, 남은 경험치가 다음 레벨 몫으로 넘어간다
-import { levelOf, afterDeath, statsOf, abilitiesOf, hitChance, monAvoid, HIT_MIN, dodgeChance, monAcc, DODGE_MAX, monsterStats, passiveId, passiveIds, defenseOf, defCut, DEF_HALF, MONSTERS, dmgRoll, DMG_SPREAD, shareXp } from './world.js';
+import { levelOf, afterDeath, statsOf, abilitiesOf, hitChance, monAvoid, HIT_MIN, dodgeChance, monAcc, DODGE_MAX, monsterStats, passiveId, passiveIds, defenseOf, defCut, HURT_ALL, DEF_HALF, MONSTERS, dmgRoll, DMG_SPREAD, shareXp } from './world.js';
 assert.deepEqual(levelOf(0), { lv: 1, xp: 0, need: 100 });
 assert.deepEqual(levelOf(99), { lv: 1, xp: 99, need: 100 });
 assert.deepEqual(levelOf(100), { lv: 2, xp: 0, need: 200 });
@@ -178,15 +178,15 @@ assert.ok(canWield('club', '') && canWield('axe', '') && !canWield('bow', '') &&
 assert.ok(canWield('club', 'archer') && !canWield('staff', 'archer') && !canWield('woodSword', 'thief') && canWield('woodSword', 'warrior'));
 const a1 = abilitiesOf(statsOf(1));
 assert.equal(a1.hpMax, 100); assert.equal(a1.attack.str, 10); assert.equal(a1.crit, 0.1); assert.equal(a1.miss, 0.05); assert.equal(a1.dodgeCool, 0.3);
-assert.equal(a1.def, 0); assert.equal(defCut(0), 1); assert.equal(defCut(DEF_HALF), 0.5);
-{ // 모험가는 덜 아프게: Lv5 까지 0.6배 → Lv10 부터 0.75배, 전직하면 1배 · 같은 레벨 들판 몬스터의 보통 공격을 네 대는 버틴다
+assert.equal(HURT_ALL, 0.6, '받는 피해는 어디서나 0.6배'); assert.equal(a1.def, 0); assert.equal(defCut(0), 1); assert.equal(defCut(DEF_HALF), 0.5);
+{ // 받는 피해 배수는 레벨·직업에 상관없이 같다 (패시브를 배우기 전) · 모험가는 같은 레벨 들판 몬스터의 보통 공격을 네 대는 버틴다
   const { monsterStats } = await import('./world.js');
   const hurt = (lv, job = '') => abilitiesOf(statsOf(lv, job), lv, job).hurt;
-  assert.equal(hurt(1), 0.6); assert.equal(hurt(5), 0.6); assert.equal(hurt(10), 0.75); assert.equal(hurt(30), 0.75); assert.equal(hurt(10, 'archer'), 1);
+  for (const lv of [1, 5, 10, 30]) for (const job of ['', 'warrior', 'archer', 'mage', 'thief', 'healer']) assert.equal(hurt(lv, job), 1, `${job || '모험가'} Lv${lv}`);
   for (let lv = 1; lv <= 10; lv++) for (const k of ['jjaek', 'nalgae', 'gugu', 'mongdang', 'ttok', 'kkreyong', 'banjjok', 'kkakkak', 'haak']) {
     if (MONSTERS[k].lv > lv) continue;
     const a = abilitiesOf(statsOf(lv), lv);
-    assert.ok(a.hpMax / (monsterStats(k, lv).atk * defCut(a.def) * a.hurt) > 4, `모험가 Lv${lv} 가 ${k} 에게 네 대는 버팀`);
+    assert.ok(a.hpMax / (monsterStats(k, lv).atk * defCut(a.def) * a.hurt * HURT_ALL) > 4, `모험가 Lv${lv} 가 ${k} 에게 네 대는 버팀`);
   }
 }
 assert.ok(defenseOf(30, 'warrior') > defenseOf(30, 'thief') && defenseOf(30, 'thief') > defenseOf(30, '') && defenseOf(30, '') > defenseOf(30, 'archer') && defenseOf(30, 'archer') > defenseOf(30, 'mage'), '방어력: 전사 > 도적 > 모험가 > 궁수 > 마법사');

@@ -384,15 +384,10 @@ export const defenseOf = (lv, job = '') => Math.round((lv - 1) * (JOBS[job] ?? J
 // 방어력 → 받는 피해 배수: 방어력 50이면 절반만 아프다 (몬스터도 같은 식)
 export const DEF_HALF = 50;
 export const defCut = (def) => DEF_HALF / (DEF_HALF + Math.max(0, def));
-// 모험가(전직 전)는 몬스터에게 받는 피해를 줄인다: Lv5 까지 0.6배, 그 뒤 레벨마다 0.03씩 올라 Lv10 부터 0.75배 (2026-12-28)
-//   같은 레벨 하악냥·깍깍이·몽당연필에게 3~4대면 쓰러졌다 → Lv5 까지 5~6대, Lv10 에 4~5대
-//   Lv10 에 가까울수록 덜 줄여, 전직하고 나서 갑자기 더 아파지지 않게 (같은 레벨 하악냥: 모험가 4.1대 · 전사 3.8대)
-export const NEWBIE_HURT = { from: 5, to: JOB_LEVEL, min: 0.6, max: 0.75 };
-export const newbieHurt = (lv, job = '') => {
-  if (JOBS[job]?.main) return 1;
-  const N = NEWBIE_HURT;
-  return N.min + (N.max - N.min) * Math.min(1, Math.max(0, (lv - N.from) / (N.to - N.from)));
-};
+// 학생이 몬스터·함정에게 받는 피해 배수: 마을·들판·숲·늪·사막·던전·레이드 어디서나 같다 (2026-12-29, 던전에만 두었던 것을 전체로. client/src/main.js hurtNow)
+//   그 레벨 방어구를 다 입은 마법사·궁수도 던전 몬스터 보통 공격 2~4대 · 보스에게 1.4~3대면 쓰러졌다 → 3~6대 · 2.3~5대
+//   레벨·직업과도 상관없이 같다 (모험가만 더 줄이던 것은 없앰). 직업마다 다른 것은 방어력과 배운 패시브뿐
+export const HURT_ALL = 0.6;
 // 피해 흔들림: 맞힐 때마다 피해를 (1 - spread) ~ (1 + spread) 배 사이에서 고르게 굴린다. 사람은 직업의 spread, 몬스터는 DMG_SPREAD
 export const DMG_SPREAD = 0.15;
 export const dmgRoll = (spread = DMG_SPREAD, rand = Math.random) => 1 - spread + 2 * spread * rand();
@@ -458,7 +453,7 @@ export function abilitiesOf(s, lv = 1, job = '', sk = [], j2 = '', arm = null) {
   const add = (k) => pas.reduce((a, p) => a + (p[k] ?? 0), 0); // 배운 패시브 효과를 모두 더함
   return {
     passives: pas, // 배운 패시브 스킬들 (Lv 차례, 없으면 빈 목록)
-    hurt: mul('hurt') * newbieHurt(lv, job), // 몬스터에게 받는 피해 배수 (방어력에 더해 곱함) · 모험가는 덜 아프게
+    hurt: mul('hurt'), // 몬스터에게 받는 피해 배수: 배운 패시브 몫 (방어력·HURT_ALL 에 더해 곱함)
     dmg: mul('dmg'), // 몬스터에게 주는 피해 배수
     move: mul('move') * (arm?.move ?? 1), // 걷고 달리는 빠르기 배수 (경주장·대결장에서는 쓰지 않음) · 방어구 신발
     avoid: (avoidOf(lv, s) + add('avoid') + (arm?.avoid ?? 0)) * mul('avoidMul'), // 회피치 (dodgeChance) · 방어구 avoid 는 더하기 · 패시브 avoidMul 은 곱하기
@@ -903,11 +898,11 @@ export const passivesOf = (job, sk = []) => passiveIds(job).filter((k) => sk.inc
 //       (이 다섯은 mon 레벨 몬스터를 쓰러뜨렸을 때 그 몬스터 몫만, 함께 잡아도 내 몫만)
 //       streak 쓰러지지 않고 연달아 쓰러뜨린 mon 레벨 몬스터 수 (쓰러지면 0부터) · run 들판에서 움직인 거리(m) · mp 들판·던전에서 쓴 마나
 //   mon: Lv 14~18 은 들판 안쪽 사냥터 (Lv 15면 셋이 함께, 17~18이면 혼자서도 잡을 만함). 어느 것이든 30마리 안팎 사냥하는 만큼 (도적은 12분쯤 달리기)
-//   전사: Lv 15 전사는 Lv 15 몬스터에게 한 대에 50~60쯤 맞는다 → 1500 이면 30대쯤 버티기
+//   전사: Lv 15 전사는 Lv 15 몬스터에게 한 대에 30~36쯤 맞는다 (HURT_ALL 0.6배) → 800 이면 25대쯤 버티기
 //   궁수: 치명타 25%쯤 · 한 마리에 10대쯤 → 60번이면 24마리쯤
 //   마법사: Lv 14~18 몬스터 체력 250~550 → 9000 이면 혼자 25마리쯤
 export const PASSIVE_QUESTS = {
-  ironSkin: { by: 'taken', mon: [14, 18], n: 1500, what: '몬스터에게 맞으며 버틴 피해', tip: '앞장서서 맞으며 몬스터를 쓰러뜨리면 쌓여요' },
+  ironSkin: { by: 'taken', mon: [14, 18], n: 800, what: '몬스터에게 맞으며 버틴 피해', tip: '앞장서서 맞으며 몬스터를 쓰러뜨리면 쌓여요' },
   hawkEye: { by: 'crit', mon: [14, 18], n: 60, what: '치명타로 맞힌 횟수', tip: '치명타로 맞힌 몬스터를 쓰러뜨리면 쌓여요' },
   manaSurge: { by: 'dealt', mon: [14, 18], n: 9000, what: '몬스터에게 준 피해', tip: '마법으로 몬스터를 쓰러뜨리면 쌓여요' },
   welcome: { by: 'heal', n: 3000, what: '사냥터에서 회복시킨 체력', tip: '들판·던전에서 힐로 나와 친구를 낫게 하면 쌓여요. 이미 가득 찬 체력은 세지 않아요' }, // 한 번에 70~140 → 힐 30번 남짓
