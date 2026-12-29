@@ -673,6 +673,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     if (stuckT > 0.25) { if (mon.state === 'walk') mon.play('idle'); } else if (!stuck && mon.state !== 'walk') mon.play('walk');
   };
   let shownH = 0; // 보이는 방향 (heading 을 TURN_MAX 빠르기 넘지 않게 따라감)
+  mon.root.position.set(x, 0, z); // 첫 움직임 전에도 제자리로: (0, 0) 에 두면 들판에서 접속해 마을로 온 첫 장면에 58마리가 다 눈앞에 있는 줄 알고 한꺼번에 그렸다
   scene.add(mon.root);
   // 발밑 그림자: 몬스터와 함께 숨고 함께 돈다 (root 가 S배 커져 있으므로 그만큼 나눠서)
   const shadow = new THREE.Mesh(blobGeometry, SAND_KINDS.has(kind) ? SAND_SHADOW : SHADOW_MAT);

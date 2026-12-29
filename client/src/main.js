@@ -196,6 +196,7 @@ if (LOW) setMaxAnisotropy(LOW_ANISO);
 // ── 3D 기본 설정 ──
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW, powerPreference: 'high-performance', stencil: true }); // stencil: 삽으로 판 구덩이 속을 땅 아래로 그리기
+renderer.debug.checkShaderErrors = import.meta.env.DEV; // 셰이더 126개마다 오류 글을 물어보고 답을 기다리느라 로딩이 0.5초 길었다. 개발 화면에서만 본다
 renderer.setPixelRatio(Math.min(devicePixelRatio, LOW ? 0.75 : 1)); // 렉을 줄이려 작게 그려 늘려 보인다 (보통 최대 1배, 가벼운 모드 0.75배)
 // 그래픽 끊김 기록: 2026-12-01 수업에 화면이 2.5~4초 굳어 새로 고친 19번은 오래 돈 자바스크립트가 없었다 (= 그래픽 장치·브라우저 쪽).
 // 그래픽 장치가 넘쳐 브라우저가 그림판을 잃었다 되찾는 것(context lost)인지, 특정 기기에서만 그러는지 가리려고 서버에 알린다 ('gpu')
@@ -7942,7 +7943,9 @@ const charKey = (p) => `${p.name}|${p.color}|${p.look}`;
 // 안 하면 모여 있는 친구들이 한꺼번에 화면에 들어오는 순간(카메라를 돌림) 텍스처 200여 장을 한 장면에 올리느라 0.3초 멈췄다
 // (2026-12-01 기록 '새 텍스처 216 · 그리기 193ms'). 이미 올린 것은 건너뛴다
 function uploadTextures(root) {
-  root.traverse((o) => { for (const m of [].concat(o.material ?? [])) for (const k in m) if (m[k]?.isTexture) renderer.initTexture(m[k]); });
+  const mats = new Set(); // 같은 재질을 쓰는 부품이 많아 한 번씩만 훑는다
+  root.traverse((o) => { for (const m of [].concat(o.material ?? [])) mats.add(m); });
+  for (const m of mats) for (const k in m) if (m[k]?.isTexture) renderer.initTexture(m[k]);
 }
 // 친구 캐릭터 만들기의 어느 단계가 화면을 멈추는지 (서버 기록 [느린 단계]): 학생 기기에서 '그린 뒤 0.3~0.6초' 멈춤이 잦은데
 // 이 PC 에서는 단계마다 0.02초라 어느 단계인지 가릴 수 없었다 (2026-12-10). 0.1초 넘은 단계만 알린다
@@ -10217,8 +10220,10 @@ const loading = document.getElementById('loading');
 // 입장 버튼을 누르면 로딩 화면을 다시 덮고, 내 캐릭터와 둘레 친구들을 다 그린 뒤에 걷는다 (새로 고쳐 돌아올 때 autoResume 과 같은 방식).
 // 마을 전체 상태를 받는 장면에서 내 캐릭터 만들기(빠른 PC에서 40ms, 처리의 약 70%)와 첫 그리기(텍스처 12~17장 올리기)가 한꺼번에 일어나,
 // 느린 기기는 게임 화면이 뜨자마자 0.4~1.2초 멈췄다 (2026-12-02 테스트 서버 기록 '통신 fullState:650~1180'). 그 멈춤을 로딩 화면 뒤로 숨긴다
+let coverReady = false; // 걷을 준비가 끝남: 그 상태로 한 장면을 그린 뒤에 걷는다 (가려진 동안에는 그리지 않는다)
 let waitMeUntil = 0; // 0 이 아니면 이때(performance.now)까지 로딩 화면을 덮어 둔다 (너무 오래 걸리면 그냥 걷는다)
 function coverUntilMe() {
+  coverReady = false;
   if (!loading.isConnected) document.body.append(loading);
   waitMeUntil = performance.now() + 10000;
 }
@@ -10686,15 +10691,16 @@ function frame() {
   decorView.tick(realDt, decorRiders(), weather.night); // 마을 꾸밈: 새로 생긴 것은 뿅 · 불빛은 둥실 · 그네·시소는 탄 사람과 함께 움직인다
   // 자리 계산은 위에서 보이기·자리를 다 정한 뒤에 한 번 (꾸밈 뿅·그네도 같은 장면에 맞는 자리로 그려진다)
   for (const o of scene.children) if (o.visible) { if (o.userData.map) updateShown(o); else o.updateMatrixWorld(true); } // 숨긴 것 아래는 건너뜀 (scene.matrixWorldAutoUpdate 끔)
-  renderer.render(scene, camera);
+  // 로딩 화면이 덮은 동안에는 첫 장면과 걷기 직전 장면만 그린다: 안 보이는 장면을 매번 그리느라 셰이더 준비가 늦어졌다
+  if (!loading.isConnected || !firstDrawn || coverReady) renderer.render(scene, camera);
   const rT1 = performance.now();
   if (!firstDrawn) {
     firstDrawn = true;
     firstDrawnAt = performance.now();
     performance.measure('first-frame', { start: now }); // 점검용: 첫 장면(셰이더 컴파일·도형 올리기)에 걸린 시간
   } else {
-    // 로딩 화면이 떠 있는 동안은 한 장면에 여러 개(40ms 까지) 만든다: 어차피 가려져 있으니 빨리 끝내는 게 낫다. 게임 중이면 한 장면에 하나만
-    const until = performance.now() + (loading.isConnected ? 40 : 0);
+    // 로딩 화면이 떠 있는 동안은 한 장면에 여러 개(100ms 까지) 만든다: 어차피 가려져 있으니 빨리 끝내는 게 낫다. 게임 중이면 한 장면에 하나만
+    const until = performance.now() + (loading.isConnected ? 100 : 0);
     while (warmStep() && performance.now() < until);
   }
   // 로딩 화면이 떠 있는 동안은 한 장면에 여러 단계(40ms 까지): 몸을 조각내어 만들어도 로딩이 길어지지 않게. 게임 중이면 한 장면에 한 단계만
@@ -10714,7 +10720,9 @@ function frame() {
   const waitMe = autoResume || waitMeUntil > 0;
   // villageBuild: 마을 건물·꾸밈을 처음 세우는 것(태블릿 0.4~0.6초)도 로딩 화면 뒤에서 (2026-12-16 테스트 서버 기록 [멈춤] '통신 village' 1위)
   if (loading.isConnected && ((warm.done && !(onForest && !forest.ready) && (!waitMe || (me && !pendingChars.size && villageBuild))) || (waitMeUntil ? now > waitMeUntil : now > firstDrawnAt + 40000)
-    || (autoResume && !room && now > firstDrawnAt + 8000))) uncover();
+    || (autoResume && !room && now > firstDrawnAt + 8000))) {
+    if (coverReady) uncover(); else coverReady = true;
+  }
   if (warm.done) countLate(); // 미리 준비한 뒤 새로 생긴 셰이더 (서버 기록 [늦은 셰이더])
   if (me && onArena) { // 대결장 이름표: 우리 팀 푸른색 · 상대 팀 붉은색 (마을로 나가면 party.dots 가 파티 색으로 되돌린다)
     for (const [sid, o] of others) o.char.setParty(duel.tag(sid));

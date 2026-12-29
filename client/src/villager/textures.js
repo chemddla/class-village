@@ -31,13 +31,13 @@ export function setMaxAnisotropy(n, refresh = true) {
 
 // 그리기 코드는 논리 크기(w×h)로 그리고, 512 이하인 작은 텍스처는 실제 캔버스를 2배로 키워 선명하게
 // res: 실제 캔버스 배율을 직접 정한다 (옷감처럼 학생마다 새로 생기는 큰 그림은 0.5 로 줄여 메모리를 아낀다. 그리는 코드는 그대로)
-export function canvasTexture(key, w, h, draw, { color = true, repeat = null, res = null } = {}) {
+export function canvasTexture(key, w, h, draw, { color = true, repeat = null, res = null, read = false } = {}) {
   if (cache.has(key)) return cache.get(key);
   const k = res ?? (Math.max(w, h) <= 512 ? 2 : 1);
   const c = document.createElement('canvas');
   c.width = w * k;
   c.height = h * k;
-  const g = c.getContext('2d');
+  const g = c.getContext('2d', { willReadFrequently: read }); // read: 색을 되읽을 그림 (toon.js sample). 그래픽 장치에 두면 읽을 때마다 그쪽 일이 끝나기를 기다린다
   g.scale(k, k);
   draw(g, w, h);
   const t = new THREE.CanvasTexture(c);
@@ -89,7 +89,7 @@ export function aoGradient(key, base, stops) {
     for (const [pos, k] of stops) grad.addColorStop(pos, shade(css(base), k));
     g.fillStyle = grad;
     g.fillRect(0, 0, w, h);
-  });
+  }, { read: true });
   t.userData.bake = true; // 부드러운 세로 그라데이션뿐이라 꼭짓점 색으로 옮겨도 같다 (toon.js mergeMeshes)
   return t;
 }
