@@ -1,5 +1,5 @@
 // 파티 (화면): 메뉴의 파티 창 (생성·탈퇴·해체·추방), P 로 친구 초대, 오른쪽 초대 창 (수락·거절), 작은 지도의 파티원 자리,
-// 오른쪽 가운데 파티원 미니 체력바
+// 왼쪽 내 상태 창 아래 나와 파티원의 미니 체력바와 걸린 버프
 // 규칙은 shared/party.js, 판정은 server/party.js
 import { ei } from './emoji-icons.js';
 import { COLORS, SKILLS, fromCm } from '../../shared/world.js';
@@ -8,6 +8,7 @@ import { PARTY_MAX, PARTY_INVITE_REACH, PARTY_ASK_TIME, PARTY_XP, PARTY_LOOT, PA
 import { ICO } from './icons.js';
 import { askBox } from './ask.js';
 import { TIP_BTN } from './lines.js';
+import { buffCells } from './buff-cells.js';
 
 const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -20,7 +21,11 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
   const hud = document.getElementById('party-hud');
   let party = null; // { leader, members: [[sid, 이름, 색], …], mercs: [{ i 용병 번호, sid 함께 싸우는 친구, until }, …] }
   const pos = new Map(); // 파티원 sid → { x, z } (서버가 0.5초마다 알려 줌, m)
-  const hpOf = new Map(); // 파티원 sid → [체력 %, 보호막 %] (서버가 자리와 같이 알려 줌)
+  const hpOf = new Map(); // 나와 파티원 sid → [체력 %, 보호막 %] (서버가 자리와 같이 알려 줌 · 내 것은 tick 이 넣는다)
+  const buffsOf = new Map(); // 나와 파티원 sid → [[스킬 이름, 끝나는 때(ms)], …]
+  let buffRows = []; // 미니 체력바 줄마다 [sid, 버프 칸을 맞추는 함수]
+  let sentBuffs = ''; // 마지막으로 파티원에게 알린 내 버프
+  let buffsAt = 0;
   let sentHp = -1; // 마지막으로 서버에 알린 내 체력 %
   let sentSh = 0; // 그때 같이 알린 보호막 %
   let sentAt = 0;
@@ -93,18 +98,20 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
       ${lead && party.members.length > 1 ? '<p class="party-note">파티장이 나가면<br>다음 친구가 파티장이 돼요.</p>' : ''}`;
   }
 
-  // 오른쪽 가운데 미니 체력바: 나를 뺀 파티원마다 이름과 체력 막대 (파티가 없거나 혼자면 숨김)
+  // 왼쪽 미니 체력바: 나부터 파티원마다 이름과 체력 막대, 걸린 버프 (파티가 없거나 혼자면 숨김)
   function renderHud() {
-    const mates = party ? party.members.filter((m) => m[0] !== mySid()) : [], pals = party?.mercs ?? [];
-    const none = !mates.length && !pals.length;
+    const my = mySid(), pals = party?.mercs ?? [];
+    const rows = party ? [...party.members].sort((a, b) => (b[0] === my) - (a[0] === my)) : []; // 내가 맨 위
+    const none = rows.length + pals.length < 2;
     hud.classList.toggle('hidden', hudOff || none);
     if (none) { if (hud.childElementCount) hud.innerHTML = ''; return; }
-    const key = mates.map((m) => m.join(',')).join('|') + (party.leader) + pals.map((m) => `${m.i}:${mins(m.until)}`).join();
+    const key = my + rows.map((m) => m.join(',')).join('|') + (party.leader) + pals.map((m) => `${m.i}:${mins(m.until)}`).join();
     if (hud.dataset.key !== key) { // 파티원이 바뀌었을 때만 줄을 다시 만든다
       hud.dataset.key = key;
-      hud.innerHTML = mates.map(([sid, name, color]) => `<div class="pm" data-sid="${esc(sid)}">
+      hud.innerHTML = rows.map(([sid, name, color]) => `<div class="pm${sid === my ? ' me' : ''}" data-sid="${esc(sid)}">
           <span><i style="background:${hex(COLORS[color % COLORS.length])}"></i>${party.leader === sid ? ei('👑') : ''}${esc(name)}</span>
-          <div class="bar"><b></b><u></u></div></div>`).join('') + pals.map((m) => `<div class="pm merc"><span>${ICO.merc}${MERCS[m.i].name} <small>${mins(m.until)}분</small></span></div>`).join(''); // 고양이 용병은 다치지 않는다: 이름과 남은 시간만
+          <div class="bar"><b></b><u></u></div><div class="pbuffs"></div></div>`).join('') + pals.map((m) => `<div class="pm merc"><span>${ICO.merc}${MERCS[m.i].name} <small>${mins(m.until)}분</small></span></div>`).join(''); // 고양이 용병은 다치지 않는다: 이름과 남은 시간만
+      buffRows = [...hud.querySelectorAll('.pm[data-sid]')].map((row) => [row.dataset.sid, buffCells(row.querySelector('.pbuffs'))]);
     }
     for (const row of hud.querySelectorAll('.pm[data-sid]')) {
       const [v, sh] = hpOf.get(row.dataset.sid) ?? [100, 0];
@@ -178,8 +185,9 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
         party = v && Array.isArray(v.members) ? { ...v, mercs: (v.mercs ?? []).map(([i, sid, left]) => ({ i, sid, until: performance.now() + left })) } : null;
         const ids = new Set(party?.members.map((m) => m[0]));
         for (const sid of pos.keys()) if (!ids.has(sid)) pos.delete(sid);
-        for (const sid of hpOf.keys()) if (!ids.has(sid)) hpOf.delete(sid);
-        sentHp = -1; // 새 파티원도 내 체력을 바로 알게
+        for (const m of [hpOf, buffsOf]) for (const sid of m.keys()) if (!ids.has(sid)) m.delete(sid);
+        sentHp = -1; // 새 파티원도 내 체력과 버프를 바로 알게
+        sentBuffs = '';
         if (!panel.classList.contains('hidden')) send('partyList');
         render();
         renderHud();
@@ -193,6 +201,8 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
         }
         renderHud();
       });
+      // 파티원의 버프 [sid, [[스킬 이름, 남은 ms (오라는 0)], …]]: 바뀔 때만 온다
+      r.onMessage('partyBuff', ([sid, list]) => buffsOf.set(sid, list.map(([id, left]) => [id, left ? performance.now() + left : Infinity])));
       r.onMessage('partyAsk', ([from, name]) => showAsk(from, name));
       r.onMessage('partyReq', ([from, name]) => showAsk(from, name, true));
       r.onMessage('mercAsk', (i) => showMerc(i));
@@ -238,14 +248,24 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
     },
     render,
     // 장면마다: 내 체력·보호막 비율(최대 체력 = 1)을 파티원에게 알리고 (바뀌었을 때만, 0.3초에 한 번까지), 대결장에서는 체력바를 숨긴다
-    // healed: 체력을 채워 주는 용병 곁 (파티가 없어도 체력을 알린다)
-    tick(hpFrac, shFrac, hidden, healed = false) {
+    // healed: 체력을 채워 주는 용병 곁 (파티가 없어도 체력을 알린다) · buffs: 내 버프 [[스킬 이름, 끝나는 때(ms)], …]
+    tick(hpFrac, shFrac, hidden, healed, buffs) {
       if (hidden !== hudOff) { hudOff = hidden; renderHud(); }
       if (party?.mercs.length && performance.now() - hudAt > 5000) { hudAt = performance.now(); renderHud(); } // 용병의 남은 시간
-      if ((!party || party.members.length < 2) && !healed && sentHp >= 100) return; // 다쳤다고 알렸으면 다 나을 때까지는 알린다 (옛 체력이 서버에 남지 않게)
       const v = Math.ceil(Math.max(0, Math.min(1, hpFrac)) * 100); // 0 은 쓰러졌을 때만 (힐이 쓰러진 친구를 건너뛴다)
       const sh = Math.ceil(shFrac * 100);
       const now = performance.now();
+      if (party) { // 내 줄
+        const [ov, os] = hpOf.get(mySid()) ?? [];
+        if (ov !== v || os !== sh) { hpOf.set(mySid(), [v, sh]); renderHud(); }
+        buffsOf.set(mySid(), buffs);
+        for (const [sid, draw] of buffRows) draw(buffsOf.get(sid) ?? [], now);
+      }
+      if (party?.members.length > 1 && now - buffsAt >= 300) {
+        const key = buffs.map(([id, until]) => (SKILLS[id] ? id + until : id)).join(); // 오라는 이어지는 동안 끝나는 때가 계속 밀린다: 켜지고 꺼질 때만 알린다
+        if (key !== sentBuffs) { sentBuffs = key; buffsAt = now; send('partyBuff', buffs.map(([id, until]) => [id, SKILLS[id] ? Math.round(until - now) : 0])); }
+      }
+      if ((!party || party.members.length < 2) && !healed && sentHp >= 100) return; // 다쳤다고 알렸으면 다 나을 때까지는 알린다 (옛 체력이 서버에 남지 않게)
       if ((v === sentHp && sh === sentSh) || now - sentAt < 300) return;
       sentHp = v;
       sentSh = sh;

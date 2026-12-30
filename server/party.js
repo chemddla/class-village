@@ -4,8 +4,10 @@
 //   'party'    { leader: 파티장 sid, members: [[sid, 이름, 색 번호], …], mercs: [[용병 번호, 함께 싸우는 학생 sid, 남은 ms], …], auto: 용병과 단둘이라 다른 파티에 갈 수 있다 } 또는 null (파티 없음)
 //   'partyAsk' [초대한 파티장 sid, 파티장 이름] · 'partyReq' [가입 신청한 sid, 이름] (파티장에게) · 'partyList' [[파티 번호, 파티장 sid, [[sid, 이름, 색], …]], …]
 //   'partyPos' [[sid, x cm, z cm, 체력 %, 보호막 %], …] (나 빼고) · 'partyMsg' 알림 글
+//   'partyBuff' [sid, [[스킬 이름, 남은 ms], …]] (파티원의 버프가 바뀔 때)
 // 화면에서 받는 것: 'partyHp' [내 체력 % (0~100), 보호막 % (최대 체력에 견준 양, 100 을 넘을 수 있다)] (둘 다 화면이 셈한다. 파티원 미니 체력바용)
-import { fromCm, inField } from '../shared/world.js';
+//   'partyBuff' [[스킬 이름, 남은 ms], …] 내게 걸린 버프 (끝나는 때는 화면이 센다. 담아 두지 않고 전하기만: 파티가 바뀌면 화면들이 다시 보낸다)
+import { SKILLS, fromCm, inField } from '../shared/world.js';
 import { mapKey } from '../shared/house.js';
 import { PARTY_MAX, PARTY_ASK_TIME, PARTY_POS_EVERY, PARTY_NEAR, partyBonus } from '../shared/party.js';
 
@@ -97,6 +99,18 @@ export function setupParty(room) {
     if (!Number.isFinite(n)) return;
     hpOf.set(client.sessionId, Math.max(0, Math.min(100, n)));
     shOf.set(client.sessionId, Number.isFinite(sh) ? Math.max(0, Math.min(999, sh)) : 0);
+  });
+
+  room.onMessage('partyBuff', (client, v) => {
+    const sid = client.sessionId, pt = parties.get(partyOf.get(sid));
+    if (!pt || !Array.isArray(v)) return;
+    const list = [];
+    for (const [id, left] of v.slice(0, 20).filter(Array.isArray)) {
+      const max = id === 'tune' ? 0 : typeof id === 'string' && Object.hasOwn(SKILLS, id) ? SKILLS[id].dur * 1000 : NaN; // tune: 신나는 가락 (남은 시간이 없는 오라)
+      const ms = Math.min(max, Math.round(Number(left)));
+      if (ms > 0 || max === 0) list.push([id, ms > 0 ? ms : 0]);
+    }
+    for (const o of pt.members) if (o !== sid) send(o, 'partyBuff', [sid, list]);
   });
 
   room.onMessage('partyCreate', (client) => {

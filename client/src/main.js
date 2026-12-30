@@ -101,6 +101,7 @@ import { CATS } from '../../shared/cats.js';
 import { createGuide } from './guide.js';
 import { brText, brHtml, TIP_BTN } from './lines.js';
 import { createParty } from './party.js';
+import { buffCells } from './buff-cells.js';
 import { createTrade } from './trade.js';
 import { createRace } from './race.js';
 import { inRace, PLAY_PORTAL } from '../../shared/race.js';
@@ -3534,7 +3535,7 @@ function statusFxTick(now) {
   statusFx.classList.toggle('hidden', !list.length);
   statusFx.innerHTML = list.map(([k, ic, nm, sub]) => `<span class="fx ${k}" title="${nm}">${ic}<b>${nm}</b><small>${sub}</small></span>`).join('');
 }
-// 켜져 있는 버프 스킬 (아래쪽 도구·소모품 줄 바로 위, index.html #buffs): 스킬 그림 + 남은 초 + 줄어드는 막대. 끝나기 5초 전부터 깜빡인다
+// 켜져 있는 버프 스킬 (아래쪽 도구·소모품 줄 바로 위, index.html #buffs): 스킬 그림이 지난 시간만큼 가려진다 (buff-cells.js). 파티창에도 같은 것이 나온다
 // 새 버프 스킬은 BUFFS 에 '스킬 이름: 끝나는 때(ms)를 주는 함수'만 더하면 된다 (길이는 SKILLS 의 dur)
 const BUFFS = {
   knightStance: () => local.stanceUntil,
@@ -3543,34 +3544,16 @@ const BUFFS = {
   bless: () => myBless?.until,
   braveSong: () => heard.song,
   swiftSong: () => heard.swift,
+  tune: () => heard.tune, // 신나는 가락: 곁에 있는 동안 이어지는 오라라 남은 시간 없이 그림만
   protect: () => myWard?.until, // 보호막이 다 깎여도 체력·방어력은 남는다
   haste: () => me.hasteUntil,
   stealth: () => me.stealthUntil,
 };
-const buffsEl = $id('buffs');
-const buffEls = new Map(); // 스킬 이름 → { el, sec } (지금 보이는 칸)
+const drawBuffs = buffCells($id('buffs'));
+let myBuffs = []; // 지금 켜진 것 [[스킬 이름, 끝나는 때(ms)], …]
 function buffTick(now) {
-  for (const id of Object.keys(BUFFS)) {
-    const ms = me && !onArena ? (BUFFS[id]() ?? 0) - now : 0; // 대결장에서는 아래쪽 줄과 함께 숨긴다
-    let b = buffEls.get(id);
-    if (!(ms > 0)) {
-      if (b) { b.el.remove(); buffEls.delete(id); }
-      continue;
-    }
-    const S = SKILLS[id], sec = Math.ceil(ms / 1000);
-    if (!b) {
-      const el = document.createElement('div');
-      el.className = 'buff';
-      el.innerHTML = `${skillIco(id, S)}<b></b><i><u></u></i>`;
-      buffsEl.appendChild(el);
-      buffEls.set(id, b = { el, sec: 0 });
-    }
-    if (b.sec === sec) continue; // 초가 바뀔 때만 고쳐 쓴다
-    b.sec = sec;
-    b.el.querySelector('b').textContent = sec;
-    b.el.querySelector('u').style.width = `${Math.min(100, (ms / (S.dur * 1000)) * 100)}%`;
-    b.el.classList.toggle('ending', sec <= 5);
-  }
+  myBuffs = me && !onArena ? Object.keys(BUFFS).map((id) => [id, BUFFS[id]() ?? 0]).filter((b) => b[1] > now) : []; // 대결장에서는 아래쪽 줄과 함께 숨긴다
+  drawBuffs(myBuffs, now);
 }
 // 내 상태 이상을 친구 화면에 알린다 (PLAYER_STATUS → 친구 화면의 char[이름 + 'Until']). 꿀 웅덩이처럼 매 장면 다시 걸려도
 // 끝나는 때가 보낸 것보다 0.5초 넘게 늘었을 때만 보낸다
@@ -10898,7 +10881,7 @@ function frame() {
   boardMarkTick(); // 안 읽은 선생님 공지: 게시판 위 느낌표
   if (me) {
     const dots = onArena ? NO_DOTS : party.dots(); // 미니맵이 숨어 있어도 부른다: 파티원 이름표 색도 여기서 맞춘다
-    party.tick(stats.hp / ab.hpMax, myShield.left() / ab.hpMax, onArena, mercs.healerNear(me.x, me.z)); // 파티원 미니 체력바: 내 체력·보호막 알리기 · 대결장에서는 숨기기
+    party.tick(stats.hp / ab.hpMax, myShield.left() / ab.hpMax, onArena, mercs.healerNear(me.x, me.z), myBuffs); // 파티원 미니 체력바: 내 체력·보호막·버프 알리기 · 대결장에서는 숨기기
     if (!$id('minimap').classList.contains('hidden')) { // 숨긴 미니맵(던전·집 안)은 그리지 않는다
       mapChars.length = 0;
       for (const [sid, o] of others) if (!onArena || duel.ally(sid)) mapChars.push(o.char); // 대결장: 상대 팀은 미니맵에 안 보인다

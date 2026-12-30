@@ -326,22 +326,15 @@ body:not(:has(:is(#inv-panel, #equip-panel):not(.hidden))) #quick :is(.use-group
 #quick .use-group button.out { opacity: 0.55; }
 #quick .use-group button.drop, #quick .use-group button.picking { background: var(--pick) var(--hatch); }
 #quick .use-group button.picking { animation: use-pick 1s ease-in-out infinite; } /* 눌러서 넣기: 고르는 중인 칸 */
-/* 켜져 있는 버프 스킬: 아래쪽 줄(높이 64px) 바로 위 가운데. 그림 + 남은 초 + 줄어드는 막대 */
+/* 켜져 있는 버프 스킬: 아래쪽 줄(높이 64px) 바로 위 가운데. 그림 위로 지난 시간(--gone)만큼 그늘이 시계 방향으로 덮인다 (client/src/buff-cells.js) */
 #buffs {
   position: fixed; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 70px); transform: translateX(-50%);
   display: flex; gap: 6px; pointer-events: none;
 }
-#buffs .buff {
-  display: grid; grid-template: auto 4px / 26px auto; column-gap: 4px; row-gap: 3px; align-items: center; padding: 4px 7px 5px;   white-space: nowrap; line-height: 1; animation: fx-in 0.25s ease-out;
-}
-#buffs .buff > svg, #buffs .buff > img { width: 26px; height: 26px; margin: 0; }
-#buffs .buff b { grid-area: 1 / 2; min-width: 20px; text-align: center; font-size: 17px; font-weight: 900; font-variant-numeric: tabular-nums; }
-#buffs .buff i { grid-area: 2 / 1 / 3 / 3; height: 4px; border-radius: 3px; background: rgba(0, 0, 0, 0.12); overflow: hidden; }
-#buffs .buff u { display: block; height: 100%; border-radius: 3px; background: #e8b52e; transition: width 1s linear; }
-#buffs .buff.ending { background: #ffe1da; }
-#buffs .buff.ending b { color: #d9534f; }
-#buffs .buff.ending u { background: #d9534f; }
-#buffs .buff.ending > :first-child { animation: buff-end 1s ease-in-out infinite; }
+#buffs .buff { position: relative; padding: 4px; line-height: 0; animation: fx-in 0.25s ease-out; }
+.buff > svg { width: 28px; height: 28px; margin: 0; }
+.buff::after { content: ''; position: absolute; inset: 0; border-radius: 8px; background: conic-gradient(rgba(58, 38, 24, 0.55) var(--gone, 0%), transparent 0); }
+.buff.ending > svg { animation: buff-end 1s ease-in-out infinite; }
 @keyframes buff-end { 50% { opacity: 0.35; } }
 @keyframes use-pick { 50% { transform: translateY(-3px); } }
 .inv-cell.pick { background: var(--pick) var(--hatch); } /* 소모품 칸에 넣을 수 있는 것 */
@@ -1114,7 +1107,7 @@ body:has(:is(#shop-panel, #build-panel):not(.hidden, [style*="left"])) #actions,
 .party-note b { color: var(--ink); }
 .party-warn { margin: 6px 0 0; font-size: 12px; font-weight: 800; color: #c98a12; }
 /* 파티 초대 창: 화면 오른쪽 가운데 */
-/* 파티원 미니 체력바: 내 상태 창 아래 (오른쪽 가운데는 공격·스킬 단추를 덮는다), 나를 뺀 파티원마다 이름과 작은 체력 막대 */
+/* 파티원 미니 체력바: 내 상태 창 아래 (오른쪽 가운데는 공격·스킬 단추를 덮는다), 맨 위는 나 · 그 아래 파티원마다 이름과 작은 체력 막대, 걸린 버프 */
 #party-hud {
   position: fixed; left: max(12px, env(safe-area-inset-left)); top: max(186px, calc(env(safe-area-inset-top) + 174px)); /* 상태 이상 칸이 한 줄 늘어도 안 겹치게 · z-index 없음: 왼쪽 창(장비·스킬)이 열리면 그 아래로 (index.html 에서 창들보다 앞에 둔다) */
   display: flex; flex-direction: column; gap: 6px; cursor: move; user-select: none; touch-action: none; /* 끌어서 옮길 수 있다 (자리는 기억) */
@@ -1125,6 +1118,11 @@ body:has(:is(#shop-panel, #build-panel):not(.hidden, [style*="left"])) #actions,
 #party-hud .bar { position: relative; height: 14px; border: 2px solid var(--line); border-radius: 4px 9px 9px 4px; overflow: hidden; background: #fffdf7; box-shadow: var(--lift); }
 #party-hud .bar b { position: absolute; inset: 0 auto 0 0; width: 100%; background: url(/hud/hp.webp) left / 124px 100%; transition: width 0.3s ease-out; }
 #party-hud .bar u { position: absolute; top: 0; bottom: 0; background: url(/hud/shield.webp) left / 124px 100%; transition: left 0.3s ease-out, width 0.3s ease-out; } /* 보호막: 체력 끝에 이어 붙는 하늘빛 */
+#party-hud .pm.me span { background: var(--pick); }
+#party-hud .pbuffs { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 2px; }
+#party-hud .buff { position: relative; padding: 1px; margin: 1.5px; line-height: 0; border: 0; border-radius: 5px; box-shadow: 0 0 0 1.5px var(--line); }
+#party-hud .buff > svg { width: 16px; height: 16px; }
+#party-hud .buff::after { border-radius: 5px; }
 #party-hud .pm.low span { color: #c93a36; }
 #party-hud .pm.merc span { margin-bottom: 0; } /* 고양이 용병: 체력 막대 없이 이름과 남은 시간 */
 #party-hud .pm.merc svg { width: 13px; height: 13px; flex: none; }
@@ -1841,7 +1839,7 @@ body:has(#claw-game:not(.hidden)) #toast { z-index: 60; }
 }
 @media (max-width: 600px) and (max-height: 740px) { #tutorial { left: 64px; transform: none; width: calc(100% - 164px); max-height: 100px; overflow: auto; } } /* 짧은 휴대폰: 도구 줄 오른쪽에 낮게 */
 @media (max-width: 340px) and (max-height: 740px) { #tutorial { max-height: 68px; } } /* 행동 단추 줄이 바로 아래라 더 낮게 */
-@media (max-width: 600px) and (max-height: 740px) { #party-hud { right: auto; left: 64px; top: 239px; flex-direction: row; gap: 4px; } #party-hud .pm { width: 62px; } } /* 그 카드와 X 단추 사이 */
+@media (max-width: 600px) and (max-height: 740px) { #party-hud { right: auto; left: 64px; top: 239px; flex-direction: row; gap: 4px; } #party-hud .pm { width: min(62px, calc((100vw - 80px) / 4)); } } /* 그 카드와 X 단추 사이 */
 @media (max-height: 500px) and (min-width: 781px) and (max-width: 1000px) {
   body:has(#slot-btn-3:not(.hidden), #slot-btn-7:not(.hidden), #talk-btn:not(.hidden) ~ #pick-btn:not(.hidden)) #tutorial { left: 12px; top: 134px; width: 230px; max-height: calc(100% - 192px); overflow: auto; } /* 스킬이 한 줄에 넷이면 카드가 Q 를 덮어서 왼쪽으로 */
 }
