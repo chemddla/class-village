@@ -175,13 +175,13 @@ function waveMesh(R = WAVE) {
   m.raycast = () => {};
   return m;
 }
-function ring(R, char, life, fn, wait = 0) { // fn(m, k): k = 0 → 1
+function ring(R, char, life, fn) { // fn(m, k): k = 0 → 1
   if (!scene || !seen(char)) return;
   const m = R.spare.pop() ?? waveMesh(R), p = char.root.position;
   m.position.set(p.x, p.y + 0.08, p.z);
   m.visible = false;
   scene.add(m);
-  waves.push({ R, char, m, t: -wait, life, fn });
+  waves.push({ R, char, m, t: 0, life, fn });
 }
 export function wave(char, radius) {
   ring(WAVE, char, WAVE_T, (m, k) => {
@@ -189,22 +189,19 @@ export function wave(char, radius) {
     m.material.opacity = 0.9 * (1 - smooth((k - 0.45) / 0.55));
   });
 }
-// 신나는 가락: 들려줄 때마다 음유시인 발밑에서 가는 음파 셋이 잇달아 radius m (닿는 넓이)까지 번지며 멀어질수록 옅어진다
+// 신나는 가락: 들려줄 때마다 음유시인 발밑에서 가는 음파 고리 하나가 radius m (닿는 넓이)까지 번지며 멀어질수록 옅어진다
 export function sound(char, radius) {
   if (waves.some((w) => w.R === SOUND && w.char === char && w.t < 0.3)) return; // 막 퍼지기 시작했으면 건너뛴다: 다른 탭에 가 있는 동안 소식이 밀려도 겹치지 않게. 다 사라질 때까지 기다리면 느린 기기에서는 하나씩 걸러진다
-  for (let i = 0; i < 3; i++) {
-    ring(SOUND, char, 1.4, (m, k) => {
-      m.position.copy(char.root.position).y += 0.08; // 걸어가도 따라간다
-      m.scale.setScalar(Math.max(0.05, radius * (1 - (1 - k) ** 1.6))); // 거의 고른 빠르기로 나아가다 끝에서 조금 느려진다
-      m.material.opacity = (0.85 - 0.2 * i) * smooth(k / 0.12) * (1 - k) ** 1.2;
-    }, i * 0.2);
-  }
+  ring(SOUND, char, 1.4, (m, k) => {
+    m.position.copy(char.root.position).y += 0.08; // 걸어가도 따라간다
+    m.scale.setScalar(Math.max(0.05, radius * (1 - (1 - k) ** 1.6))); // 거의 고른 빠르기로 나아가다 끝에서 조금 느려진다
+    m.material.opacity = 0.85 * smooth(k / 0.12) * (1 - k) ** 1.2;
+  });
 }
 function waveAll(dt) {
   for (let i = waves.length - 1; i >= 0; i--) {
     const w = waves[i], k = (w.t += dt) / w.life;
     if (k >= 1) { w.m.removeFromParent(); w.R.spare.push(w.m); waves.splice(i, 1); continue; }
-    if (w.t < 0) continue;
     w.m.visible = true;
     w.fn(w.m, k);
   }

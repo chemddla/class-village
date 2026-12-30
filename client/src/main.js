@@ -3543,7 +3543,6 @@ const BUFFS = {
   bless: () => myBless?.until,
   braveSong: () => heard.song,
   swiftSong: () => heard.swift,
-  tune: () => heard.tune, // 신나는 가락: 스킬이 아니라 특성이라 남은 초 없이 그림만
   protect: () => myWard?.until, // 보호막이 다 깎여도 체력·방어력은 남는다
   haste: () => me.hasteUntil,
   stealth: () => me.stealthUntil,
@@ -3558,7 +3557,7 @@ function buffTick(now) {
       if (b) { b.el.remove(); buffEls.delete(id); }
       continue;
     }
-    const S = SKILLS[id] ?? JOB2.bard, sec = S.dur ? Math.ceil(ms / 1000) : 0;
+    const S = SKILLS[id], sec = Math.ceil(ms / 1000);
     if (!b) {
       const el = document.createElement('div');
       el.className = 'buff';
