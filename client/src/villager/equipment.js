@@ -3,7 +3,7 @@
 // 날(도끼·검)은 휘두르는 방향인 도구 +Z 쪽을 향한다.
 import * as THREE from 'three';
 import { mergeVertices, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { pointHit, forearmHit } from './collision.js';
+import { holdBody, pointHit, forearmHit } from './collision.js';
 import { makeFireball } from '../fireball-mesh.js';
 import { makeBlaze } from '../fire-nova.js';
 import { frostBook, BOOK_TILT, frostCharge } from './frostbook.js';
@@ -1529,20 +1529,23 @@ function twoHandGrip(rig, y, w, dt, aim, tip) {
     const P1 = P.clone();
     const Q1 = Q.clone();
     const fwd = V(0, 0, 1).applyQuaternion(torsoQ);
-    clearTool(rig.toolColliders ?? rig.colliders, probes, P1, Q1, scale, fwd, V(1, 0, 0).applyQuaternion(torsoQ));
-    // 도구는 안 박혀도 그 자리를 쥐려고 뻗은 아래팔이 가슴·배를 가로지를 수 있다: 쥐어 보고 박힌 만큼 도구를 더 민다
-    const joints = ARM_JOINTS.map((k) => rig[k]);
-    const saved = joints.map((j) => j.quaternion.clone());
-    for (let it = 0; it < 6; it++) {
-      const hq = Q1.clone().multiply(qA.copy(sock.quaternion).invert());
-      armIK(rig, 'R', P1, hq, 1);
-      armIK(rig, 'L', sock.localToWorld(V(0, 0, y)), hq, 1);
-      const d = forearmHit(rig, bn);
-      joints.forEach((j, n) => j.quaternion.copy(saved[n]));
-      torso.updateMatrixWorld(true);
-      if (d < 0.001 * scale) break;
-      P1.addScaledVector(fwd, d * 1.05);
-    }
+    const body = rig.toolColliders ?? rig.colliders; // toolColliders 는 colliders 를 모두 품는다 (villager.js)
+    holdBody(body, () => {
+      clearTool(body, probes, P1, Q1, scale, fwd, V(1, 0, 0).applyQuaternion(torsoQ));
+      // 도구는 안 박혀도 그 자리를 쥐려고 뻗은 아래팔이 가슴·배를 가로지를 수 있다: 쥐어 보고 박힌 만큼 도구를 더 민다
+      const joints = ARM_JOINTS.map((k) => rig[k]);
+      const saved = joints.map((j) => j.quaternion.clone());
+      for (let it = 0; it < 6; it++) {
+        const hq = Q1.clone().multiply(qA.copy(sock.quaternion).invert());
+        armIK(rig, 'R', P1, hq, 1);
+        armIK(rig, 'L', sock.localToWorld(V(0, 0, y)), hq, 1);
+        const d = forearmHit(rig, bn);
+        joints.forEach((j, n) => j.quaternion.copy(saved[n]));
+        torso.updateMatrixWorld(true);
+        if (d < 0.001 * scale) break;
+        P1.addScaledVector(fwd, d * 1.05);
+      }
+    });
     const inv = torsoQ.clone().invert();
     const dp = P1.sub(P).applyQuaternion(inv).divideScalar(scale);
     const dq = inv.clone().multiply(Q1.multiply(Q.clone().invert())).multiply(torsoQ);

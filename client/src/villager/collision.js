@@ -62,7 +62,7 @@ const nl = V();
 const pw = V();
 const sc = V();
 // 세계 좌표 점 p(반지름 rad)가 가장 깊이 박힌 몸 부피를 찾아 { depth, n(세계 방향) } 로
-// fixed: resolveArmCollision 이 도는 동안 true. 그동안 몸 관절은 움직이지 않으므로 몸 부피마다 역행렬·배율을 한 번만 구해 두고 쓴다
+// fixed: holdBody 안에서 true. 그동안 몸 관절은 움직이지 않으므로 몸 부피마다 역행렬·배율을 한 번만 구해 두고 쓴다
 // (worldToLocal·getWorldScale 은 부를 때마다 조상 행렬을 모두 다시 계산해서, 한 캐릭터에 수백 번 부르면 그것만으로 한 장면 계산의 절반이 넘는다)
 let fixed = false;
 function deepest(colliders, p, rad, out) {
@@ -82,6 +82,17 @@ function deepest(colliders, p, rad, out) {
     }
   }
   return out;
+}
+
+// fn 이 도는 동안 몸(colliders 의 관절)은 가만히 있고 팔·도구만 움직인다: 몸 부피의 역행렬·배율을 한 번만 구해 두고 잰다
+export function holdBody(colliders, fn) {
+  for (const c of colliders) {
+    c.joint.updateWorldMatrix(true, false);
+    (c.inv ??= new THREE.Matrix4()).copy(c.joint.matrixWorld).invert();
+    c.s = c.joint.getWorldScale(sc).x;
+  }
+  fixed = true;
+  try { fn(); } finally { fixed = false; }
 }
 
 // 세계 좌표 점 p(반지름 rad)가 박힌 깊이를 돌려주고, out.n 에 바깥 방향(세계)을 담는다 (도구 밀어내기용)
@@ -249,18 +260,10 @@ export function resolveArmCollision(rig, dt = 1 / 60) {
   const colliders = rig.colliders;
   if (!colliders?.length) return;
   const hold = THREE.MathUtils.smoothstep(rig.twoHandW ?? 0, 0.15, 0.85);
-  for (const c of colliders) {
-    c.joint.updateWorldMatrix(true, false);
-    (c.inv ??= new THREE.Matrix4()).copy(c.joint.matrixWorld).invert();
-    c.s = c.joint.getWorldScale(sc).x;
-  }
-  fixed = true;
-  try {
+  holdBody(colliders, () => {
     resolveArm(rig, 'R', colliders, hold, dt);
     resolveArm(rig, 'L', colliders, hold, dt);
-  } finally {
-    fixed = false;
-  }
+  });
 }
 
 // 점검용: 보정 없이 지금 자세에서 팔이 가장 깊이 박힌 깊이
