@@ -9,7 +9,7 @@ import { RIDE } from './villager/camel-actions.js';
 import { makeCamel } from './camel.js';
 import { NINJA_JUMP, NINJA_DIVE } from './villager/ninja-actions.js';
 import { GREAT_SLASH3C } from './villager/great-actions.js';
-import { syncToon, mergeOutlines, mergeMeshes, mergeSkinned, batchRigid, addOutline, lodGeometry } from './villager/toon.js';
+import { syncToon, mergeOutlines, mergeMeshes, mergeSkinned, batchRigid, addOutline, lodGeometry, shareArrays } from './villager/toon.js';
 import { inDesert } from '../../shared/desert.js';
 import { relicGeometry } from './village.js';
 import { FX } from './fx.js';
@@ -369,6 +369,7 @@ export class Character {
     walk(this.villager.root);
     for (const o of todo) {
       o.userData.lodTried = true;
+      if (o.userData.merged) shareArrays(o.geometry);
       const line = !!o.userData.isOutline;
       // 캐릭터 재질은 그림이 없어도 uv 로 명암·무늬를 그려서 늘 uv 조각을 나눈다. 외곽선은 몸을 감싼 얇은 껍데기라 칸을 더 작게 (몸과 어긋나 끊기지 않게)
       // 외곽선이 잘게는 안 줄면(고양이 머리·몸 외곽선: 먼 고양이 한 마리에 7천 삼각형이 그대로였다, 2026-12-18) 몸과 같은 칸으로 한 번 더

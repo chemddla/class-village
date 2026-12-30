@@ -295,6 +295,9 @@ export function bakePart(m, paint = true) {
   }
   return g.applyMatrix4(m.matrixWorld);
 }
+// 묶고 떼어 낸 부품: 몸을 만든 함수가 부품을 계속 쥐고 있어서, 도형까지 비워야 메모리가 풀린다 (고양이 19마리가 10MB 를 들고 있었다)
+const GONE = new THREE.BufferGeometry();
+const letGo = (m) => { m.geometry.dispose(); m.geometry = GONE; delete m.userData.outlineGeometry; };
 export function mergeMeshes(root, skip = () => false, isJoint = () => true) {
   const walk = (parent) => {
     if (skip(parent)) return;
@@ -317,7 +320,7 @@ export function mergeMeshes(root, skip = () => false, isJoint = () => true) {
         // 혼자 외곽선을 가진 부품이면 그 외곽선은 관절로 옮겨 남긴다 (여럿이 합친 외곽선은 이미 관절에 붙어 있다)
         for (const o of [...m.children]) { mat.decompose(o.position, o.quaternion, o.scale); parent.add(o); }
         m.removeFromParent();
-        m.geometry.dispose();
+        letGo(m);
       }
     }
     for (const c of [...parent.children]) if (!c.userData.isOutline && !c.userData.merged) walk(c);
@@ -440,6 +443,23 @@ export function lodGeometry(geo, ratio = 0.4, uvSplit = true, maxCell = 1 / 15, 
   return g;
 }
 
+// 묶은 몸의 숫자 배열을 내용이 똑같은 다른 캐릭터 것과 함께 쓴다 (같은 옷·체형이면 한 벌 0.3MB 짜리가 사람 수만큼 있었다).
+// 배열만 같이 쓰고 속성(BufferAttribute)은 각자 것이라, 한 캐릭터를 치워도 남의 그래픽 자료는 그대로다. 만든 뒤 꼭짓점을 고치는 모양(꼬리 물결)에는 쓰면 안 된다
+const ARRAYS = new Map(); // 종류:길이:지문 → 약한 참조 (아무도 안 쓰면 배열은 저절로 치워진다)
+export function shareArrays(geo) {
+  for (const a of [...Object.values(geo.attributes), geo.index]) {
+    const arr = a?.array;
+    if (!arr) continue;
+    const bits = arr instanceof Float32Array ? new Uint32Array(arr.buffer, arr.byteOffset, arr.length) : arr; // 소수는 비트째로 (-0 과 0 도 가른다)
+    let h = 0;
+    for (let i = 0; i < bits.length; i++) h = Math.imul(h ^ bits[i], 0x01000193) + i | 0;
+    const key = `${arr.constructor.name}:${arr.length}:${h}`;
+    const old = ARRAYS.get(key)?.deref();
+    if (!old) ARRAYS.set(key, new WeakRef(arr));
+    else if (old !== arr && old.every((v, i) => v === arr[i])) a.array = old;
+  }
+}
+
 export function mergeSkinned(root, skip = () => false) {
   const outlines = [];
   const groups = new Map();
@@ -471,7 +491,7 @@ export function mergeSkinned(root, skip = () => false) {
     merged.name = '외곽선';
     merged.userData.isOutline = true;
     merged.raycast = () => {};
-    for (const o of outlines) { if (o.parent.userData.outline === o) o.parent.userData.outline = merged; o.removeFromParent(); o.geometry.dispose(); }
+    for (const o of outlines) { if (o.parent.userData.outline === o) o.parent.userData.outline = merged; o.removeFromParent(); letGo(o); }
   }
   for (const [key, list] of groups) {
     if (list.length < 2) continue;
@@ -480,7 +500,7 @@ export function mergeSkinned(root, skip = () => false) {
     merged.name = '묶음';
     merged.userData.toon = true;
     merged.userData.outline = list.find((m) => m.userData.outline)?.userData.outline;
-    for (const m of list) { m.removeFromParent(); m.geometry.dispose(); m.skeleton.dispose(); }
+    for (const m of list) { m.removeFromParent(); letGo(m); m.skeleton.dispose(); }
   }
 }
 

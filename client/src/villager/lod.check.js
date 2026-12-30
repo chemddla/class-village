@@ -1,7 +1,7 @@
 // 먼 거리용 가벼운 모양 검사: node client/src/villager/lod.check.js
 import assert from 'node:assert';
 import * as THREE from 'three';
-import { lodGeometry } from './toon.js';
+import { lodGeometry, shareArrays } from './toon.js';
 const g = new THREE.SphereGeometry(1, 48, 32);
 // 이음매(uv 가 갈리는 줄)에서 벌어진 틈: 자리로 견줘 짝이 없는 모서리
 const open = (geo) => {
@@ -28,4 +28,10 @@ for (let t = 0; t < li.length; t += 3) {
 const plane = new THREE.PlaneGeometry(1, 1, 20, 20).rotateY(-Math.PI / 2), n = plane.attributes.normal; // 방향이 0 이면 옆(-x) 면과 한 묶음이 된다
 for (let i = 0; i < n.count; i++) if (i % 4) n.setXYZ(i, 0, 0, 0);
 assert(lodGeometry(plane, 0.1, false, 1 / 5).index.array.every((i) => i % 4 === 0), '면 방향이 없는 꼭짓점이 대표가 됐다');
+// 내용이 똑같은 배열은 함께 쓰고, 한 값이라도 다르면 제 것을 쓴다
+const [s1, s2, s3] = [0, 0, 0].map(() => new THREE.SphereGeometry(1, 8, 6));
+s3.attributes.position.setX(5, 9);
+for (const x of [s1, s2, s3]) shareArrays(x);
+assert(s1.attributes.position.array === s2.attributes.position.array && s1.index.array === s2.index.array && s1.attributes.position !== s2.attributes.position, '같으면 배열만 함께');
+assert(s3.attributes.position.array !== s1.attributes.position.array && s3.attributes.position.getX(5) === 9 && s3.attributes.normal.array === s1.attributes.normal.array, '다른 배열은 제 것');
 console.log('lod.check: ok', g.index.count / 3, '→', lo.index.count / 3);
