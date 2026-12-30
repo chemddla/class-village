@@ -337,7 +337,8 @@ export function dgReach(D, mask) {
 export const DG_OPEN = DG_SLOTS.map(() => 0);
 
 // ── 자리 ──
-export const dgSlot = (x, z) => (z > DG_LONG.z0 && z < DG_LONG.z1 ? DG_SLOTS.findIndex((sx) => Math.abs(x - sx) < DG.half) : -1);
+// 첫 칸보다 서쪽(들판·숲·마을)이면 바로 끝낸다: 몬스터 길 찾기가 매 장면 수백 번 묻는다
+export const dgSlot = (x, z) => (x > DG_SLOTS[0] - DG.half && z > DG_LONG.z0 && z < DG_LONG.z1 ? DG_SLOTS.findIndex((sx) => Math.abs(x - sx) < DG.half) : -1);
 export const inDungeon = (x, z) => dgSlot(x, z) >= 0;
 // 칸 가운데에서 잰 자리 → 월드 자리
 export const dgWorld = (slot, dx, dz) => ({ x: DG_SLOTS[slot] + dx, z: DG.z + dz });

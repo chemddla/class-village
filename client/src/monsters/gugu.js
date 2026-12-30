@@ -855,13 +855,12 @@ gmotion('등장', 'V 자로 스르륵 내려와 파닥파닥 브레이크', 2.2,
 export const SMOOTH_THR = [0.003, 0.003, 0.003, 0.3, 0.3, 0.3, 0.08, 0.08, 0.08]; // 위치·회전·크기
 export function poseSmoother(roots) {
   const objs = [];
-  roots.forEach((r) => r.traverse((o) => { if (o !== r) objs.push([o, r]); }));
-  const st = new Map();
+  roots.forEach((r) => r.traverse((o) => { if (o !== r) objs.push(o); })); // 부모가 늘 자식보다 앞에 온다
+  const st = new Map(), hid = new Set(); // hid: 이번 장면에 숨은 부품
   // 부품마다 매 장면 배열을 새로 만들지 않게 9칸짜리 배열을 미리 두고 다시 쓴다 (화면 안 구구·짹짹이 한 마리 계산의 절반이 이 배열 만들기였다)
   const F = () => new Float64Array(9);
   const cur = F(), nv = F();
   const read = (o, a) => { a[0] = o.position.x; a[1] = o.position.y; a[2] = o.position.z; a[3] = o.rotation.x; a[4] = o.rotation.y; a[5] = o.rotation.z; a[6] = o.scale.x; a[7] = o.scale.y; a[8] = o.scale.z; };
-  const shown = (o, r) => { for (let p = o; p && p !== r.parent; p = p.parent) if (!p.visible) return false; return true; };
   const wrap = (d, k) => (k >= 3 && k < 6 ? Math.atan2(Math.sin(d), Math.cos(d)) : d);
   let lastT = null;
   return (t) => {
@@ -869,31 +868,41 @@ export function poseSmoother(roots) {
     lastT = t;
     const fresh = !(dt > 0 && dt < 0.25); // 처음이거나 시간이 건너뛰면 그냥 원래 자세
     const decay = Math.exp(-dt / 0.06);
-    for (const [o, r] of objs) {
+    hid.clear();
+    for (const r of roots) if (!r.visible) hid.add(r);
+    for (const o of objs) {
+      if (!o.visible || hid.has(o.parent)) { hid.add(o); st.delete(o); continue; } // 숨었다 나타나면 새로 시작 (사라진 자리에서 미끄러져 오지 않게)
       read(o, cur);
       let s = st.get(o);
-      if (!shown(o, r)) { st.delete(o); continue; } // 숨었다 나타나면 새로 시작 (사라진 자리에서 미끄러져 오지 않게)
       if (fresh || !s) {
-        if (!s) st.set(o, (s = { raw: F(), v: F(), pv: F(), off: F(), out: F(), hasV: false, hasPv: false }));
-        s.raw.set(cur); s.out.set(cur); s.off.fill(0); s.hasV = s.hasPv = false;
+        if (!s) st.set(o, (s = { raw: F(), v: F(), pv: F(), off: F(), out: F(), q: new THREE.Quaternion(), still: false, hasV: false, hasPv: false }));
+        s.raw.set(cur); s.out.set(cur); s.off.fill(0); s.still = s.hasV = s.hasPv = false;
         continue;
       }
       let same = true;
       for (let k = 0; k < 9; k++) if (cur[k] !== s.out[k]) { same = false; break; }
+      if (same && s.still) { // 멈춰 있는 부품(부리·발톱 등 대부분)은 셈할 것이 없다
+        if (!s.q.equals(o.quaternion)) o.rotation.set(cur[3], cur[4], cur[5]); // 깍깍이는 사원수를 바로 써 넣어, 세 각은 같아도 사원수가 다를 수 있다
+        continue;
+      }
       const raw = same ? s.raw : cur; // 이번 프레임에 아무도 안 건드린 부품 → 원래 값은 지난번 그대로
       const { v: sv, pv, off, out } = s;
+      let still = same && s.hasV;
       for (let k = 0; k < 9; k++) {
         const v = (nv[k] = wrap(raw[k] - s.raw[k], k));
         const jerk = s.hasV ? v - sv[k] : 0; // 처음 한 프레임은 속도를 모르니 그냥 지나감
-        off[k] *= decay;
+        off[k] = Math.abs(off[k]) < 1e-7 ? 0 : off[k] * decay;
         if (Math.abs(jerk) > SMOOTH_THR[k] && Math.abs(jerk) > 2.5 * Math.abs(sv[k] - (s.hasPv ? pv[k] : 0))) off[k] -= jerk;
         out[k] = raw[k] + off[k];
+        if (v || sv[k] || off[k]) still = false;
       }
+      s.still = still;
       pv.set(sv); s.hasPv = s.hasV;
       sv.set(nv); s.hasV = true;
       if (!same) s.raw.set(cur);
       o.position.set(out[0], out[1], out[2]);
       o.rotation.set(out[3], out[4], out[5]);
+      s.q.copy(o.quaternion);
       o.scale.set(out[6], out[7], out[8]);
     }
   };
