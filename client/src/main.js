@@ -2470,7 +2470,7 @@ function iceStorm(char, n) {
     showDamage(m.dmg, k, m.x, y + m.y + 0.5, m.z, em, S.el);
   }
 }
-// 석궁 볼트·표창 유도 (표창은 아주 살짝만: arrows.js STAR_SEEK): 날아가는 줄에서 옆으로 SEEK.side m 안에 있는, 앞 SEEK.range m 안의 가장 가까운 몬스터 (조준선이 없어 살짝 빗나간 것을 맞게)
+// 화살·볼트·표창·기본 마법 볼 유도 (얼마나 휘는지는 arrows.js seekOf): 날아가는 줄에서 옆으로 SEEK.side m 안에 있는, 앞 SEEK.range m 안의 가장 가까운 몬스터 (살짝 빗나간 것을 맞게)
 // 각도가 아니라 줄에서 떨어진 거리로 고른다: 가까이 와서 옆에 있는 몬스터를 보고 갑자기 꺾이지 않게
 const SEEK = { range: 8, side: 1.4 };
 const seekAt = { x: 0, z: 0 };

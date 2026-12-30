@@ -200,11 +200,14 @@ export const blocked = (x, z, y, covers = true) => (inArena(x, z) ? arenaShotBlo
 // onBurst(볼, 터진 자리): 볼이 터질 때 (둘레의 대상을 맞히는 것은 main.js)
 // coverRay(a, b): 대결장에서 화살이 a→b 로 지나가며 엄폐물 그린 모양에 닿은 자리 (client/src/duel.js). 닿은 자리에 박힌다
 // onFly(a): 백발백중 화살이 날아가는 매 장면 (빛 꼬리)
-// seek(a): 석궁 볼트(a.cross)·백발백중 화살(a.sure)이 휘어 갈 과녁 자리 {x, z} (없으면 null). 볼트는 날아가며 그쪽으로 SEEK_TURN 만큼씩 꺾인다
+// seek(a): 화살·볼트·표창·기본 마법 볼이 휘어 갈 과녁 자리 {x, z} (없으면 null). 날아가며 그쪽으로 SEEK_TURN 만큼씩 꺾인다
 const SEEK_TURN = 2.5; // 초당 꺾는 최대 각 (라디안): 부드럽게 휜다
 const STAR_SEEK = { turn: 0.8, max: 0.07 }; // 표창: 아주 살짝만 휜다 (초당 약 46° · 한 발에 4° 까지)
 const SEEK_MAX = 0.2; // 한 발이 처음 쏜 쪽에서 휠 수 있는 가장 큰 각 (라디안, 약 11°): 과녁 옆에서 갈고리처럼 꺾이지 않게
-const CROSS_SEEK = { turn: SEEK_TURN, max: SEEK_MAX };
+const ARROW_SEEK = { turn: SEEK_TURN, max: SEEK_MAX }; // 활 화살·석궁 볼트
+const BOLT_SEEK = { turn: SEEK_TURN, max: 0.35 }; // 기본 마법 볼: 느려서(8m/초) 날아가는 동안 몬스터가 걸어 비키므로 더 휜다 (약 20°)
+const sureSeek = (char) => (char.sureUntil > performance.now() ? SKILLS.sureShot.seek : null); // 백발백중 중이면 더 세게
+const seekOf = (a) => a.sure ?? (a.star ? STAR_SEEK : a.wave || a.fire || (a.bolt && a.skill) ? null : a.bolt ? BOLT_SEEK : ARROW_SEEK); // 음파·마법 스킬은 곧게
 export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, onFly = null) {
   const list = [];
   const bursts = [];
@@ -244,7 +247,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
     a.mesh.lookAt(ahead);
   }
 
-  // 조준 길잡이: 활을 당기는 동안 지금 놓으면 화살이 날아갈 길을 희미하고 가느다란 선으로 보여 준다
+  // 조준 길잡이: 활을 당기는 동안 지금 놓으면 화살이 날아갈 길(유도로 휘는 것까지)을 희미하고 가느다란 선으로 보여 준다
   // (덜 당겨 생기는 좌우·위아래 흔들림은 빼고 가운데 길만. 땅·나무·맞을 수 있는 대상에 닿거나 사거리 끝에서 멈춘다)
   // touches(x, y, z): 화살촉이 그 자리(화면에 그린 높이)에 오면 무엇에 맞는지 ('monster'·'person'·null, 맞히지는 않고 묻기만)
   // 몬스터에 닿으면 선 전체가 빨갛게 바뀐다 (지금 놓으면 맞는다는 표시)
@@ -272,6 +275,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
   const gPos = new THREE.Vector3();
   const gVel = new THREE.Vector3();
   const gTip = new THREE.Vector3();
+  const gShot = { pos: gPos, vel: gVel, struck: new Set(), bent: 0, sure: null }; // 유도(steer)에 넘길 가짜 화살
   const pts = []; // 이번 길의 마디 자리 [x, y, z] (화면에 그릴 높이)
   function aimGuide(char, power, touches) {
     if (!char) { guide.visible = false; return; }
@@ -285,12 +289,15 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
     gVel.multiplyScalar(spec.speed * (1 - (1 - WEAK.speed) * weak));
     const gravity = GRAVITY * spec.fall + WEAK.gravity * weak ** 1.5;
     const dt = 1 / 120;
+    gShot.bent = 0;
+    gShot.sure = sureSeek(char);
     let flown = 0;
     let next = GUIDE.skip; // 활 바로 앞은 비워 두고 여기서부터 선을 긋는다
     pts.length = 0;
     let target = null;
     while (pts.length <= GUIDE.max) {
       gVel.y -= gravity * dt;
+      steer(gShot, dt);
       const step = gVel.length() * dt;
       gPos.addScaledVector(gVel, dt);
       flown += step;
@@ -400,6 +407,21 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
     a.bodyAt = performance.now();
   }
 
+  // 유도: 수평으로만 과녁 쪽으로 돈다 (날아가는 화살과 조준 길잡이가 같이 쓴다)
+  function steer(a, dt) {
+    const S = seekOf(a);
+    const aim = S && seek ? seek(a) : null;
+    if (!aim) return;
+    const now = Math.atan2(a.vel.x, a.vel.z);
+    const off = Math.atan2(aim.x - a.pos.x, aim.z - a.pos.z) - now;
+    a.bent ??= 0;
+    const turn = THREE.MathUtils.clamp(a.bent + THREE.MathUtils.clamp(Math.atan2(Math.sin(off), Math.cos(off)), -S.turn * dt, S.turn * dt), -S.max, S.max) - a.bent;
+    a.bent += turn;
+    const h = Math.hypot(a.vel.x, a.vel.z);
+    a.vel.x = Math.sin(now + turn) * h;
+    a.vel.z = Math.cos(now + turn) * h;
+  }
+
   const xz = (v) => [v.x, v.z];
   return {
     aimGuide,
@@ -474,7 +496,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
       pos.y += curveDrop(at.x, at.z);
       const a = { mesh, pos, vel: dir.clone().multiplyScalar(bolt ? BOLT.speed : (speed || spec.speed) * (1 - (1 - WEAK.speed) * weak)), dir: dir.clone().setY(0).normalize(), from: char, mine, flown: 0, stuck: -1, bolt, size: bolt ? power : 1, power: bolt ? 1 : power, off, age: 0,
         gravity: straight ? 0 : (bolt ? GRAVITY : GRAVITY * spec.fall) + WEAK.gravity * weak ** 1.5, // 거의 다 당겼으면 조금만 더 떨어진다
-        range: range || spec.range, cross, star, wave, sure: !bolt && !star && !cross && char.sureUntil > performance.now() ? SKILLS.sureShot.seek : null, // sure: 백발백중 중에 쏜 화살
+        range: range || spec.range, cross, star, wave, sure: !bolt && !star && !cross ? sureSeek(char) : null, // sure: 백발백중 중에 쏜 화살
         sx: at.x, sz: at.z, // sx·sz: 쏜 자리 (먼 과녁)
         pierce, dmg, fire, skill: skill || undefined, weapon: flameStaff ? 'flameStaff' : frostBook ? 'frostBook' : undefined, struck: new Set(), arena: !bolt && inArena(at.x, at.z), outlined: bolt || !view }; // struck: 이미 맞힌 대상 (꿰뚫고 지나가는 동안 다시 맞지 않게)
       place(a);
@@ -497,19 +519,8 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
           continue;
         }
         if (!a.bolt) a.vel.y -= a.gravity * dt;
-        const S = a.sure ?? (a.star ? STAR_SEEK : a.cross ? CROSS_SEEK : null); // 휘는 화살만
-        const aim = S && seek ? seek(a) : null;
         if (a.sure) onFly?.(a);
-        if (aim) { // 유도: 수평으로만 과녁 쪽으로 돈다
-          const now = Math.atan2(a.vel.x, a.vel.z);
-          a.bent ??= 0;
-          let turn = THREE.MathUtils.clamp(Math.atan2(Math.sin(Math.atan2(aim.x - a.pos.x, aim.z - a.pos.z) - now), Math.cos(Math.atan2(aim.x - a.pos.x, aim.z - a.pos.z) - now)), -S.turn * dt, S.turn * dt);
-          turn = THREE.MathUtils.clamp(a.bent + turn, -S.max, S.max) - a.bent;
-          a.bent += turn;
-          const h = Math.hypot(a.vel.x, a.vel.z);
-          a.vel.x = Math.sin(now + turn) * h;
-          a.vel.z = Math.cos(now + turn) * h;
-        }
+        steer(a, dt);
         if (a.star) a.mesh.userData.spin.rotation.y += STAR_SPIN * dt;
         if (a.weapon === 'flameStaff') growBlaze(a.mesh, a.size, a.age, a.flown);
         if (a.weapon === 'frostBook') a.mesh.userData.flown = a.flown / a.size; // 김 꼬리는 날아간 만큼만
