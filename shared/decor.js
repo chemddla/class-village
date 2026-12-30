@@ -486,6 +486,18 @@ export function withFill(decor = {}) {
 // 이 화면이 그릴 수 있는 꾸밈인가: 배포 직후 옛 화면에는 새 판 서버의 자리·종류가 온다. 모르는 것과 넓이 없는 자리(가로등·의자)의 바닥은 건너뛴다
 // (2026-12 테스트판 기록: 바닥을 깔다 오류가 나 그 뒤의 꾸밈이 모두 안 보였다)
 export const decorFits = (id, kind) => !!SPOT_BY_ID[id] && !!DECOR_BY_ID[kind] && (!isFloor(DECOR_BY_ID[kind].cat) || !!SPOT_BY_ID[id].area);
+// 화면이 새로 만들 꾸밈: 자리 id → { kind, join, pop }. items: 지금 서 있는 것 · todo: 앞서 정했지만 아직 못 만든 것 · first: 처음 받은 마을
+// pop(뿅 하고 커지기)은 종류가 바뀐 것만: 이음새만 바뀐 바닥과 처음 받은 마을은 그냥 선다. 기다리는 사이 소식이 또 와도 처음 정한 대로 둔다
+export function decorTodo(decor, items, todo, first) {
+  const out = new Map();
+  for (const [id, [kind]] of Object.entries(decor)) {
+    if (!decorFits(id, kind)) continue;
+    const join = paveJoin(id, decor), it = items.get(id), was = todo.get(id);
+    if (it?.kind === kind && it.join === join) continue;
+    out.set(id, { kind, join, pop: was?.kind === kind ? was.pop : !first && it?.kind !== kind });
+  }
+  return out;
+}
 // 저장된 꾸밈을 다시 검사 (모르는 자리·종류·분류가 안 맞는 것은 버린다)
 export function cleanDecor(d) {
   const out = {};

@@ -1679,8 +1679,10 @@ export function planRoadLv(x, z, margin = 0) {
 // roadIn 과 같되 마을회관 레벨 hall 까지 열린 계획 길 (3m 까지)
 export function planRoadIn(x, z, hall) {
   let d = -Infinity;
-  for (const [ax, az, bx, bz, hw, lv] of segCells.get(Math.floor(x / SEG_CELL) * 1000 + Math.floor(z / SEG_CELL)) ?? []) {
-    if (lv > hall) continue;
+  const segs = segCells.get(Math.floor(x / SEG_CELL) * 1000 + Math.floor(z / SEG_CELL));
+  for (let i = 0; i < (segs?.length ?? 0); i++) { // 지도 배경이 점 10만 개마다 부른다: 배열 풀기([a, b] = …)는 느려서 쓰지 않는다
+    const s = segs[i], ax = s[0], az = s[1], bx = s[2], bz = s[3], hw = s[4];
+    if (s[5] > hall) continue;
     const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz;
     const t = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0;
     d = Math.max(d, hw - Math.hypot(x - ax - dx * t, z - az - dz * t));

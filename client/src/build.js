@@ -1687,18 +1687,26 @@ export function createBuildSites(scene) {
 let perchList = [];
 // 건물 지붕 위 앉을 자리: 터 위를 고르게 위에서 아래로 쏘아 가장 높은 곳부터, 서로 1.5m 넘게 떨어진 자리를 3군데까지
 // 공사 중인 낮은 비계·울타리는 빼려고 1.6m 보다 높은 곳만 · 건물 모양이 바뀔 때(레벨·시대)만 다시 잰다
-const perchRay = new THREE.Raycaster();
+// (three.js Raycaster 로 36번 쏘면 쏠 때마다 삼각형을 다 훑어, 다 지은 마을에서 0.26초였다: 삼각형을 한 번만 훑으며 그 밑에 드는 자리의 가장 높은 면을 적는다)
 const PERCH_MIN_Y = 1.6;
 function roofPerches(p, mesh) {
-  perchRay.far = 40;
-  const hits = [];
-  const N = 6;
-  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-    const x = p.x + ((i + 0.5) / N - 0.5) * p.w, z = p.z + ((j + 0.5) / N - 0.5) * p.d;
-    perchRay.set(new THREE.Vector3(x, 30, z), new THREE.Vector3(0, -1, 0));
-    const h = perchRay.intersectObject(mesh, false)[0];
-    if (h && h.point.y > PERCH_MIN_Y && (!h.face || h.face.normal.y > 0.35)) hits.push({ x, y: h.point.y, z }); // 벽처럼 선 면은 빼고
+  const N = 6, P = mesh.geometry.attributes.position.array; // 번호 없는 삼각형 (createBuildSites update)
+  const x0 = p.x + (0.5 / N - 0.5) * p.w, z0 = p.z + (0.5 / N - 0.5) * p.d, dx = p.w / N, dz = p.d / N;
+  const top = new Float64Array(N * N).fill(-Infinity), flat = new Float64Array(N * N);
+  for (let t = 0; t < P.length; t += 9) {
+    const ax = P[t], ay = P[t + 1], az = P[t + 2], ux = P[t + 3] - ax, uy = P[t + 4] - ay, uz = P[t + 5] - az, wx = P[t + 6] - ax, wy = P[t + 7] - ay, wz = P[t + 8] - az;
+    const ny = uz * wx - ux * wz;
+    if (!(ny > 0)) continue; // 위에서 보이는 면만
+    const i1 = Math.min(N - 1, Math.floor((ax + Math.max(0, ux, wx) - x0) / dx)), j1 = Math.min(N - 1, Math.floor((az + Math.max(0, uz, wz) - z0) / dz));
+    for (let i = Math.max(0, Math.ceil((ax + Math.min(0, ux, wx) - x0) / dx)); i <= i1; i++) for (let j = Math.max(0, Math.ceil((az + Math.min(0, uz, wz) - z0) / dz)); j <= j1; j++) {
+      const qx = x0 + i * dx - ax, qz = z0 + j * dz - az, u = (qz * wx - qx * wz) / ny, w = (uz * qx - ux * qz) / ny;
+      if (u < 0 || w < 0 || u + w > 1) continue;
+      const y = Math.round((ay + u * uy + w * wy) * 1e5) / 1e5, k = i * N + j; // 반올림: 평평한 지붕에서 높이가 같은 자리끼리 차례가 흔들리지 않게
+      if (y > top[k]) { top[k] = y; flat[k] = ny / Math.hypot(uy * wz - uz * wy, ny, ux * wy - uy * wx); }
+    }
   }
+  const hits = [];
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (top[i * N + j] > PERCH_MIN_Y && flat[i * N + j] > 0.35) hits.push({ x: x0 + i * dx, y: top[i * N + j], z: z0 + j * dz }); // 벽처럼 선 면은 빼고
   hits.sort((a, b) => b.y - a.y);
   const out = [];
   for (const h of hits) if (out.length < 3 && out.every((o) => Math.hypot(o.x - h.x, o.z - h.z) > 1.5)) out.push(h);

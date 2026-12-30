@@ -10852,7 +10852,7 @@ function frame() {
   showSky();
   SEASON.mode.value = weather.trees.mode; SEASON.k.value = weather.trees.k; SEASON.snow.value = weather.trees.snow; SEASON.ground.value = weather.trees.ground;
   setObjSnow(inRoom !== 0 ? 0 : weather.trees.ground); // 집 안 가구에는 눈이 안 쌓인다
-  decorView.tick(realDt, decorRiders(), weather.night); // 마을 꾸밈: 새로 생긴 것은 뿅 · 불빛은 둥실 · 그네·시소는 탄 사람과 함께 움직인다
+  decorView.tick(realDt, decorRiders(), weather.night, loading.isConnected ? 100 : 4); // 마을 꾸밈: 새로 생긴 것은 뿅 · 불빛은 둥실 · 그네·시소는 탄 사람과 함께 움직인다
   // 자리 계산은 위에서 보이기·자리를 다 정한 뒤에 한 번 (꾸밈 뿅·그네도 같은 장면에 맞는 자리로 그려진다)
   for (const o of scene.children) if (o.visible) { if (o.userData.map) updateShown(o); else o.updateMatrixWorld(true); } // 숨긴 것 아래는 건너뜀 (scene.matrixWorldAutoUpdate 끔)
   // 로딩 화면이 덮은 동안에는 첫 장면과 걷기 직전 장면만 그린다: 안 보이는 장면을 매번 그리느라 셰이더 준비가 늦어졌다
@@ -10883,7 +10883,7 @@ function frame() {
   // 입장 버튼으로 들어갈 때(waitMeUntil)도 내 캐릭터와 둘레 친구들까지 그린 뒤에 걷는다 (coverUntilMe). 10초가 지나면 그냥 걷는다
   const waitMe = autoResume || waitMeUntil > 0;
   // villageBuild: 마을 건물·꾸밈을 처음 세우는 것(태블릿 0.4~0.6초)도 로딩 화면 뒤에서 (2026-12-16 테스트 서버 기록 [멈춤] '통신 village' 1위)
-  if (loading.isConnected && ((warm.done && !(onForest && !forest.ready) && !fieldBusy && (!waitMe || (me && !pendingChars.size && villageBuild))) || (waitMeUntil ? now > waitMeUntil : now > firstDrawnAt + 40000)
+  if (loading.isConnected && ((warm.done && !(onForest && !forest.ready) && !fieldBusy && (!waitMe || (me && !pendingChars.size && villageBuild && !decorView.busy()))) || (waitMeUntil ? now > waitMeUntil : now > firstDrawnAt + 40000)
     || (autoResume && !room && now > firstDrawnAt + 8000))) {
     if (coverReady) uncover(); else coverReady = true;
   }

@@ -271,3 +271,16 @@ console.log(`decor.check: ok (꾸밈 ${DECOR.length}종 · 자리 ${DECOR_SPOTS.
   const all = Object.fromEntries(SP.filter((s) => s.cat === 'yard').map((s) => [s.id, ['yard_town', '']]));
   for (const [id, [k]] of Object.entries(withFill(all))) assert.ok(decorFits(id, k), `동네 정비 ${id}`);
 }
+{ // 나눠 만들 꾸밈 (decorTodo): 처음 받은 마을은 뿅 없이 · 기다리는 사이 소식이 또 와도 그대로 · 이미 선 것은 빼고 · 종류가 바뀌면 뿅
+  const { decorTodo, PAVE_NB: NB } = await import('./decor.js');
+  const none = new Map(), [a, b] = DECOR_SPOTS.filter((s) => s.cat === 'lamp'), [k, k2] = DECOR.filter((d) => d.cat === 'lamp').map((d) => d.id);
+  const t1 = decorTodo({ [a.id]: [k] }, none, none, true);
+  assert.deepEqual([...t1], [[a.id, { kind: k, join: '', pop: false }]]);
+  const t2 = decorTodo({ [a.id]: [k], [b.id]: [k] }, none, t1, false);
+  assert.deepEqual([t2.get(a.id).pop, t2.get(b.id).pop], [false, true]);
+  const up = new Map([[a.id, { kind: k, join: '' }]]);
+  assert.equal(decorTodo({ [a.id]: [k] }, up, t2, false).size, 0, '선 것은 다시 안 만들고, 없어진 것은 기다림에서 빠진다');
+  assert.equal(decorTodo({ [a.id]: [k2] }, up, none, false).get(a.id).pop, true);
+  const p = DECOR_SPOTS.find((s) => s.cat === 'pave' && NB[s.id]?.some((n) => DECOR_SPOTS.find((s2) => s2.id === n.id)?.cat === 'pave')), q = NB[p.id].find((n) => DECOR_SPOTS.find((s2) => s2.id === n.id)?.cat === 'pave').id, kind = DECOR.find((d) => d.cat === 'pave').id;
+  assert.equal(decorTodo({ [p.id]: [kind], [q]: [kind] }, new Map([[p.id, { kind, join: '' }]]), none, false).get(p.id).pop, false, '이음새만 바뀐 바닥은 뿅 없이');
+}

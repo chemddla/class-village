@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { storeUpRow } from './village-store.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MATS, countMat, buildLevel } from '../../shared/ages.js';
-import { DECOR, DECOR_BY_ID, DECOR_CATS, DECOR_TABS, DECOR_SPOTS, SPOT_BY_ID, cellKey, YARD_STEPS, yardStep, yardNext, yardStepName, decorCost, cannotDecor, decorPrice, paveJoin, decorFits, paveCovers, paveOutline, outranks, PAVE_NB, PAVE_TIER, isFloor, withFill, yardName, yardWhere, spotOpen, spotCount, spotPoint, SWING, SEESAW, swingAngle, swingOffset, seesawTilt, seesawRise } from '../../shared/decor.js';
+import { DECOR, DECOR_BY_ID, DECOR_CATS, DECOR_TABS, DECOR_SPOTS, SPOT_BY_ID, cellKey, YARD_STEPS, yardStep, yardNext, yardStepName, decorCost, cannotDecor, decorPrice, paveJoin, decorFits, decorTodo, paveCovers, paveOutline, outranks, PAVE_NB, PAVE_TIER, isFloor, withFill, yardName, yardWhere, spotOpen, spotCount, spotPoint, SWING, SEESAW, swingAngle, swingOffset, seesawTilt, seesawRise } from '../../shared/decor.js';
 import { paint, vertexColorToon, addOutline, basic, terrainH, TIME, CURVE, VIEW, LAMPS, LAMP_N, LAMP_TINT, liveGlows, curveOnly } from './materials.js';
 import { fireRing, flower, rock, leafCluster, FLOWERS, makeFx } from './build.js';
 import { fmtC } from './shop.js';
@@ -776,33 +776,39 @@ export function createDecorView(parent) {
   const items = new Map(); // 자리 id → { kind, g, fxg, bobs, moving, born }
   const riding = new Set(); // 지난 화면에 그네·시소를 타던 캐릭터
   let first = true;
+  let todo = new Map(); // 아직 못 만든 꾸밈: 자리 id → { kind, join, pop }
+  const drop = (id, it) => { group.remove(it.g); it.fxg?.userData.dispose(); items.delete(id); };
+  // 가까운 것부터 ms 만큼만 만든다 (적어도 하나): 다 꾸민 마을을 한 번에 만들면 이 컴퓨터로도 0.55초 멈췄다
+  const build = (ms) => {
+    const until = performance.now() + ms, far = (id) => Math.hypot(SPOT_BY_ID[id].x - CURVE.center.x, SPOT_BY_ID[id].z - CURVE.center.y);
+    const ids = [...todo.keys()].sort((a, b) => far(a) - far(b));
+    for (const id of ids) {
+      const { kind, join, pop } = todo.get(id), old = items.get(id);
+      todo.delete(id); // 만들다 오류가 나도 장면마다 되풀이하지 않게 먼저 뺀다
+      const it = { kind, join, ...makeDecor(kind, { ...SPOT_BY_ID[id], join }), born: pop ? 0 : -1 };
+      if (pop) it.g.scale.setScalar(0.01);
+      if (old) drop(id, old);
+      group.add(it.g);
+      items.set(id, it);
+      if (performance.now() >= until) return;
+    }
+  };
   return {
     group,
+    busy: () => todo.size > 0, // 아직 만드는 중 (로딩 화면이 기다린다)
     // 서버가 보낸 꾸밈 상태 ({ 자리 id: [꾸밈 id, 이름] }): 바뀐 자리만 다시 세운다
     update(decor = {}) {
       decor = withFill(decor); // 동네 정비 (터 바닥이 동네에 반 넘게 깔리면 그 동네 맨땅도 깐다)
-      const born = new Set(); // 다시 빚으려고 치운 바닥 (같은 종류)
-      for (const [id, it] of items) {
-        if (decor[id]?.[0] === it.kind && paveJoin(id, decor) === it.join) continue; // 바닥은 이웃이 깔리면 이음새를 다시 빚는다
-        if (decor[id]?.[0] === it.kind) born.add(id);
-        group.remove(it.g);
-        it.fxg?.userData.dispose();
-        items.delete(id);
-      }
-      for (const [id, [kind]] of Object.entries(decor)) {
-        if (items.has(id) || !decorFits(id, kind)) continue;
-        const join = paveJoin(id, decor), again = born.has(id); // 이음새만 바뀐 바닥은 뿅 없이 그대로 바꾼다
-        const it = { kind, join, ...makeDecor(kind, { ...SPOT_BY_ID[id], join }), born: first || again ? -1 : 0 };
-        if (it.born === 0) it.g.scale.setScalar(0.01);
-        group.add(it.g);
-        items.set(id, it);
-      }
+      for (const [id, it] of items) if (!decor[id] || !decorFits(id, decor[id][0])) drop(id, it);
+      todo = decorTodo(decor, items, todo, first); // 만들기는 tick 이 여러 장면에 나눠 한다. 바뀔 것은 새것이 다 될 때까지 옛것을 둔다
       first = false;
     },
     // 매 화면: 새로 생긴 꾸밈은 뿅 커지고, 불빛은 둥실·반짝, 그네·시소는 탄 사람이 있으면 움직인다
     // riders: 앉는 자리 key('자리id:번호') → 그 자리에 앉은 캐릭터 (나·친구). 탄 캐릭터의 몸을 그네·시소와 함께 옮긴다 (char.ride)
     // night: 밤 정도 0~1 (weather.night) → 가로등·모닥불 빛이 진해지고 넓게 번진다
-    tick(dt, riders = new Map(), night = 0) {
+    // buildMs: 이번 장면에 새 꾸밈을 만드는 데 쓸 시간
+    tick(dt, riders = new Map(), night = 0, buildMs = 4) {
+      if (todo.size) build(buildMs);
       const t = TIME.value;
       setLampLight(THREE.MathUtils.clamp((night - 0.02) / 0.08, 0, 1), night); // 해질녘(night≈0.1)에 다 켜지고 새벽이 지나면 꺼진다
       pickLamps(items, 1 + 0.6 * night, group, night);

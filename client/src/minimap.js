@@ -1,7 +1,7 @@
 // 우측 하단 미니맵: 섬 전체를 한눈에. 카메라가 보는 쪽이 늘 위로 오게 돌아간다
 import {
   FIELD_BOSS, DG_ENTRY_GATES,
-  WORLD, HALF, COLORS, PLAZA, PLOTS, lakeDist, terrainH, HOUSE_ZONES, onRoad, planRoadIn, BRIDGE, RIVER_HALF_WIDTH, BEACH, islandN, shoreN, riverCenterZ,
+  WORLD, HALF, COLORS, PLAZA, PLOTS, LAKES, lakeDist, terrainH, HOUSE_ZONES, onRoad, planRoadIn, BRIDGE, RIVER_HALF_WIDTH, BEACH, islandN, shoreN, riverCenterZ,
   FIELD, FIELD_MAP, FIELD_POND, PORTALS, FIELD_DG_GATE, fieldEdge, inField,
   FOREST_GATHER,
   MONSTERS,
@@ -22,6 +22,20 @@ const RANGE = HALF + 12; // 가운데에서 이만큼(m)까지 보여 줌 (섬 �
 const RES = 320; // 배경 그림 크기 (px)
 const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
 
+// 마을 배경 한 점의 색. 점 10만 개마다 부르므로, 앞에서 정해지면 뒤의 셈(길·호수·언덕)은 하지 않는다
+const nearLake = (x, z) => { for (const l of LAKES) if ((x - l.x) ** 2 + (z - l.z) ** 2 < (l.r * 1.2) ** 2) return true; return false; }; // 물결친 물가는 r 의 1.19배까지
+function groundColor(x, z, built) {
+  const sea = shoreN(x, z) - islandN(x, z);
+  if (sea < 0) return [120, 190, 230];
+  if (sea < BEACH.grass) return [240, 222, 170];
+  if (Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH) return Math.abs(x - BRIDGE.x) < BRIDGE.halfWidth || onNewBridge(x, z, built, 0) ? [176, 128, 84] : [110, 180, 225];
+  if (Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r) return [214, 206, 190];
+  if (onRoad(x, z) || planRoadIn(x, z, built.townhall ?? 0) > 0) return [222, 200, 156];
+  if (nearLake(x, z) && lakeDist(x, z) < 0) return [110, 180, 225];
+  const h = terrainH(x, z); // 언덕은 높을수록 밝게
+  return [Math.round(150 + h * 9), Math.round(205 + h * 6), Math.round(120 + h * 5)];
+}
+
 // 배경(바다·모래·풀·강·나무)은 한 번 그려 두고, 새 길이 열리거나 새 다리가 놓이면 다시 그린다 (built: 건물 id → 레벨)
 function drawBackground(built) {
   const bg = document.createElement('canvas');
@@ -29,18 +43,10 @@ function drawBackground(built) {
   const g = bg.getContext('2d');
   const img = g.createImageData(RES, RES);
   const k = (RANGE * 2) / RES;
-  for (let py = 0; py < RES; py++) {
-    for (let px = 0; px < RES; px++) {
-      const x = (px + 0.5) * k - RANGE;
-      const z = (py + 0.5) * k - RANGE;
-      const sea = shoreN(x, z) - islandN(x, z);
-      const river = Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH;
-      const bridge = river && (Math.abs(x - BRIDGE.x) < BRIDGE.halfWidth || onNewBridge(x, z, built, 0));
-      const plaza = Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r;
-      const road = !river && (onRoad(x, z) || planRoadIn(x, z, built.townhall ?? 0) > 0);
-      const c = sea < 0 ? [120, 190, 230] : sea < BEACH.grass ? [240, 222, 170] : bridge ? [176, 128, 84] : river ? [110, 180, 225] : plaza ? [214, 206, 190] : road ? [222, 200, 156] : lakeDist(x, z) < 0 ? [110, 180, 225]
-        : [150, 205, 120].map((v, n) => Math.round(v + terrainH(x, z) * [9, 6, 5][n])); // 언덕은 높을수록 밝게
-      img.data.set([...c, 255], (py * RES + px) * 4);
+  for (let py = 0, i = 0; py < RES; py++) {
+    for (let px = 0; px < RES; px++, i += 4) {
+      const c = groundColor((px + 0.5) * k - RANGE, (py + 0.5) * k - RANGE, built);
+      img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; img.data[i + 3] = 255;
     }
   }
   g.putImageData(img, 0, 0);
