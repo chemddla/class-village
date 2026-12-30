@@ -5,7 +5,7 @@ import { RECIPES, cannotMake } from '../shared/shop.js';
 import { rollLoot, LOOT, LOOT_CHANCE } from '../shared/loot.js';
 import { MATS } from '../shared/ages.js';
 import { partyBonus } from '../shared/party.js';
-import { crossAtk, healAmount, blessAmount } from '../shared/healer.js';
+import { crossAtk, healAmount, blessAmount, songAdd } from '../shared/healer.js';
 import { setupHealer } from './healer.js';
 import { questKill, questHeal } from './shop.js';
 
@@ -202,32 +202,45 @@ console.log('healer.check: ok', { '힐 Lv10·20·30': [10, 20, 30].map((l) => he
     tuneTick();
     assert.ok(!auras.length && !say('h', 'healer', 'braveSong'), '하프를 들어야 한다');
     h2.t = TOOLS.indexOf('woodHarp'); tuneTick();
-    assert.deepEqual(auras.map(([s, k]) => [s, k]), ['h', 'a', 'b'].map((s) => [s, 'tune']), '먼 친구·파티 아닌 친구는 빼고');
+    const harp = (lv, en = {}) => crossAtk(lv, { tool: 'woodHarp', en });
+    assert.deepEqual(auras, ['h', 'a', 'b'].map((s) => [s, 'tune', harp(30)]), '하프 공격력을 함께 · 먼 친구·파티 아닌 친구는 빼고');
+    assert.equal(H.songMove('c'), 1); assert.equal(H.songMove('a'), 1 + B.aura.max.move, '가락을 듣는 동안 이동을 더 허용');
+    // 음유시인이 둘이면 센 쪽 것 하나만
+    Object.assign(players.get('a'), { job: 'healer', j2: 'bard', t: h2.t, xp: xpAt(30), en: 'woodHarp:5' }); auras.length = 0; tuneTick();
+    assert.deepEqual(auras.filter(([s]) => s === 'b'), [['b', 'tune', harp(30, { woodHarp: 5 })]]);
+    Object.assign(players.get('a'), { j2: '', en: '' });
     auras.length = 0; say('h', 'auraOn', false); tuneTick();
     assert.equal(auras.length, 0, '가락도 끌 수 있다'); say('h', 'auraOn', true);
-    assert.deepEqual(say('h', 'healer', 'braveSong'), ['song', ['h', ['h', 'a', 'b'], 'braveSong']]);
+    assert.deepEqual(say('h', 'healer', 'braveSong'), ['song', ['h', ['h', 'a', 'b'], 'braveSong', harp(30)]]);
     assert.equal(say('h', 'healer', 'braveSong'), undefined, '대기 시간');
     assert.ok(B.aura.hold > B.aura.every, '다음 소식이 오기 전에 가락이 끊기지 않는다');
-    for (const w of [`${V.dur}초`, `${V.range}m`, `${V.song.atk * 100}%`, `${V.song.elemAtk * 100}%`]) assert.ok(V.desc.includes(w), w);
-    for (const k of ['atk', 'aspd', 'move']) assert.ok(B.traitDesc.includes(`+${B.aura[k] * 100}%`), k);
+    for (const w of [`${V.dur}초`, `${V.range}m`]) assert.ok(V.desc.includes(w), w);
+    // 오르는 양은 하프 공격력에 비례: 레벨·강화가 오르면 는다 · 속도는 max 까지
+    const W0 = SKILLS.swiftSong.song;
+    assert.deepEqual(['atk', 'aspd', 'move'].map((k) => songAdd(harp(30), B.aura, k)), [5.8, 0.08, 0.08]);
+    assert.deepEqual([songAdd(harp(30), V.song, 'atk'), songAdd(harp(30), V.song, 'elemAtk'), songAdd(harp(35), W0, 'aspd'), songAdd(harp(35), W0, 'move')], [11.5, 9.6, 0.2, 0.15]);
+    for (const [S, k] of [[B.aura, 'atk'], [B.aura, 'aspd'], [V.song, 'atk'], [V.song, 'elemAtk'], [W0, 'aspd'], [W0, 'move']]) assert.ok(songAdd(harp(40, { woodHarp: 5 }), S, k) > songAdd(harp(35), S, k), k);
+    for (const S of [B.aura, W0]) for (const k of ['aspd', 'move']) assert.equal(songAdd(999, S, k), S.max[k]);
     // 신속의 노래 (Lv 35): 같은 규칙 · 듣는 동안만 서버가 이동을 더 허용한다
     const W = SKILLS.swiftSong, xp = h2.xp;
     assert.ok(knowsSkill('swiftSong', ['swiftSong'], 'healer', 35, 'bard') && !knowsSkill('swiftSong', [], 'healer', 35, 'bard') && !knowsSkill('swiftSong', ['swiftSong'], 'healer', 40, 'priest'));
     h2.xp = xpAt(35); assert.equal(say('h', 'healer', 'swiftSong'), undefined, 'Lv 35 여도 스킬 퀘스트를 깨야 쓴다');
     const sk0 = h2.sk; h2.sk = `${sk0},swiftSong`; h2.t = TOOLS.indexOf('woodCross'); assert.equal(say('h', 'healer', 'swiftSong'), undefined, '하프를 들어야 한다');
     h2.t = TOOLS.indexOf('woodHarp');
-    assert.ok(!H.swift('h') && !H.swift('a'));
+    t += 60000; // 가락이 그친 뒤
+    const swift = (s) => H.songMove(s) === 1 + W.song.max.move;
+    assert.ok(!swift('h') && !swift('a'));
     const hpA = hp.a; hp.a = 0;
-    assert.deepEqual(say('h', 'healer', 'swiftSong'), ['song', ['h', ['h', 'b'], 'swiftSong']], '용기의 노래와 따로 센다 · 쓰러진 친구는 빼고');
+    assert.deepEqual(say('h', 'healer', 'swiftSong'), ['song', ['h', ['h', 'b'], 'swiftSong', harp(35)]], '용기의 노래와 따로 센다 · 쓰러진 친구는 빼고');
     hp.a = hpA;
     assert.equal(say('h', 'healer', 'swiftSong'), undefined, '대기 시간');
-    assert.ok(H.swift('h') && H.swift('b') && !H.swift('a') && !H.swift('c') && !H.swift('x'));
-    t += W.dur * 1000; assert.ok(H.swift('b'), '늦게 온 이동 소식까지');
-    t += 3000; assert.ok(!H.swift('b'));
+    assert.ok(swift('h') && swift('b') && !swift('a') && !swift('c') && !swift('x'));
+    t += W.dur * 1000; assert.ok(swift('b'), '늦게 온 이동 소식까지');
+    t += 3000; assert.ok(!swift('b'));
     t += W.cool * 1000; assert.deepEqual(say('h', 'healer', 'swiftSong')[1][1], ['h', 'a', 'b']);
-    H.gone('b'); assert.ok(!H.swift('b'));
+    H.gone('b'); assert.equal(H.songMove('b'), 1);
     assert.ok(W.dur < W.cool);
-    for (const w of [`${W.dur}초`, `${W.range}m`, `${W.song.aspd * 100}%`, `${W.song.move * 100}%`]) assert.ok(W.desc.includes(w), w);
+    for (const w of [`${W.dur}초`, `${W.range}m`]) assert.ok(W.desc.includes(w), w);
     h2.xp = xp; h2.sk = sk0;
     console.log('음유시인: ok');
   }

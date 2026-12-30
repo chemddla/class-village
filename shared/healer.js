@@ -18,6 +18,8 @@ export function wardAmount(atk) {
   return { hp: Math.round(atk * B.hp), def: Math.round(atk * B.def * 10) / 10 };
 }
 export const auraAmount = (atk) => Math.max(1, Math.round(atk * JOB2.priest.aura.heal)); // 치유의 오라 (사제): 한 번에 회복하는 양
+// 노래가 더해 주는 양 (음유시인): song 은 SKILLS 의 song 또는 JOB2.bard.aura, k 는 atk 공격력 · elemAtk 속성 공격력 (수치, 축복처럼 더함) · aspd · move (비율, 0.01 = 1%)
+export const songAdd = (atk, song, k) => Math.min(song.max?.[k] ?? Infinity, k === 'atk' || k === 'elemAtk' ? Math.round(atk * song[k] * 10) / 10 : Math.round(atk * song[k] * 100) / 100);
 // 축복이 더해 주는 양 { hp 최대 체력, atk 공격력 (무기 배수를 곱하기 전에 더함), def 방어력 }
 export function blessAmount(atk) {
   const B = SKILLS.bless.buff;

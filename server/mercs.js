@@ -107,6 +107,7 @@ export function setupMercs(room) {
     room.state.players.forEach((p, sid) => { if (!p.cuff && Math.hypot(fromCm(p.x) - q.x, fromCm(p.z) - q.z) <= S.range && room.party.hp(sid) > 0 && !(S.heal && room.party.hp(sid) >= 100)) list.push(sid); });
     if (!list.length) return;
     aided[i] = mercSkillNo(i, now);
+    if (S.tune) room.healer?.tuned(list, S.tune); // 가락으로 빨라진 만큼 이동을 허용
     room.broadcast('mercCare', [i, list]);
   }), 1000);
 }

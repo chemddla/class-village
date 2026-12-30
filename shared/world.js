@@ -715,17 +715,17 @@ export const SKILLS = {
   protect: { name: '보호', icon: '🛡️', type: 'active', job: 'healer', j2: 'priest', lv: 35, mp: 50, cool: 40, dur: 20, range: 10, barrier: 2, buff: { hp: 1, def: 0.2 }, key: 'F',
     weapons: { crossStaff: ANIM.PROTECT_CAST },
     desc: '20초 동안 나와 10m 안의 파티 친구들에게 보호막을 씌우고 체력·방어력을 올려요. 보호막은 체력보다 먼저 깎여요. 십장 공격력이 셀수록 많이 올라요' },
-  // 용기의 노래 (음유시인 Lv 30 액티브): dur 초 동안 나와 range m 안의 파티 친구 모두의 공격력 +song.atk(비율) · 모든 속성 공격력 +song.elemAtk
-  //   비율이라 누가 불러도 같다: 음유시인이 여럿이어도 겹치지 않고 시간만 새로 센다. 축복(더하는 공격력)·신나는 가락과는 함께 듣는다
-  braveSong: { name: '용기의 노래', icon: '🎶', type: 'active', job: 'healer', j2: 'bard', lv: 30, mp: 40, cool: 30, dur: 20, range: 10, song: { atk: 0.1, elemAtk: 0.15 }, key: 'D',
+  // 용기의 노래 (음유시인 Lv 30 액티브): dur 초 동안 나와 range m 안의 파티 친구 모두에게 음유시인의 하프 공격력 × song 만큼 더한다 (shared/healer.js songAdd): atk 공격력 · elemAtk 모든 속성 공격력 (둘 다 비율이 아니라 더하는 수치. elemAtk 는 무속성이 아닌 공격의 공격력에)
+  //   Lv 30 이면 공격력 +11.5 · 속성 공격력 +9.6. 음유시인이 여럿이어도 쌓이지 않고 센 쪽만, 시간은 새로 센다. 축복·신나는 가락과는 함께 듣는다
+  braveSong: { name: '용기의 노래', icon: '🎶', type: 'active', job: 'healer', j2: 'bard', lv: 30, mp: 40, cool: 30, dur: 20, range: 10, song: { atk: 0.18, elemAtk: 0.15 }, key: 'D',
     weapons: { woodHarp: ANIM.BRAVE_SONG },
-    desc: '20초 동안 나와 10m 안의 파티 친구들의 공격력을 10%, 모든 속성 공격력을 15% 올려요' },
-  // 신속의 노래 (음유시인 Lv 35 액티브): dur 초 동안 나와 range m 안의 파티 친구 모두의 공격 속도 +song.aspd · 이동 속도 +song.move (신나는 가락과 더한다)
+    desc: '20초 동안 나와 10m 안의 파티 친구들의 공격력과 모든 속성 공격력을 올려요. 하프 공격력이 셀수록 많이 올라요' },
+  // 신속의 노래 (음유시인 Lv 35 액티브): dur 초 동안 나와 range m 안의 파티 친구 모두의 공격 속도·이동 속도를 음유시인의 하프 공격력 × song 만큼 올린다 (신나는 가락과 더한다 · Lv 35 이면 +20% · +15%)
   //   공격 속도는 땅에서 하는 기본 공격에만 듣는다 (client/src/character.js BASIC_SWINGS). 음유시인이 여럿이어도 겹치지 않는다. 로그의 쾌속과 겹치면 이동은 큰 쪽만 (main.js rogueMove)
-  //   move 를 올리면 서버의 이동 허용치도 따라 오른다 (server/index.js 'm')
-  swiftSong: { name: '신속의 노래', icon: '🎼', type: 'active', job: 'healer', j2: 'bard', lv: 35, mp: 40, cool: 30, dur: 20, range: 10, song: { aspd: 0.2, move: 0.15 }, key: 'F',
+  //   max: 아무리 세도 여기까지 (너무 빠르면 타격이 빠지고 뒤로 튕긴다). 서버의 이동 허용치도 max.move 를 따른다 (server/index.js 'm')
+  swiftSong: { name: '신속의 노래', icon: '🎼', type: 'active', job: 'healer', j2: 'bard', lv: 35, mp: 40, cool: 30, dur: 20, range: 10, song: { aspd: 0.0028, move: 0.0021, max: { aspd: 0.3, move: 0.2 } }, key: 'F',
     weapons: { woodHarp: ANIM.SWIFT_SONG },
-    desc: '20초 동안 나와 10m 안의 파티 친구들의 공격 속도를 20%, 이동 속도를 15% 올려요. 공격 속도는 땅에서 하는 기본 공격에 들어요' },
+    desc: '20초 동안 나와 10m 안의 파티 친구들의 공격 속도와 이동 속도를 올려요. 하프 공격력이 셀수록 많이 올라요. 공격 속도는 땅에서 하는 기본 공격에 들어요' },
   // 심판의 일격 (성전사 Lv 30 액티브): 앞으로 dist m 뛰어올라 땅을 내려찍어, 찍은 자리 둘레 radius m 의 몬스터를 모두 치고 stun 초 동안 기절시킨다. 뛰는 동안은 맞아도 끊기지 않는다
   maceSlam: { name: '심판의 일격', icon: '🔨', type: 'active', job: 'healer', j2: 'exorcist', lv: 30, mp: 35, cool: 9, power: 3.2, dist: 3.5, radius: 2.6, stun: 1, key: 'D',
     weapons: { woodMace: ANIM.MACE_SLAM },
@@ -1237,8 +1237,8 @@ export const JOB2 = {
   bard: { base: 'healer', name: '음유시인', icon: '🎵', weapon: '나무 하프', kind: '하프', hold: '두 손으로 안은 하프', look: '노래로 친구를 세게 하는 사람. 함께 싸울수록 빛나요',
     tool: 'woodHarp', mult: 0.75, atk: 18, dura: 10000, ready: true, traitReady: true,
     wave: { range: 7, speed: 10, hits: 3, r: 0.8 }, // 기본 공격 '울림': 앞으로 range m 나아가는 음파. 가운데에서 r m 안의 몬스터를 hits 마리까지 뚫고 지나간다 · speed m/초
-    trait: '신나는 가락', traitDesc: '나와 10m 안의 파티 친구들의 공격력 +5%, 공격 속도 +8%, 이동 속도 +8%',
-    aura: { every: 2, hold: 3.5, range: 10, atk: 0.05, aspd: 0.08, move: 0.08 }, // 신나는 가락: 서버가 every 초마다 듣는 학생에게 알리고, 화면은 hold 초 동안 켜 둔다. 여럿이어도 겹치지 않는다 (server/healer.js)
+    trait: '신나는 가락', traitDesc: '나와 10m 안의 파티 친구들의 공격력·공격 속도·이동 속도가 올라요 · 하프 공격력이 셀수록 많이 올라요',
+    aura: { every: 2, hold: 3.5, range: 10, atk: 0.09, aspd: 0.00125, move: 0.00125, max: { aspd: 0.12, move: 0.12 } }, // 신나는 가락: 하프 공격력 × 이만큼 (Lv 30 공격력 +5.8 · 속도 +8%, max 까지). 서버가 every 초마다 듣는 학생에게 알리고, 화면은 hold 초 동안 켜 둔다. 여럿이어도 가장 센 것 하나만 (server/healer.js)
     steps: [
       { by: 'cheer', n: 40, xp: 1500, what: '힘을 북돋우기: 내 축복을 받고 숲·늪 몬스터 40마리 잡기', tip: '나도 친구도 세요. 축복을 받은 여럿이 함께 잡으면 사람 수만큼 쌓여요' },
       { by: 'kinds', kinds: ['gaeguri', 'waegari'], n: 35, xp: 2500, what: '시끄러운 놈 잡기: 개굴이(숲)·왜가리(늪) 35마리', tip: '숲 이끼 골짜기와 늪 버들 웅덩이에 있어요' },

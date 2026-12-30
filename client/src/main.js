@@ -159,7 +159,7 @@ import { startEmojiIcons } from './emoji-icons.js';
 import { itemSvg, toolSvg, armorSvg, houseSvg, clothSvg } from './item-icons.js';
 import { MACE, MACE_LEAP } from './villager/mace-actions.js'; // 성전사 메이스 3타 박자 · 심판의 일격
 import { maceRushSpeed } from './villager/mace-rush-actions.js'; // 응징의 돌격
-import { CROSS_TOOL, isCross, crossAtk, healAmount, blessAmount, barrierAmount, wardAmount } from '../../shared/healer.js';
+import { CROSS_TOOL, isCross, crossAtk, healAmount, blessAmount, barrierAmount, wardAmount, songAdd } from '../../shared/healer.js';
 import { eul, eun, iga, ro } from '../../shared/josa.js';
 fillIcons();
 startEmojiIcons();
@@ -1011,17 +1011,24 @@ let myTitleTimes = ''; // 받은 기간제 칭호 'id:끝나는초,…' (서버 
 let myEn = {}; // 제련소에서 강화한 무기·방어구 { id: 수치 } (서버 Player.en, shared/forge.js)
 // 음유시인 (server/healer.js): 듣고 있는 노래가 끝나는 때(ms), 0 이면 없음. tune 신나는 가락(특성) · song 용기의 노래(SKILLS.braveSong) · swift 신속의 노래(SKILLS.swiftSong)
 const heard = { tune: 0, song: 0, swift: 0 };
+const heardAtk = { tune: 0, song: 0, swift: 0 }; // 그 노래를 부른 음유시인의 하프 공격력 (오르는 양은 여기에 비례)
+const SONG_OF = { tune: JOB2.bard.aura, song: SKILLS.braveSong.song, swift: SKILLS.swiftSong.song };
+const songOf = (kind, k) => (heard[kind] && SONG_OF[kind][k] ? songAdd(heardAtk[kind], SONG_OF[kind], k) : 0);
+const songSum = (k) => songOf('tune', k) + songOf('song', k) + songOf('swift', k);
+// 노래로 오르는 양을 글로: "공격력 +11.5 · 속성 공격력 +9.6"
+const songText = (atk, song) => Object.entries({ atk: '공격력', elemAtk: '속성 공격력', aspd: '공격 속도', move: '이동 속도' }).filter(([k]) => song[k])
+  .map(([k, name]) => `${name} +${k === 'atk' || k === 'elemAtk' ? songAdd(atk, song, k) : `${Math.round(songAdd(atk, song, k) * 100)}%`}`).join(' · ');
 // 노래로 오르는 이동 속도 배수 · 공격 속도(Character.tempo: 땅에서 하는 기본 공격): 가락과 신속의 노래는 더한다. 대결장·경주장에서는 공격 속도가 오르지 않는다 (이동은 걷는 곳에서 뺀다)
-const songMove = () => 1 + (heard.tune ? JOB2.bard.aura.move : 0) + (heard.swift ? SKILLS.swiftSong.song.move : 0);
-const songTempo = () => (onArena || onRace ? 1 : 1 + (heard.tune ? JOB2.bard.aura.aspd : 0) + (heard.swift ? SKILLS.swiftSong.song.aspd : 0));
-function withSong() { // calcAb 의 끝: 공격력 비율(atkUp) · 이동 속도 · 속성 공격력 (공격 속도는 rogueStep 이 장면마다)
-  const T = heard.tune ? JOB2.bard.aura : null, S = heard.song ? SKILLS.braveSong.song : null;
-  if (T || S || heard.swift) ab = { ...ab, atkUp: (T?.atk ?? 0) + (S?.atk ?? 0), move: ab.move * songMove(), elemAtk: S ? Object.fromEntries(Object.entries(ab.elemAtk).map(([e, v]) => [e, Math.min(ELEM_ATK_MAX, v + S.elemAtk)])) : ab.elemAtk };
+const songMove = () => 1 + songSum('move');
+const songTempo = () => (onArena || onRace ? 1 : 1 + songSum('aspd'));
+function withSong() { // calcAb 의 끝: 더하는 공격력(atkAdd)·속성 공격력(elemAdd, 둘 다 축복처럼 atkOf 가 더한다) · 이동 속도 (공격 속도는 rogueStep 이 장면마다)
+  if (heard.tune || heard.song || heard.swift) ab = { ...ab, atkAdd: songSum('atk'), move: ab.move * songMove(), elemAdd: songSum('elemAtk') };
 }
-function hear(kind, sec) { // sec 0: 그친다
-  const on = sec > 0, was = heard[kind] > 0;
+function hear(kind, sec, atk = 0) { // sec 0: 그친다 · atk 부른 음유시인의 하프 공격력
+  const on = sec > 0, was = heard[kind] > 0, same = atk === heardAtk[kind];
   heard[kind] = on ? performance.now() + sec * 1000 : 0;
-  if (on !== was) { calcAb(); renderInfo(); }
+  heardAtk[kind] = atk;
+  if (on !== was || !same) { calcAb(); renderInfo(); }
   return on && !was;
 }
 let myBless = null; // 받고 있는 축복 { until, hp, atk, def } (힐러 SKILLS.bless, 서버가 정한 양). atk 는 atkOf 가 더한다
@@ -1235,32 +1242,34 @@ function onBarrier([from, list, n, b]) {
     renderInfo();
   }
 }
-// 용기의 노래 · 신속의 노래 (음유시인): 듣는 동안 공격력·속성 공격력 | 공격 속도·이동 속도가 오른다
-function onSong([from, list, id]) {
+// 용기의 노래 · 신속의 노래 (음유시인): 듣는 동안 공격력·속성 공격력 | 공격 속도·이동 속도가 음유시인의 하프 공격력 atk 에 비례해 오른다
+// 다시 들으면 시간은 새로 가고, 세기는 듣던 것과 새것 중 큰 쪽 (보호처럼)
+function onSong([from, list, id, atk]) {
   const S = SKILLS[id], swift = id === 'swiftSong', look = swift ? 'swift' : 'brave';
   for (const sid of list) {
     const c = charOf(sid);
     HealerFx.received(c, look);
-    if (c && swift) c.swiftUntil = performance.now() + S.dur * 1000; // 친구가 휘두르는 빠르기 · 발밑 바람 (rogueStep)
+    if (c && swift) { const t = performance.now(); c.swiftAtk = Math.max(atk, c.swiftUntil > t ? c.swiftAtk : 0); c.swiftUntil = t + S.dur * 1000; } // 친구가 휘두르는 빠르기 · 발밑 바람 (rogueStep)
     if (sid !== room.sessionId || !isDown()) HealerFx.floatOn(c, look, S.dur); // 듣는 동안 몸 둘레에 작은 음표
     if (sid !== room.sessionId || isDown()) continue;
-    hear(swift ? 'swift' : 'song', S.dur);
+    const kind = swift ? 'swift' : 'song';
+    hear(kind, S.dur, Math.max(atk, heardAtk[kind]));
     FX.damage(`${S.name}!`, me.x, me.groundY + 2.35, me.z, swift ? '#56d8c0' : '#ff7a6b');
-    const up = swift ? `공격 속도 +${Math.round(S.song.aspd * 100)}% · 이동 속도 +${Math.round(S.song.move * 100)}%` : `공격력 +${Math.round(S.song.atk * 100)}% · 속성 공격력 +${Math.round(S.song.elemAtk * 100)}%`;
-    if (from !== sid) toast(`${room.state.players.get(from)?.name ?? '음유시인'}님의 ${S.name}! ${S.dur}초 동안 ${up}`);
+    if (from !== sid) toast(`${room.state.players.get(from)?.name ?? '음유시인'}님의 ${S.name}! ${S.dur}초 동안 ${songText(heardAtk[kind], S.song)}`);
   }
 }
 // 신나는 가락 (음유시인 특성): 곁에 있는 동안 서버가 2초마다 알려 준다
-function onTune() {
+function onTune(atk) {
   if (!me || isDown()) return;
   auraFrom('bard', HealerFx.sound);
-  if (hear('tune', Math.max(JOB2.bard.aura.hold, (heard.tune - performance.now()) / 1000))) HealerFx.received(me, 'song'); // 노을에게 들은 것이 더 길게 남았으면 그대로
+  const { hold } = JOB2.bard.aura, left = (heard.tune - performance.now()) / 1000, long = left > hold; // 노을에게 들은 것이 더 길게 남았으면 그 시간 그대로, 세기는 큰 쪽
+  if (hear('tune', long ? left : hold, long ? Math.max(atk, heardAtk.tune) : atk)) HealerFx.received(me, 'song');
 }
 // 용병이 도와줌 (server/mercs.js mercCare): 달래는 체력을 채워 주고, 노을은 신나는 가락을 들려준다. 동작이 무르익을 때 받는다
 const AID_AT = { priest: 500, bard: 850 }; // ms (healAllCast · harpSong 의 hitAt)
 const aidSeen = new Set(); // 처음 도움 받았을 때만 알림으로 풀어 알려 준다
 function onMercCare([i, list]) {
-  const m = MERCS[i], S = MERC_SKILLS[m.job];
+  const m = MERCS[i], S = MERC_SKILLS[m.job], mercAtk = S.tune ? crossAtk(m.lv, { tool: m.tool }) : 0; // 노을의 가락도 노을의 하프 공격력에 비례
   mercs.aid(i);
   setTimeout(() => {
     if (S.tune) HealerFx.sound(mercs.char(i), S.range);
@@ -1273,13 +1282,12 @@ function onMercCare([i, list]) {
       stats.hp = Math.min(ab.hpMax, stats.hp + S.heal);
       FX.damage(`+${got} HP`, me.x, me.groundY + 2.2, me.z, '#6fdc7a');
     } else {
-      hear('tune', S.tune);
+      hear('tune', S.tune, Math.max(mercAtk, heardAtk.tune));
       FX.damage(`${JOB2.bard.trait}!`, me.x, me.groundY + 2.35, me.z, '#ff7a6b');
     }
     if (aidSeen.has(i)) return;
     aidSeen.add(i);
-    const A = JOB2.bard.aura, pc = (v) => Math.round(v * 100);
-    toast(S.heal ? `${mercName(i)}의 치유! 곁에 있으면 가끔 체력을 채워 줘요` : `${mercName(i)}의 ${JOB2.bard.trait}! ${S.tune}초 동안 공격력 +${pc(A.atk)}% · 공격 속도·이동 속도 +${pc(A.move)}%`);
+    toast(S.heal ? `${mercName(i)}의 치유! 곁에 있으면 가끔 체력을 채워 줘요` : `${mercName(i)}의 ${JOB2.bard.trait}! ${S.tune}초 동안 ${songText(heardAtk.tune, JOB2.bard.aura)}`);
   }, AID_AT[m.job]);
 }
 // 치유의 오라 (사제 특성): 다쳤을 때만 차고, 찬 만큼만 숫자로 보인다. 오라 안에 있는지는 체력이 가득해도 보인다 (사제에게서 번지는 안개)
@@ -1328,7 +1336,7 @@ function rollHit(mine = false, mon = null, crit = 0, critDmg = 0) { // crit: 더
   return r < miss ? 0 : r < miss + a.crit + (mine ? crit : 0) ? a.critMult + (mine ? critDmg : 0) : 1;
 }
 // 몬스터를 칠 때 한 대 공격력: 무기가 쓰는 스텟의 공격력 × 무기 배수(WEAPON_MULT). 남이 친 것은 기본값 × 무기 배수
-const atkOf = (mine, weapon) => (mine ? (ab.attack[weaponStat(weapon, myJob)] + weaponAtk(weapon, myUp) + enhAtk(weapon, myUp, myEn[weapon]) + (myBless?.atk ?? 0)) * ab.dmg * (1 + (ab.atkUp ?? 0)) : STAT.hit) * (WEAPON_MULT[weapon] ?? 1); // 돌 무기는 공격력을 더한다 (shared/world.js weaponAtk)
+const atkOf = (mine, weapon, el = 'neutral') => (mine ? (ab.attack[weaponStat(weapon, myJob)] + weaponAtk(weapon, myUp) + enhAtk(weapon, myUp, myEn[weapon]) + (myBless?.atk ?? 0) + (ab.atkAdd ?? 0) + (el === 'neutral' ? 0 : ab.elemAdd ?? 0)) * ab.dmg : STAT.hit) * (WEAPON_MULT[weapon] ?? 1); // 돌 무기는 공격력을 더한다 (shared/world.js weaponAtk)
 // 피해 숫자: 공격 속성의 색 (ELEMENTS color, 무속성은 하얀색), 치명타(k > 1)면 그 속성의 더 진한 색(deep)에 '!' · 빗나가면 '빗나감'
 // dmg: 실제로 깎인 체력 (방어력까지 뺀 것) · em: 속성 배수 (elemMult) · el: 공격 속성
 // 글은 붙이지 않고 크기로만 알린다: 약점을 찌르면(2배) 크게, 상대가 강하면(반감) 작게. 치명타도 크게
@@ -1568,7 +1576,7 @@ function tryBurn(mon, h, k, el, weapon) {
   mon.burn(r.time);
   burnSeen.add(mon);
   const was = burns.get(mon);
-  burns.set(mon, { until: Math.max(was?.until ?? 0, now + r.time * 1000), next: was?.next ?? now + B.tick * 1000, dmg: B.dmg * atkOf(true, weapon) * elemAtkMult(ab.elemAtk, 'fire') });
+  burns.set(mon, { until: Math.max(was?.until ?? 0, now + r.time * 1000), next: was?.next ?? now + B.tick * 1000, dmg: B.dmg * atkOf(true, weapon, 'fire') * elemAtkMult(ab.elemAtk, 'fire') });
   if (mon.root.visible) FX.damage('화상!', h.x, mon.root.position.y + h.y + 1.05, h.z, B.color, 0.8);
   return Math.round(r.time * 10) / 10;
 }
@@ -2054,7 +2062,7 @@ function hitFx(char, action, n = 1) {
       const now = performance.now() / 1000;
       const rush = char === me && k && tw2?.rush && JOB2[myJ2] === tw2 ? rushNext(m, now) : null;
       const rk = rush?.k ?? 1;
-      const h = m.tryHit(char.x, char.z, (bx, bz) => hits(char.x, char.z, char.targetRot, bx, bz), char === me, k * dmgRoll((char === me ? ab : BASE_AB).spread) * atkOf(char === me, meleeWeapon) * power * em * elemAtkOn(char === me, myEl()) * heavy * rk * bk);
+      const h = m.tryHit(char.x, char.z, (bx, bz) => hits(char.x, char.z, char.targetRot, bx, bz), char === me, k * dmgRoll((char === me ? ab : BASE_AB).spread) * atkOf(char === me, meleeWeapon, myEl()) * power * em * elemAtkOn(char === me, myEl()) * heavy * rk * bk);
       if (h && rush) rushKeep(m, rush.n, now);
       if (h && char === me && mine2 && myJ2 === 'assassin' && k > 1) tryBleed(m, h, meleeWeapon); // 어쌔신 급소: 치명타면 출혈
       if (h && !h.dead && char === me && bk > 1) m.freeze?.(JOB2.assassin.backStun); // 어쌔신 백어택: 맞은 몬스터가 순간 굳는다 (이 화면에서만)
@@ -2398,7 +2406,7 @@ function boltBurst(a, at) {
     const k = rollHit(mine, mon.stats);
     const em = elemOn(mon, fb?.el ?? (mine ? myEl() : 'neutral')); // 마법 볼은 무속성(전기 손잡이면 전기), 파이어볼은 불
     const mult = fb ? (mon === direct ? fb.power : fb.splash) : a.size;
-    const m = mon.tryHit(at.x, at.z, (mx, mz) => mon === direct || Math.hypot(mx - at.x, mz - at.z) < R, mine, mult * em * elemAtkOn(mine, fb?.el ?? myEl()) * k * dmgRoll((mine ? ab : BASE_AB).spread) * atkOf(mine, wpn));
+    const m = mon.tryHit(at.x, at.z, (mx, mz) => mon === direct || Math.hypot(mx - at.x, mz - at.z) < R, mine, mult * em * elemAtkOn(mine, fb?.el ?? myEl()) * k * dmgRoll((mine ? ab : BASE_AB).spread) * atkOf(mine, wpn, fb?.el ?? myEl()));
     if (m && mine) { reportHit(mon, m, at.x, at.z, k, 0, tryBurn(mon, m, k, fb?.el ?? myEl(), wpn), fb?.el ?? myEl(), tryFreeze(mon, m, k, fb?.el ?? myEl(), !!fb?.freeze)); if (!wore) { wore = true; wearTool(wpn); } } // 한 번 터질 때 1만 닳음 · 화염술사: 불 속성으로 맞히면 화상
     if (m) { any ||= k > 0; if (k) star(m.x, from.groundY + m.y, m.z, m.x - at.x, m.z - at.z, k > 1); showDamage(m.dmg, k, m.x, from.groundY + m.y + 0.5, m.z, em, fb?.el ?? (mine ? myEl() : 'neutral')); } // 숫자 색도 그 속성 (화염술사 기본 공격은 불)
   }
@@ -2420,7 +2428,7 @@ function fireNova(char) {
       continue;
     }
     const k = rollHit(mine, mon.stats), em = elemOn(mon, S.el);
-    const m = mon.tryHit(x, z, near, mine, S.power * em * elemAtkOn(mine, S.el) * k * dmgRoll((mine ? ab : BASE_AB).spread) * atkOf(mine, 'flameStaff'));
+    const m = mon.tryHit(x, z, near, mine, S.power * em * elemAtkOn(mine, S.el) * k * dmgRoll((mine ? ab : BASE_AB).spread) * atkOf(mine, 'flameStaff', S.el));
     if (!m) continue;
     if (k) { mon.shoveBy?.(x, z, S.push); hitEmbers(m.x, y + m.y, m.z, m.x - x, m.z - z, k > 1); }
     if (mine) reportHit(mon, m, x, z, k, 0, tryBurn(mon, m, k, S.el, 'flameStaff'), S.el);
@@ -2454,7 +2462,7 @@ function iceStorm(char, n) {
   for (const mon of hereMonsters()) {
     if (!mine && mon.id) continue; // 남의 폭풍: 함께 잡는 몬스터는 그 학생이 보낸 피해로 (monHit)
     const was = !!mon.frozen, k = rollHit(mine, mon.stats), em = elemOn(mon, S.el);
-    const m = mon.tryHit(x, z, near, mine, S.power * em * elemAtkOn(mine, S.el) * k * dmgRoll((mine ? ab : BASE_AB).spread) * atkOf(mine, 'frostBook'), 0);
+    const m = mon.tryHit(x, z, near, mine, S.power * em * elemAtkOn(mine, S.el) * k * dmgRoll((mine ? ab : BASE_AB).spread) * atkOf(mine, 'frostBook', S.el), 0);
     if (!m) continue;
     if (k) hitFrost(m.x, y + m.y, m.z, m.x - x, m.z - z, k > 1);
     if (mine) {
@@ -2528,7 +2536,7 @@ function zapHit() {
     const k = rollHit(true, mon.stats);
     const em = elemOn(mon, el);
     const mult = ZAP.power * (i ? ZAP.chainMult : 1) * shockMult(mon, el);
-    const m = mon.tryHit(me.x, me.z, () => true, true, mult * em * elemAtkOn(true, el) * k * dmgRoll(ab.spread) * atkOf(true, 'stormBand'), 0.1); // 거의 밀지 않는다 (밀려나면 번개가 끊기니)
+    const m = mon.tryHit(me.x, me.z, () => true, true, mult * em * elemAtkOn(true, el) * k * dmgRoll(ab.spread) * atkOf(true, 'stormBand', el), 0.1); // 거의 밀지 않는다 (밀려나면 번개가 끊기니)
     if (!m) return;
     reportHit(mon, m, me.x, me.z, k, 0, 0, el, 0, tryShock(mon, m, k, el));
     any ||= k > 0;
@@ -2583,7 +2591,7 @@ function rogueSpeed(char, j2, tool, now) {
 // 쾌속: 걷는 빠르기 (질풍 +15% 는 JOB2_TOOL.move). 신속의 노래와는 큰 쪽 하나만 듣는다: 노래 몫은 이미 ab.move 에 들었으니 모자란 만큼만 더 곱한다
 const rogueMove = () => {
   if (!rogueOn() || !hasteOn(me)) return 1;
-  const all = songMove(), tune = all - (heard.swift ? SKILLS.swiftSong.song.move : 0);
+  const all = songMove(), tune = all - songOf('swift', 'move');
   return Math.max(1, (tune * (1 + SKILLS.haste.move)) / all);
 };
 // 로그 5~8타 (동작 이름 → JOB2.rogue.combo)
@@ -2669,7 +2677,7 @@ function rogueStep(now, dt) {
     const tool = char === me ? local.tool : char.tool;
     if (char.anim === ANIM.FAINT) char.hasteUntil = char.swiftUntil = 0; // 친구도 쓰러지면 쾌속·신속의 노래가 풀린다
     const swift = char.swiftUntil > now;
-    char.tempo = char === me ? songTempo() : swift ? 1 + SKILLS.swiftSong.song.aspd : 1; // 친구가 가락을 듣는지는 모른다
+    char.tempo = char === me ? songTempo() : swift ? 1 + songAdd(char.swiftAtk, SKILLS.swiftSong.song, 'aspd') : 1; // 친구가 가락을 듣는지는 모른다
     char.aspd = rogueSpeed(char, p ? p.j2 : myJ2, tool, now);
     const haste = hasteOn(char) && TOOLS[tool] === 'windDagger'; // 단도를 들고 있을 때만 바람 자국
     stealthFade(char, dt);
@@ -2722,7 +2730,7 @@ function chainHit(c) {
   for (const { mon } of c.tg) {
     const k = rollHit(true, mon.stats);
     const em = elemOn(mon, el);
-    const m = mon.tryHit(me.x, me.z, () => true, true, S.power * shockMult(mon, el) * em * elemAtkOn(true, el) * k * dmgRoll(ab.spread) * atkOf(true, 'stormBand'), 0.04);
+    const m = mon.tryHit(me.x, me.z, () => true, true, S.power * shockMult(mon, el) * em * elemAtkOn(true, el) * k * dmgRoll(ab.spread) * atkOf(true, 'stormBand', el), 0.04);
     if (!m) continue;
     let sk = 0;
     if (k && !m.dead && m.dmg > 0 && !c.shocked.has(mon)) {
@@ -2818,7 +2826,7 @@ function dischargeHit(c) {
   let any = false;
   for (const mon of hereMonsters()) {
     const k = rollHit(true, mon.stats), em = elemOn(mon, el);
-    const m = mon.tryHit(c.x, c.z, (mx, mz) => Math.hypot(mx - c.x, mz - c.z) < S.radius, true, S.power * shockMult(mon, el) * em * elemAtkOn(true, el) * k * dmgRoll(ab.spread) * atkOf(true, 'stormBand'), 0.04);
+    const m = mon.tryHit(c.x, c.z, (mx, mz) => Math.hypot(mx - c.x, mz - c.z) < S.radius, true, S.power * shockMult(mon, el) * em * elemAtkOn(true, el) * k * dmgRoll(ab.spread) * atkOf(true, 'stormBand', el), 0.04);
     if (!m) continue;
     const sk = c.shocked.has(mon) ? 0 : tryShock(mon, m, k, el, true);
     if (sk) c.shocked.add(mon);
@@ -5358,10 +5366,11 @@ function toggleSkillPanel() {
   equipPanel.classList.add('hidden');
   renderSkills();
 }
-// 힐러 액티브 설명 칸: 지금 내 십자가 공격력으로 얼마나 낫고 오르는지
+// 힐러 액티브 설명 칸: 지금 내 십자가(2차는 그 무기) 공격력으로 얼마나 낫고 오르는지
 function healerMeta(s) {
   const power = { sk: mySkills, up: myUp, en: myEn, tool: JOB2[s.j2]?.tool ?? CROSS_TOOL };
   const lv = Math.max(s.lv, levelOf(myXp).lv);
+  if (s.song) return `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${s.dur}초 동안 ${songText(crossAtk(lv, { ...power, extra: myBless?.atk ?? 0 }), s.song)}</span><span>${weaponList(s)}</span>`;
   const b = s.buff && blessAmount(crossAtk(lv, power));
   if (s.barrier) {
     const atk = crossAtk(lv, { ...power, extra: myBless?.atk ?? 0 }), w = wardAmount(atk);
@@ -5392,7 +5401,7 @@ function renderSkills() {
               : `<div class="skill-meta"><span>퀘스트: ${ro(q.needName)} 몬스터 때리기 ${Math.min(kills, q.n)} / ${q.n}</span>${q.need ? `<span>${ownTools.includes(q.need) ? '✔' : ei('✖')} ${q.needName} 가지기</span>` : ''}</div>`;
     const meta = s.type === 'active'
       // 피해가 없는 스킬(은신처럼 몸에 거는 것)은 지속 시간을 보이고 피해·속성은 뺀다
-      ? s.heal || s.buff || s.barrier ? healerMeta(s) : s.power == null && (s.dur || !s.meditate) ? `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span>${s.dur ? `<span>${s.dur}초 동안</span>` : ''}<span>${weaponList(s)}</span>`
+      ? s.heal || s.buff || s.barrier || s.song ? healerMeta(s) : s.power == null && (s.dur || !s.meditate) ? `<span>마나 ${s.mp}</span><span>다시 쓰기까지 ${s.cool}초</span>${s.dur ? `<span>${s.dur}초 동안</span>` : ''}<span>${weaponList(s)}</span>`
       : `<span>마나 ${s.mp}${s.mpHit ? ` + ${s.stack ? '맞힐' : '벨'} 때마다 ${s.mpHit}` : ''}</span><span>다시 쓰기까지 ${s.cool}초</span><span>${s.meditate ? `마나 차는 빠르기 ${s.meditate}배 → 오래 모으면 ${s.meditateMax}배` : `피해 ${s.power}배${s.hits ? ` × ${s.hits}번` : ''}${s.splash ? ` · 둘레 ${s.splash}배` : ''}`}</span><span>${weaponList(s)}</span>${s.meditate ? '' : `<span>${ELEMENTS[s.el ?? 'neutral'].icon} ${ELEMENTS[s.el ?? 'neutral'].name}</span>`}`
       : `<span>${s.effect}</span>`;
     // 배운 액티브 스킬: 넣을 키(Q·W·E·R·A·S·D·F)를 고르는 단추 (누른 칸에 넣고, 또 누르면 뺀다)
@@ -5426,7 +5435,7 @@ function job2TraitCards() {
     return `<div class="skill-card${myJ2 ? '' : ' locked'}">
       <div class="skill-ico">${J.icon}</div>
       <div class="skill-body"><div class="skill-name">${J.trait}${skillDetail ? ` <small>${J.name} · Lv ${JOB2_LEVEL}${myJ2 ? ' · 배움' : ''}</small>` : ''}</div>
-        <div class="skill-desc">${skillDetail ? J.traitDesc.split(' · ').join('<br>') : J.traitDesc.split(' · ')[0]}</div>${skillDetail ? `<div class="skill-meta"><span>${J.anyWeapon ? '무기 상관없이 늘' : `${eul(WEAPON_KINDS[J.tool])} 들고 있을 때`}</span></div>` : ''}${myJ2 ? '' : `<div class="skill-meta"><span>Lv ${JOB2_LEVEL}에 ${ro(J.name)} 2차 전직하면 저절로 배워요</span></div>`}${k === 'hunt' && myJ2 === 'hunt' ? dogCard() : ''}${J.aura && myJ2 === k ? `<div class="skill-slots"><button type="button" data-aura class="${auraOn(myDg) ? 'on' : ''}">${auraOn(myDg) ? '켜짐 · 끄기' : '꺼짐 · 켜기'}</button></div>` : ''}</div></div>`;
+        <div class="skill-desc">${skillDetail ? J.traitDesc.split(' · ').join('<br>') : J.traitDesc.split(' · ')[0]}</div>${skillDetail ? `<div class="skill-meta"><span>${J.anyWeapon ? '무기 상관없이 늘' : `${eul(WEAPON_KINDS[J.tool])} 들고 있을 때`}</span>${k === 'bard' ? `<span>${songText(crossAtk(Math.max(JOB2_LEVEL, levelOf(myXp).lv), { sk: mySkills, up: myUp, en: myEn, tool: J.tool, extra: myBless?.atk ?? 0 }), J.aura)}</span>` : ''}</div>` : ''}${myJ2 ? '' : `<div class="skill-meta"><span>Lv ${JOB2_LEVEL}에 ${ro(J.name)} 2차 전직하면 저절로 배워요</span></div>`}${k === 'hunt' && myJ2 === 'hunt' ? dogCard() : ''}${J.aura && myJ2 === k ? `<div class="skill-slots"><button type="button" data-aura class="${auraOn(myDg) ? 'on' : ''}">${auraOn(myDg) ? '켜짐 · 끄기' : '꺼짐 · 켜기'}</button></div>` : ''}</div></div>`;
   });
 }
 // 사냥개 패시브: 켜고 끄기 · 털색·이름 바꾸기 · 사냥개 능력치 (사냥활을 든 내 능력치를 그대로 따름)
@@ -6228,7 +6237,7 @@ function renderInfo() {
     ${row('명중치', `${Math.round(ab.acc)} <small>(같은 레벨 보통 몬스터 ${pct(hitRate(ab, lv))} · 잘 피하는 몬스터·높은 레벨이면 낮아져요)</small>`)}${row('회피치', `${Math.round(myAvoid())} <small>(같은 레벨 몬스터 공격 ${pct(dodgeChance(myAvoid(), monAcc(lv)))} 피함 · 높은 레벨이면 낮아져요)</small>`)}${row('다시 구르기까지', `${ab.dodgeCool.toFixed(2)}초`)}
     ${row('패시브', [...ab.passives.map((ps) => `${ps.name} <small>(${ps.effect})</small>`), ...(JOB2[myJ2] ? [`${JOB2[myJ2].trait} <small>(${JOB2[myJ2].traitDesc} · ${JOB2[myJ2].anyWeapon ? '무기 상관없이 늘' : `${eul(WEAPON_KINDS[JOB2[myJ2].tool])} 들고 있을 때`})</small>`] : [])].join('<br>') || `<small>${myJob ? `Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요` : `전직한 뒤 Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요`}</small>`)}${JOB2[myJ2]?.tool && JOB2[myJ2].traitReady ? row(`공격력 (${WEAPON_KINDS[JOB2[myJ2].tool] ?? WEAPON_NAMES[JOB2[myJ2].tool]})`, `${atkOf(true, JOB2[myJ2].tool).toFixed(1)} <small>(+${weaponAtk(JOB2[myJ2].tool)} · 한 대 ×${WEAPON_MULT[JOB2[myJ2].tool]})</small>`) : ''}
     <h4>속성 공격력 <small>(그 속성 피해 + · 최대 ${Math.round(ELEM_ATK_MAX * 100)}%)</small></h4>
-    <div class="info-resist">${Object.entries(ab.elemAtk).map(([e, v]) => row(ELEMENTS[e].name, `+${pct(v)}`)).join('')}</div>
+    <div class="info-resist">${Object.entries(ab.elemAtk).map(([e, v]) => row(ELEMENTS[e].name, `+${pct(v)}${ab.elemAdd ? ` <small>+${ab.elemAdd}</small>` : ''}`)).join('')}</div>
     <h4>속성 내성 <small>(그 속성 피해 − · 최대 ${Math.round(RESIST_MAX * 100)}%)</small></h4>
     <div class="info-resist">${Object.entries(ab.resist).map(([e, v]) => row(ELEMENTS[e].name, pct(v))).join('')}</div>
     <h4>생활</h4>

@@ -2,7 +2,7 @@
 // 학생 체력은 그 학생 화면이 세므로, 서버는 누구에게 얼마인지만 정해 알리고 화면이 자기 체력에 더한다
 // 화면에서 받는 것: 'healer' 'heal' | 'bless' (나무 십자가를 든 순간) · 'healAll' | 'protect' (사제, 십장을 든 순간) · 'braveSong' | 'swiftSong' (음유시인, 하프를 든 순간) · 'auraOn' 켜기/끄기 (치유의 오라 · 신나는 가락) · 'healGot' 실제로 찬 체력 (환영 퀘스트용)
 // 화면으로 보내는 것: 'healed' [힐러 sid, [[sid, 회복량], …]] · 'blessed' [힐러 sid, [sid, …], { hp, atk, def }] (둘 다 모두에게: 빛 효과를 함께 본다)
-//   음유시인: 'song' [음유시인 sid, [sid, …], 스킬 이름] (모두에게) · 'tune' (신나는 가락을 듣는 학생에게만)
+//   음유시인: 'song' [음유시인 sid, [sid, …], 스킬 이름, 하프 공격력] (모두에게) · 'tune' 하프 공격력 (신나는 가락을 듣는 학생에게만). 오르는 양은 화면이 셈한다 (shared/healer.js songAdd)
 //   사제: 'barrier' [사제 sid, [sid, …], 보호막 양, { hp, def }] (모두에게) · 'aura' 회복량 (받는 학생에게만)
 import { AURA_OFF, JOB2, SKILLS, TOOLS, auraOn, fromCm, inField, knowsSkill, levelOf, upList } from '../shared/world.js';
 import { inDungeon } from '../shared/dungeon.js';
@@ -20,6 +20,7 @@ export function setupHealer(room, now = Date.now) {
   const castAt = new Map(); // 'sid:스킬' → 마지막으로 쓴 때
   const blessOf = new Map(); // sid → { until, hp, atk, def } (받고 있는 축복) · from 건 힐러 sid
   const swiftOf = new Map(); // sid → 신속의 노래가 끝나는 때 (이동 허용치: server/index.js 'm')
+  const tuneOf = new Map(); // sid → 신나는 가락이 끝나는 때 (같은 까닭)
   const pending = new Map(); // 회복 받은 sid → { from: 힐러 sid, n: 회복량, until }
   const players = room.state.players;
   const blessNow = (sid) => { const b = blessOf.get(sid); return b && b.until > now() ? b : null; };
@@ -39,22 +40,19 @@ export function setupHealer(room, now = Date.now) {
   const eachAura = (j2, fn) => players.forEach((p, sid) => {
     if (p.j2 === j2 && auraOn(p.dg) && TOOLS[p.t] === JOB2[j2].tool && !p.cuff && room.party.hp(sid) > 0) fn(sid, p, [sid, ...near(sid, JOB2[j2].aura.range).map(([m]) => m)]);
   });
-  // 치유의 오라 (사제 특성): 십장을 든 사제와 둘레의 파티 친구. 사제가 여럿이면 가장 센 것 하나만
-  const A = JOB2.priest.aura;
-  room.clock.setInterval(() => {
-    const best = new Map(); // 받는 sid → 회복량
-    eachAura('priest', (sid, p, list) => {
-      const n = auraAmount(atkNow(sid, p));
+  // 받는 학생에게만 msg 로 알린다. 같은 오라가 여럿이면 가장 센 것 하나만 (amount: 공격력 → 보낼 수)
+  const auraLoop = (j2, msg, amount) => room.clock.setInterval(() => {
+    const best = new Map(); // 받는 sid → 양
+    eachAura(j2, (sid, p, list) => {
+      const n = amount(atkNow(sid, p));
       for (const o of list) best.set(o, Math.max(n, best.get(o) ?? 0));
     });
-    if (best.size) for (const c of room.clients) if (best.has(c.sessionId)) c.send('aura', best.get(c.sessionId));
-  }, A.every * 1000);
-  // 신나는 가락 (음유시인 특성): 듣는 학생에게만 알린다 (올라가는 몫은 비율이라 화면이 안다)
-  room.clock.setInterval(() => {
-    const on = new Set();
-    eachAura('bard', (sid, p, list) => list.forEach((o) => on.add(o)));
-    if (on.size) for (const c of room.clients) if (on.has(c.sessionId)) c.send('tune');
-  }, JOB2.bard.aura.every * 1000);
+    if (best.size) for (const c of room.clients) if (best.has(c.sessionId)) c.send(msg, best.get(c.sessionId));
+    if (j2 === 'bard') tuned([...best.keys()], JOB2.bard.aura.hold);
+  }, JOB2[j2].aura.every * 1000);
+  const tuned = (list, sec) => { for (const o of list) tuneOf.set(o, Math.max(tuneOf.get(o) ?? 0, now() + sec * 1000 + SWIFT_SLACK)); };
+  auraLoop('priest', 'aura', auraAmount); // 치유의 오라 (사제 특성): 십장을 든 사제와 둘레의 파티 친구
+  auraLoop('bard', 'tune', (atk) => atk); // 신나는 가락 (음유시인 특성)
 
   room.onMessage('auraOn', (client, on) => {
     const p = players.get(client.sessionId);
@@ -84,7 +82,7 @@ export function setupHealer(room, now = Date.now) {
     if (S.song) {
       const list = [sid, ...near(sid, S.range).map(([o]) => o)];
       if (S.song.move) for (const o of list) swiftOf.set(o, t + S.dur * 1000 + SWIFT_SLACK);
-      room.broadcast('song', [sid, list, id]);
+      room.broadcast('song', [sid, list, id, atkNow(sid, p)]); // 음유시인이 여럿이면 받는 화면이 센 쪽을 고른다 (보호처럼)
       return;
     }
     const b = blessAmount(atkNow(sid, p, 0)); // 축복은 받고 있는 축복을 빼고 셈한다 (이어 걸 때마다 커지지 않게)
@@ -113,7 +111,8 @@ export function setupHealer(room, now = Date.now) {
     lootAdd: (sid) => aura(sid, 'hospitality', 'lootAdd'), // 부산물 기본 확률의 이만큼을 더 (환대)
     blessed: (sid) => !!blessNow(sid),
     blesser: (sid) => blessNow(sid)?.from ?? null, // 지금 받고 있는 축복을 건 힐러
-    swift: (sid) => (swiftOf.get(sid) ?? 0) > now(), // 신속의 노래를 듣는 중 (빨라진 만큼 이동을 허용)
-    gone(sid) { blessOf.delete(sid); swiftOf.delete(sid); pending.delete(sid); for (const id of CASTS) castAt.delete(`${sid}:${id}`); },
+    songMove: (sid) => 1 + ((swiftOf.get(sid) ?? 0) > now() ? SKILLS.swiftSong.song.max.move : 0) + ((tuneOf.get(sid) ?? 0) > now() ? JOB2.bard.aura.max.move : 0), // 노래를 듣는 동안 이동을 더 허용하는 배수 (가장 셀 때 값)
+    tuned, // 용병 노을의 가락 (server/mercs.js)
+    gone(sid) { blessOf.delete(sid); swiftOf.delete(sid); tuneOf.delete(sid); pending.delete(sid); for (const id of CASTS) castAt.delete(`${sid}:${id}`); },
   };
 }

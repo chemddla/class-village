@@ -385,8 +385,8 @@ console.log('2차 전직 퀘스트 검사 통과');
   { // 가장 빠른 신발·패시브로 쾌속을 켜고 달려도 서버의 이동 허용치(1.6배 × 쾌속 몫) 안이라 뒤로 튕기지 않는다
     const { ARMORS } = await import('../shared/armor.js');
     const shoes = Math.max(...ARMORS.filter((a) => a.slot === 'feet').map((a) => a.move ?? 1));
-    const base = shoes * W.SKILLS.windStep.move * R.move * (1 + W.JOB2.bard.aura.move);
-    assert.ok(base * (1 + H.move) < 1.6 * (1 + H.move) * 0.95, '쾌속 달리기는 서버 허용치 안');
+    const base = shoes * W.SKILLS.windStep.move * R.move, tune = 1 + W.JOB2.bard.aura.max.move; // 가락이 가장 셀 때: 서버 허용치도 그만큼 는다 (healer.js songMove)
+    assert.ok(base * tune * (1 + H.move) < 1.6 * tune * (1 + H.move) * 0.95, '쾌속 달리기는 서버 허용치 안');
   }
   const GX = W.SKILLS.galeCross;
   assert.ok(GX && GX.j2 === 'rogue' && GX.lv === 30 && GX.hits === 1 && GX.dist > W.SKILLS.gale.dist && GX.power * GX.hits > W.SKILLS.gale.power, '어썰트는 질풍베기보다 멀리·세게');
