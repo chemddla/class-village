@@ -1477,8 +1477,8 @@ body:has(#burger-game:not(.hidden)) #toast { z-index: 60; } /* 주방 화면 위
   filter: drop-shadow(0 3px 2px rgba(74, 59, 42, 0.18)); }
 #job-pick .jp-detail { margin-top: 14px; padding: 10px 12px; min-height: 48px; border-top: 2px dashed #dccdb1; font-size: 13px; text-align: center; }
 #job-pick .jp-detail p { margin: 2px 0; }
+#job-pick .jp-detail .q-tale { margin: 8px 0; }
 #job-pick .jp-detail b { font-size: 15px; }
-#job-pick .jp-steps { font-size: 12px; text-align: left; display: inline-block; color: var(--ink); }
 #job-pick .jp-warn { color: #b5772a; font-size: 12px; }
 #job-pick .jp-go { margin-top: 8px; padding: 9px 20px; background: var(--go) var(--hatch); color: var(--line); font: inherit; font-weight: 800; cursor: pointer; }
 #job-pick .jp-go:active { transform: translateY(2px); }

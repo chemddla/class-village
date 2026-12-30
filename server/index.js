@@ -12,7 +12,7 @@ import {
   FOSSIL_SPOTS, pickFossil, FRUIT_HEAL, RELICS, RELIC_SPOTS, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH_ALL, BUGS_ALL, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, inOrchard, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, shareBonus, levelOf, xpAt, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
   ELEMENTS, TELEPORT, canTeleport, PLAYER_STATUS,
-  MQ_VER, mqMigrate, mainTalked, mainHunt, huntGot, huntText, jobActive, job2Active, JOB2_QUESTS, questList, MAIN_QUEST, TUT_VER, tutMigrate,
+  MQ_VER, mqMigrate, mainTalked, mainHunt, huntGot, huntText, varietyGot, varietySum, jobActive, job2Active, JOB2_QUESTS, questList, MAIN_QUEST, TUT_VER, tutMigrate,
   DOG_NAME, DOG_COATS, DOG_ON, dogCoat, dogOn, AURA_OFF,
   huntXp,
 } from '../shared/world.js';
@@ -199,6 +199,7 @@ const Player = schema({
   jq: 'string', // 2차 전직 퀘스트: 진행 중인 갈래 (JOB2 열쇠, 비어 있으면 안 고름). 포기하면 비운다
   js: 'uint8', // 2차 전직 퀘스트: 진행 중인 단계 (1~3, 0 = 안 고름) · 전직한 뒤에는 Lv 35 스킬 퀘스트의 단계 (0 = 1단계)
   jn: 'uint16', // 2차 전직 퀘스트 · Lv 35 스킬 퀘스트: 지금 단계에 쌓은 양
+  jv: 'string', // 2차 전직 퀘스트 '종류마다 몇 마리씩'(사냥꾼 1단계): 종류마다 잡은 수 '몬스터:수' 를 쉼표로 (shared/world.js varietyGot)
   dc: 'uint32', // 던전 클리어 기록: 던전마다 깬 난이도 비트 (shared/dungeon.js dgClearBit). 애기곰의 숲길 매우 어려움을 깨면 깊은 숲이 열린다
   aq: 'uint8', // Lv 20 직업 액티브 스킬 퀘스트: 1단계에 쓰러뜨린 수 (shared/world.js ACTIVE_QUEST, 다 차면 2단계 필드보스)
   pk: 'uint16', // 직업 패시브 스킬 퀘스트: 지금 퀘스트에 쌓은 양 (PASSIVE_QUESTS, 전직한 뒤 Lv 15·25 패시브를 차례대로, 하나를 배우면 0부터)
@@ -2203,7 +2204,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, tutv: TUT_VER, mq: p.mq, mqv: MQ_VER, mt: p.mt, mk: p.mk || undefined, tq: p.tq, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, s35: 1, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, ti: p.ti, tt: p.tt, st: Object.fromEntries(p.st ?? []), en: p.en, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, qs: who.qs === null ? undefined : who.qs ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, mc: who.mc, oa: who.oa || undefined, tl: who.tl, ms: who.ms, ml: who.ml,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, tutv: TUT_VER, mq: p.mq, mqv: MQ_VER, mt: p.mt, mk: p.mk || undefined, tq: p.tq, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, jv: p.jv || undefined, s35: 1, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, ti: p.ti, tt: p.tt, st: Object.fromEntries(p.st ?? []), en: p.en, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, qs: who.qs === null ? undefined : who.qs ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, mc: who.mc, oa: who.oa || undefined, tl: who.tl, ms: who.ms, ml: who.ml,
     });
   }
   saveAll() {
@@ -2241,6 +2242,7 @@ class VillageRoom extends Room {
     const sid = job2Active(p.j2); // Lv 35 스킬 퀘스트 (js·jn 을 이어 쓴다)
     p.js = p.jq ? Math.max(1, Math.min(JOB2[p.jq].steps.length, n(save.js, 255))) : sid ? n(save.js, JOB2_QUESTS[sid].steps.length) : 0;
     p.jn = p.jq || sid ? n(save.jn, 65535) : 0;
+    { const st = JOB2[p.jq]?.steps[p.js - 1]; if (st?.by === 'variety') { const got = varietyGot(save.jv, st); p.jv = huntText(got); p.jn = varietySum(got, st); } }
     // Lv 35 액티브가 퀘스트로 바뀌기 전(저장에 s35 가 없음)에 이미 저절로 배운 학생은 그대로 배운 것으로 둔다
     if (save.s35 === undefined && sid && levelOf(p.xp).lv >= SKILLS[sid].lv && !skillList(p.sk).includes(sid)) p.sk = [...skillList(p.sk), sid].join(',');
     // 훈련소가 생기기 전 저장(tq 없음)은 하던 직업·스킬 퀘스트를 모두 받은 것으로 이어 준다
@@ -2323,6 +2325,7 @@ class VillageRoom extends Room {
     p.jq = '';
     p.js = 0;
     p.jn = 0;
+    p.jv = '';
     p.dc = 0;
     p.bl = 0;
     p.ao = '';

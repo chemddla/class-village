@@ -7,6 +7,7 @@ import { Character } from './character.js';
 import { TOOLS, JOBS, JOB2, ANIM, JOB2_LEVEL, job2Options } from '../../shared/world.js';
 import { JOB_CHANGE_PRICE } from '../../shared/jobchange.js';
 import { ICO } from './icons.js';
+import { JOB2_TALES, taleP } from './skill-tales.js';
 import { toolSvg } from './item-icons.js';
 import { createDog } from './dog.js';
 import { makeFireWarp, makeIceWarp, boltWarpPts } from './warp-fx.js';
@@ -235,12 +236,12 @@ export function openJob2Pick({ look, ids, onPick }) {
     head: '2차 전직: 갈래를 누르면 설명이 나와요',
     look, pics: j2List(ids),
     cards: ids.map((k, i) => ({ id: k, color: J2_COLORS[i % 4], emblem: JOB2[k].icon, name: JOB2[k].name, en: JOB2[k].hold, wp: JOB2[k].kind, alt: `${JOB2[k].weapon} 든 ${JOB2[k].name}` })),
-    detail: (k) => {
+    detail: (k) => { // 퀘스트 단계 내용은 여기서 알려 주지 않는다 (시작한 뒤 퀘스트 창에서 하나씩 나온다)
       const J = JOB2[k];
       return `<p><b style="color:color-mix(in srgb, ${J2_COLORS[ids.indexOf(k) % 4]} 70%, var(--ink))">${J.name}</b><br>${J.look.replaceAll('. ', '.<br>')}</p>
+        ${taleP(JOB2_TALES[k].take)}
         <p>특성 · ${J.trait}<br>${J.traitDesc.split(' · ').join('<br>')}</p>
-        <p class="jp-steps">${J.steps.map((st, i) => `${i + 1}. ${st.what}`).join('<br>')}</p>
-        <p class="jp-warn">도중에 포기하고 다른 길로 바꿀 수 있어요.<br>3단계 무기를 만들면 정해지고,<br>그 뒤에는 마을회관에서 ${JOB_CHANGE_PRICE[2].toLocaleString()}원을 내야 바꿀 수 있어요.</p>`;
+        <p class="jp-warn">도중에 포기하고 다른 길로 바꿀 수 있어요.<br>2차 전직을 마친 뒤에는 마을회관에서 ${JOB_CHANGE_PRICE[2].toLocaleString()}원을 내야 바꿀 수 있어요.</p>`;
     },
     go: (k) => `${JOB2[k].name}의 길로 퀘스트 시작`,
     onGo: onPick,

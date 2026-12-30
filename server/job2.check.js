@@ -644,7 +644,7 @@ console.log('job2 무기 이름: ok');
   const { JOB2_QUESTS, SKILL_QUESTS, ACTIVE_QUEST, job2Active, skillQuestXp, knowsSkill, MONSTERS } = await import('../shared/world.js');
   const { FOREST_MOBS } = await import('../shared/forest.js');
   const { SWAMP_MOBS } = await import('../shared/swamp.js');
-  const { SKILL_TALES } = await import('../client/src/skill-tales.js');
+  const { SKILL_TALES: { job2: job2Tale, ...SKILL_TALES }, JOB2_TALES } = await import('../client/src/skill-tales.js');
   const { job2Kill, job2Multi, job2Heal, job2Cheer, job2Hurt } = await import('./job2.js');
   const idOf = (kind) => { const i = FOREST_MOBS.findIndex((m) => m.kind === kind); return i >= 0 ? `s${i}` : `n${SWAMP_MOBS.findIndex((m) => m.kind === kind)}`; };
   const kill = (p, kind, more) => job2Kill(p, { id: idOf(kind), dealt: 10, taken: 0, top: 0, topDealt: 10, killer: true, dist: 3, t0: Date.now(), ...more });
@@ -682,11 +682,37 @@ console.log('job2 무기 이름: ok');
   once.nohit(nj); once.nohit(nj); job2Hurt(nj, idOf('dotori'));
   assert.equal(nj.jn, 0, '맞지 않기는 맞으면 처음부터');
   assert.deepEqual([job2Next(nj), nj.js, job2Next(nj), nj.sk, job2Next(nj)], [1, 2, 2, 'starStorm', 0], '시험 서버 /job2 next');
+  // 사냥꾼 1단계(흔적 쫓기): 종류마다 5마리까지, 다섯 종류가 다 차야 끝 (2026-12-30: 세는 곳이 없어 0 에서 안 올라가던 것)
+  {
+    const { varietyGot } = await import('../shared/world.js');
+    const st = JOB2.hunt.steps[0], p = fresh(30, 'archer');
+    assert.deepEqual([...st.kinds].sort(), [...new Set(FOREST_MOBS.map((m) => m.kind))].sort(), '숲 몬스터 모두');
+    job2Pick(p, 'hunt');
+    for (let i = 0; i < 8; i++) kill(p, 'dotori');
+    assert.equal(p.jn, 5, '한 종류는 5마리까지');
+    kill(p, 'geomi'); assert.equal(p.jn, 5, '늪 몬스터는 안 셈');
+    kill(p, 'gosum', { dealt: 0 }); assert.equal(p.jn, 5, '안 때렸으면 안 셈');
+    for (const k of st.kinds.slice(1)) for (let i = 0; i < 4; i++) kill(p, k);
+    assert.deepEqual([p.js, p.jn], [1, 21], '여러 종류를 조금씩 잡아서는 안 끝난다');
+    assert.equal(varietyGot(p.jv, st).gosum, 4);
+    for (const k of st.kinds.slice(1, 4)) kill(p, k);
+    assert.deepEqual([p.js, p.jn], [1, 24]);
+    const xp = p.xp;
+    kill(p, st.kinds[4]);
+    assert.deepEqual([p.js, p.jn, p.jv, p.xp - xp], [2, 0, '', st.xp], '다섯 종류가 차면 2단계');
+  }
+  // 단계를 세는 말(by)마다 서버에 세는 곳이 있다
+  {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('./job2.js', import.meta.url), 'utf8');
+    for (const st of [...Object.values(JOB2), ...Object.values(JOB2_QUESTS)].flatMap((J) => J.steps)) assert.ok(st.by === 'make' || src.includes(`job2Add(p, '${st.by}'`), `세는 곳이 없는 단계: ${st.by}`);
+  }
   // 이야기: 스킬 퀘스트마다 하나, 단계 수와 같게, 짧은 문장으로
   assert.deepEqual(Object.keys(SKILL_TALES).sort(), Object.keys(SKILL_QUESTS).sort(), '스킬 퀘스트마다 이야기 하나');
-  for (const [id, T] of Object.entries(SKILL_TALES)) {
+  assert.deepEqual(Object.keys(JOB2_TALES).sort(), Object.keys(JOB2).sort(), '2차 직업마다 이야기 하나');
+  for (const [id, T] of [['job2', { ...job2Tale, steps: [], done: job2Tale.take }], ...Object.entries(JOB2_TALES), ...Object.entries(SKILL_TALES)]) {
     const q = SKILL_QUESTS[id];
-    assert.equal(T.steps.length, id === 'strike' ? 3 : (q.active ? ACTIVE_QUEST.steps : q.steps ?? [0]).length, `${id}: 이야기 단계 수`);
+    if (id !== 'job2') assert.equal(T.steps.length, JOB2[id] || id === 'strike' ? 3 : (q.active ? ACTIVE_QUEST.steps : q.steps ?? [0]).length, `${id}: 이야기 단계 수`);
     for (const t of [T.take, ...T.steps, T.done]) for (const line of t.split(/(?<=[.!?])\s+/)) assert.ok(line.length > 3 && line.length <= 45, `${id}: ${line}`);
   }
   console.log('Lv 35 스킬 퀘스트 · 이야기: ok');

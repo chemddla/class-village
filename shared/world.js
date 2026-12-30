@@ -351,6 +351,10 @@ export function huntGot(text, hunt) {
   const got = Object.fromEntries(String(text ?? '').split(',').map((s) => s.split(':')));
   return Object.fromEntries(Object.entries(hunt ?? {}).map(([k, n]) => [k, Math.max(0, Math.min(n, Math.floor(Number(Object.hasOwn(got, k) ? got[k] : 0)) || 0))]));
 }
+// 2차 전직 '몇 종류를 몇 마리씩'(variety) 단계: 학생 기록 Player.jv ↔ { 숲 몬스터: 수 } (종류마다 per 까지)
+export const varietyGot = (text, st) => huntGot(text, Object.fromEntries(st.kinds.map((k) => [k, st.per])));
+// 그 단계에 쌓인 양: 많이 잡은 종류부터 n / per 종류만 더한다 (여러 종류를 조금씩 잡아서는 다 차지 않게)
+export const varietySum = (got, st) => Object.values(got).sort((a, b) => b - a).slice(0, st.n / st.per).reduce((a, b) => a + b, 0);
 export const huntText = (got) => Object.entries(got).filter(([, n]) => n > 0).map(([k, n]) => `${k}:${n}`).join(',');
 // 화면이 '여기까지 했다'고 알려도 서버가 넘기는 단계(말 걸기 · 사냥) 앞에서 멈춘다
 export const mainStop = (from, to) => { for (let i = from; i < to; i++) if (MAIN_STEPS[i]?.talk || MAIN_STEPS[i]?.hunt) return i; return to; };
@@ -1216,7 +1220,7 @@ export const JOB2 = {
     dog: { bite: 0.6, every: 1, reach: 0.9, chase: 12, leash: 10, warp: 20, sitAfter: 3, walk: 2.6, run: 6.5 },
     trait: '사냥개', traitDesc: '켜 두고 사냥활을 들면 사냥개가 따라다녀요 · 내 화살이 마지막으로 맞힌 몬스터를 물어요',
     steps: [
-      { by: 'variety', n: 25, per: 5, xp: 1500, what: '흔적 쫓기: 숲 몬스터 다섯 종류를 5마리씩', tip: '여러 몬스터를 골고루 잡아요. 한 종류는 5마리까지만 세요' },
+      { by: 'variety', kinds: ['dotori', 'gosum', 'beoseot', 'gaeguri', 'bueong', 'ikki', 'saseum', 'bandi', 'neukdae'], n: 25, per: 5, xp: 1500, what: '흔적 쫓기: 숲 몬스터 다섯 종류를 5마리씩', tip: '여러 몬스터를 골고루 잡아요. 한 종류는 5마리까지만 세요' },
       { by: 'kinds', kinds: ['neukdae', 'waegari'], n: 30, xp: 2500, what: '늑대·왜가리 사냥: 늑대(숲)·왜가리(늪) 30마리', tip: '늑대는 반딧불 숲속에서 늘 둘이 다니고, 왜가리는 안개 늪 버들 웅덩이에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 나무 사냥활 만들기' },
     ] },

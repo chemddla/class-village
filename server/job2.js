@@ -1,11 +1,11 @@
 // 2차 전직 퀘스트 (서버): 갈래 고르기 · 포기하기 · 단계 쌓기 · 무기를 만들면 2차 직업이 됨 (데이터는 shared/world.js JOB2, 설계는 docs/2차_전직_설계.md)
-// 학생 저장 항목: j2 2차 직업 (정해지면 마을회관에서만 바꿈: server/jobchange.js) · jq 진행 중인 갈래 · js 진행 중인 단계(1~) · jn 지금 단계에 쌓은 양
+// 학생 저장 항목: j2 2차 직업 (정해지면 마을회관에서만 바꿈: server/jobchange.js) · jq 진행 중인 갈래 · js 진행 중인 단계(1~) · jn 지금 단계에 쌓은 양 · jv 종류마다 잡은 수 (variety 단계만)
 // 화면과 주고받는 것:
 //   학생 → 서버  job2Pick: 2차 직업 id (그 갈래로 시작 · 훈련소 안에서만) · job2Quit (진행 중인 갈래 포기) · job2Multi: 공격 한 번에 맞힌 몬스터 번호들
 //   1·2단계 세기: 몬스터 처치·피해·쓰러짐은 server/index.js 가 job2Kill · job2Hurt · job2Died 로 알려 준다 · 3단계는 작업대 제작(server/shop.js make)
 //   서버 → 학생  job2No: 못 한 까닭 · job2Step: [갈래 id, 마친 단계, 받은 경험치] (단계를 마쳤을 때) · skillStep: [스킬 id, 마친 단계] (Lv 35 스킬 퀘스트, 마지막 단계는 sk 로 안다)
 // 2차 전직을 마친 뒤에는 js·jn 을 Lv 35 액티브 스킬 퀘스트(shared/world.js JOB2_QUESTS)가 이어 쓴다: 세는 법이 같아서 아래 job2Add·job2Kill … 이 그대로 센다
-import { levelOf, JOB2, JOB2_QUESTS, job2Active, job2Open, fromCm } from '../shared/world.js';
+import { levelOf, JOB2, JOB2_QUESTS, job2Active, job2Open, fromCm, varietyGot, varietySum, huntText } from '../shared/world.js';
 import { buildLevel } from '../shared/ages.js';
 import { TRAIN_LOT, roomAt } from '../shared/house.js';
 import { ownList, ownText } from '../shared/shop.js';
@@ -46,6 +46,7 @@ export function job2Pick(p, id) {
   p.jq = id;
   p.js = 1;
   p.jn = 0;
+  p.jv = '';
   return '';
 }
 // 포기: 쌓은 것은 사라지고 다시 고른다 (횟수 제한 없음 · 가방 재료는 그대로)
@@ -70,6 +71,7 @@ export function job2Reset(p, by) {
 function job2StepDone(p) {
   const done = p.js || 1, id = skillNow(p);
   p.jn = 0;
+  p.jv = '';
   if (id && done === JOB2_QUESTS[id].steps.length) { p.js = 0; learn(p, id); return done; }
   p.js = done + 1;
   if (!id) p.xp += JOB2[p.jq].steps[done - 1].xp ?? 0;
@@ -122,6 +124,13 @@ export function job2Kill(p, f) {
   const dealt = f.dealt > 0, hurt = f.taken > 0;
   switch (st.by) {
     case 'kinds': return dealt && st.kinds.includes(kind) ? job2Add(p, 'kinds') : 0;
+    case 'variety': { // 종류마다 per 까지만 센다
+      if (!dealt || !st.kinds.includes(kind)) return 0;
+      const got = varietyGot(p.jv, st);
+      got[kind] = Math.min(st.per, got[kind] + 1);
+      p.jv = huntText(got);
+      return job2Add(p, 'variety', varietySum(got, st) - p.jn);
+    }
     case 'chain': {
       if (!dealt) return 0;
       const last = chainAt.get(p);

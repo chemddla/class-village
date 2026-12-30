@@ -32,10 +32,10 @@ import { DOLLS, DOLL_RARITY, GACHA_PRICE } from '../../shared/gacha.js';
 import { GACHA_LOT, GACHA_COUNTER, clawMachineNear } from '../../shared/house.js';
 import { createTrainView } from './train-room.js';
 import { renderTrainPanel, questName } from './train.js';
-import { SKILL_TALES, taleP } from './skill-tales.js';
+import { SKILL_TALES, JOB2_TALES, taleP } from './skill-tales.js';
 import { TRAIN_LOT, MERC_LOT, MERC_ROOM, visitOpen } from '../../shared/house.js';
 import { createMercRoomView } from './merc-room.js';
-import { CAFE_TERRACE, CAFE_DECK, TRAIN_BENCH, MERC_BENCH, jobActive, job2Active, JOB2_QUESTS, trainQuests, questList, xpPace, paceFreeCh, pacedXp, skillQuestXp, xpAt, mainChDone, MAIN_QUEST } from '../../shared/world.js';
+import { CAFE_TERRACE, CAFE_DECK, TRAIN_BENCH, MERC_BENCH, jobActive, job2Active, JOB2_QUESTS, varietyGot, trainQuests, questList, xpPace, paceFreeCh, pacedXp, skillQuestXp, xpAt, mainChDone, MAIN_QUEST } from '../../shared/world.js';
 import { renderCafePanel, createCafeTables, createCafeBar, bookTitle, seatCafe, cafeAnim } from './cafe.js';
 import { CAFE_BY_ID, CAFE_EAT_TIME } from '../../shared/cafe.js';
 import { createGalleryView } from './gallery-room.js';
@@ -984,6 +984,7 @@ let myJ2 = '';
 let myJq = '';
 let myJs = 0;
 let myJn = 0;
+let myJv = ''; // 종류마다 잡은 수 (사냥꾼 1단계, shared/world.js varietyGot)
 let job2QuitAsk = false; // 퀘스트 창에서 '포기하기'를 한 번 눌러 되묻는 중
 let mySkills = []; // 배운 스킬 id (서버 Player.sk: 스킬 퀘스트를 깨면 생기고, 모험가 스킬은 전직하면 사라짐)
 let myQuestHits = 0; // 강타 스킬 퀘스트: 몽둥이로 몬스터를 맞힌 수, 배운 뒤에는 단계 (Player.qk)
@@ -1073,7 +1074,7 @@ function openedQuests(was, lv) {
   return out;
 }
 // 스킬 퀘스트를 마친 뒤 이야기 끝맺음: 배웠다는 알림을 읽고 나면 이어서 보여 준다
-const taleEnd = (id) => SKILL_TALES[id] && setTimeout(() => toast(SKILL_TALES[id].done, 5000), 2600);
+const taleEnd = (id) => { const t = SKILL_TALES[id] ?? JOB2_TALES[id]; if (t) setTimeout(() => toast(t.done, 5000), 2600); };
 // 레벨이 아니라 스킬을 배우거나 직업이 바뀌어 새로 열린 퀘스트: 훈련소에 가서 받아야 하니 알린다 (was: 바뀌기 전 { job, sk })
 function tellTrain(was) {
   if (buildLevel(villageBuild, 'training') < 1) return; // 훈련소가 없으면 저절로 받아진다
@@ -5862,15 +5863,15 @@ function renderQuests() {
   const opts2 = job2Options(myJob);
   const j2now = JOB2[myJq];
   const job2Html = !opts2.length || (!myJ2 && lv < JOB2_LEVEL) ? '' : !myJ2 && !myTq.includes('job2') ? goTake('job2', '2차 전직 퀘스트', 'job2') : card(!!myJ2, '2차 전직 퀘스트', myJ2 ? '완료' : j2now ? `${j2now.name} ${myJs} / ${j2now.steps.length}단계` : `Lv ${JOB2_LEVEL}`,
-    myJ2 ? `<p>${JOB2[myJ2].name} 2차 전직을 마쳤어요! (${JOB2[myJ2].hold})<br>마을회관에서 ${fmtC(JOB_CHANGE_PRICE[2])}을 내면 다른 2차 직업으로 바꿀 수 있어요.</p><p>특성 · ${JOB2[myJ2].trait}<br>${JOB2[myJ2].traitDesc.split(' · ').join('<br>')}</p>`
+    myJ2 ? `<p>${JOB2[myJ2].name} 2차 전직을 마쳤어요! (${JOB2[myJ2].hold})<br>마을회관에서 ${fmtC(JOB_CHANGE_PRICE[2])}을 내면 다른 2차 직업으로 바꿀 수 있어요.</p>${taleP(JOB2_TALES[myJ2].done)}<p>특성 · ${JOB2[myJ2].trait}<br>${JOB2[myJ2].traitDesc.split(' · ').join('<br>')}</p>`
       : !j2now ? `<p>${opts2.length}갈래 중 하나를 골라 3단계를 마치면 2차 전직해요.<br>도중에 다른 길로 바꿀 수 있어요.</p>${pickHere ? '<button type="button" data-job2-open>2차 직업 고르기</button>' : '<p><b>훈련소</b> 접수대에서 골라요.</p>'}`
           : `<ul class="quest-steps">${j2now.steps.map((st, i) => {
             const at = i + 1;
             if (at < myJs) return `<li class="ok">✔ ${st.what}</li>`;
             if (at > myJs) return ''; // 다음 단계는 숨김
             const rc = st.by === 'make' ? RECIPES.find((x) => x.j2 === myJq) : null; // 3단계: 작업대 제작법 (shared/shop.js)
-            return `<li><div class="q-head"><span>▶ <b>${st.what}</b></span>${st.by !== 'make' && st.n > 1 ? `<b class="q-num">${Math.min(myJn, st.n)} / ${st.n}</b>` : ''}</div>${st.by === 'make' ? `${rc ? need([rc.id]) : ''}<small>작업대에서 만들어요.<br>만들면 2차 전직이 정해져요</small>`
-              : `${st.n > 1 ? bar(myJn, st.n) : ''}<small>${brHtml(st.tip, 30)}</small>`}</li>`;
+            return `<li>${taleP(JOB2_TALES[myJq].steps[i])}<div class="q-head"><span>▶ <b>${st.what}</b></span>${st.by !== 'make' && st.n > 1 ? `<b class="q-num">${Math.min(myJn, st.n)} / ${st.n}</b>` : ''}</div>${st.by === 'make' ? `${rc ? need([rc.id]) : ''}<small>작업대에서 만들어요.<br>만들면 2차 전직이 정해져요</small>`
+              : `${st.n > 1 ? bar(myJn, st.n) : ''}${st.by === 'variety' && myJv ? `<small>${Object.entries(varietyGot(myJv, st)).filter(([, n]) => n).map(([k, n]) => `${n >= st.per ? '✔ ' : ''}${MONSTERS[k].name} ${n} / ${st.per}`).join('<br>')}</small>` : ''}<small>${brHtml(st.tip, 30)}</small>`}</li>`;
           }).join('')}</ul>`
             + (job2QuitAsk ? `<p>지금까지 한 것이 사라져요.<br>${pickHere ? '' : '다른 길은 훈련소에서 골라요.<br>'}정말 포기할까요?</p><button type="button" class="job2-quit" data-job2-quit="yes">포기하기</button> <button type="button" data-job2-quit="no">계속하기</button>`
               : '<button type="button" class="job2-quit" data-job2-quit="ask">포기하고 다른 길 고르기</button>'), 'job2');
@@ -8597,6 +8598,7 @@ function attach(r) {
         renderSkills();
       });
       $(p).listen('js', (v) => { myJs = v ?? 0; renderSkills(); renderQuests(); });
+      $(p).listen('jv', (v) => { myJv = v ?? ''; renderQuests(); });
       $(p).listen('jn', (v) => { myJn = v ?? 0; renderSkills(); renderQuests(); });
       $(p).listen('j2', (v, prev) => {
         myJ2 = v ?? '';
@@ -8604,7 +8606,8 @@ function attach(r) {
         renderTut(); // 메인 퀘스트 Lv30 장 (2차 전직을 마쳐야 열림)
         calcAb(); // 2차 직업 몫 능력치 (화염술사 불 속성 공격력)
         if (prev !== undefined && v && JOB2[v]) toast(`${iga(JOB2[v].name)} 됐어요! 새 스킬은 스킬 창(K)에서 봐요`);
-        if (prev !== undefined && v === 'hunt') setTimeout(() => toast('스킬 창(K) → 사냥꾼 탭에서 사냥개를 켜면 함께 사냥해요', 6000), 2600); // 전직 소식 다음에
+        if (prev === '' && v) taleEnd(v); // 2차 전직을 마친 이야기 (마을회관에서 바꾼 것은 빼고)
+        if (prev !== undefined && v === 'hunt') setTimeout(() => toast('스킬 창(K) → 사냥꾼 탭에서 사냥개를 켜면 함께 사냥해요', 6000), prev ? 2600 : 7800); // 전직 소식과 이야기 다음에
         if (prev && prev !== v) dropSlots((s) => s.j2 && s.j2 !== v); // 2차 직업을 바꿈
         if (prev && prev !== v && me) me.hasteUntil = 0; // 로그를 그만두면 쾌속도 끝
         if (prev !== undefined) slotJob2(job2Actives(v).filter((k) => (SKILL_QUESTS[k] ? mySkills.includes(k) : SKILLS[k].lv <= Math.max(JOB2_LEVEL, levelOf(myXp).lv))));
