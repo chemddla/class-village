@@ -410,9 +410,6 @@ function hullGeometry(geo) {
   }
   return hullCache.get(geo);
 }
-// 큰 묶음의 껍질을 조각조각 만들어 합쳐 넣는다 (한꺼번에 만들면 한 장면이 길어진다: forest.js 덤불). 조각마다 hullPart, 다 되면 setHull 뒤에 addOutline
-export const hullPart = (geo) => (LINES.on ? hullGeometry(geo) : null);
-export const setHull = (geo, hull) => { hullCache.set(geo, hull); };
 // sway: 흔들리는 나무 잎(swayToon)에 두를 때 true — 외곽선도 함께 흔들린다
 // bury: buryToon 에 두를 때 true — 외곽선도 함께 눈에 묻힌다
 export function addOutline(mesh, thickness = 0.035, { sway = false, bury = false } = {}) {
@@ -452,6 +449,7 @@ export function farLines(mesh, far) {
 // items: [{ x, z }] · make(n): n개짜리 InstancedMesh (addOutline 을 둘러도 됨) · init(mesh, j, i): items[i] 를 mesh 의 j 번 자리에 놓기
 // 돌려주는 값: 번호 i → { mesh, j } (나중에 그 인스턴스의 자리를 바꿀 때)
 // lo: 멀리 있는 칸에 쓸 거친 모양, 또는 [멀리, 아주 멀리(LOD_FAR)] (tall 과 함께 줄 때만 쓰임, swapLod) · near(m): '멀리'의 기준 (기본 LOD_NEAR) · far(m): '아주 멀리'의 기준 (기본 LOD_FAR)
+// line(m): 외곽선을 빼는 기준 (기본 LOD_NEAR)
 // cell(m): 칸 크기 (기본 CELL). 가까운 칸이 통째로 고운 모양이 되므로, 고운 모양이 아주 무거운 것은 칸을 작게
 // eye: near·far 를 내 캐릭터가 아니라 카메라 눈에서 잰다 (손바닥만 한 것: 보통 카메라가 15m 뒤라 곁에 있어도 작게 보이고, 당겨 보면 곱게)
 // shortcut: 둘레 공은 처음 놓은 자리로 한 번만 잡는다, 인스턴스를 멀리(수 m) 옮기게 되면 다시 잡아야 한다
@@ -459,7 +457,7 @@ const CELL = 30; // 작을수록 삼각형은 줄고 그리기 횟수는 는다 
 const cellSpheres = [];
 const farCells = [];
 // tall(m): 주어지면 그 칸 가장자리가 보는 자리(CURVE.center)에서 VIEW.reach + tall 보다 멀 때 칸째 안 그린다 (둥근 지평선 너머라 땅에 가려 안 보임)
-export function instancedCells(group, items, make, init, { tall, lo, near = LOD_NEAR, far = LOD_FAR, cell = CELL, eye = false } = {}) {
+export function instancedCells(group, items, make, init, { tall, lo, near = LOD_NEAR, far = LOD_FAR, line = LOD_NEAR, cell = CELL, eye = false } = {}) {
   const cells = new Map();
   items.forEach((t, i) => {
     const key = `${Math.floor(t.x / cell)},${Math.floor(t.z / cell)}`;
@@ -474,7 +472,7 @@ export function instancedCells(group, items, make, init, { tall, lo, near = LOD_
     cullCurved(mesh.boundingSphere, mesh);
     for (const o of mesh.children) if (o.isInstancedMesh) o.boundingSphere = mesh.boundingSphere; // 외곽선도 같은 공으로
     group.add(mesh);
-    if (tall !== undefined) farCells.push({ mesh, s: mesh.boundingSphere, tall, r: mesh.boundingSphere.radius, lods: lo && [mesh.geometry, ...[].concat(lo)], near, far, eye }); // r: 지평선만큼 늘리기 전 반지름
+    if (tall !== undefined) farCells.push({ mesh, s: mesh.boundingSphere, tall, r: mesh.boundingSphere.radius, lods: lo && [mesh.geometry, ...[].concat(lo)], near, far, line, eye }); // r: 지평선만큼 늘리기 전 반지름
   }
   return slot;
 }
@@ -509,14 +507,14 @@ export function cullCells() {
 function cullFar() {
   const { x: cx, y: cz } = CURVE.center;
   const E = VIEW.eye;
-  for (const { mesh, s, tall, r, lods, near, far, eye } of farCells) {
+  for (const { mesh, s, tall, r, lods, near, far, line = LOD_NEAR, eye } of farCells) {
     if (hiddenMap(mesh)) continue;
     const dx = s.center.x - cx, dz = s.center.z - cz, d = Math.sqrt(dx * dx + dz * dz); // Math.hypot 은 몇 배 느리다
     mesh.visible = d - r < VIEW.reach + tall; // r: 원래 반지름 (s.radius 는 지평선만큼 아래로 늘린 것이라 멀수록 수십 m 커져 가로 거리 판정에는 맞지 않다)
     if (!mesh.visible) continue; // 안 그리는 칸은 모양·외곽선을 고를 것 없다
     const ld = eye && E ? Math.hypot(Math.max(0, Math.hypot(s.center.x - E.x, s.center.z - E.z) - r), E.y) : d - r; // 눈 거리: 칸 가장자리까지 가로 + 카메라 높이
     if (lods) swapLod(mesh, lods, ld > far ? 2 : !LINES.on || ld > near ? 1 : 0); // 가벼운 모드(외곽선 끔): 가까운 칸도 한 단계 거친 모양 (가까운 나무 잎이 마을 삼각형의 1/4 이었다)
-    farLines(mesh, d - r > LOD_NEAR);
+    farLines(mesh, d - r > line);
   }
 }
 

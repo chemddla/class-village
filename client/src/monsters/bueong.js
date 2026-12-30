@@ -32,7 +32,7 @@ export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 
   add(sph(1, 16, 12).scale(0.026, 0.028, 0.014).translate(0, 0.036, 0.026), CREAM, core, '가슴');
   // 가슴 무늬: 크림 가슴 겉면에 짙은 밤색 깃 끝 무늬가 줄지어 (예전 원뿔 점은 가슴 속에 묻혀 거의 안 보였다)
   const CHEST = { c: [0, 0.036, 0.026], r: [0.026, 0.028, 0.014] };
-  const MARK = new THREE.SphereGeometry(1, 10, 6);
+  const MARK = new THREE.SphereGeometry(1, 6, 4);
   for (const [x, y] of [[-0.008, 0.049], [0.008, 0.049], [-0.014, 0.037], [0, 0.039], [0.014, 0.037], [-0.007, 0.026], [0.007, 0.026]]) {
     const [cx, cy, cz] = CHEST.c, [rx, ry, rz] = CHEST.r;
     const q = 1 - ((x - cx) / rx) ** 2 - ((y - cy) / ry) ** 2;
@@ -40,6 +40,7 @@ export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 
     const z = cz + rz * Math.sqrt(q);
     const n = new THREE.Vector3((x - cx) / rx ** 2, (y - cy) / ry ** 2, (z - cz) / rz ** 2).normalize();
     const o = add(MARK, DARK, core, '가슴 무늬', 0);
+    o.userData.noOutline = true;
     o.scale.set(0.0017, 0.0027, 0.0006); // 세로로 길쭉한 깃 끝 (작고 드문드문: 크고 많으면 초코칩 쿠키 같았다)
     o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
     o.position.set(x, y, z).addScaledVector(n, 0.0002);
@@ -50,6 +51,7 @@ export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 
   for (const [x, y, z] of [[-0.014, 0.06, -0.034], [0.012, 0.064, -0.033], [0, 0.05, -0.037], [-0.02, 0.042, -0.031], [0.019, 0.045, -0.031], [-0.008, 0.032, -0.036], [0.009, 0.028, -0.035]]) {
     const n = new THREE.Vector3(x / 0.04 ** 2, (y - 0.042) / 0.042 ** 2, z / 0.037 ** 2).normalize();
     const o = add(MARK, CREAM, core, '등 점', 0);
+    o.userData.noOutline = true;
     o.scale.set(0.0028, 0.002, 0.0006);
     o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
     o.position.set(x, y, z).addScaledVector(n, 0.0004);
@@ -79,7 +81,7 @@ export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 
     return new THREE.Vector3(x, y, z).addScaledVector(n, push);
   };
   for (const s of [-1, 1]) {
-    const DX = s * 0.0158, DY = 0.007, R = 0.0152, RN = 10, AN = 48, pos = [], idx = [];
+    const DX = s * 0.0158, DY = 0.007, R = 0.0152, RN = 6, AN = 32, pos = [], idx = [];
     for (let i = 0; i <= RN; i++) for (let j = 0; j < (i ? AN : 1); j++) {
       const rho = i / RN, a = (j / AN) * PI * 2;
       const p = onHead(DX + Math.cos(a) * R * rho, DY + Math.sin(a) * R * rho, LIFT * 0.5 + 0.0012 * (1 - rho * rho));
@@ -95,6 +97,7 @@ export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 
     g.setIndex(idx);
     g.computeVertexNormals();
     const o = add(g, DISC, head, '얼굴판', 0);
+    o.userData.noOutline = true;
     o.material.polygonOffset = true; o.material.polygonOffsetFactor = -1;
   }
   const beak = add(new THREE.ConeGeometry(0.0055, 0.014, 8).rotateX(PI * 0.62), BEAK, head, '부리');
@@ -103,7 +106,7 @@ export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 
   // 앞 깃 둘이 끝에서 살짝 갈라지고, 뒤에 짙은 깃 하나가 겹쳐 테두리처럼 보임
   // (예전엔 끝이 둥근 깃 셋을 부채처럼 펼쳐 작은 손가락 같았고, 넓적한 한 장은 고양이 귀 같았다)
   const tuftGeo = (bend) => { // bend: 끝이 휘는 쪽 (+x 또는 -x). 좌우를 scale 음수로 뒤집으면 테두리 선이 사라져서 모양 자체를 따로 만듦
-    const g = new THREE.SphereGeometry(1, 16, 12).translate(0, 1, 0);
+    const g = new THREE.SphereGeometry(1, 10, 8).translate(0, 1, 0);
     const p = g.attributes.position;
     for (let k = 0; k < p.count; k++) {
       const t = p.getY(k) / 2; // 0 밑 ~ 1 끝
@@ -162,10 +165,11 @@ export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 
   const mid = (t) => (BACK(t) + FRONT(t)) / 2;
   const tipY = (v) => 0.0035 * Math.abs(Math.sin((v + 1) * PI * 2.5)) * (0.4 + 0.6 * (v + 1) / 2); // 아래 끝 깃 다섯 가닥 (뒤로 갈수록 길게)
   // 깃털처럼 말랑한 판: 찍은 점을 지나는 매끈한 윤곽(x 바깥, y 앞)을 둥글게 부풀려 뽑고, 뿌리는 두툼·끝은 얇게, 위로 살짝 불룩
-  const outline = (pts, n = 96) => new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(x, y, 0)), true, 'centripetal')
+  // 칸은 작게: 접고 있어 안 보일 때도 외곽선까지 함께 그려져, 부엉이 한 마리의 3분의 1이 이 날개였다
+  const outline = (pts, n = 56) => new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(x, y, 0)), true, 'centripetal')
     .getPoints(n).slice(0, -1).map((v) => new THREE.Vector2(v.x, v.y));
   const softPlate = (pts, s, warp) => {
-    let geo = new THREE.ExtrudeGeometry(new THREE.Shape(outline(pts)), { depth: 0.001, bevelEnabled: true, bevelThickness: 0.0028, bevelSize: 0.0018, bevelSegments: 4, curveSegments: 4 })
+    let geo = new THREE.ExtrudeGeometry(new THREE.Shape(outline(pts)), { depth: 0.001, bevelEnabled: true, bevelThickness: 0.0028, bevelSize: 0.0018, bevelSegments: 2, curveSegments: 4 })
       .translate(0, 0, -0.0005).rotateX(PI / 2);
     geo.deleteAttribute('uv'); geo.deleteAttribute('normal');
     geo = mergeVertices(geo);
@@ -210,7 +214,7 @@ export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 
   const WS = 1.15; // 날개 크기 (부엉이는 몸에 비해 날개가 넓음)
   const ARM_MAT = wingTex(false), HAND_MAT = wingTex(true);
   const wings = [-1, 1].map((s) => {
-    const NT = 24, NV = 14, pos = [], uv = [], idx = [];
+    const NT = 16, NV = 12, pos = [], uv = [], idx = [];
     const pivot = onBody(s, 0, Y0, 0);
     for (let i = 0; i <= NT; i++) {
       const t = i / NT;
@@ -257,12 +261,12 @@ export function createBueong({ fxParent = null, onDone = null, outlineScale = 1 
     f.position.set(0, -0.003 - LEG, 0); // 발은 땅에
     f.rotation.y = s * 0.18; // 발끝이 살짝 바깥으로
     hip.add(f);
-    add(new THREE.CapsuleGeometry(0.0045, LEG, 4, 12).translate(0, 0.003 + LEG / 2, 0), BROWN, f, '다리'); // 깃털 덮인 통통한 다리: 발에서 몸 속까지
+    add(new THREE.CapsuleGeometry(0.0045, LEG, 2, 10).translate(0, 0.003 + LEG / 2, 0), BROWN, f, '다리'); // 깃털 덮인 통통한 다리: 발에서 몸 속까지
     for (const [yaw, len] of [[-0.45, 0.0095], [0, 0.0115], [0.45, 0.0095], [PI, 0.005]]) {
       const tg = new THREE.Group();
       tg.rotation.y = yaw;
       f.add(tg);
-      add(new THREE.CapsuleGeometry(0.0026, len, 4, 10).rotateX(PI / 2).translate(0, 0, len / 2), TOE, tg, '발가락', 0.0012);
+      add(new THREE.CapsuleGeometry(0.0026, len, 2, 8).rotateX(PI / 2).translate(0, 0, len / 2), TOE, tg, '발가락', 0.0012);
       const claw = add(new THREE.ConeGeometry(0.0012, 0.0032, 10).rotateX(PI / 2).translate(0, 0, 0.0016), CLAW, tg, '발톱', 0.001);
       claw.position.set(0, -0.0004, len + 0.0018);
       claw.rotation.x = 0.55; // 끝이 땅 쪽으로 휘어 내려감

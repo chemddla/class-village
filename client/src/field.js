@@ -113,6 +113,7 @@ function buildTrees(group, low) {
 // 장식 나무 목록 [{ x, z, s, look(0 둥근 · 1 뾰족 · 2 길쭉), dark?(0~1 잎을 어둡게), h?(키 배율) }] 을 칸으로 나눠 한꺼번에 그린다 (깊은 숲도 씀, forest.js)
 // 돌려주는 것: 매 장면 부르는 함수 (지평선 너머 칸 빼기 · 먼 칸은 거친 모양)
 // lineNear(m): 칸 가장자리가 이보다 멀면 외곽선을 뺀다 (깊은 숲은 나무가 빽빽해 더 가깝게: forest.js)
+// far(m): 아주 거친 모양의 기준 (기본 LOD_FAR)
 // 나머지 kit: 다른 나무 모양을 쓸 때 (안개 늪) { canopies, farCanopies, trunk: [가까운 줄기, 먼 줄기], hang, trunkColor(t), leafColor(k, t, h, col) }
 export function instancedTrees(group, list, kit = {}) {
   const steps = treeSteps(group, list, kit);
@@ -170,7 +171,7 @@ export function* treeSteps(group, list, kit = {}) {
       s.radius = r + drop / 2;
       const d = Math.hypot(x - cx, z - cz) - r;
       mesh.visible = d < VIEW.reach + TREE_TALL; // 둥근 지평선 아래로 넘어가 안 보이는 먼 칸은 뺀다
-      swapLod(mesh, lods, d > LOD_FAR ? 2 : !LINES.on || d > LOD_NEAR ? 1 : 0); // 가벼운 모드: 가까운 칸도 거친 모양
+      swapLod(mesh, lods, d > (kit.far ?? LOD_FAR) ? 2 : !LINES.on || d > LOD_NEAR ? 1 : 0); // 가벼운 모드: 가까운 칸도 거친 모양
       farLines(mesh, d > lineNear);
     }
   };

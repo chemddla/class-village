@@ -39,11 +39,13 @@ export function shadeFacets(geo, seed = 0) {
 
 // 종류 → 자리 잡기 전 조각들: 같은 종류는 모양이 같으니 한 번만 만들고 베껴 쓴다 (소품 수백 개를 하나하나 새로 빚느라 들어올 때 느렸다)
 const kindParts = new Map();
+// o.far: 멀리 있는 칸에 쓸 거친 모양 (덤불·버섯만 있다: 깊은 숲에 천 개가 넘는다)
 export function propParts(o) {
   const at = (g) => g.rotateY(o.rot).scale(o.s, o.s, o.s).translate(o.x, 0, o.z);
-  let local = kindParts.get(o.kind);
+  const { far } = o, key = far ? `${o.kind}:far` : o.kind;
+  let local = kindParts.get(key);
   const fresh = !local;
-  if (fresh) kindParts.set(o.kind, (local = []));
+  if (fresh) kindParts.set(key, (local = []));
   const p = (g, col) => local.push(paint(ni(g), col));
   if (fresh) switch (o.kind) {
     case 'log': // 쓰러진 통나무: 옆으로 누운 줄기 + 밝은 나이테 마구리 + 이끼 한 줌
@@ -58,7 +60,11 @@ export function propParts(o) {
       for (let k = 0; k < 4; k++) p(new THREE.CapsuleGeometry(0.07, 0.3, 2, 6).rotateZ(Math.PI / 2 - 0.3).translate(0.42, 0.05, 0).rotateY(k * 1.6 + 0.4), 0x9a6a45);
       break;
     case 'bush': // 덤불: 몽글몽글 초록 + 빨간 열매
-      for (const [x, y, z, r] of [[0, 0.42, 0, 0.5], [0.38, 0.3, 0.1, 0.36], [-0.34, 0.32, -0.08, 0.38], [0.05, 0.3, 0.36, 0.32]]) p(new THREE.IcosahedronGeometry(r, 1).translate(x, y, z), 0x6fae4c);
+      for (const [x, y, z, r] of [[0, 0.42, 0, 0.5], [0.38, 0.3, 0.1, 0.36], [-0.34, 0.32, -0.08, 0.38], [0.05, 0.3, 0.36, 0.32]]) {
+        const g = new THREE.IcosahedronGeometry(far ? r * 1.1 : r, far ? 0 : 1);
+        if (far) { g.setAttribute('normal', g.attributes.position.clone()); g.normalizeNormals(); } // 면이 스무 개뿐이라 각져 보이지 않게 둥근 법선으로
+        p(g.translate(x, y, z), 0x6fae4c);
+      }
       for (let k = 0; k < 6; k++) p(new THREE.SphereGeometry(0.06, 4, 2).translate(Math.cos(k * 1.1) * 0.46, 0.35 + (k % 3) * 0.12, Math.sin(k * 1.1) * 0.46), 0xe0453a);
       break;
     case 'hay': // 둥근 건초 더미 (옆으로 누운 원통) + 끈
@@ -81,8 +87,8 @@ export function propParts(o) {
         const z = Math.sin(k * 2.3) * 0.3 * (k % 3);
         const h = 0.12 + (k % 2) * 0.08;
         // 칸 수는 작게: 깊은 숲에 버섯 무리가 1300개라 숲 한 장면 삼각형의 큰 몫이었다 (갓 8×4 → 6×3, 줄기 6모 → 5모, 갓·땅에 가리는 위아래 뚜껑 없음)
-        p(new THREE.CylinderGeometry(0.03, 0.04, h, 5, 1, true).translate(x, h / 2, z), 0xf3ead8);
-        p(new THREE.SphereGeometry(0.09 + (k % 2) * 0.03, 6, 3, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.7, 1).translate(x, h, z), k === 3 ? 0xb07a4a : 0xe2513f);
+        p(new THREE.CylinderGeometry(0.03, 0.04, h, far ? 3 : 5, 1, true).translate(x, h / 2, z), 0xf3ead8);
+        p(new THREE.SphereGeometry(0.09 + (k % 2) * 0.03, far ? 5 : 6, far ? 2 : 3, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.7, 1).translate(x, h, z), k === 3 ? 0xb07a4a : 0xe2513f);
       }
       break;
     default: break;
