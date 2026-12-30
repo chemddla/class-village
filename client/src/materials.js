@@ -433,9 +433,24 @@ export const LOD_FAR = 55; // m: 이보다 멀면 더 거친 모양 (lods 에 �
 // far: false·true(0·1) 또는 단계 번호 0·1·2 (lods 에 없는 단계면 가장 거친 것)
 export function swapLod(mesh, lods, far) {
   const geo = lods[Math.min(+far, lods.length - 1)];
-  if (mesh.geometry === geo) return;
-  mesh.geometry = geo;
-  for (const o of mesh.children) if (o.isInstancedMesh) o.geometry = hullGeometry(geo);
+  if (mesh.geometry.userData.from === geo) return;
+  mesh.geometry = shell(mesh, geo);
+  for (const o of mesh.children) if (o.isInstancedMesh) o.geometry = shell(o, hullGeometry(geo));
+}
+// 꼭짓점은 함께 쓰고 껍데기(BufferGeometry)만 칸마다 따로: three 는 꼭짓점 연결(VAO)을 도형마다 하나만 기억해서,
+// 여러 칸이 한 도형을 쓰면 매 장면 칸을 그릴 때마다 연결을 처음부터 다시 했다
+const shells = new WeakMap(); // 칸 메시 → (도형 → 껍데기)
+function shell(mesh, geo) {
+  let mine = shells.get(mesh);
+  if (!mine) shells.set(mesh, (mine = new Map()));
+  let g = mine.get(geo);
+  if (!g) {
+    g = new THREE.BufferGeometry().setIndex(geo.index);
+    for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
+    g.userData.from = geo;
+    mine.set(geo, g);
+  }
+  return g;
 }
 
 // 먼 칸(LOD_NEAR 밖)은 외곽선을 아예 안 그린다: 두께 2~3cm 가 화면에서 1픽셀도 안 되는데, 외곽선은 그 칸을 한 번 더 그리는 것이라 장면 삼각형의 절반이었다
@@ -472,7 +487,7 @@ export function instancedCells(group, items, make, init, { tall, lo, near = LOD_
     cullCurved(mesh.boundingSphere, mesh);
     for (const o of mesh.children) if (o.isInstancedMesh) o.boundingSphere = mesh.boundingSphere; // 외곽선도 같은 공으로
     group.add(mesh);
-    if (tall !== undefined) farCells.push({ mesh, s: mesh.boundingSphere, tall, r: mesh.boundingSphere.radius, lods: lo && [mesh.geometry, ...[].concat(lo)], near, far, line, eye }); // r: 지평선만큼 늘리기 전 반지름
+    if (tall !== undefined) farCells.push({ mesh, s: mesh.boundingSphere, tall, r: mesh.boundingSphere.radius, lods: [mesh.geometry, ...[].concat(lo ?? [])], near, far, line, eye }); // r: 지평선만큼 늘리기 전 반지름
   }
   return slot;
 }
