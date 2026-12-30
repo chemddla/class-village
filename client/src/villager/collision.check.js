@@ -156,7 +156,7 @@ if (!only || only.includes('twinFlurry')) {
   }
 }
 // 6) 대검은 거두어들이는 동안에도 칼끝이 땅속으로 지나가지 않는다 (equipment.js twoHandGrip tip)
-for (const a of ['greatStrike', 'greatWhirlEnd', 'greatAir', 'greatThrust'].filter((n) => !only || only.includes(n))) {
+for (const a of ['greatStrike', 'greatWhirl', 'greatWhirlEnd', 'greatAir', 'greatThrust', 'greatCrash'].filter((n) => !only || only.includes(n))) {
   const v = makeVillager();
   v.equip('greatSword');
   let t = 0, low = 1;
@@ -207,8 +207,8 @@ for (const [a, eq, parts, lim] of [['faint', 'none', ['다리', '손'], 0.035], 
   assert.ok(low > -lim, `${a}(${eq}): ${parts.join('·')}이 땅속 ${(-low * 100).toFixed(1)}cm 까지 묻힘`);
 }
 // 9) 기본 공격에서 스킬로 넘어갈 때 (그리고 스킬이 끝나자마자 다시 칠 때) 손·칼끝이 순간이동하지 않는다 (actions.js SKILL_CUTS) · 대검은 섞는 동안 땅속을 지나지 않는다
-if (!only || only.includes('skill')) for (const [eq, a, sec, b, tipY] of [['woodSword', 'swordSlash1', 0.38, 'swordStrike'], ['twinSword', 'twinSlash1', 0.31, 'twinGale'], ['woodMace', 'maceSwing2', 0.3, 'maceRush'],
-  ['dagger', 'daggerStab5', 0.24, 'daggerStrike'], ...[['greatSlash3', 0.9, 'greatThrust'], ['greatSlash3', 0.9, 'greatStrike'], ['greatSlash3', 0.9, 'greatWhirl'], ['greatSlash', 0.6, 'greatThrust'], ['greatSlash', 0.6, 'greatStrike'], ['greatSlash2', 0.6, 'greatThrust'], ['greatStrike', 1.4, 'greatSlash']].map((x) => ['greatSword', ...x, true])]) {
+if (!only || only.includes('skill')) for (const [eq, a, sec, b, tipY] of [['woodSword', 'swordSlash1', 0.38, 'swordStrike'], ['twinSword', 'twinSlash1', 0.31, 'twinGale'], ['twinSword', 'twinSlash1', 0.31, 'twinSwift'], ['twinSword', 'twinSlash3', 0.5, 'twinSwift'], ['knightSword', 'swordSlash1', 0.35, 'knightTaunt'], ['knightSword', 'swordSlash3', 0.5, 'knightTaunt'], ['woodMace', 'maceSwing2', 0.3, 'maceRush'],
+  ['dagger', 'daggerStab5', 0.24, 'daggerStrike'], ...[['greatSlash3', 0.9, 'greatThrust'], ['greatSlash3', 0.9, 'greatStrike'], ['greatSlash3', 0.9, 'greatWhirl'], ['greatSlash', 0.6, 'greatWhirl'], ['greatSlash2', 0.6, 'greatWhirl'], ['greatSlash', 0.6, 'greatThrust'], ['greatSlash', 0.6, 'greatStrike'], ['greatSlash2', 0.6, 'greatThrust'], ['greatStrike', 1.4, 'greatSlash']].map((x) => ['greatSword', ...x, true])]) {
   const v = makeVillager();
   v.equip(eq);
   let t = 0, low = 1, spin = 0;

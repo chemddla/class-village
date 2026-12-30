@@ -62,6 +62,7 @@ import { inRace } from '../shared/race.js';
 import { PARTY_SHARE } from '../shared/party.js';
 import { MONEY_MAX, SHOP_REACH, ownList, ownText, bagRoom, BAG_INF, POTION_BY_ID, POTION_CD, setBagFree } from '../shared/shop.js';
 import { setupHealer } from './healer.js';
+import { setupTaunt } from './taunt.js';
 import { rollLoot, LOOT, bossExtraLoot, dgBoxId, dgBoxDiff, dgBoxKind, rollDgBox } from '../shared/loot.js';
 import { BUILDINGS, ALWAYS_OPEN, WOOD_LEVELS, onNewBridge, standing, inBuilt, CRAFTED, buildLevel, signOf } from '../shared/ages.js';
 import * as classes from './classes.js';
@@ -455,6 +456,7 @@ class VillageRoom extends Room {
     this.state.snowballs = new MapSchema();
     setupSnow(this); // 눈 오는 날 눈사람 만들기 (server/snow.js)
     this.party = setupParty(this); // 파티: 들판에서 만들기·초대·탈퇴·해체·추방, 파티원 자리, 파티 사냥 보너스 (server/party.js)
+    this.taunt = setupTaunt(this, monId); // 기사 도발 (server/taunt.js)
     this.healer = setupHealer(this); // 힐러: 힐·축복을 파티 친구에게 전하기, 환영·환대 (server/healer.js)
     this.trade = setupTrade(this); // 친구와 아이템 교환: 우클릭 → 거래 신청 (server/trade.js)
     this.dungeon = setupDungeon(this); // 들판 던전 · 애기곰의 숲길 (server/dungeon.js)
@@ -1258,7 +1260,7 @@ class VillageRoom extends Room {
         f.crits.set(client.sessionId, (f.crits.get(client.sessionId) ?? 0) + 1);
         f.critDmg.set(client.sessionId, (f.critDmg.get(client.sessionId) ?? 0) + dmg);
       }
-      const st = Math.max(0, Math.min(100, Math.round(Number(m[5]) || 0))); // 움찔해 공격이 늦어지는 시간(1/100초, 대검 묵직한 날). 없으면 0
+      const st = Math.max(0, Math.min(150, Math.round(Number(m[5]) || 0))); // 움찔해 공격이 늦어지거나 기절하는 시간(1/100초, 대검 묵직한 날 · 파쇄참 1.5초). 없으면 0
       // 화상 (STATUS.burn): 양수면 이 한 대로 화상이 걸림(1/10초, 8초까지) · -1 이면 이 피해가 화상 피해 한 번 (밀리지 않음). 없으면 0
       const bn = Math.round(Number(m[6]) || 0), burn = bn === -1 ? -1 : Math.max(0, Math.min(80, bn));
       if (dmg > 0 && k && burn !== -1) { const p = this.state.players.get(client.sessionId); questHit(p, TOOLS[p.t]); } // 강타 퀘스트: 몽둥이로 맞힌 수
@@ -2412,6 +2414,7 @@ class VillageRoom extends Room {
     this.mercTeam.gone(client.sessionId); // 함께 싸우던 용병은 돌아간다
     this.party.gone(client.sessionId);
     this.healer.gone(client.sessionId);
+    this.taunt.gone(client.sessionId);
     this.oasis.gone(client.sessionId);
     this.dungeon.gone(client.sessionId); // 던전 판에서도 빠진다 (돌아오지 않은 학생이 사람 수·자리를 차지하지 않게)
     this.race.gone(client.sessionId);

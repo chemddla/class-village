@@ -41,14 +41,26 @@ for (const [name, def] of Object.entries(ACTIONS)) {
 
 // 대회전: 누르고 있는 동안 gap 초마다 벤다 · 떼면 바퀴가 끝나는 때(정면)에 멈춘다
 {
-  const { GREAT_WHIRL: W, greatWhirlStop } = await import('./great-actions.js');
+  const { GREAT_WHIRL: W, greatWhirlStop, whirlSpeed, whirlTurns, whirlTime } = await import('./great-actions.js');
+  const { SKILLS: { greatSpin: S } } = await import('../../../shared/world.js');
   const p = createAnimator();
   let n = 0;
   p.play('greatWhirl', () => { n++; });
-  run(p, W.from + W.turn * 3 + 0.02);
+  run(p, whirlTime(3) + 0.02);
   assert.equal(n, 6, '한 바퀴에 두 번');
-  assert.equal(greatWhirlStop(0), W.from + W.turn, '톡 눌러도 한 바퀴');
-  assert.ok(Math.abs(greatWhirlStop(W.from + W.turn * 1.2) - (W.from + W.turn * 2)) < 1e-9);
+  const q = createAnimator(); // run 은 부를 때마다 시계를 0 부터 세므로 새로 튼다
+  let m = 0;
+  q.play('greatWhirl', () => { m++; });
+  run(q, whirlTime(12) + 0.02);
+  assert.equal(m, 24, '빨라진 뒤에도 한 바퀴에 두 번');
+  assert.equal(greatWhirlStop(0), whirlTime(1), '톡 눌러도 한 바퀴');
+  assert.ok(Math.abs(greatWhirlStop(whirlTime(1.2)) - whirlTime(2)) < 1e-9 && Math.abs(greatWhirlStop(whirlTime(7)) - whirlTime(7)) < 1e-9);
+  // 돌수록 바퀴가 짧아지다가 상한(fast 배)에서 멈춘다 · 시간 ↔ 바퀴 수가 서로 맞는다
+  const lap = (k) => whirlTime(k + 1) - whirlTime(k);
+  for (let k = 0; k < S.fastTurns; k++) assert.ok(lap(k + 1) < lap(k) - 1e-6, `${k + 1}바퀴째보다 ${k + 2}바퀴째가 빠르다`);
+  for (const k of [S.fastTurns, 10, 30]) assert.ok(Math.abs(lap(k) - W.turn / S.fast) < 1e-9, '상한');
+  assert.ok(whirlSpeed(0) === 1 && whirlSpeed(99) === S.fast);
+  for (let k = 0; k < 12; k += 0.3) assert.ok(Math.abs(whirlTurns(whirlTime(k)) - k) < 1e-9);
 }
 
 // 연속 베기: 스킬에 적힌 수만큼 벤다

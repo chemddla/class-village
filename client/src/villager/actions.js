@@ -2938,6 +2938,7 @@ export const KNIGHT_BASH = { dur: 0.36, push: [0.08, 0.2], hit: 0.18 }; // 밀�
         'elbowL.rx': [0, -1.5, -0.05], 'handL.ry': [0, 0.6, 1.6],
       };
       for (const k in arm) { const [r, a, b] = arm[k]; P[k] = r + (a - r) * low * (1 - Math.min(1, up)) + (b - r) * up; }
+      fx.carry = u > 0.76; // 방패를 평소 드는 자세로 곧장 거둔다 (팔을 늘어뜨린 자세로 끝내면 방패가 바깥으로 젖혀졌다 돌아온다)
       const fold = u > 0.74 ? 4 * up * (1 - up) : 0; // 내릴 때는 팔꿈치를 접어 몸 앞으로 (편 채 내리면 방패가 옆으로 크게 휘둘린다)
       P['elbowL.rx'] -= 1.5 * fold;
       P['shoulderL.rz'] -= 0.35 * fold;
@@ -2945,6 +2946,31 @@ export const KNIGHT_BASH = { dur: 0.36, push: [0.08, 0.2], hit: 0.18 }; // 밀�
       P['shoulderR.rx'] = 0.15 * low + 0.25 * up; // 칼 든 손은 옆으로 벌려 내린다
       P['shoulderR.rz'] = -ARM_REST - 0.3 * up;
       P['elbowR.rx'] = -0.4 * low - 0.3 * up;
+    },
+  };
+  // 도발 (기사 Lv 40 액티브): 방패를 앞에 세우고 칼로 두 번 탕탕 두드린 뒤, 가슴을 펴고 칼끝으로 앞을 겨눈다 (hitAt: 겨누는 때 고리가 퍼진다)
+  const T_KNOCK = [0.18, 0.37], T_POINT = 0.58, T_DUR = 1;
+  // [어깨에서 주먹까지, 칼끝 방향]: 오른쪽 위로 뗐다가 칼몸으로 방패 앞면을 옆에서 두드린다
+  const AWAY = [[-0.14, 0.02, 0.17], [-0.3, 0.8, 0.5]], TOUCH = [[-0.08, -0.03, 0.225], [0.86, 0.48, 0.12]], POINT = [[-0.04, 0.05, 0.25], [0.02, 0.08, 1]];
+  ACTIONS.knightTaunt = {
+    duration: T_DUR, hitAt: T_POINT / T_DUR, equip: 'knightSword', rate: 40,
+    fn(u, P, fx) {
+      const t = u * T_DUR, [a, b] = T_KNOCK;
+      fx.shoulderIn = 0;
+      const w = kf(t, [0, 0], [0.1, 1, 'out'], [T_DUR - 0.2, 1], [T_DUR, 0]);
+      const bang = kf(t, [a - 0.02, 0], [a + 0.02, 1, 'out'], [a + 0.12, 0], [b - 0.02, 0], [b + 0.02, 1, 'out'], [b + 0.12, 0]); // 맞부딪치는 순간 방패가 살짝 밀린다
+      shieldFront(P, w, 0.1 - 0.35 * bang);
+      fx.carry = t > T_DUR - 0.31; // 방패를 평소 드는 자세(equipment.js guardL)로 곧장 거둔다 (늘어뜨린 팔로 끝내면 바깥으로 젖혀졌다 돌아온다)
+      const hit = kf(t, [0, 0], [a - 0.09, -0.15], [a, 1], [a + 0.1, 0], [b - 0.09, 0], [b, 1], [b + 0.1, 0.4], [T_POINT, 0]);
+      const point = kf(t, [b + 0.03, 0], [T_POINT, 1], [T_DUR, 1]);
+      const at = (i) => { const k = AWAY[i].map((x, n) => x + (TOUCH[i][n] - x) * hit); return k.map((x, n) => x + (POINT[i][n] - x) * point); };
+      fx.oneHand = { arm: at(0), dir: at(1), pole: [-0.8, -0.5, -0.3], body: true, w: kf(t, [0, 0], [0.09, 1], [T_DUR - 0.26, 1], [T_DUR, 0]) };
+      crouch(P, kf(t, [0, 0], [0.1, 0.35], [b + 0.05, 0.4], [T_POINT, 0.55, 'out'], [T_DUR - 0.26, 0.5], [T_DUR, 0]));
+      wideStance(P, kf(t, [0, 0], [0.12, 0.8], [T_DUR - 0.26, 1], [T_DUR, 0]));
+      const tw = kf(t, [0, 0], [0.1, -0.15], [b, -0.1], [T_POINT, 0.4], [T_DUR - 0.26, 0.4], [T_DUR, 0]); // 겨눌 때 오른 어깨를 앞으로
+      P['pelvis.ry'] = tw * 0.4; P['spine.ry'] = tw * 0.6; P['head.ry'] = -tw * 0.9;
+      P['spine.rx'] = kf(t, [0, 0], [a, 0.14], [b, 0.18], [T_POINT, 0.02, 'out'], [T_DUR, 0]);
+      P['head.rx'] = kf(t, [0, 0], [b, 0.05], [T_POINT, -0.16, 'out'], [T_DUR - 0.26, -0.12], [T_DUR, 0]); // 턱을 들고 소리친다
     },
   };
   const W = ACTIONS.swordWhirl;
@@ -2966,7 +2992,7 @@ const REST = { 'shoulderR.rz': -ARM_REST, 'shoulderL.rz': ARM_REST };
 const BLEND_IN = 0.12; // 서 있다가 일회성 동작을 시작할 때 앞 자세에서 섞어 나오는 시간 (초)
 const CUTS = new Set(['roll', 'hurt', 'hit', 'faint', 'jump', 'ninjaStep']); // 하던 동작을 도중에 끊고 들어오는 동작: 팔은 끊긴 자세에서 이어 붙인다 (equipment.js linkArms)
 // 기본 공격을 휘두르다 곧바로 넘어가는 스킬: 팔·무기·몸을 모두 앞 자세에서 이어 붙인다 (안 섞으면 무기가 한 장면에 순간이동한다)
-const SKILL_CUTS = new Set(['clubStrike', 'swordStrike', 'swordWhirl', 'knightStrike', 'knightWhirl', 'knightGuard', 'knightStance', 'greatStrike', 'greatThrust', 'greatWhirl', 'twinStrike', 'twinWhirl', 'twinGale', 'twinFlurry',
+const SKILL_CUTS = new Set(['clubStrike', 'swordStrike', 'swordWhirl', 'knightStrike', 'knightWhirl', 'knightGuard', 'knightStance', 'knightTaunt', 'greatStrike', 'greatThrust', 'greatCrash', 'greatWhirl', 'twinStrike', 'twinWhirl', 'twinGale', 'twinFlurry', 'twinSwift',
   'bowStrike', 'bowVolley', 'longCharge', 'longSureShot', 'streamShot', 'buckshot', 'setTrap', 'dogCall', 'daggerStrike', 'daggerGale', 'daggerGaleX', 'daggerStab9', 'rogueHaste', 'knifeShadow', 'knifeExecute', 'ninjaStealth', 'starStorm',
   'staffMeditate', 'staffFireball', 'staffFlameball', 'fireNova', 'bookIceArrow', 'iceStorm', 'bandChain', 'bandDischarge', 'healCast', 'blessCast', 'healAllCast', 'protectCast', 'harpSong', 'harpSwift', 'maceSlam', 'maceRush', 'knifeSlip']);
 // 벤 직후 곧장 기본 1타로 잇는 대시·더블 점프 공격 (main.js JOB2_CHAIN. 쌍검은 dual-actions.js blendPrev)

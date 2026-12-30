@@ -1713,6 +1713,7 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
   const busy = () => (motion.key === 'roll' && !bonk ? motionT < ROLL.t1 + 0.3 : !motion.loop && motionT < motion.dur) || (motion.key === 'dizzy' && dizzyLeft > 0) || motion.key === 'honey';
   const inArena = (p) => p && Math.hypot(p.x - AX, p.z - AZ) <= AR;
   let owned = false, followUntil = 0, foeSid = null, seenSeq = -1, snap = null, sentKey = '', sentAt = -1e9;
+  let taunted = false; // 기사에게 도발당한 동안
   const isFollow = () => !owned && performance.now() < followUntil;
   let stunUntil = 0; // 기절이 끝나는 때 (ms)
   const stunned = () => state === 'fight' && performance.now() < stunUntil;
@@ -1737,6 +1738,15 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
     if (!ctx) return meLocal;
     const find = (sid) => ctx.people.find((p) => p.sid === sid) ?? null;
     if (follow) return foeSid ? find(foeSid) : null;
+    const knight = ctx.taunt && find(ctx.taunt);
+    taunted = !!(knight && inArena(knight));
+    if (taunted) { // 도발당함 (기사): 싸움터 안이면 기사만 노린다. 쉬거나 자던 중이면 깬다
+      if (state === 'sleep') { state = 'wake'; play('wake'); }
+      else if (state === 'awake') { state = 'fight'; play('idle'); }
+      foeSid = knight.sid;
+      aggroT = 0; // 풀리면 바로 원래대로 다시 고른다
+      return knight;
+    }
     aggroT -= dt;
     const cur = foeSid && find(foeSid);
     if (cur && inArena(cur) && aggroT > 0) return cur;
@@ -1755,7 +1765,7 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
 
   // 큰 공격 고르기 (정하는 화면): 떼쓰면 간격이 짧고 꿀 던지기를 섞는다
   function bigAttack(foe, near, ctx, meLocal) {
-    const ps = people(ctx, meLocal);
+    const ps = taunted ? [foe] : people(ctx, meLocal); // 도발당했으면 아무나·가장 먼 학생을 노리는 공격도 기사에게
     if (SK.throw && phase2 && Math.random() < 0.4 && ps.length) { // 꿀 던지기: 학생 둘(한 명이면 그 학생과 그 둘레) 발밑
       const pick = [...ps].sort(() => Math.random() - 0.5).slice(0, 2);
       targets = pick.map((p) => [p.x, p.z]);

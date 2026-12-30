@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { job2Pick, job2Quit, job2Add, job2Reset, job2Finish, job2Next, job2Complete, job2Clear, job2Step, giveJob2Tool } from './job2.js';
 import { questClearAll } from './shop.js';
 import { levelOf, xpAt, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, TUT_STEPS, TOOLS, WEAPONS, canWield, weaponAtk, WEAPON_MULT, WEAPON_STAT, TOOL_DURABILITY, skillOf, swingAs, ANIM, SKILLS, JOB2_TOOL, bowSpec, farMult, ARROW, BOLTS, AMMO_OLD } from '../shared/world.js';
-import { rushMult, rushNext, rushKeep } from '../client/src/dual.js';
+import { makeStack, rush, flow, dualSwing } from '../client/src/dual.js';
 import { TELEPORT, canTeleport, RUN_SPEED, STATUS, freezeRoll, iceRes, burnRoll } from '../shared/world.js';
 
 assert.equal(levelOf(xpAt(JOB2_LEVEL)).lv, JOB2_LEVEL);
@@ -146,6 +146,11 @@ assert.equal(skillOf('slash', 'warrior', 'dual').weapons.knightSword, undefined)
   assert.ok(!knowsSkill('greatSpin', [], 'warrior', 35, 'great') && !knowsSkill('greatSpin', ['greatSpin'], 'warrior', 40, 'dual'));
   assert.deepEqual(S.weapons, { greatSword: ANIM.GREAT_WHIRL });
   assert.ok(S.stiff > 0 && S.stiff < S.gap && S.mpHit > 0);
+  // 돌수록 빨라지다가 상한에서 멈춘다 · 몬스터가 공격할 틈(움찔이 풀리는 때)은 늘 남는다
+  const { greatSpinSpeed, GREAT_FLINCH } = await import('../client/src/great.js');
+  const ks = Array.from({ length: 30 }, (_, i) => greatSpinSpeed(i + 1));
+  assert.ok(ks[0] < 1.1 && ks.at(-1) === S.fast && ks.every((k, i) => !i || k >= ks[i - 1]));
+  assert.ok(GREAT_FLINCH < S.gap);
 }
 // 쌍검사 무기·스킬 (docs/2차_전직_설계.md 2-3)
 const D = JOB2.dual;
@@ -175,13 +180,69 @@ const w = { ...fresh(30), j2: 'dual' };
 assert.equal(giveJob2Tool(w), 'twinSword');
 assert.equal(giveJob2Tool(w), '');
 assert.ok(w.own.split(',').includes('woodSword') && w.own.split(',').includes('twinSword'), w.own);
-// 몰아치기: 같은 대상을 1.5초 안에 이어 치면 한 번에 +3%, 열 번째부터 +30%
-assert.equal(rushMult(0), 1);
-assert.ok(Math.abs(rushMult(10) - 1.3) < 1e-9 && rushMult(20) === rushMult(10));
-const mon = {};
-let h = rushNext(mon, 0); assert.equal(h.n, 1); rushKeep(mon, h.n, 0);
-h = rushNext(mon, 1); assert.equal(h.n, 2); rushKeep(mon, h.n, 1);
-h = rushNext(mon, 3); assert.equal(h.n, 1, '1.5초가 지나면 처음부터');
+// 몰아치기·흐름: 맞힐 때마다 한 스택, 3초 안에 또 맞히면 이어지고 끊기면 처음부터. 둘은 따로 센다
+{
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
+  near(rush.next(0), 0.03);
+  for (let n = 1; n <= 12; n++) rush.hit(n * 1000);
+  assert.equal(rush.count(12000), 10, '10스택까지');
+  near(rush.k(12000), 0.3);
+  assert.equal(rush.until(12000), 15000);
+  assert.equal(flow.count(12000), 0, '흐름은 따로 센다');
+  assert.equal(rush.count(15001), 0, '3초가 지나면 모두 사라진다');
+  near(rush.next(15001), 0.03);
+  for (let n = 0; n < 10; n++) flow.hit(n);
+  near(dualSwing(flow.k(9), false), 1.2);
+  near(dualSwing(flow.k(9), true), 1.5);
+  const one = makeStack({ step: 0.1, max: 2, gap: 1 });
+  one.hit(0); one.clear();
+  assert.equal(one.count(0), 0);
+}
+// 전사 Lv 40 (docs/Lv40_스킬_설계.md): 퀘스트가 생기기 전까지는 Lv 40 이 되면 그 2차 직업만 저절로 안다
+{
+  const { SKILLS: K, knowsSkill, abilitiesOf, statsOf, defCut } = await import('../shared/world.js');
+  for (const [j2, act, pas] of [['knight', 'taunt', 'steelArmor'], ['great', 'greatCrash', 'tenacity'], ['dual', 'swiftness', 'flow']]) for (const id of [act, pas]) {
+    assert.ok(knowsSkill(id, [], 'warrior', 40, j2), id);
+    assert.ok(!knowsSkill(id, [], 'warrior', 39, j2), `${id} Lv 39`);
+    for (const o of ['', 'knight', 'great', 'dual', 'long'].filter((x) => x !== j2)) assert.ok(!knowsSkill(id, [], 'warrior', 40, o), `${id} 는 ${o} 가 모른다`);
+  }
+  // 강철 갑옷: 힘에 비례해 방어력·체력이 붙는다 (기사만)
+  const st = statsOf(40, 'warrior'), of = (j2, lv = 40) => abilitiesOf(st, lv, 'warrior', [], j2);
+  const k = of('knight'), g = of('great'), b = st.str - 1, near = (x, y, m) => assert.ok(Math.abs(x - y) <= 1, `${m}: ${x} ≠ ${y}`);
+  near(k.def - g.def, b * K.steelArmor.strDef, '강철 갑옷 방어력');
+  near(k.hpMax - g.hpMax, b * K.steelArmor.strHp, '강철 갑옷 체력');
+  assert.equal(of('knight', 39).def, of('great', 39).def, 'Lv 39 에는 없다');
+  // 파쇄참: 직격은 앞으로 좁고 길게, 충격파는 둘레. 한 몬스터는 둘 가운데 하나만
+  const { greatMelee } = await import('../client/src/great.js');
+  const c = greatMelee('greatCrash'), G = JOB2.great;
+  near(c.power * G.mult, K.greatCrash.power, '직격'); near(c.wave * G.mult, K.greatCrash.splash, '충격파');
+  assert.ok(c.direct(0, 0, 0, 0, 2.5) && c.direct(0, 0, 0, 0.8, 1) && !c.direct(0, 0, 0, 1, 1) && !c.direct(0, 0, 0, 0, 2.7), '직격 넓이');
+  assert.ok(c.hits(0, 0, 0, 3.9, 1.3) && c.hits(0, 0, 0, 0, -2.6) && !c.hits(0, 0, 0, 0, 5.4), '충격파 넓이');
+  // 파쇄참 뛰는 거리: 빈 곳 3m · 앞에 있으면 칼에 맞을 만큼만 · 붙어 있으면 제자리 · 옆·뒤는 상관없음. 내려앉으면 꼭 직격 안에 든다
+  const { crashLeap } = await import('../client/src/great.js');
+  const leap = (...mobs) => crashLeap(0, 0, 0, mobs.map(([x, z, r = 0.35]) => ({ x, z, r })));
+  assert.equal(leap(), 3);
+  assert.equal(leap([2, 2], [0, -1]), 3);
+  assert.equal(leap([0, 0.8]), 0);
+  assert.ok(Math.abs(leap([0, 2.4], [0, 4]) - 1.1) < 1e-9, '가까운 쪽에 맞춘다');
+  for (let z = 0.2; z < 5.5; z += 0.1) assert.ok(c.direct(0, leap([0.3, z]), 0, 0.3, z), `${z.toFixed(1)}m 앞은 직격`);
+  for (let z = 2.5; z < 7; z += 0.25) { const at = leap([0, z, 2]); assert.ok(at >= 0 && c.direct(0, at, 0, 0, z - 2 * 0.85), `큰 보스 ${z}m`); } // 보스는 때린 쪽 몸 가장자리(0.85)도 본다
+  // 도발 서버: 기사만, 다시 쓰기 시간, 이상한 번호 거르기, 레이드 보스는 서버가 직접
+  const { setupTaunt } = await import('./taunt.js');
+  const h = {}, out = [], raid = [];
+  const p = { job: 'warrior', j2: 'knight', xp: xpAt(40), sk: '', t: TOOLS.indexOf('knightSword') };
+  const room = { state: { players: new Map([['a', p]]) }, raid: { taunt: (...a) => { raid.push(a); return false; } }, onMessage: (n, f) => { h[n] = f; }, broadcast: (...a) => out.push(a) };
+  let now = 0;
+  setupTaunt(room, (v) => (/^[a-z][0-9]{1,4}$/.test(v) ? v : null), () => now);
+  const me = { sessionId: 'a' };
+  h.taunt(me, ['f1', 'f2', 'f1', '<b>', 'r1']);
+  assert.deepEqual(out[0].slice(0, 2), ['taunt', ['a', ['f1', 'f2']]], '서버가 거절한 레이드 보스와 이상한 번호는 빠진다');
+  assert.deepEqual(raid, [['a', K.taunt.dur]]);
+  now = 5000; h.taunt(me, ['f3']); assert.equal(out.length, 1, '다시 쓰기 시간');
+  now = 60000; p.j2 = 'great'; h.taunt(me, ['f3']); assert.equal(out.length, 1, '기사만');
+  p.j2 = 'knight'; p.xp = xpAt(39); h.taunt(me, ['f3']); assert.equal(out.length, 1, 'Lv 40 부터');
+  p.xp = xpAt(40); h.taunt(me, null); h.taunt(me, ['f3']); assert.equal(out.length, 2);
+}
 
 // 궁사: 장궁은 활 동작 그대로 · 멀리·세게 · 더 오래 당김 · 먼 과녁
 const L = JOB2.long;

@@ -677,6 +677,13 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
     if (!ctx) return meLocal;
     const find = (sid) => ctx.people.find((p) => p.sid === sid) ?? null;
     if (follow) return foeSid ? find(foeSid) : null;
+    const knight = ctx.taunt && find(ctx.taunt);
+    if (knight && meIn(knight)) { // 도발당함 (기사): 싸움터 안이면 기사만 노린다. 쉬거나 자던 중이면 깬다
+      if (state === 'sleep' || state === 'doze') { state = 'wake'; play('wake'); }
+      else if (state === 'awake') { startFight(); play('notice'); }
+      foeSid = knight.sid;
+      return knight;
+    }
     const cur = foeSid && find(foeSid);
     if (cur && meIn(cur)) return cur;
     let best = null, bd = Infinity;

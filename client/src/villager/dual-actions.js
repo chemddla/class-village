@@ -531,6 +531,25 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
       fx.trailL = sweep || cut([f2, f4, f8]);
     },
   };
+  // 신속 (Lv 40 액티브): 두 칼을 얼굴 앞에서 X 자로 맞대 긋고(hitAt), 몸을 낮추며 양옆 아래로 털어 내린다
+  const CROSSED = [[0.02, 0.05, 0.19], [0.5, 0.8, 0.32]], FLICK = [[-0.18, -0.12, 0.05], [-0.72, -0.5, 0.45]], OPEN = [[-0.16, 0.02, 0.15], [-0.75, 0.35, 0.6]];
+  const LOWER = [[-0.11, -0.18, 0.06], [-0.16, 0.5, 0.85]]; // 평소 서 있는 손 자리
+  const S_DUR = 0.8, S_CUT = 0.3, S_END = 0.52;
+  const KEYS_S = [[0, LIFT], [0.18, CROSSED], [S_CUT - 0.05, CROSSED], [S_CUT + 0.1, FLICK, OPEN], [S_END, FLICK], [S_DUR, LOWER]];
+  const twinSwift = {
+    duration: S_DUR, hitAt: S_CUT / S_DUR, equip: 'twinSword', rate: 42,
+    fn(u, P, fx) {
+      const t = u * S_DUR;
+      const w = kf(t, [0, 0], [0.08, 1], [S_END + 0.08, 1], [S_DUR, 0]), a = flurryAim(t, KEYS_S);
+      if (w > 0) { fx.oneHand = { ...a, w }; fx.oneHandL = { ...mirrorAim(a), w }; }
+      fx.shoulderIn = 0.4;
+      crouch(P, kf(t, [0, 0], [0.18, 0.25], [S_CUT - 0.05, 0.1], [S_CUT + 0.09, 1, 'out'], [S_END, 0.8], [S_DUR, 0]));
+      wideStance(P, kf(t, [0, 0], [0.18, 0.4], [S_CUT + 0.09, 1.1, 'out'], [S_END, 1], [S_DUR, 0]));
+      P['spine.rx'] += kf(t, [0, 0], [0.18, -0.06], [S_CUT - 0.05, -0.14], [S_CUT + 0.09, 0.2, 'out'], [S_END, 0.16], [S_DUR, 0]);
+      P['head.rx'] = -0.6 * P['spine.rx'];
+      fx.trail = fx.trailL = t > S_CUT - 0.04 && t < S_CUT + 0.1;
+    },
+  };
   // 기본 공격 세 타는 손목을 덜 꺾는다 (한 손 쥐기 기본 한계 1.3 → TWIN_WRIST): 짧은 칼을 빠르게 번갈아 휘두르는 동안 칼을 겨눈 방향에 맞추느라
   // 손목이 70~80° 씩 꺾여 팔이 이상하게 꺾여 보였다. 넘치는 만큼은 칼이 주먹을 따라간다 (칼끝이 조금 덜 겨눠진다)
   const TWIN_WRIST = 0.8;
@@ -561,5 +580,5 @@ export function dualActions({ kf, crouch, wideStance, ARM_REST, WHIRL, TAU, ACTI
       if (fx.oneHandL) fx.oneHandL = { ...fx.oneHandL, wrist: wL, soft: softL, spin: sL };
     };
   }
-  return { twinSlash1, twinSlash2, twinSlash3, twinStrike, twinWhirl, twinAir, twinSlam, twinDash, twinGale, twinFlurry };
+  return { twinSlash1, twinSlash2, twinSlash3, twinStrike, twinWhirl, twinAir, twinSlam, twinDash, twinGale, twinFlurry, twinSwift };
 }

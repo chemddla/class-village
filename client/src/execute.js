@@ -17,26 +17,27 @@ const FLASH = { time: 0.2, len: 1.5, width: 0.09, pool: 6 }; // 박고 뽑는 �
 
 // 눈 그림: 붉은 빛 번짐 위에 색연필 눈 (스킬 아이콘과 같은 그림)
 let tex = null;
-function eyeTex() {
-  if (tex) return tex;
+const eyeTex = () => (tex ??= iconTex(ICO.execute, '#4a0d12', [255, 45, 45]));
+// 아이콘(ICO 의 svg)을 붉은 빛 번짐 위에 그린 표시 그림. ink 선 색 · glow 번지는 빛 [r, g, b] (도발 표시 monsters/taunt.js 도 쓴다)
+export function iconTex(svg, ink, glow) {
   const c = document.createElement('canvas');
   c.width = c.height = 192;
-  tex = new THREE.CanvasTexture(c);
+  const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   const img = new Image();
   img.onload = () => {
     const x = c.getContext('2d'), g = x.createRadialGradient(96, 104, 10, 96, 104, 94);
-    g.addColorStop(0, 'rgba(255,60,50,0.85)');
-    g.addColorStop(0.5, 'rgba(255,30,40,0.38)');
-    g.addColorStop(1, 'rgba(255,20,40,0)');
+    g.addColorStop(0, `rgba(${glow},0.85)`);
+    g.addColorStop(0.5, `rgba(${glow},0.38)`);
+    g.addColorStop(1, `rgba(${glow},0)`);
     x.fillStyle = g;
     x.fillRect(0, 0, 192, 192);
     x.drawImage(img, 30, 30, 132, 132);
     tex.needsUpdate = true;
   };
-  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(ICO.execute
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg
     .replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="132" height="132" ')
-    .replace('aria-hidden="true">', `aria-hidden="true">${DEFS}`).replaceAll('currentColor', '#4a0d12'))}`;
+    .replace('aria-hidden="true">', `aria-hidden="true">${DEFS}`).replaceAll('currentColor', ink))}`;
   return tex;
 }
 
@@ -85,9 +86,9 @@ function measure(m) {
 }
 const topOf = (m) => (tops.get(m) ?? measure(m)).y;
 // 지금 머리 높이를 한 번 잰다 (맞은 몬스터 이름표 mon-tag.js). 숨은 몬스터는 못 재서 1m 로 본다
-export function headTop(m) {
+export function headTop(m, max = 4) {
   const y = m.root.visible ? highest(m.root.children[0] ?? m.root) - m.root.position.y : NaN;
-  return Number.isFinite(y) ? THREE.MathUtils.clamp(y, 0.3, 4) : 1;
+  return Number.isFinite(y) ? THREE.MathUtils.clamp(y, 0.3, max) : 1;
 }
 
 // deps: me() · monsters() · alive(m) · radius(m) · atk() 내 한 대 공격력 · ready() 지금 쓸 수 있는지 · blocked(x, z, r) · reach(m, 자리) 거기까지 안 막힌 길 (없으면 null)

@@ -8,7 +8,7 @@
 //              'raidAct' [패턴 번호, x cm, z cm, 방향 ×1000, 지난 ms] 패턴 시작 (들어온 학생에게는 하던 패턴을 지난 만큼 빼고)
 //              'raidInfo' [보스, 체력, 최대 체력, 오늘 내가 들어간 수, 이번 주 참여한 학생 수, 지금 싸우는 수]
 //              'raidIn' [보스, 남은 ms] 들어옴 · 'raidEnd' [준 피해, 까닭] 한 번 입장이 끝남 · 'raidKill' 마지막 일격 학생 이름
-import { fromCm, toCm, portalArrive, PORTALS, levelOf, STATUS } from '../shared/world.js';
+import { fromCm, toCm, portalArrive, PORTALS, levelOf, STATUS, SKILLS } from '../shared/world.js';
 import { dailyDay } from '../shared/daily.js';
 import {
   RAID, RAID_TIME, RAID_DPS_MAX, RAID_PATTERNS, RAID_PATTERN_KEYS, RAID_BOSSES, RAID_BOSS_NOW,
@@ -25,6 +25,7 @@ const SEND = 200; // 자리 보내기 (ms)
 const PICK_AGAIN = 8; // 노리는 학생을 이만큼(초)마다 다시 고른다
 const REST = [0.6, 1.4]; // 패턴 사이 쉬는 초 (사이에서 무작위)
 const KILL_STAY = 6000; // 보스가 쓰러진 뒤 레이드에 머무는 시간 (ms): 쓰러지는 모습을 보고 나간다
+const STUN_MAX = Math.max(STATUS.stun.time, SKILLS.greatCrash.stun); // 가장 긴 기절 (대검사 파쇄참)
 const RESPAWN = KILL_STAY + 1000; // 쓰러진 뒤 이만큼(ms) 지나면 체력 가득으로 다시 나타난다 (2026-12-18: 주에 한 번이 아니라 잡을 때마다)
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // 이 값을 올리면 서버가 켜질 때 한 번: 이번 주 보스 최대 체력을 지금 기준(RAID_BOSSES.hp)으로 다시 정한다(깎인 비율은 그대로) · RAID_RESET_ENTRY 면 오늘 입장권도 비운다 · RAID_RESET_REVIVE 면 비율 대신 체력 가득으로 살리고 쓰러진 기록·기여도를 비운다 (받은 보상은 그대로, 다시 쓰러뜨리면 없는 것만)
@@ -36,7 +37,7 @@ export function setupRaid(room) {
   const code = room.classCode || '_guest';
   const players = room.state.players;
   const inside = new Map(); // sid → { id: 저장 열쇠, until: 끝나는 시각, dmg: 이번에 준 피해, win: [초당 피해 세기 시각, 피해] }
-  const boss = { x: RAID.x, z: RAID.z - 20, rot: 0, act: null, actT: 0, foe: null, pickT: 0, rest: 2, cool: {}, stun: 0 };
+  const boss = { x: RAID.x, z: RAID.z - 20, rot: 0, act: null, actT: 0, foe: null, pickT: 0, rest: 2, cool: {}, stun: 0, tauntSid: null, tauntT: 0 }; // tauntSid: 도발한 기사 · tauntT: 도발이 남은 초
   let S = classes.loadRaid(code);
   const save = () => classes.storeRaid(code, S);
   const B = () => RAID_BOSSES[S.boss] ?? RAID_BOSSES[RAID_BOSS_NOW];
@@ -95,6 +96,7 @@ export function setupRaid(room) {
     if (why !== 'gone') { delete S.live?.[r.id]; save(); } // 접속이 끊긴 것은 돌아오면 이어 싸운다
     clientOf(sid)?.send('raidEnd', [Math.round(r.dmg), why]);
     if (boss.foe === sid) boss.foe = null;
+    if (boss.tauntSid === sid) boss.tauntT = 0;
   }
   function warpOut(sid) {
     const p = players.get(sid);
@@ -148,8 +150,17 @@ export function setupRaid(room) {
   // 기절 (성전사 심판의 일격 · 기사 패링, index.js monHit 피해 0): 하던 패턴이 끊기고 sec 초 동안 멈춘다. 받아들였으면 true
   function stun(sid, sec) {
     if (!inside.has(sid) || S.killedAt || !(sec > 0)) return false;
-    boss.stun = Math.max(boss.stun, Math.min(sec, STATUS.stun.time));
+    boss.stun = Math.max(boss.stun, Math.min(sec, STUN_MAX));
     if (boss.act) { boss.act = null; boss.rest = REST[0]; }
+    return true;
+  }
+
+  // 도발 (기사, server/taunt.js): sec 초 동안 그 기사만 노린다. 하던 패턴은 끊기지 않는다. 받아들였으면 true
+  function taunt(sid, sec) {
+    const p = players.get(sid);
+    if (!inside.has(sid) || !p || S.killedAt || Math.hypot(fromCm(p.x) - boss.x, fromCm(p.z) - boss.z) > SKILLS.taunt.radius + B().body + 2) return false; // 2m: 통신이 밀린 만큼
+    boss.tauntSid = sid;
+    boss.tauntT = sec;
     return true;
   }
 
@@ -174,6 +185,7 @@ export function setupRaid(room) {
   // 노릴 학생: 지금 노리는 학생이 아직 안에 있으면 그대로, PICK_AGAIN 초마다 가까운 학생 쪽으로 (가끔은 아무나)
   function pickFoe(people) {
     boss.pickT -= TICK / 1000;
+    if (boss.tauntT > 0 && people.has(boss.tauntSid)) { boss.foe = boss.tauntSid; boss.pickT = 0; return people.get(boss.foe); } // 도발이 풀리면 바로 다시 고른다
     if (boss.foe && people.has(boss.foe) && boss.pickT > 0) return people.get(boss.foe);
     boss.pickT = PICK_AGAIN;
     const list = [...people.entries()];
@@ -198,6 +210,7 @@ export function setupRaid(room) {
     tellIn('raidAct', actMsg());
   }
   function step(dt, people) {
+    boss.tauntT -= dt;
     if (boss.stun > 0) { boss.stun -= dt; return; }
     const BS = B();
     dt *= raidRage(BS, S.hp, S.max); // 광폭화: 보스 시간을 빨리 흘린다 (걷기·돌기·패턴·쉬는 틈·다시 쓰기 모두)
@@ -300,5 +313,5 @@ export function setupRaid(room) {
     end(client.sessionId, 'out');
     warpOut(client.sessionId);
   }
-  return { enter, hit, stun, again, info, go, out, reward };
+  return { enter, hit, stun, taunt, again, info, go, out, reward };
 }

@@ -114,6 +114,9 @@ export const ANIM = {
   TWIN1: 110, TWIN2: 111, TWIN3: 117, TWIN_STRIKE: 112, TWIN_WHIRL: 113, TWIN_AIR: 114, TWIN_SLAM: 115, TWIN_DASH: 116, TWIN_GALE: 118, // 쌍검사(2차 전직): 기본 공격 3동작(오른손 · 왼손 · 두 칼 X자) · X자 강베기 · 두 팔 벌려 회전베기 · 점프·더블 점프·대시 공격 · 2차 액티브 X자 돌진베기
   TWIN_FLURRY: 108, // 쌍검사 Lv 35 액티브 '연속 베기': 번갈아 내려베기 넷 · 양팔 펴고 비스듬히 돌며 올려베기 둘 · 내려오며 X 자 베기 둘
   KNIGHT_STANCE: 107, // 기사 Lv 35 액티브 '방어태세': 방패를 위로 치켜올리며 보호막을 두른다
+  TAUNT: 228, // 기사 Lv 40 액티브 '도발': 검으로 방패를 두 번 두드리고 앞을 겨눈다
+  GREAT_CRASH: 229, // 대검사 Lv 40 액티브 '파쇄참': 대검을 머리 위로 들고 기를 모았다가, 뛰어올라 땅을 내려 벤다
+  TWIN_SWIFT: 248, // 쌍검사 Lv 40 액티브 '신속': 두 칼을 X 자로 부딪쳐 긋고 양옆으로 털어 내린다
   SURE_SHOT: 109, // 궁사 Lv 35 액티브 '백발백중': 살짝 웅크렸다가 활을 머리 옆 위로 번쩍 치켜든다
   GUARD_KNIGHT: 119, // 기사 2차 액티브 '방패 들기': 키를 누르고 있는 동안 방패를 앞에 세우고 버틴다
   CROSS_SHOT: 124, CROSS_SHOT2: 125, CROSS_RELOAD: 126, STREAM_SHOT: 127, // 석궁수: 어깨에 대고 한 발 (SHOT·SHOT2 번갈아: 이어 쏴도 새로 쏜 줄 알게) · 크랭크 장전 · 2차 액티브 '볼트 난사'
@@ -488,7 +491,7 @@ export function abilitiesOf(s, lv = 1, job = '', sk = [], j2 = '', arm = null) {
   const attack = {};
   // 스텟 1당 +6%: 몬스터 체력(+16%)·방어력(+0.6)이 오르는 만큼 따라가서, 몇 레벨이든 같은 레벨 몬스터는 거의 같은 타수로 잡힌다
   for (const k in STAT_NAMES) attack[k] = 10 * (1 + 0.06 * b(k));
-  const pas = passivesOf(job, sk);
+  const pas = passivesOf(job, sk, j2, lv);
   const mul = (k) => pas.reduce((a, p) => a * (p[k] ?? 1), 1); // 배운 패시브 효과를 모두 곱함
   const add = (k) => pas.reduce((a, p) => a + (p[k] ?? 0), 0); // 배운 패시브 효과를 모두 더함
   return {
@@ -498,7 +501,7 @@ export function abilitiesOf(s, lv = 1, job = '', sk = [], j2 = '', arm = null) {
     move: mul('move') * (arm?.move ?? 1), // 걷고 달리는 빠르기 배수 (경주장·대결장에서는 쓰지 않음) · 방어구 신발
     avoid: (avoidOf(lv, s) + add('avoid') + (arm?.avoid ?? 0)) * mul('avoidMul'), // 회피치 (dodgeChance) · 방어구 avoid 는 더하기 · 패시브 avoidMul 은 곱하기
     acc: accOf(lv, s, job) + add('acc') + (arm?.acc ?? 0), // 명중치 (hitChance) · 패시브 acc · 방어구 acc 는 명중치 더하기
-    def: Math.round((defenseOf(lv, job) * (JOB2[j2]?.def ?? 1) + (arm?.def ?? 0)) * 10) / 10, // 레벨 방어력 + 방어구
+    def: Math.round((defenseOf(lv, job) * (JOB2[j2]?.def ?? 1) + (arm?.def ?? 0) + s.str * add('strDef')) * 10) / 10, // 레벨 방어력 + 방어구 + 강철 갑옷(힘에 비례)
     // 속성마다 공격력 (무속성 빼고): 레벨·직업 몫 + 패시브 몫, ELEM_ATK_MAX 한도
     elemAtk: Object.fromEntries(Object.keys(ELEMENTS).filter((e) => e !== 'neutral')
       .map((e) => [e, Math.min(ELEM_ATK_MAX, Math.round((elemAtkOf(lv, job) + pas.reduce((a, p) => a + (p.elemAtk?.[e] ?? 0), 0) + (JOB2[j2]?.elemAtk?.[e] ?? 0) + (arm?.elemAtk?.[e] ?? 0)) * 1000) / 1000)])), // 칭호 속성 공격력도 (shared/title.js)
@@ -506,7 +509,7 @@ export function abilitiesOf(s, lv = 1, job = '', sk = [], j2 = '', arm = null) {
     resist: Object.fromEntries(Object.keys(ELEMENTS).filter((e) => e !== 'neutral')
       .map((e) => [e, Math.min(RESIST_MAX, Math.round((resistOf(lv, job) + pas.reduce((a, p) => a + (p.resist?.[e] ?? 0), 0) + (arm?.resist?.[e] ?? 0)) * 1000) / 1000)])), // 방어구 내성도 더함
     spread: (JOBS[job] ?? JOBS['']).spread, // 피해 흔들림 범위 (dmgRoll)
-    hpMax: Math.round((100 + 3 * b('str') + b('dex') + b('int') + b('luk')) * mul('hp') * ((JOBS[job] ?? JOBS['']).hp ?? 1) * (JOB2[j2]?.hp ?? 1)) + (arm?.hp ?? 0), // 직업 체력 배수 (도적 hp) // 전사 패시브(거인의 심장)면 더 많이 · 방어구 몸은 더하기
+    hpMax: Math.round((100 + 3 * b('str') + b('dex') + b('int') + b('luk')) * mul('hp') * ((JOBS[job] ?? JOBS['']).hp ?? 1) * (JOB2[j2]?.hp ?? 1)) + (arm?.hp ?? 0) + Math.round(s.str * add('strHp')), // 강철 갑옷(힘에 비례)은 배수를 다 곱한 뒤에 더한다 · // 직업 체력 배수 (도적 hp) // 전사 패시브(거인의 심장)면 더 많이 · 방어구 몸은 더하기
     mpMax: Math.round((100 + 3 * b('int') + b('str') + b('dex') + b('luk')) * mul('mp')) + (arm?.mp ?? 0), // 칭호 최대 마나는 더하기 // 마법사 패시브(마나의 샘)면 더 많이
     hpRegen: 2 * Math.min(2, 1 + 0.02 * b('str')),
     mpRegen: 3 * Math.min(2, 1 + 0.02 * b('int')),
@@ -760,11 +763,12 @@ export const SKILLS = {
     desc: '기를 모았다가 앞으로 뛰어들며 찔러, 한 줄로 선 몬스터를 모두 꿰뚫어요' },
   // 대회전: 키를 누르고 있는 동안 대검을 뻗고 계속 돌며 둘레 radius m 안을 gap 초마다 power 배로 벤다 (한 바퀴에 두 번, 천천히 움직일 수 있음)
   //   mp 는 시작할 때, mpHit 는 벨 때마다 든다 (도는 동안 마나가 차지 않고, 모자라면 멈춘다). cool 은 멈춘 때부터
-  //   맞은 몬스터는 stiff 초 굳는다 (보스는 그만큼 멈칫할 뿐, 레이드 보스는 굳지 않음). 세기는 목검 기준 (client/src/great.js)
-  greatSpin: { name: '대회전', icon: '🌪️', type: 'active', job: 'warrior', j2: 'great', lv: 35, mp: 20, mpHit: 9, cool: 10, power: 0.9,
+  //   많이 돌수록 빨라진다: fastTurns 바퀴를 돌면 처음의 fast 배(상한)가 된다. 벨 때 드는 마나는 늘 mpHit (빨라진 만큼 마나도 빨리 닳는다)
+  //   맞은 몬스터는 stiff 초 굳는다 (빨라진 만큼 짧아진다: 안 그러면 쉴 틈 없이 굳는다. 보스는 그만큼 멈칫할 뿐, 레이드 보스는 굳지 않음). 세기는 목검 기준 (client/src/great.js)
+  greatSpin: { name: '대회전', icon: '🌪️', type: 'active', job: 'warrior', j2: 'great', lv: 35, mp: 20, mpHit: 5, fast: 1.8, fastTurns: 5, cool: 10, power: 0.6,
     gap: 0.35, radius: 2.6, stiff: 0.15, key: 'F',
     weapons: { greatSword: ANIM.GREAT_WHIRL },
-    desc: '누르는 동안 대검을 휘두르며 돌아 둘레의 몬스터를 계속 베어요. 맞은 몬스터는 잠깐 굳어요. 도는 동안 천천히 움직일 수 있고, 벨 때마다 마나가 들어요' },
+    desc: '누르는 동안 대검을 휘두르며 돌아 둘레의 몬스터를 계속 베어요. 많이 돌수록 점점 빨라져요. 맞은 몬스터는 잠깐 굳어요. 도는 동안 천천히 움직일 수 있고, 벨 때마다 마나가 들어요' },
   // X자 돌진베기: 질풍베기처럼 보는 쪽으로 dist m 를 단숨에 내달리며(몬스터는 뚫고 지나간다) 두 칼을 X 자로 엇갈려 벤다.
   //   지나온 길 옆 width m 안의 몬스터를 오른칼 · 왼칼 두 번(hits) 한 번에 power 배씩 (합 4배: 대검 찌르기와 같게, 몰아치기도 두 번 쌓인다)
   twinGale: { name: '돌진베기', icon: '❌', type: 'active', job: 'warrior', j2: 'dual', lv: 30, mp: 35, cool: 8, power: 2.0, hits: 2,
@@ -785,6 +789,22 @@ export const SKILLS = {
   knightStance: { name: '방어태세', icon: '🛡️', type: 'active', job: 'warrior', j2: 'knight', lv: 35, mp: 40, cool: 40, dur: 20, shield: 0.2, take: 0.7, key: 'F',
     weapons: { knightSword: ANIM.KNIGHT_STANCE },
     desc: '20초 동안 최대 체력의 20%만큼 보호막이 생기고, 받는 피해가 30% 줄어요. 보호막은 체력보다 먼저 깎여요' },
+  // ── Lv 40 전사 (docs/Lv40_스킬_설계.md) ── 배우는 퀘스트는 아직 없다: 모든 직업의 Lv 40 스킬을 정한 뒤 만든다. 그때까지는 Lv 40 이 되면 저절로 배운다 (knowsSkill)
+  // 도발: 쓰는 순간 둘레 radius m 안에 있던 적이 dur 초 동안 기사만 노린다. 그동안 받는 피해 take 배 (걸린 적이 없어도)
+  //   누가 걸렸는지는 서버가 정해 모두에게 알린다 (server/taunt.js), 몬스터마다 표적 고르기는 client/src/monsters/taunt.js
+  taunt: { name: '도발', icon: '📣', type: 'active', job: 'warrior', j2: 'knight', lv: 40, mp: 25, cool: 20, dur: 8, radius: 10, take: 0.85, key: 'E',
+    weapons: { knightSword: ANIM.TAUNT },
+    desc: '방패를 두드려 둘레 10m 안의 적이 8초 동안 나만 노리게 해요. 그동안 받는 피해가 15% 줄어요' },
+  // 파쇄참: 기를 모았다가 앞으로 dist m 뛰어올라 땅을 내려 벤다. 칼에 바로 맞은 적(앞 reach m · 좌우 width m)은 power 배 + stun 초 기절,
+  //   칼이 닿은 자리(앞 ahead m) 둘레 splashR m 의 나머지는 충격파로 splash 배. 한 적은 한 번만 맞는다. 세기는 목검 기준 (client/src/great.js)
+  greatCrash: { name: '파쇄참', icon: '💥', type: 'active', job: 'warrior', j2: 'great', lv: 40, mp: 50, cool: 15, power: 8, splash: 2.5,
+    reach: 2.6, width: 0.9, ahead: 1.3, splashR: 4, stun: 1.5, dist: 3, key: 'E',
+    weapons: { greatSword: ANIM.GREAT_CRASH },
+    desc: '기를 모아 뛰어올라 땅을 내려 베어요. 칼에 바로 맞은 몬스터는 크게 다치고 1.5초 기절하고, 둘레에는 충격파가 퍼져요' },
+  // 신속: dur 초 동안 땅에서 하는 기본 공격 빠르기 +aspd (흐름과 더한다) · 걷는 빠르기 +move. 쌍검으로만 (client/src/dual.js)
+  swiftness: { name: '신속', icon: '🌬️', type: 'active', job: 'warrior', j2: 'dual', lv: 40, mp: 40, cool: 60, dur: 30, aspd: 0.3, move: 0.2, key: 'E',
+    weapons: { twinSword: ANIM.TWIN_SWIFT },
+    desc: '30초 동안 기본 공격 속도 +30%, 이동 속도 +20%' },
   // 차지샷: 키를 누르고 있는 동안 기를 모은다. stages[n].at 초를 넘기면 그 단계 (1단계 = 끝까지 당긴 보통 자세, 2단계 = 엉덩이를 더 빼고 더 깊이 앉아 더 세게 당김)
   //   떼면 그 단계로 쏜다 (1단계 전에 떼면 1단계가 될 때 쏜다). power 한 발 배수 · pierce 꿰뚫고 더 맞히는 몬스터 수 · 화살 1개
   charge: { name: '차지샷', icon: '💫', type: 'active', job: 'archer', j2: 'long', lv: 30, mp: 30, cool: 7, key: 'F',
@@ -924,14 +944,26 @@ export const SKILLS = {
     desc: '나와 곁의 파티 친구가 잡은 몬스터에게서 부산물이 더 잘 나와요. 기본 확률의 절반을 더해 줘요' },
   shadowStep: { name: '그림자 몸놀림', icon: '🌫️', type: 'passive', job: 'thief', lv: 25, avoidMul: 2, effect: '회피치 +100%',
     desc: '몬스터 공격을 가끔 저절로 피해요' },
+  // Lv 40 2차 직업 패시브 (j2 가 있으면 그 2차 직업만 · 배우는 규칙은 위 Lv 40 액티브와 같다)
+  // 강철 갑옷: 힘 1마다 방어력 strDef · 최대 체력 strHp 를 맨 마지막에 더한다 (거인의 심장에 곱해지지 않는다, abilitiesOf)
+  steelArmor: { name: '강철 갑옷', icon: '🥋', type: 'passive', job: 'warrior', j2: 'knight', lv: 40, strDef: 0.1, strHp: 0.8, effect: '힘 10마다 방어력 +1 · 최대 체력 +8',
+    desc: '힘이 셀수록 방어력과 최대 체력이 늘어요' },
+  // 집념: 대검으로 공격하는 동안 맞아도 움찔하지 않는 대신 take 배 아프고, 맞은 뒤 rest 초 동안은 또 맞지 않는다 (main.js getHit)
+  tenacity: { name: '집념', icon: '😤', type: 'passive', job: 'warrior', j2: 'great', lv: 40, take: 1.3, rest: 0.75, effect: '공격 중 움찔하지 않음 · 그때 받는 피해 +30%',
+    desc: '대검으로 공격하는 동안 맞아도 멈추지 않아요. 대신 그때 맞으면 더 아파요' },
+  // 흐름: 쌍검으로 맞힐 때마다 한 스택(최대 max), gap 초 안에 또 맞히면 이어지고 끊기면 모두 사라진다. 스택마다 기본 공격 빠르기 +step (client/src/dual.js)
+  flow: { name: '흐름', icon: '🌊', type: 'passive', job: 'warrior', j2: 'dual', lv: 40, stack: { step: 0.02, max: 10, gap: 3 }, effect: '맞힐 때마다 공격 속도 +2% (최대 +20%, 3초)',
+    desc: '쌍검으로 쉬지 않고 맞힐수록 공격이 빨라져요' },
 };
 export const PASSIVE_LV = 15; // 첫 직업 패시브가 열리는 레벨
-// 그 직업의 패시브 스킬 id 들 (Lv 차례, 모험가는 빈 목록)
-export const passiveIds = (job) => (job ? Object.keys(SKILLS).filter((k) => SKILLS[k].type === 'passive' && SKILLS[k].job === job).sort((a, b) => SKILLS[a].lv - SKILLS[b].lv) : []);
+// 그 직업의 1차 패시브 스킬 id 들 (Lv 차례, 모험가는 빈 목록 · 2차 직업 패시브는 job2Passives)
+export const passiveIds = (job) => (job ? Object.keys(SKILLS).filter((k) => SKILLS[k].type === 'passive' && SKILLS[k].job === job && !SKILLS[k].j2).sort((a, b) => SKILLS[a].lv - SKILLS[b].lv) : []);
 // 다음에 배울 패시브 스킬 id: 아직 안 배운 것 중 레벨이 가장 낮은 것 (다 배웠거나 모험가면 null). 퀘스트는 이 차례대로만 열린다
 export const passiveId = (job, sk = []) => passiveIds(job).find((k) => !sk.includes(k)) ?? null;
-// 켜져 있는 패시브 스킬들: 지금 직업의 패시브 중 배운 것 (Lv 차례)
-export const passivesOf = (job, sk = []) => passiveIds(job).filter((k) => sk.includes(k)).map((k) => SKILLS[k]);
+// 그 2차 직업의 패시브 스킬 id 들 (Lv 40)
+export const job2Passives = (j2) => (j2 ? Object.keys(SKILLS).filter((k) => SKILLS[k].type === 'passive' && SKILLS[k].j2 === j2) : []);
+// 켜져 있는 패시브 스킬들: 지금 직업의 패시브 중 배운 것 (Lv 차례) + 2차 직업 패시브
+export const passivesOf = (job, sk = [], j2 = '', lv = 1) => [...passiveIds(job).filter((k) => sk.includes(k)), ...job2Passives(j2).filter((k) => knowsSkill(k, sk, job, lv, j2))].map((k) => SKILLS[k]);
 // 스킬 퀘스트: 스킬의 lv 가 되면 열리고, mon 레벨 몬스터를 n 마리 쓰러뜨린 뒤 need 도구를 가지고 있으면 배운다 (서버가 센다)
 // 패시브 스킬 퀘스트: 전직한 뒤 그 패시브의 레벨(15·25)에 열리고, 그 패시브 효과를 몸으로 익히는 일을 n 만큼 하면 배운다 (Player.pk 가 센다, 필요한 도구 없음)
 //   by: 무엇을 세는지 · taken 받은 피해 · crit 치명타 횟수 · dealt 준 피해 · critDmg 치명타로 준 피해 · dodge 몬스터 공격을 피한 횟수
@@ -1076,12 +1108,12 @@ export const JOB2 = {
       { by: 'make', n: 1, what: '작업대에서 나무 검방패 만들기' },
     ] },
   dual: { base: 'warrior', name: '쌍검사', icon: '⚔️', weapon: '나무 쌍검', kind: '쌍검', hold: '양손에 검', look: '빠르게 몰아치는 사람. 작은 피해를 많이, 연달아',
-    trait: '몰아치기', traitDesc: '같은 몬스터를 쉬지 않고 때릴수록 세져요 (최대 +30%) · 치명타 +5%p',
+    trait: '몰아치기', traitDesc: '쉬지 않고 맞힐수록 세져요 (최대 +30%) · 치명타 +5%p',
     // 2차 무기: tool 손에 드는 번호 이름(TOOLS) · mult 한 대 배수 · atk 더해 주는 공격력 · dura 내구도 · crit 2차 무기를 들면 치명타 확률 더하기
     // 기본 공격은 목검 1타를 오른손 → 왼손(좌우로 뒤집어) → 두 칼을 X자로 (TWIN1 → TWIN2 → TWIN3 → TWIN1 …), 목검보다 조금 빠르게
     tool: 'twinSword', toolName: '나무 쌍검', mult: 0.8, atk: 18, dura: 10000, crit: 0.05, traitReady: true, // traitReady: 특성이 실제로 붙음 (내 정보 창에 '아직 준비 중'을 떼고 보임)
-    // 몰아치기 (DUAL_RUSH): 같은 몬스터를 gap 초 안에 이어 맞힐 때마다 step 씩, max 까지 (10번째부터 최대)
-    rush: { step: 0.03, max: 0.3, gap: 1.5 },
+    // 몰아치기: 맞힐 때마다 나에게 한 스택(최대 max), 스택마다 피해 +step. gap 초 안에 또 맞히면 이어지고(몬스터가 바뀌어도) 끊기면 모두 사라진다 (client/src/dual.js)
+    rush: { step: 0.03, max: 10, gap: 3 },
     steps: [
       { by: 'chain', n: 15, gap: 8, xp: 1500, what: '쉬지 않는 칼날: 숲·늪 몬스터를 8초 안에 이어서 15마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요. 몬스터가 많은 숲 어귀·갈대 어귀가 좋아요' },
       { by: 'kinds', kinds: ['dotori', 'somgeum'], n: 40, xp: 2500, what: '날쌘 놈 잡기: 도토리 다람쥐(숲)·소금쟁이(늪) 40마리', tip: '숲 어귀와 늪 갈대 어귀에 있어요' },

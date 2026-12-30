@@ -334,6 +334,7 @@ body:not(:has(:is(#inv-panel, #equip-panel):not(.hidden))) #quick :is(.use-group
 #buffs .buff { position: relative; padding: 4px; line-height: 0; animation: fx-in 0.25s ease-out; }
 .buff > svg { width: 28px; height: 28px; margin: 0; }
 .buff::after { content: ''; position: absolute; inset: 0; border-radius: 8px; background: conic-gradient(rgba(58, 38, 24, 0.55) var(--gone, 0%), transparent 0); }
+.buff > b { position: absolute; right: 2px; bottom: 1px; z-index: 1; font-size: 13px; line-height: 1; color: #fff; text-shadow: 0 0 3px #3a2618, 0 0 2px #3a2618, 0 1px 2px #3a2618; } /* 쌓인 수 (몰아치기·흐름) */
 .buff.ending > svg { animation: buff-end 1s ease-in-out infinite; }
 @keyframes buff-end { 50% { opacity: 0.35; } }
 @keyframes use-pick { 50% { transform: translateY(-3px); } }

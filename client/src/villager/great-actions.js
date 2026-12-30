@@ -204,19 +204,23 @@ ACTIONS.greatSlash3C = {
 
 // 강베기 (대검): 대검을 머리 위로 들어 기를 모았다가(부르르) 땅을 내리찍는다
 export const GREAT_STRIKE = { dur: 1.4, hit: 0.6, hold: [0.3, 0.48] };
+// 강베기 칼 길 (진행도 u): 허리 옆 → 머리 위로 들어 모으기 → 내리찍기 → 평소 자세. 파쇄참도 이 길을 제 박자로 따라간다
+function strikeGrip(u, tr) {
+  const UP = [[-0.06, 0.25, 0.11], [-0.1, 0.95, -0.28]]; // 머리 위 (칼끝은 등 뒤로)
+  const g = gripPath(u, [0, ...G], [0.3, ...UP], [0.48, ...UP],
+    [0.6, [0.0, 0.09, 0.19], [0.02, 0.12, 0.99], 'in'],
+    [0.74, [0.0, 0.075, 0.18], [0.02, -0.02, 1], 'out'], [1, ...G]);
+  // free: 허리 옆에서 머리 위로 들어 기를 모으는 동안과 평소 자세로 돌아가는 동안은 밀어내지 않는다 (칼이 엉덩이에 스치면 밀어내기가 칼을 휙 뒤집는다)
+  return { free: u < 0.5 || u > 0.84, pos: g.pos, dir: [g.dir[0] + tr, g.dir[1], g.dir[2] - tr * 0.5], twist: kf(u, ...STRIKE_TWIST), pole: guardIO(u, 0.3, 0.74) }; // twist: 내리찍을 때 날이 앞서게
+}
 ACTIONS.greatStrike = {
   duration: GREAT_STRIKE.dur, hitAt: GREAT_STRIKE.hit, equip: 'greatSword', rate: 34, trail: [0.5, 0.64],
   fn(u, P, fx) {
     twoHand(P, fx);
-    const UP = [[-0.06, 0.25, 0.11], [-0.1, 0.95, -0.28]]; // 머리 위 (칼끝은 등 뒤로)
-    const g = gripPath(u, [0, ...G], [0.3, ...UP], [0.48, ...UP],
-      [0.6, [0.0, 0.09, 0.19], [0.02, 0.12, 0.99], 'in'],
-      [0.74, [0.0, 0.075, 0.18], [0.02, -0.02, 1], 'out'], [1, ...G]);
     // 모으는 동안 칼끝이 잘게 떨린다
     const q = kf(u, [GREAT_STRIKE.hold[0] - 0.02, 0], [GREAT_STRIKE.hold[0] + 0.03, 1], [GREAT_STRIKE.hold[1], 1], [GREAT_STRIKE.hold[1] + 0.02, 0]);
     const tr = Math.sin(u * GREAT_STRIKE.dur * 90) * 0.04 * q;
-    // free: 허리 옆에서 머리 위로 들어 기를 모으는 동안과 평소 자세로 돌아가는 동안은 밀어내지 않는다 (칼이 엉덩이에 스치면 밀어내기가 칼을 휙 뒤집는다)
-    fx.grip = { free: u < 0.5 || u > 0.84, pos: g.pos, dir: [g.dir[0] + tr, g.dir[1], g.dir[2] - tr * 0.5], twist: kf(u, ...STRIKE_TWIST), pole: guardIO(u, 0.3, 0.74) }; // twist: 내리찍을 때 날이 앞서게
+    fx.grip = strikeGrip(u, tr);
     fx.trail = u > 0.5 && u < 0.64;
     body(P, u, [[0, 0], [0.3, -0.25], [0.6, 0.05, 'in'], [1, 0]],
       [[0, 0], [0.3, -0.12], [0.48, -0.15], [0.6, 0.5, 'in'], [0.8, 0.5], [1, 0]],
@@ -226,44 +230,99 @@ ACTIONS.greatStrike = {
 };
 
 // 대회전 (Lv 35 액티브 SKILLS.greatSpin): 오른쪽 뒤로 당겼다가 대검을 오른쪽 옆으로 수평으로 쭉 뻗고, 키를 누르고 있는 동안 계속 돈다
-// 자세 키(진행도)는 dur 초짜리로 재어 두었다: spin[0] 까지 당기고, 도는 동안은 뻗은 자세(HOLD_U)에 멈춰 있다가, spin[1] 부터 버티며 평소 자세로
-// from: 돌기 시작하는 때(초) · turn: 한 바퀴(초), 그동안 두 번 벤다
+// spin[0](진행도) 까지 당기고, 그때부터 돈다. 자세는 아래 WHIRL_IN·WHIRL_OUT 표에 초로 적는다
+// from: 돌기 시작하는 때(초) · turn: 첫 바퀴의 빠르기(초), 한 바퀴에 두 번 벤다. 돌수록 빨라진다 (아래 whirlSpeed)
 export const GREAT_WHIRL = { dur: 1.9, spin: [0.18, 0.82], turn: SKILLS.greatSpin.gap * 2 };
 GREAT_WHIRL.from = GREAT_WHIRL.spin[0] * GREAT_WHIRL.dur;
-const HOLD_U = 0.5;
+// 원심력: 돈 바퀴 수에 비례해 빨라지다가 fastTurns 바퀴에서 fast 배로 멈춘다. 흐른 시간만으로 정해져 친구 화면에서도 똑같이 돈다
+const { fast: FAST, fastTurns: FAST_N } = SKILLS.greatSpin;
+const FAST_K = (FAST - 1) / FAST_N, FAST_T = GREAT_WHIRL.turn * Math.log(FAST) / FAST_K; // 한 바퀴마다 빨라지는 정도 · 상한에 닿는 때(돌기 시작한 뒤 초)
+export const whirlSpeed = (turns) => 1 + FAST_K * Math.min(FAST_N, Math.max(0, turns)); // turns 바퀴 돈 때의 빠르기 (처음의 몇 배)
+// 동작을 시작한 뒤 sec 초에 몇 바퀴 돌았는지 ↔ turns 바퀴를 도는 때(초)
+export function whirlTurns(sec) {
+  const t = Math.max(0, sec - GREAT_WHIRL.from);
+  return t < FAST_T ? (Math.exp(FAST_K * t / GREAT_WHIRL.turn) - 1) / FAST_K : FAST_N + (t - FAST_T) * FAST / GREAT_WHIRL.turn;
+}
+export const whirlTime = (turns) => GREAT_WHIRL.from + (turns < FAST_N ? GREAT_WHIRL.turn * Math.log(1 + FAST_K * turns) / FAST_K : FAST_T + (turns - FAST_N) * GREAT_WHIRL.turn / FAST);
 const SPIN_MAX = 60; // 가장 오래 도는 시간(초): 그 전에 마나가 떨어진다 (character.js LOOP_TIME 과 같게)
-function whirlPose(u, P, fx) {
+// 해머던지기처럼 돈다: 허리를 오른쪽으로 튼 채 두 팔을 가슴 앞으로 곧게 뻗어 칼을 오른쪽 옆에 수평으로 두고, 온몸을 칼 반대쪽(왼쪽)으로 눕혀 버틴다.
+// 온몸 기울기는 root.rz 로: 도는 회전(root.ry) 안쪽이라 돌아도 늘 칼 반대쪽으로 기운다
+const W0 = GREAT_WHIRL.from, W1 = W0 + 0.24; // 돌기 시작 → 도는 힘에 두 팔이 다 펴지고 몸이 눕는 때
+const WHIRL_END = 0.45; // 멈추는 동작의 길이(초)
+const W_PULL = [[-0.09, 0.1, 0.07], [-0.85, 0.05, -0.5]]; // 오른쪽 뒤로 깊이 당김
+const W_OUT = [[-0.1, 0.09, 0.205], [-0.75, -0.25, 0.6]]; // 두 팔을 함께 끝까지 뻗음: 두 어깨에서 두 주먹까지 똑같이 먼 자리 (허리를 튼 만큼 발밑 기준으로는 칼이 오른쪽 옆, 도는 쪽보다 살짝 뒤처진다)
+// 때(초)마다의 값. hip·knee 는 [오른다리, 왼다리]: 칼 쪽 오른다리는 뻗어 버티고 왼다리는 굽혀 몸무게를 싣는다
+const WHIRL_IN = {
+  grip: [[0, ...G], [0.12, [-0.09, 0.05, 0.07], [-0.72, -0.24, -0.65]], [W0, ...W_PULL], [W1, ...W_OUT]],
+  twist: [[0, 0], [W0, -0.2], [W1 - 0.02, -3.14]],
+  pole: [[0, 1], [W0, 0]], // 팔꿈치: 0 옆으로 벌림 · 1 평소 자세처럼 아래로 붙임
+  pelvis: [[0, 0], [W0, -0.45], [W1, -0.4]], spine: [[0, 0], [W0, -0.75], [W1, -0.45]], head: [[0, 0], [W0, 0.9], [W1, 0.8]],
+  tilt: [[0, 0], [W0, 0.1], [W1, -0.33, 'in']], bend: [[0, 0], [W0, 0.2], [W1, 0]],
+  hipR: [[0, -0.07], [W0, -0.5], [W1, -0.1]], kneeR: [[0, 0.12], [W0, 0.95], [W1, 0.12]],
+  hipL: [[0, -0.07], [W0, -0.5], [W1, -0.85]], kneeL: [[0, 0.12], [W0, 0.95], [W1, 1.45]],
+  wideR: [[0, 0], [W0, 0.23], [W1, 0.5]], wideL: [[0, 0], [W0, 0.23], [W1, 0.26]],
+};
+const last = (keys) => keys[keys.length - 1].slice(1);
+const from = (k) => [0, last(WHIRL_IN[k])[0]];
+const WHIRL_OUT = {
+  // 칼 무게에 끌려 앞까지 쓸고 나가다 버티고, 평소 자세로 거둔다
+  grip: [[0, ...W_OUT], [0.13, [-0.01, 0.1, 0.2], [0.25, -0.22, 0.94]], 
+    [0.24, [-0.08, 0.12, 0.17], [-0.6, -0.35, 0.7]], [0.33, [-0.12, 0.05, 0.13], [-0.86, -0.4, -0.1]], [WHIRL_END, ...G]], // 오른쪽 앞·옆을 거쳐 거둔다 (곧장 거두면 왼팔이 가슴에 묻힌다)
+  twist: [[0, -3.14], [0.13, -3.14], [WHIRL_END, 0]],
+  pole: [[0.15, 0], [WHIRL_END, 1]],
+  pelvis: [from('pelvis'), [0.13, 0.05], [WHIRL_END, 0]], spine: [from('spine'), [0.13, 0.15], [WHIRL_END, 0]], head: [from('head'), [0.13, -0.1], [WHIRL_END, 0]],
+  tilt: [from('tilt'), [0.13, -0.05], [0.24, 0]], bend: [from('bend'), [0.13, 0.35], [WHIRL_END, 0]],
+  hipR: [from('hipR'), [0.13, -0.5], [WHIRL_END, -0.07]], kneeR: [from('kneeR'), [0.13, 0.9], [WHIRL_END, 0.12]],
+  hipL: [from('hipL'), [0.13, -0.6], [WHIRL_END, -0.07]], kneeL: [from('kneeL'), [0.13, 1.05], [WHIRL_END, 0.12]],
+  wideR: [from('wideR'), [0.13, 0.26], [WHIRL_END, 0]], wideL: [from('wideL'), [0.13, 0.26], [WHIRL_END, 0]],
+};
+// 이 다리 자세와 온몸 기울기에서 발목이 땅에 선 높이보다 얼마나 위인지 (엉덩이 높이 0.2807 · 다리뼈 0.1 씩: villager.js 뼈대)
+const _f = new THREE.Vector3(), _fe = new THREE.Euler();
+function footUp(P, s) {
+  const e = (j) => _fe.set(P[`${j}.rx`] ?? 0, P[`${j}.ry`] ?? 0, P[`${j}.rz`] ?? 0);
+  _f.set(0, -0.1, 0).applyEuler(e(`knee${s}`));
+  _f.y -= 0.1;
+  _f.applyEuler(e(`hip${s}`));
+  _f.x += s === 'R' ? -0.0522 : 0.0522; _f.y -= 0.04;
+  _f.applyEuler(e('pelvis'));
+  _f.y += 0.2807 + (P['pelvis.py'] ?? 0);
+  return _f.applyEuler(_fe.set(0, 0, P['root.rz'] ?? 0)).y - 0.0407;
+}
+function whirlPose(P, fx, K, t, ext, ph = 0, more = 0) {
   twoHand(P, fx);
-  const [s0, s1] = GREAT_WHIRL.spin;
-  const PULL = [[-0.09, 0.12, 0.07], [-0.85, 0.12, -0.5]]; // 오른쪽 뒤로 당김
-  const OUT = [[-0.07, 0.12, 0.13], [-0.93, 0.06, 0.36]]; // 오른쪽 옆으로 수평으로 쭉
-  fx.grip = edgeLin(u, WHIRL_TWIST, gripPath(u, [0, ...G], [s0, ...PULL], [s0 + 0.06, ...OUT, 'in'], [s1, ...OUT],
-    [s1 + 0.08, [-0.01, 0.1, 0.16], [0.3, -0.2, 0.93]], [1, ...G])); // 수평으로 뻗을 때 날이 앞서게 (다 돈 뒤 앞으로 감는 것은 천천히 시작: 'out' 이면 멈춰 있던 칼이 한 장면에 휙 튀어 나간다)
-  // free: 허리 옆에서 오른쪽 뒤로 당기는 동안과 평소 자세로 돌아가는 동안은 밀어내지 않는다 (칼이 엉덩이에 스치면 밀어내기가 칼을 휙 뒤집는다)
-  fx.grip.free = u < s0 + 0.04 || u > s1 + 0.08;
-  fx.grip.pole = guardIO(u, s0, s1 + 0.08);
-  fx.trail = u > s0 + 0.03 && u < s1;
-  body(P, u, [[0, 0], [s0, -1.1], [s0 + 0.08, 0.3, 'in'], [s1, 0.3], [s1 + 0.06, 0.2], [1, 0]],
-    [[0, 0], [s0, 0.15], [s0 + 0.08, 0.1], [s1, 0.1], [s1 + 0.06, 0.35], [0.92, 0.3], [1, 0]],
-    [[0, 0.1], [s0, 0.45], [s0 + 0.08, 0.35], [s1, 0.35], [s1 + 0.06, 0.6], [0.92, 0.5], [1, 0.1]],
-    [[0, 0], [s0, 0.9], [s1 + 0.05, 1], [1, 0]]);
-  P['spine.rz'] = kf(u, [0, 0], [s0 + 0.08, 0.14], [s1, 0.14], [s1 + 0.06, 0]); // 칼 반대쪽으로 몸을 기울여 버틴다
+  const at = (k) => kf(t, ...K[k]);
+  const g = gripPath(t, ...K.grip);
+  // 팔꿈치를 끝까지 펴는 것은 뻗는 만큼만 서서히 (늘 켜 두면 당길 때·거둘 때 팔꿈치가 한 장면에 튄다)
+  fx.grip = { ...g, twist: lin(t, K.twist), free: true, pole: toGuardPole(at('pole')), reach: 0.85 + 0.12 * ext, reachR: 0.196 + 0.026 * ext, reachL: 0.196 + 0.026 * ext };
+  // 왼발을 축으로 돌고, 칼 쪽 오른발은 한 바퀴에 두 번(벨 때마다) 땅을 차며 딛는다
+  const kick = Math.sin(ph) ** 2 * ext;
+  legs(P, 1, [at('hipR'), at('kneeR')], [at('hipL'), at('kneeL')]);
+  P['hipR.rx'] -= 0.2 * kick; P['kneeR.rx'] += 0.6 * kick;
+  const tilt = at('tilt') - more - 0.05 * Math.sin(ph) * ext; // 한 바퀴에 한 번 너울거린다
+  const wR = at('wideR'), wL = at('wideL');
+  P['hipR.rz'] = -wR; P['footR.rz'] = wR - tilt; P['hipL.rz'] = wL; P['footL.rz'] = -wL - tilt;
+  P['pelvis.ry'] = at('pelvis'); P['spine.ry'] = at('spine'); P['head.ry'] = at('head');
+  P['spine.rx'] = at('bend'); P['head.rx'] = -at('bend') * 0.5;
+  P['root.rz'] = tilt;
+  P['root.py'] = -Math.min(footUp(P, 'R'), footUp(P, 'L')); // 온몸을 눕혀도 낮은 쪽 발이 땅에 꼭 닿게
 }
 ACTIONS.greatWhirl = {
   duration: SPIN_MAX, hold: true, equip: 'greatSword', rate: 36, rootRate: 40,
-  hitAt: Array.from({ length: Math.floor((SPIN_MAX - GREAT_WHIRL.from) / SKILLS.greatSpin.gap) }, (_, i) => (GREAT_WHIRL.from + (i + 0.5) * SKILLS.greatSpin.gap) / SPIN_MAX),
+  hitAt: Array.from({ length: Math.floor(whirlTurns(SPIN_MAX) * 2) }, (_, i) => whirlTime((i + 0.5) / 2) / SPIN_MAX), // 반 바퀴마다 한 번
   fn(_u, P, fx, sec) {
-    whirlPose(Math.min(HOLD_U, sec / GREAT_WHIRL.dur), P, fx);
-    P['root.ry'] = TAU * Math.max(0, sec - GREAT_WHIRL.from) / GREAT_WHIRL.turn; // 늘 한쪽으로
+    const n = whirlTurns(sec), ph = TAU * n;
+    whirlPose(P, fx, WHIRL_IN, sec, kf(sec, [W0 + 0.03, 0], [W1, 1]), ph, 0.08 * (whirlSpeed(n) - 1) / (FAST - 1)); // 빨라질수록 더 눕는다
+    P['root.ry'] = ph; // 늘 한쪽으로
+    fx.trail = sec > W0 + 0.04;
   },
 };
 // 떼면 돌던 바퀴를 마저 돌고 (main.js 가 바퀴가 끝난 때 넘긴다: 정면을 보고 있어 끊기지 않는다) 버티며 멈춘다
 ACTIONS.greatWhirlEnd = {
-  duration: GREAT_WHIRL.dur * (1 - GREAT_WHIRL.spin[1]), equip: 'greatSword', rate: 36, rootRate: 40, blendOut: 0.6,
-  fn(u, P, fx) { whirlPose(GREAT_WHIRL.spin[1] + (1 - GREAT_WHIRL.spin[1]) * u, P, fx); },
+  duration: WHIRL_END, equip: 'greatSword', rate: 36, rootRate: 40, blendOut: 0.6,
+  fn(u, P, fx, sec) { whirlPose(P, fx, WHIRL_OUT, sec, kf(sec, [0, 1], [0.13, 0])); fx.trail = sec < 0.1; },
 };
 // 키를 뗀 때(el 초)에 돌던 바퀴가 끝나는 때(초). 돌기 전에 떼도 한 바퀴는 돈다
-export const greatWhirlStop = (el) => GREAT_WHIRL.from + Math.max(1, Math.ceil((el - GREAT_WHIRL.from) / GREAT_WHIRL.turn)) * GREAT_WHIRL.turn;
+export const greatWhirlStop = (el) => whirlTime(Math.max(1, Math.ceil(whirlTurns(el) - 1e-9)));
 
 // ── 2차 액티브 시안: 기를 모아 앞을 강하게 찌르기 (이름 가안 '대검 찌르기') ──
 // ① 준비: 오른 허리에 쥔 칼을 앞으로 가로질러 왼 허리로 가져오며 몸을 왼쪽으로 튼다 (칼끝은 정면으로 겨눈다)
@@ -385,10 +444,9 @@ ACTIONS.greatThrust = {
 
 // 날이 앞서게 자루 둘레로 비트는 값: 칼끝이 움직이는 방향을 장면마다 재어, 날 면이 그 방향과 나란하도록 맞춘 값
 // (날이 양쪽에 있는 칼이라 π 만큼 돈 것은 같은 모습: 더블 점프·회전베기가 -π 로 끝나도 평소 자세와 같다)
-// DASH·STRIKE·WHIRL 은 u(0~1), AIR 는 누른 뒤 흐른 초, SLAM 은 동작 초
+// DASH·STRIKE 는 u(0~1), AIR 는 누른 뒤 흐른 초, SLAM 은 동작 초
 const AIR_TWIST = [[0, 0.04], [0.033, 0.2], [0.05, 0.21], [0.067, 0.03], [0.1, -1.86], [0.117, -1.89], [0.15, -1.58], [0.183, -1.17], [0.217, -0.51], [0.267, -0.51], [0.283, -0.8], [0.333, -1.08], [0.35, -1.11], [0.383, -1.05], [0.5, -1.05], [0.533, -0.98], [0.617, -0.95], [0.717, -1.08], [0.75, -0.98], [0.767, -0.85], [0.817, -0.2], [0.85, 0], [1, 0]];
 const SLAM_TWIST = [[0, 0], [0.217, 0], [0.233, 0.44], [0.25, 0.5], [0.267, -0.37], [0.283, -0.88], [0.3, -1], [0.317, -0.94], [0.367, -0.41], [0.417, -0.02], [0.5, -0.02], [0.517, -0.22], [0.533, -0.83], [0.55, -1.29], [0.583, -0.96], [0.6, -0.85], [0.633, -0.74], [0.667, -0.44], [0.75, -0.55], [0.783, -0.09], [0.8, 0], [1.4, 0]];
-const WHIRL_TWIST = [[0, 0], [0.149, -0.04], [0.158, 0.13], [0.167, -0.07], [0.184, -0.19], [0.193, -0.42], [0.202, -0.76], [0.211, -1.61], [0.219, -2.59], [0.228, -2.85], [0.237, -2.96], [0.289, -2.93], [0.307, -3.1], [0.325, -3.14], [0.84, -3.14], [1, 0]];
 // (잰 값은 장면마다 앞뒤로 흔들려 손목이 한 장면에 30~40도씩 휙휙 비틀렸다: 같은 흐름을 따라가되 고르게 편 값)
 const STRIKE_TWIST = [[0, 0], [0.405, 0], [0.5, -1.65], [0.57, -1.75], [0.72, 0], [1, 0]]; // kf 로 읽는다 (키 사이를 부드럽게)
 
@@ -506,5 +564,38 @@ ACTIONS.greatSlam = {
       P['head.rx'] = -0.5 * P['spine.rx'];
       wideStance(P, 0.8 * k);
     }
+  },
+};
+
+// ── 파쇄참 (Lv 40 액티브 SKILLS.greatCrash): 대검을 머리 위로 들고 기를 모았다가, 앞으로 뛰어올라 내려앉는 순간 땅을 세로로 내려 벤다 ──
+// 초: up 다 든 때 · leap 발이 떠 있는 동안 (나아가는 것은 main.js) · hit 땅에 닿는 때 · stay 박힌 채 버티는 끝 · dur 길이
+export const GREAT_CRASH = { up: 0.3, leap: [0.5, 1.08], hit: 1.1, stay: 1.42, dur: 1.8 };
+ACTIONS.greatCrash = {
+  duration: GREAT_CRASH.dur, hitAt: GREAT_CRASH.hit / GREAT_CRASH.dur, equip: 'greatSword', rate: 36, rootRate: 60, trail: [(GREAT_CRASH.leap[1] - 0.12) / GREAT_CRASH.dur, (GREAT_CRASH.hit + 0.05) / GREAT_CRASH.dur],
+  fn(u, P, fx) {
+    const { up, leap: [T0, TL], hit, stay, dur } = GREAT_CRASH, sec = u * dur;
+    twoHand(P, fx);
+    const s = Math.min(1, Math.max(0, (sec - T0) / (TL - T0))), air = 4 * s * (1 - s), k = sm(air, 0, 0.35);
+    // 칼: 강베기 길을 파쇄참 박자로 (든 채로 뛰어올랐다가, 내려앉기 직전부터 내리벤다)
+    const v = lin(sec, [[0, 0], [up, 0.3], [TL - 0.2, 0.48], [hit, 0.6], [hit + 0.12, 0.74], [stay, 0.74], [dur, 1]]);
+    const q = kf(sec, [up - 0.05, 0], [up + 0.05, 0.6], [T0 - 0.03, 1.2], [T0 + 0.03, 0]); // 모을수록 세게 떨린다
+    fx.grip = strikeGrip(v, Math.sin(sec * 90) * 0.04 * q);
+    fx.trail = sec > TL - 0.12 && sec < hit + 0.05;
+    legs(P, kf(sec, [0, 0], [up, 0.45], [T0 - 0.07, 1], [T0 + 0.05, 0, 'in']), [-0.85, 1.5], [-1.05, 1.5], 0.1); // 모으며 깊이 눌러 앉았다가 박차고 오른다
+    wideStance(P, kf(sec, [0, 0], [up, 0.9], [T0, 0.9], [T0 + 0.1, 0.2], [dur, 0]));
+    P['root.py'] = air * 0.72;
+    P['hipL.rx'] -= 0.8 * k; P['kneeL.rx'] += 1.15 * k; P['hipR.rx'] += 0.3 * k; P['kneeR.rx'] += 1 * k; // 왼무릎은 앞으로 끌어올리고 오른발은 뒤로
+    P['footL.rx'] += 0.3 * k; P['footR.rx'] += 0.35 * k;
+    const since = sec - hit, jolt = since > 0 ? Math.sin(since * 60) * Math.exp(-since * 12) : 0; // 땅을 찍은 울림
+    P['spine.rx'] += kf(sec, [0, 0], [up, 0.04], [T0 - 0.07, 0.3], [T0 + 0.2, -0.34], [TL - 0.14, -0.36], [hit, 0.3, 'in'], [stay, 0.3], [dur, 0]); // 활처럼 젖혔다가 접는다
+    const g = kf(sec, [TL - 0.2, 0], [TL - 0.02, 0.6, 'in'], [hit + 0.05, 1, 'out'], [stay, 1], [dur - 0.04, 0]); // 내려오며 두 발을 뻗어 딛고, 닿으면서 주저앉는다
+    if (g > 0) { // 내려앉아 깊이 굽힌 채 버텼다가 일어난다
+      const lean = P['spine.rx'], keep = ['hipL.rx', 'kneeL.rx', 'footL.rx', 'hipR.rx', 'kneeR.rx', 'footR.rx', 'pelvis.py'].map((n) => [n, P[n] ?? 0]);
+      legs(P, g, [-0.3, 1.28], [-1.02, 1.42], 0);
+      for (const [n, x] of keep) P[n] += x * (1 - g); // 공중에서 접은 다리에서 이어지게 (legs 는 하던 다리를 지운다)
+      P['spine.rx'] = lean * (1 - g) + (0.62 + jolt * 0.07) * g;
+      wideStance(P, 0.8 * g);
+    }
+    P['head.rx'] = -0.5 * P['spine.rx'];
   },
 };

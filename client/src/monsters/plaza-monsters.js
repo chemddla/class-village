@@ -812,6 +812,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   let owned = false;
   let followUntil = 0; // 이때까지 받은 상태를 따름 (performance.now ms): 소식이 끊기면 스스로 정함
   let foeSid = null; // 상대하는 학생 (쫓거나 도망치거나 노려보는)
+  let taunted = false; // 기사에게 도발당한 동안 (client/src/monsters/taunt.js)
   let mySid = null;
   let refreshAt = 0; // 이때 상대할 학생을 다시 고름 (performance.now ms)
   let atkSeq = 0; // 공격을 시작한 횟수 (받는 화면이 새 공격을 알아챔)
@@ -825,6 +826,16 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     mySid = ctx.sid;
     const find = (sid) => ctx.people.find((p) => p.sid === sid) ?? null;
     if (follow) return foeSid ? find(foeSid) : null;
+    const knight = ctx.taunt && air <= GUGU_HIGH && mon.state !== 'die' && mon.state !== 'gone' ? find(ctx.taunt) : null;
+    if (knight) { // 도발당함 (기사): 성격·먼저 상대하던 학생과 상관없이 기사에게 화가 나 쫓아간다. 자던 것도 깨고 나들이도 그만둔다 (높이 날고 있으면 내려온 뒤에)
+      if (trip) stopTrip();
+      angry = taunted = true;
+      alertLeft = 0;
+      sinceHit = Math.min(sinceHit, 1);
+      foeSid = knight.sid;
+      return knight;
+    }
+    taunted = false;
     const cur = foeSid && find(foeSid);
     const now = performance.now();
     // 상대하던(때린) 학생이 은신함: 알아보지 못하고 경계만 한다 (다시 맞으면 경계가 이어진다)
@@ -1722,6 +1733,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       if (mode !== 'chase') { path = null; detour = 0; chaseStuck = 0; } // 다시 쫓기 시작하면 길을 새로 찾는다
       // 제 길에서 너무 멀어지면 그만두고 돌아감
       if (!follow && (mode === 'flee' || mode === 'chase' || mode === 'rage') && Math.hypot(tx - px, tz - pz) > (angry || mode === 'flee' ? ANGRY_LEASH : LEASH)) {
+        if (taunted) ctx?.freeTaunt?.(); // 제 길에서 너무 멀어지면 도발도 풀린다
         mode = 'route';
         angry = false;
       }

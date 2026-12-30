@@ -50,7 +50,7 @@ assert.equal(got('a', 'raid').at(-1)[2][3], max - RAID_DPS_MAX);
 
 // 기절: 하던 패턴이 끊기고 1초 동안 움직임·새 패턴이 없다. 레이드 밖 학생 것은 버림
 assert.ok(!raid.stun('zz', 1), '들어오지 않은 학생');
-assert.ok(raid.stun('a', 99), '길어도 1초까지만');
+assert.ok(raid.stun('a', 99), '길어도 1.5초까지만 (파쇄참)');
 const acts = got('a', 'raidAct').length, still = got('a', 'raid').at(-1)[2].slice(0, 3);
 for (let i = 0; i < 9; i++) { now += 100; room.tick(); }
 assert.equal(got('a', 'raidAct').length, acts, '기절한 동안 패턴 없음');
@@ -149,6 +149,38 @@ assert.ok(raid.enter(c, players.get('c')));
 Object.assign(players.get('c'), { x: toCm(RAID.x), z: toCm(RAID.z) }); // 포탈이 옮겨 줌 (index.js)
 room.tick();
 assert.equal(got('c', 'raid').at(-1)[2][3], max);
+
+// 도발: 기사가 가까이 있을 때만 걸리고, 그동안 보스는 다른 학생이 더 가까워도 기사 쪽으로 간다. 끝나면 풀린다
+{
+  const k = join('k', 'n:기사');
+  assert.ok(raid.enter(k, players.get('k')));
+  room.tick();
+  const boss = () => got('c', 'raid').at(-1)[2], put = (sid, dx, dz) => Object.assign(players.get(sid), { x: boss()[0] + toCm(dx), z: boss()[1] + toCm(dz) });
+  assert.ok(!raid.taunt('zz', 8), '들어오지 않은 학생');
+  put('k', 60, 0);
+  assert.ok(!raid.taunt('k', 8), '너무 멀면 안 걸림');
+  let seen = 0;
+  for (let n = 0; n < 6; n++) { // 기사와 다른 학생을 보스의 양쪽에, 다른 학생을 더 가까이 둔다
+    const side = n % 2 ? 1 : -1;
+    put('k', 9 * side, 0); put('c', -5 * side, 0);
+    assert.ok(raid.taunt('k', 8));
+    const old = got('c', 'raidAct').length;
+    for (let i = 0; i < 70; i++) {
+      const at = boss().slice(0, 2), was = got('c', 'raidAct').length;
+      now += 100; room.tick();
+      const act = got('c', 'raidAct');
+      if (act.length === was) continue;
+      const p = players.get('k'), rot = act.at(-1)[2][3] / 1000, want = Math.atan2(p.x - at[0], p.z - at[1]); // 새 패턴은 노린 학생을 보고 시작한다
+      assert.ok(Math.abs(Math.atan2(Math.sin(rot - want), Math.cos(rot - want))) < 0.35, `도발한 기사 쪽으로 패턴을 쓴다 (${rot.toFixed(2)} · ${want.toFixed(2)})`);
+    }
+    seen += got('c', 'raidAct').length - old;
+    for (let i = 0; i < 40; i++) { now += 100; room.tick(); } // 도발이 풀리고 하던 패턴도 끝난다
+  }
+  assert.ok(seen > 0, '도발하는 동안에도 패턴을 쓴다');
+  raid.out(k);
+  room.clients.splice(room.clients.indexOf(k), 1);
+  players.delete('k');
+}
 
 classes.flush();
 fs.rmSync(process.env.DATA_DIR, { recursive: true, force: true });

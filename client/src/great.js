@@ -1,11 +1,11 @@
 // 대검사(2차 전직) 나무 대검으로 싸우기: 무엇에 맞는지 · 얼마나 센지 · 특성 '묵직한 날' (shared/world.js JOB2.great · 설계 docs/2차_전직_설계.md 2-4)
 // main.js 는 여기 함수를 부르기만 한다 (기사·쌍검사 것과 섞이지 않게 대검사 것은 이 파일에 모음)
 import { ANIM, JOB2, SKILLS, defCut } from '../../shared/world.js';
-import { GREAT_SLASH, GREAT_SLASH2, GREAT_SLASH3, GREAT_SLASH3C, GREAT_STRIKE, GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_THRUST, greatWhirlStop } from './villager/great-actions.js';
+import { GREAT_SLASH, GREAT_SLASH2, GREAT_SLASH3, GREAT_SLASH3C, GREAT_STRIKE, GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_THRUST, GREAT_CRASH, greatWhirlStop, whirlSpeed } from './villager/great-actions.js';
 
 const G = JOB2.great;
 export const GREAT_TOOL = G.tool;
-export { GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_THRUST, greatWhirlStop };
+export { GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_THRUST, GREAT_CRASH, greatWhirlStop };
 
 // ── 맞는 자리 ──
 // 기본 공격(1·2·3타 모두): 앞쪽 넓은 부채꼴 · 2.0m 안 · 좌우 80°쯤 (몽둥이·목검은 1.4m · 57°) → 둘레 여러 마리가 함께 맞는다
@@ -36,7 +36,33 @@ export function inGreatThrust(ax, az, rot, bx, bz) {
 }
 
 // 대회전(Lv 35 액티브): 둘레 SKILLS.greatSpin.radius m 안이면 어느 쪽이든
+// 대회전의 n번째(1부터) 베기 때 도는 빠르기 (처음의 몇 배)
+export const greatSpinSpeed = (n) => whirlSpeed((n - 0.5) / 2);
 const inGreatWhirl = (ax, az, _rot, bx, bz) => Math.hypot(bx - ax, bz - az) <= SKILLS.greatSpin.radius;
+
+// 파쇄참(Lv 40 액티브): 내려앉은 자리에서 앞으로 reach m · 좌우 width m 는 직격, 앞 ahead m 자리 둘레 splashR m 는 충격파
+export function inGreatCrash(ax, az, rot, bx, bz) {
+  const C = SKILLS.greatCrash, dx = bx - ax, dz = bz - az;
+  const ahead = dx * Math.sin(rot) + dz * Math.cos(rot), side = dx * Math.cos(rot) - dz * Math.sin(rot);
+  return ahead > -0.3 && ahead < C.reach && Math.abs(side) < C.width;
+}
+// 파쇄참이 뛰는 거리 (m): 보통은 dist, 뛰는 길 앞에 몬스터가 있으면 그 몬스터가 칼에 바로 맞을 만큼만 뛴다 (바로 앞에 붙어 있으면 제자리에서)
+// mobs: [{ x, z, r: 몸 반지름 }]
+export function crashLeap(ax, az, rot, mobs) {
+  const C = SKILLS.greatCrash;
+  let near = Infinity, dist = C.dist;
+  for (const m of mobs) {
+    const dx = m.x - ax, dz = m.z - az, ahead = dx * Math.sin(rot) + dz * Math.cos(rot), side = Math.abs(dx * Math.cos(rot) - dz * Math.sin(rot));
+    if (ahead <= 0 || ahead >= near || side >= Math.max(C.width, m.r)) continue;
+    near = ahead;
+    dist = Math.min(C.dist, Math.max(0, ahead - Math.max(C.ahead, m.r + 0.6))); // 큰 몬스터는 몸 앞에 내려앉는다
+  }
+  return dist;
+}
+const inCrashWave = (ax, az, rot, bx, bz) => {
+  const C = SKILLS.greatCrash;
+  return Math.hypot(bx - ax - Math.sin(rot) * C.ahead, bz - az - Math.cos(rot) * C.ahead) <= C.splashR;
+};
 
 // 동작 이름 → 대검 휘두르기 (대검 동작이 아니면 null). power: 무기 공격력(atkOf, 한 대 배수 2.8 이 이미 곱해짐)에 곱하는 값
 // 스킬은 목검과 같은 기준이 되게 한 대 배수를 나눠 둔다 (기본 공격만 느린 만큼 한 대가 세다)
@@ -50,6 +76,8 @@ export function greatMelee(action) {
   if (action === 'greatDash' || action === 'greatAir') return { hits: inGreatSwing, power: GREAT_MOVE_POWER[action], kind: 'slash' };
   if (action === 'greatSlam') return { hits: inGreatSlam, power: GREAT_MOVE_POWER.greatSlam, kind: 'slam' };
   if (action === 'greatThrust') return { hits: inGreatThrust, power: SKILLS.greatThrust.power / G.mult, kind: 'thrust' };
+  // 파쇄참: 한 몬스터는 한 번만 맞는다 (칼에 닿았으면 직격, 아니면 충격파). direct 로 몬스터마다 세기와 기절을 가른다
+  if (action === 'greatCrash') return { hits: (...a) => inGreatCrash(...a) || inCrashWave(...a), direct: inGreatCrash, power: SKILLS.greatCrash.power / G.mult, wave: SKILLS.greatCrash.splash / G.mult, kind: 'crash' };
   if (action === 'greatWhirl') return { hits: inGreatWhirl, power: SKILLS.greatSpin.power / G.mult, kind: 'whirl' };
   if (action === 'greatStrike') return { hits: inGreatSlam, power: SKILLS.slash.power / G.mult, kind: 'slam' };
   return null;
@@ -86,6 +114,9 @@ export function addGreatTables({ ATTACKS, STRIKE_STEP, STRIKE_CHARGE, NEXT_SWING
   const tw = [GREAT_THRUST.hold[1] * t - 0.03, 0.72 * t];
   STRIKE_STEP[ANIM.GREAT_THRUST] = [tw, (GREAT_THRUST.lunge * Math.PI) / (2 * (tw[1] - tw[0]))];
   STRIKE_CHARGE[ANIM.GREAT_THRUST] = { at: GREAT_THRUST.hold[0] * t + 0.05, tip: '나무대검', off: [0, 0.75, 0], dur: (GREAT_THRUST.hold[1] - GREAT_THRUST.hold[0]) * t - 0.15, rate: 160 };
+  // 파쇄참: 머리 위로 든 채 버티는 동안 칼끝으로 빛줄기가 모인다 (뛰어나가는 것은 main.js 가 GREAT_CRASH.leap 으로)
+  ATTACKS.add(ANIM.GREAT_CRASH);
+  STRIKE_CHARGE[ANIM.GREAT_CRASH] = { at: GREAT_CRASH.up - 0.08, tip: '나무대검', off: [0, 0.75, 0], dur: GREAT_CRASH.leap[0] - GREAT_CRASH.up + 0.05, rate: 200, life: 0.16, radius: [1, 1.8] };
   // 기 모은 3타: 몸을 더 틀어 버티는 동안 칼끝으로 모여든다 (이어받은 3타가 흐른 시간부터 잰 때)
   const c = GREAT_SLASH3C.dur;
   // 기 모은 3타: 다 감은 때부터 벤 직후까지 앞으로 크게 뛰어들며 벤다 (1m쯤 · sin 한 봉우리 넓이 = 최고 빠르기 × 길이 × 2/π)
@@ -107,4 +138,5 @@ export function greatReleaseAt(act, el) {
   return act === ANIM.GREAT_SLASH3C && el < GREAT_SLASH3C.hold[1] * GREAT_SLASH3C.dur - 0.05 ? GREAT_SLASH3C.raise : null;
 }
 // 대검 찌르기: 기를 모으는 동안(다 모으기 전)은 방향키로 찌를 쪽을 천천히 맞출 수 있다 (el: 흐른 초)
-export const greatThrustAim = (act, el) => act === ANIM.GREAT_THRUST && el < GREAT_THRUST.hold[1] * GREAT_THRUST.dur;
+// 파쇄참도 뛰어오르기 전까지 내려찍을 쪽을 맞춘다
+export const greatThrustAim = (act, el) => (act === ANIM.GREAT_THRUST && el < GREAT_THRUST.hold[1] * GREAT_THRUST.dur) || (act === ANIM.GREAT_CRASH && el < GREAT_CRASH.leap[0]);
