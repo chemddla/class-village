@@ -404,7 +404,7 @@ function makeHud() {
 }
 
 // 난이도 고르기 창: 던전 들어가는 포탈에 들어서면 뜬다. 내 레벨이 모자란 난이도는 잠겨 있다 (던전마다 입장 레벨이 다르다)
-function makePicker(onPick, onClose) {
+function makePicker(onPick, onBack, onClose) {
   const el = document.createElement('div');
   el.id = 'dgPick';
   el.className = 'hidden';
@@ -419,11 +419,23 @@ function makePicker(onPick, onClose) {
     list.appendChild(b);
     return b;
   });
+  // 파티 친구가 하고 있는 판으로 들어가기 (서버가 있다고 알려 줄 때만 맨 위에)
+  const again = document.createElement('button');
+  again.type = 'button';
+  again.innerHTML = '<b>친구에게 가기</b><span></span>';
+  again.addEventListener('click', () => onBack(kind));
   for (const b of el.querySelectorAll('.dg-close')) b.addEventListener('click', onClose);
   document.body.appendChild(el);
   return {
+    // 서버 'dgCan': [던전 번호, 난이도, 입장료, 안에 있는 친구 이름들]
+    again([k, d, fee, names]) {
+      if (k !== kind || !DG_DIFFS[d]) return;
+      again.querySelector('span').textContent = [`하던 ${DG_DIFFS[d].name} 던전`, names.join(', '), fee > 0 && `입장료 ${fee.toLocaleString()}원`].filter(Boolean).join(' · ');
+      list.prepend(again);
+    },
     open(myLv, k = 0, shopLv = 0, money = 0) {
       kind = k;
+      again.remove();
       const DN = DUNGEONS[k];
       el.querySelector('h3').textContent = DN.name;
       btns.forEach((b, d) => {
@@ -489,9 +501,9 @@ function* buildSlot(group, k, kind) {
   return { kind, gates, clues, cull, traps, exit, clear, clearT: 0, labels: [exit.label, clear.label], fresh: true };
 }
 
-// onPick(난이도, 던전 번호) · onGo() 출발 · onJoin(파티장 sid, 입장이면 true) 파티장의 물음에 답하기 · onLeave() 던전 나가기
+// onPick(난이도, 던전 번호) · onBack(던전 번호) 친구가 하던 판으로 · onGo() 출발 · onJoin(파티장 sid, 입장이면 true) 파티장의 물음에 답하기 · onLeave() 던전 나가기
 // maps: 들어가는 포탈을 붙일 맵 { field, forest } (그 맵과 함께 보이고 숨는다)
-export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
+export function createDungeon({ scene, maps, onPick, onBack, onGo, onJoin, onLeave }) {
   const slots = new Map(); // '칸:던전' → { group, steps: 만드는 중이면 buildSlot, 다 되면 null, …buildSlot 이 돌려준 것 }
   let slot = -1; // 지금 있는 칸 (밖이면 -1)
   let shown = null; // 지금 보이는 칸 그림 (다 만들어진 것만)
@@ -543,7 +555,7 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
   DUNGEONS.forEach((D, kind) => { if (maps[D.gate.map]) addEntry(kind, maps[D.gate.map]); });
 
   const hud = makeHud();
-  const picker = makePicker((d, kind) => { picker.close(); onPick(d, kind); }, () => picker.close());
+  const picker = makePicker((d, kind) => { picker.close(); onPick(d, kind); }, (kind) => { picker.close(); onBack(kind); }, () => picker.close());
   // 출발 단추: 출발 전, 던전 안에 있는 동안 (함께 갈 친구를 기다렸다가 누른다)
   const go = makeBox('dgGo', '<button type="button" data-act="go">출발!</button><span></span>', { go: () => onGo() });
   const goSpan = go.querySelector('span');
@@ -681,7 +693,7 @@ export function createDungeon({ scene, maps, onPick, onGo, onJoin, onLeave }) {
       if (slot < 0) return false;
       const st = mine();
       menu.querySelector('h3').textContent = dgOf(slot).name;
-      menu.querySelector('p').textContent = st ? `${DG_DIFFS[st[3]].name} · 나가면 이 판에서 빠져요 (다시 들어오면 새 판)` : '';
+      menu.querySelector('p').textContent = st ? `${DG_DIFFS[st[3]].name} · ${st[4] > 1 ? '친구가 남아 있으면 포탈에서 다시 들어올 수 있어요' : '나가면 이 판은 끝나요'}` : '';
       menu.classList.toggle('hidden');
       return true;
     },

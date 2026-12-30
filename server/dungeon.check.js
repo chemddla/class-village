@@ -80,5 +80,47 @@ const OUT = [-1, -1, -1];
   assert.match(w.last('a', 'dgNo'), /^c님: .*Lv/); assert.equal(w.did('b', 'dgAsk'), 0);
   w.say('d', 'dgEnter', [0, 0]); assert.equal(w.last('d', 'dg')[4], 1);
 }
+// 하던 판에 다시 들어가기: 스스로 나온 파티원 · 접속이 끊겨 번호가 바뀐 학생 · 나중에 온 파티원
+{
+  const w = world(), in0 = (s) => dgSlot(fromCm(w.players.get(s).x), fromCm(w.players.get(s).z));
+  for (const s of 'abcd') w.room.who.set(s, { id: `id-${s}` });
+  for (const s of 'abcd') w.players.get(s).xp = xpAt(dgEntryLv(0, 1));
+  w.room.village.built.shop = 1;
+  w.say('b', 'dgCan', 0); assert.equal(w.did('b', 'dgCan'), 0, '하는 판이 없으면 답이 없다');
+  w.say('a', 'dgEnter', [1, 0]); for (const s of 'bc') w.say(s, 'dgJoin', ['a', true]);
+  w.say('a', 'dgGo');
+  const k = in0('a');
+  w.say('b', 'dgLeave'); assert.equal(in0('b'), -1);
+  const money = w.players.get('b').c;
+  w.say('b', 'dgCan', 0); assert.deepEqual(w.last('b', 'dgCan'), [0, 1, 0, ['a', 'c']]);
+  w.say('b', 'dgBack', 0); assert.equal(in0('b'), k); assert.equal(w.players.get('b').c, money, '낸 입장료는 다시 안 낸다');
+  assert.equal(w.last('a', 'dg')[4], 3, '돌아온 것이면 사람 수 그대로');
+  // c 가 완전히 끊겼다가 새 번호(d)로 돌아옴: 파티에서도 빠졌지만 저장 열쇠로 알아본다
+  w.room.who.delete('c'); w.room.party.gone('c'); w.room.dungeon.gone('c'); w.players.delete('c');
+  w.say('d', 'dgBack', 0); assert.equal(in0('d'), -1, '모르는 학생은 못 들어간다');
+  w.room.who.set('d', { id: 'id-c' });
+  w.say('d', 'dgBack', 0); assert.equal(in0('d'), k);
+  for (const bad of [null, undefined, -1, 99, '0', {}]) { w.say('b', 'dgBack', bad); w.say('b', 'dgCan', bad); }
+  // 깬 판에는 다시 못 들어간다
+  w.say('b', 'dgLeave');
+  const { DUNGEONS, dgMobId } = await import('../shared/dungeon.js');
+  DUNGEONS[0].mobs.map((m, i) => [m.zone, i]).sort((x, y) => x[0] - y[0]).forEach(([, i]) => assert.ok(w.room.dungeon.kill(dgMobId(k, i), 'a')));
+  w.say('b', 'dgBack', 0); assert.equal(in0('b'), -1); assert.match(w.last('b', 'dgNo'), /끝났어요/);
+}
+// 혼자 출발한 판에 나중에 파티가 된 친구: 레벨·입장료를 보고, 몬스터 체력도 사람 수만큼
+{
+  const w = world(), in0 = (s) => dgSlot(fromCm(w.players.get(s).x), fromCm(w.players.get(s).z));
+  w.room.village.built.shop = 1;
+  for (const s of 'ab') w.players.get(s).xp = xpAt(dgEntryLv(0, 1));
+  w.say('b', 'partyLeave'); w.say('c', 'partyLeave');
+  w.say('a', 'dgEnter', [1, 0]); w.say('a', 'dgGo');
+  w.say('b', 'dgBack', 0); assert.equal(in0('b'), -1, '파티가 아니면 못 들어간다');
+  for (const s of 'bc') { w.say(s, 'partyJoin', 'a'); w.say('a', 'partyReqAnswer', [s, true]); }
+  w.say('c', 'dgBack', 0); assert.match(w.last('c', 'dgNo'), /Lv/); assert.equal(in0('c'), -1);
+  const money = w.players.get('b').c;
+  w.say('b', 'dgBack', 0); assert.equal(in0('b'), in0('a'));
+  assert.ok(w.players.get('b').c < money, '처음이면 입장료를 낸다');
+  assert.equal(w.last('a', 'dg')[4], 2);
+}
 console.log('파티 던전 입장 검사 통과');
 process.exit(0); // 저장 타이머가 남아 있다

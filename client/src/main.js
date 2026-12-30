@@ -463,6 +463,7 @@ function openDuty(kind) {
 const dungeon = createDungeon({
   scene, maps: { field, forest, swamp }, // (사막은 처음 들어갈 때 만들므로 showDesert 가 attach) · 던전마다 들어가는 포탈을 붙일 맵 (shared/dungeon.js DUNGEONS 의 gate.map)
   onPick: (d, kind) => room?.send('dgEnter', [d, kind]),
+  onBack: (kind) => room?.send('dgBack', kind),
   onGo: () => room?.send('dgGo'),
   onJoin: (sid, yes) => room?.send('dgJoin', [sid, yes]),
   onLeave: () => room?.send('dgLeave'),
@@ -8971,6 +8972,7 @@ function attach(r) {
   // 던전 판 상태: [칸, 열린 길목, 쓰러뜨린 몬스터 차례…] · 문이 막 열림
   r.onMessage('dg', (st) => { if (Array.isArray(st)) { dgDead = dungeon.setState(st); inkBlind.classList.toggle('sand', onDesert || dungeon.cave); dgFill(); } });
   r.onMessage('dgNo', (text) => toast(text));
+  r.onMessage('dgCan', (m) => dungeon.picker.again(m));
   r.onMessage('dgOpen', ([k, open]) => { const text = k === dungeon.slot && onDungeon && dungeon.openText(k, open); if (text) toast(text); });
   r.onMessage('dgAsk', ([sid, name, d, kind]) => dungeon.ask(sid, name, d, kind)); // 파티장이 던전에 들어가려 함: 입장 / 거절
   r.onMessage('dgAskEnd', () => dungeon.closeAsk());
@@ -10228,7 +10230,10 @@ function updateMe(dt) {
   const dgGate = dgD < DG_PORTAL.reach ? (onDungeon ? 1 : 0) : dgC && Math.hypot(me.x - dgC.x, me.z - dgC.z) < DG_PORTAL.reach ? 2 : -1;
   if (dgGate >= 0 && local.dgGate !== dgGate && room) {
     if (dgGate >= 1) room.send('dgPortal', dgGate);
-    else dungeon.picker.open(levelOf(myXp).lv, dgKind, villageBuild ? buildLevel(villageBuild, 'shop') : 0, room?.state.players.get(room.sessionId)?.c ?? 0); // 입장료는 상점 Lv1 부터
+    else {
+      room.send('dgCan', dgKind); // 친구가 하고 있는 판이 있으면 'dgCan' 으로 답이 온다
+      dungeon.picker.open(levelOf(myXp).lv, dgKind, villageBuild ? buildLevel(villageBuild, 'shop') : 0, room?.state.players.get(room.sessionId)?.c ?? 0); // 입장료는 상점 Lv1 부터
+    }
   }
   local.dgGate = dgGate;
   if (dungeon.picker.shown && (onDungeon || dgD > 2.5)) dungeon.picker.close();
