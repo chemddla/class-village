@@ -504,6 +504,24 @@ export function mergeSkinned(root, skip = () => false) {
   }
 }
 
+// 뼈대 셈(THREE.Skeleton.update)을 바꿔, 뼈가 하나도 안 움직인 장면에는 뼈 그림을 그래픽 장치에 다시 올리지 않는다 (먼 몬스터·친구는 두 장면에 한 번만 움직인다)
+// hides(i): 참이면 그 뼈에 붙은 조각을 크기 0으로 접어 안 보이게 한다 (batchRigid)
+const BONE = new THREE.Matrix4();
+function updateBones() {
+  const { bones, boneInverses, boneMatrices: out } = this;
+  let moved = false;
+  for (let i = 0; i < bones.length; i++) {
+    const hide = this.hides?.(i);
+    if (!hide) BONE.multiplyMatrices(bones[i]?.matrixWorld ?? IDENTITY, boneInverses[i]);
+    for (let k = 0; k < 16; k++) {
+      const v = hide ? 0 : Math.fround(BONE.elements[k]);
+      if (out[i * 16 + k] !== v) { out[i * 16 + k] = v; moved = true; }
+    }
+  }
+  if (moved && this.boneTexture) this.boneTexture.needsUpdate = true;
+}
+THREE.Skeleton.prototype.update = updateBones;
+
 // 몬스터용: 굳은(휘지 않는) 부품을 재질마다 한 메시로 묶는다. 몬스터는 동작이 부품 하나하나를 직접 움직여서 미리 자리를 구워 넣을 수 없으므로,
 // 부품 자체를 뼈로 삼는다 (부품은 장면에 그대로 남아 움직이고, 묶은 메시가 그 자리를 따라 그린다). 깍깍이 한 마리 그리기 129번 → 20번 안팎.
 // 부품은 숨기지 않고 그리는 층(layers)만 바꿔 둔다: 동작이 부품을 숨기면(visible) 묶은 메시에서도 그 조각을 크기 0으로 접어 안 보이게 한다.
@@ -533,8 +551,11 @@ export function batchRigid(root, skip, { paint = false, ownPaint = false } = {})
     groups.get(key).push(m);
   });
   const out = [];
+  const bones = [], glows = []; // 묶음들이 뼈대 하나를 함께 쓴다: 따로 두면 몬스터 한 마리에 뼈 그림을 매 장면 대여섯 장씩 올렸다
   for (const [key, list] of groups) {
     if (list.length < 2) continue;
+    const first = bones.length;
+    bones.push(...list);
     const line = key[0] === 'o';
     const painted = key[0] === 'p';
     const T = line ? Math.max(...list.map((m) => m.userData.thickness)) : 0;
@@ -559,7 +580,7 @@ export function batchRigid(root, skip, { paint = false, ownPaint = false } = {})
         if (m.material.vertexColors) g.setAttribute('color', src.attributes.color?.clone() ?? new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
       }
       const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
-      for (let i = 0; i < n; i++) { si[i * 4] = b; sw[i * 4] = 1; }
+      for (let i = 0; i < n; i++) { si[i * 4] = first + b; sw[i * 4] = 1; }
       g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
       g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
       return g;
@@ -575,16 +596,17 @@ export function batchRigid(root, skip, { paint = false, ownPaint = false } = {})
     mesh.userData.batched = mesh.userData.toon = mesh.userData.merged = true; // merged: 캐릭터가 동작을 바꿀 때마다 도는 mergeSkinned 가 다시 묶지 않게 (꼭짓점 색을 잃어 하얗게 된다)
     mesh.userData.isOutline = !!list[0].userData.isOutline; // 이미 합쳐 둔 외곽선(두께 값 없음)도 외곽선이다: 외곽선 끄기가 통하게
     root.add(mesh);
-    const sk = new THREE.Skeleton(list, list.map(() => new THREE.Matrix4()));
-    mesh.bind(sk, IDENTITY);
-    const base = sk.update.bind(sk);
-    sk.update = () => {
-      base();
-      if (own) own.emissive.copy(mat0.emissive); // 그릴 때마다 (번쩍임은 모든 부품에 같은 값으로 걸린다)
-      list.forEach((m, i) => { if (!shown(m)) sk.boneMatrices.fill(0, i * 16, i * 16 + 16); });
-    };
+    if (own) glows.push([own, mat0]);
     for (const m of list) { m.userData.batched = true; m.layers.set(1); } // 카메라는 0번 층만 그린다
     out.push(mesh);
   }
+  if (!out.length) return out;
+  const sk = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4()));
+  sk.hides = (i) => !shown(bones[i]);
+  sk.update = () => {
+    updateBones.call(sk);
+    for (const [own, mat] of glows) own.emissive.copy(mat.emissive); // 그릴 때마다 (번쩍임은 모든 부품에 같은 값으로 걸린다)
+  };
+  for (const mesh of out) mesh.bind(sk, IDENTITY);
   return out;
 }
