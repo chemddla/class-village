@@ -952,7 +952,7 @@ export const SKILLS = {
   tenacity: { name: '집념', icon: '😤', type: 'passive', job: 'warrior', j2: 'great', lv: 40, take: 1.3, rest: 0.75, effect: '공격 중 움찔하지 않음 · 그때 받는 피해 +30%',
     desc: '대검으로 공격하는 동안 맞아도 멈추지 않아요. 대신 그때 맞으면 더 아파요' },
   // 흐름: 쌍검으로 맞힐 때마다 한 스택(최대 max), gap 초 안에 또 맞히면 이어지고 끊기면 모두 사라진다. 스택마다 기본 공격 빠르기 +step (client/src/dual.js)
-  flow: { name: '흐름', icon: '🌊', type: 'passive', job: 'warrior', j2: 'dual', lv: 40, stack: { step: 0.02, max: 10, gap: 3 }, effect: '맞힐 때마다 공격 속도 +2% (최대 +20%, 3초)',
+  flow: { name: '흐름', icon: '🌊', type: 'passive', job: 'warrior', j2: 'dual', lv: 40, stack: { step: 0.02, max: 10, gap: 5 }, effect: '맞힐 때마다 공격 속도 +2% (최대 +20%, 5초)',
     desc: '쌍검으로 쉬지 않고 맞힐수록 공격이 빨라져요' },
 };
 export const PASSIVE_LV = 15; // 첫 직업 패시브가 열리는 레벨
@@ -1113,7 +1113,7 @@ export const JOB2 = {
     // 기본 공격은 목검 1타를 오른손 → 왼손(좌우로 뒤집어) → 두 칼을 X자로 (TWIN1 → TWIN2 → TWIN3 → TWIN1 …), 목검보다 조금 빠르게
     tool: 'twinSword', toolName: '나무 쌍검', mult: 0.8, atk: 18, dura: 10000, crit: 0.05, traitReady: true, // traitReady: 특성이 실제로 붙음 (내 정보 창에 '아직 준비 중'을 떼고 보임)
     // 몰아치기: 맞힐 때마다 나에게 한 스택(최대 max), 스택마다 피해 +step. gap 초 안에 또 맞히면 이어지고(몬스터가 바뀌어도) 끊기면 모두 사라진다 (client/src/dual.js)
-    rush: { step: 0.03, max: 10, gap: 3 },
+    rush: { step: 0.03, max: 10, gap: 5 },
     steps: [
       { by: 'chain', n: 15, gap: 8, xp: 1500, what: '쉬지 않는 칼날: 숲·늪 몬스터를 8초 안에 이어서 15마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요. 몬스터가 많은 숲 어귀·갈대 어귀가 좋아요' },
       { by: 'kinds', kinds: ['dotori', 'somgeum'], n: 40, xp: 2500, what: '날쌘 놈 잡기: 도토리 다람쥐(숲)·소금쟁이(늪) 40마리', tip: '숲 어귀와 늪 갈대 어귀에 있어요' },

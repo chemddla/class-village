@@ -180,18 +180,20 @@ const w = { ...fresh(30), j2: 'dual' };
 assert.equal(giveJob2Tool(w), 'twinSword');
 assert.equal(giveJob2Tool(w), '');
 assert.ok(w.own.split(',').includes('woodSword') && w.own.split(',').includes('twinSword'), w.own);
-// 몰아치기·흐름: 맞힐 때마다 한 스택, 3초 안에 또 맞히면 이어지고 끊기면 처음부터. 둘은 따로 센다
+// 몰아치기·흐름: 맞힐 때마다 한 스택, 5초 안에 또 맞히면 이어지고 끊기면 처음부터. 둘은 따로 센다
 {
   const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
   near(rush.next(0), 0.03);
   for (let n = 1; n <= 12; n++) rush.hit(n * 1000);
   assert.equal(rush.count(12000), 10, '10스택까지');
   near(rush.k(12000), 0.3);
-  assert.equal(rush.until(12000), 15000);
+  assert.equal(rush.until(12000), 17000);
   assert.equal(flow.count(12000), 0, '흐름은 따로 센다');
-  assert.equal(rush.count(15001), 0, '3초가 지나면 모두 사라진다');
-  near(rush.next(15001), 0.03);
+  assert.equal(rush.count(16999), 10, '5초까지는 남는다');
+  assert.equal(rush.count(17001), 0, '5초가 지나면 모두 사라진다');
+  near(rush.next(17001), 0.03);
   for (let n = 0; n < 10; n++) flow.hit(n);
+  assert.equal(flow.until(9), 5009, '흐름도 5초');
   near(dualSwing(flow.k(9), false), 1.2);
   near(dualSwing(flow.k(9), true), 1.5);
   const one = makeStack({ step: 0.1, max: 2, gap: 1 });
