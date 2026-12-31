@@ -544,6 +544,31 @@ export const YARD_THEMES = {
     span(d, a, b) { droop(d, a, b, 0.44, 0.1, 0.12, 0.035, [0xd8c08c, 0xc4aa74]); },
     every: 2.5,
   },
+  // 마법탑: 밤하늘 빛 돌에 드문드문 박힌 별 · 완성: 문 앞 초승달과 여덟 갈래 별 · 테두리: 짙은 보랏빛 돌턱 → 수정을 얹은 기둥과 금 사슬
+  magetower: {
+    style: { cell: 0.5, c: [0x565e92], edge: 0x3c3a64, grout: 0x8f94bd },
+    tile(d, x, z) {
+      d.tileSlab(0.47, 0.47, x, z, d.pick([0x565e92, 0x4e5686, 0x606aa0]));
+      if (d.rand() < 0.22) { const a = d.rand() * TAU, r = 0.07 + d.rand() * 0.06, c = d.pick([0xffe9a8, 0xd8ccff, 0xffffff]); for (let i = 0; i < 4; i++) kite(d, x, z, a + (i * TAU) / 4, r * 0.32, r * 1.5, r * 0.32, 0.005, c); }
+    },
+    extra(d) {
+      d.medal(() => {
+        const { x, z } = d.mid;
+        d.ngon(x, z, 0.8, 28, 0.007, 0.007, 0xe0b850); d.ngon(x, z, 0.74, 28, 0.01, 0.01, 0x3a3f74);
+        for (let i = 0; i < 8; i++) kite(d, x, z, (i * TAU) / 8, 0.17, i % 2 ? 0.42 : 0.68, 0.09, i % 2 ? 0.013 : 0.016, i % 2 ? 0xc9b8ff : 0xffe08a);
+        d.ngon(x, z, 0.17, 18, 0.019, 0.019, 0xffffff); d.ngon(x + 0.06, z - 0.04, 0.14, 18, 0.022, 0.022, 0x3a3f74);
+      });
+    },
+    base(d, g) { d.box(g.L, 0.2, g.x, g.z, -0.02, 0.13, d.pick([0x4a4678, 0x544f86, 0x423e6c]), g.ry, 0.86); },
+    post(d, x, z) {
+      d.box(0.17, 0.17, x, z, 0, 0.42, 0x544f86);
+      d.box(0.21, 0.21, x, z, 0.42, 0.47, 0xe0b850);
+      d.ngon(x, z, 0.04, 6, 0.47, 0.57, 0x9be0ff, 0, 1, 2);
+      d.ngon(x, z, 0.08, 6, 0.57, 0.74, 0x9be0ff, 0, 1, 0.1);
+    },
+    span(d, a, b) { droop(d, a, b, 0.4, 0.1, 0.1, 0.03, [0xe0b850, 0xc49a38]); },
+    every: 2.5,
+  },
   // 훈련소: 다진 모래 판에 발자국 쓸린 줄 · 완성: 빨강·흰 과녁 · 테두리: 통나무 턱 → 붉은 띠를 두른 말뚝과 밧줄
   training: {
     style: { cell: 0.5, c: [0xe6cf9e], edge: 0x8a6440, grout: 0xcdb47e },

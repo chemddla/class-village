@@ -530,6 +530,20 @@ console.log('house: 가구 공방 안 통과');
   console.log('house: 훈련소 안 통과');
 }
 
+// 마법탑 안 (2026-12-31): 훈련소 동쪽 빈 띠, 부여대 앞에 선다
+{
+  const { MAGIC_LOT, MAGIC_ROOM: R, MAGIC_IN, MAGIC_OUT, MAGIC_SOLIDS, VISITS, visitDoor, floorOrigin } = await import('./house.js');
+  const { MAGIC_BENCH, isBlocked } = await import('./world.js');
+  const v = VISITS.magetower;
+  for (const dx of [-1, 1]) for (const dz of [-1, 1]) assert.equal(roomAt(R.x + dx * (R.w / 2 - 0.1), R.z + dz * (R.d / 2 - 0.1)), MAGIC_LOT, '방 구석까지 마법탑');
+  assert.ok(roomAt(...MAGIC_IN) === MAGIC_LOT && !v.blocked(...MAGIC_IN), '안 문 앞은 비어 있음');
+  for (const [x, z] of MAGIC_SOLIDS) assert.ok(v.blocked(x, z), '가구는 막힘');
+  assert.ok(v.blocked(MAGIC_BENCH.x, MAGIC_BENCH.z) && !v.blocked(MAGIC_BENCH.x, MAGIC_BENCH.z + 1), '부여대 앞에 설 수 있음');
+  assert.ok(!isBlocked(MAGIC_OUT[0], MAGIC_OUT[1] + 0.8, 0.3) && visitDoor('magetower', { built: { magetower: 1 }, work: {} })[1] <= MAGIC_OUT[1], '바깥 문 앞 (표지판은 Lv1 이 되면 치운다)');
+  for (let lot = 1; lot <= 30; lot++) for (const fl of [0, 1, 2, 3, 4]) assert.equal(roomAt(...floorOrigin(lot, fl)), lot, '집 방은 그대로');
+  console.log('house: 마법탑 안 통과');
+}
+
 // 고양이 용병 사무소 안 (2026-12-24): 훈련소 서쪽 빈 띠, 짓지 않아도 늘 들어간다
 {
   const { MERC_LOT, MERC_ROOM: R, MERC_IN, MERC_OUT, MERC_SOLIDS, MERC_DESK, VISITS, visitDoor, visitOpen, floorOrigin } = await import('./house.js');

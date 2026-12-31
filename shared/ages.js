@@ -218,6 +218,13 @@ export const BUILDINGS = {
     { look: '돌블록 용병 사무소 (큰 깃발)', steps: [{ stoneblock: 40, plank: 30, foak: 20, quill: 10 }, { stoneblock: 50, plank: 40, fir: 30, owl: 10 }, { stoneblock: 60, plank: 50, moss: 15, paint: 2 }, { stoneblock: 80, plank: 60, glowstone: 20, pincer: 10 }, { stoneblock: 100, plank: 70, wolf: 20, mane: 2 }],
       opens: ['함께 싸울 용병: 먹구름 (안개 늪)', '함께 싸울 용병: 부단장 은비 (들판·숲·늪)', '함께 싸울 용병: 단장 백호 (들판·숲·늪)', '함께 싸우는 시간 10분 → 15분', '한 파티에 용병 둘까지'] },
   ] },
+  // 마법탑: 레벨마다 무기에 부여할 수 있는 속성·방어구 내성이 늘어난다 (shared/magic.js MAGIC_OPEN · RESIST_PCT)
+  magetower: { name: '마법탑', ages: [
+    { look: '통나무 마법탑 (고깔지붕 · 떠 있는 수정)', steps: [{ pine: 30, graystone: 20, flower: 10 }, { birch: 40, graystone: 30, crayon: 10 }, { peachwood: 40, hardwood: 15, redstone: 30, flower: 20 }, { maple: 30, hardwood: 20, darkstone: 40, eraser: 10, bug: 8 }, { wood: 100, hardwood: 25, shinystone: 15, fossil: 3, spring: 15 }],
+      opens: ['부여대: 무기에 불·전기 속성 · 방어구에 노말·불·전기 내성 · 속성 강화 +1까지', '물 속성 · 물 내성', '풀 속성 · 풀 내성 · 속성 강화 +2까지', '땅 속성 · 땅 내성', '방어구 내성 6% → 8% · 속성 강화 +3까지'] },
+    { look: '돌블록 마법탑 (빛나는 별 고리)', steps: [{ stoneblock: 40, plank: 30, foak: 20, spore: 10 }, { stoneblock: 50, plank: 40, fir: 30, owl: 10 }, { stoneblock: 60, plank: 50, moss: 15, paint: 2 }, { stoneblock: 80, plank: 60, glowstone: 30, glow: 15 }, { stoneblock: 100, plank: 70, glowmush: 20, glowstone: 30, momfur: 2 }],
+      opens: ['얼음 속성', '어둠 속성 · 어둠 내성 · 속성 강화 +4까지', '방어구 내성 8% → 10%', '용 속성 · 속성 강화 +5까지', '방어구 내성 10% → 12% · 부여하는 돈 절반'] },
+  ] },
   ranch: { name: '사육장', ages: [
     { look: '통나무 울타리 사육장', steps: [{ oak: 30, branch: 30 }, { oak: 40, pine: 40, graystone: 30, fluff: 15 }, { birch: 30, pine: 70, maple: 20, hardwood: 20, fruit: 20, crayon: 10 }, { oak: 60, peachwood: 60, redstone: 40, flower: 30, spring: 15, bug: 10 }, { wood: 120, hardwood: 30, oldwood: 4, fruit: 40, whisker: 15, fossil: 5, fish: 15 }],
       opens: null }, // 아래 RANCH 에서 채운다 (Lv1~5)
@@ -288,7 +295,7 @@ export const ranchDropOf = (k) => (k <= -2 ? -2 - k : -1);
 export const BUILD_REACH = 3.5; // 공사 표지판에서 이만큼(m) 안이어야 재료를 낼 수 있다
 // 새 마을: 아무것도 안 지음. open: 선생님이 연 공사 (학급 마을은 다리 둘부터, 체험 마을은 모두)
 // 늘 열려 있는 공사 (선생님이 닫을 수 없다): 마을회관 (이게 서야 다른 건물을 짓는다) · 상점 (사람 상인 없이 반이 지은 상점 계산대에서 사고판다) · 작업장 (지어야 도끼·곡괭이 말고 다른 것도 만든다)
-export const ALWAYS_OPEN = ['townhall', 'shop', 'smithy', 'salon', 'clothes', 'pharmacy', 'forge', 'gallery', 'cafe', 'gacha', 'training', 'mercs']; // 미용실·옷가게·약국·제련소·미술관·카페·가차샵·훈련소·용병 사무소도 처음부터 지을 수 있다
+export const ALWAYS_OPEN = ['townhall', 'shop', 'smithy', 'salon', 'clothes', 'pharmacy', 'forge', 'gallery', 'cafe', 'gacha', 'training', 'mercs', 'magetower']; // 미용실·옷가게·약국·제련소·미술관·카페·가차샵·훈련소·용병 사무소·마법탑도 처음부터 지을 수 있다
 export function newVillage(all = false) {
   return { built: {}, open: all ? Object.keys(BUILDINGS) : [...ALWAYS_OPEN, 'bridgeW', 'bridgeE'], work: {}, thanks: {}, ranch: [] };
 }

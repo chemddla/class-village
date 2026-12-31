@@ -921,6 +921,16 @@ body.no-raid #menu #raid-btn { display: none; } /* 던전·경주장·대결장 
 .chips.have { margin-bottom: 8px; }
 .shop-row .note.ok { color: #4d7a2c; font-weight: 800; }
 .shop-row.owned { opacity: 0.7; }
+/* 마법탑 부여대: 속성 고르기 (magic-panel.js) · 붙은 속성 꼬리표 */
+.el-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 5px; margin: 4px 0 6px; }
+.el-pick button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px; background: var(--card); color: var(--line); font-size: 12px; cursor: pointer; }
+.el-pick button.on { background: color-mix(in srgb, var(--el) 55%, #fffaf0) var(--hatch); }
+.el-pick button.lock { opacity: 0.5; }
+.el-pick svg { width: 36px; height: 36px; }
+.el-pick small { font-size: 11px; font-weight: 700; color: var(--muted); }
+.el-btns { flex-wrap: wrap; }
+.el-btns button { white-space: nowrap; flex: none; }
+.el-tag { padding: 1px 7px; border-radius: 8px; background: color-mix(in srgb, var(--el) 60%, #fffaf0); font-size: 11px; }
 .shop-row .pr .lack { color: #d0453a; font-weight: 800; } /* 꾸미기 작업대: 모자란 재료 */
 .shop-row .btns, #shop-panel .shop-all { margin-top: 4px; }
 .shop-row .btns { display: flex; gap: 6px; }

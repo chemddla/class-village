@@ -1,6 +1,6 @@
 // 지도 아이콘: 건물마다 그림 · 겹치지 않게 놓을 자리 (그리기는 minimap.js, 검사는 map-marks.check.js)
 export const PLOT_ICON = { board: '📋', shop: '🏪', workshop: '🪑', smithy: '🔨', seed: '🌷', townhall: '🏛️', orchard: '🍎', ranch: '🐄', museum: '🦴',
-  bridgeW: '🌉', bridgeE: '🌉', dock: '⚓', lighthouse: '🗼', salon: '💇', clothes: '👕', pharmacy: '🧪', forge: '⚒️', gallery: '🖼️', cafe: '🍵', gacha: '🧸', training: '🎯', mercs: '🐾' };
+  bridgeW: '🌉', bridgeE: '🌉', dock: '⚓', lighthouse: '🗼', salon: '💇', clothes: '👕', pharmacy: '🧪', forge: '⚒️', gallery: '🖼️', cafe: '🍵', gacha: '🧸', training: '🎯', mercs: '🐾', magetower: '🔮' };
 // 겹친 아이콘은 서로 조금씩 밀어 떼어 놓는다 (나란한 가게는 6m 밖에 안 떨어져 있다). at: [지도 위 x, y] 목록, gap: 아이콘 지름
 export function spreadMarks(at, gap) {
   const p = at.map(([x, y]) => [x, y]);

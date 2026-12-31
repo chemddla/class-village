@@ -6,6 +6,7 @@ import { emojiNode } from './emoji-icons.js';
 import { FRUIT_NAMES, FLOWER_ITEMS, MUSHROOMS, SEEDS, FOSSILS, FISH_ALL, STONES, WOODS, BUGS_ALL, RELICS } from '../../shared/world.js';
 import { POTIONS } from '../../shared/shop.js';
 import { LOOT } from '../../shared/loot.js';
+import { RUNES } from '../../shared/runes.js';
 import { ARMOR_TIERS } from '../../shared/armor.js';
 
 // ── 도우미 ──
@@ -286,6 +287,7 @@ function draw(id) {
   if ((x = FO[id])) return FOSSIL[id]?.(tint(x.color));
   if ((x = RE[id])) return RELIC[id]?.(tint(x.color));
   if ((x = PO[id])) return POTION[id]?.(tint(x.color, .1));
+  if ((x = RUNES.find((r) => r.id === id))) return RUNE[x.el](tint(x.color, 0));
   if ((x = LO[id])) return (LOOT_DRAW[id] ?? ((c) => emojiNode(x.icon)?.map(([t, a]) => [t, { ...a, wash: a.wash ?? c }])))(tint(x.color));
 }
 const cache = new Map();
@@ -294,6 +296,31 @@ export function itemSvg(id) {
   return cache.get(id);
 }
 
+// ── 속성 룬 (마법탑) · 속성 표시 ── 속성 색 마름모 판에 하얀 상징 (2026-12-31 사용자가 준 그림을 따름)
+// 상징은 선 없이 하얀 면만: 선을 넣으면 작은 칸에서 까맣게 뭉친다 · 속 무늬는 판보다 조금 진한 색
+const WH = { line: 'none', wash: '#ffffff' };
+const IN = (c) => ({ line: 'none', wash: dark(c, .2) });
+const ring = (r, cw) => `M${12 - r} 12a${r} ${r} 0 1 ${cw} ${2 * r} 0a${r} ${r} 0 1 ${cw} ${-2 * r} 0z`;
+const turn = (x, y, t) => `${f(12 + x * Math.cos(t) - y * Math.sin(t))} ${f(12 + x * Math.sin(t) + y * Math.cos(t))}`;
+const RUNE_SIGN = {
+  neutral: () => [P(ring(5.6, 1) + ring(3.7, 0) + ring(2, 1), WH)], // 과녁 고리
+  fire: (c) => [P('M12.600 4.800c.4 2.900 4.400 4.700 4.400 8.700a5 5 0 0 1-10 0c0-2.100 1-3.300 2-4.500.4 1 .9 1.500 1.600 1.800-.3-2.300.3-4.500 2-6z', WH), P('M12.200 12.300c1.700 1.300 2.300 2.300 2.300 3.500a2.400 2.400 0 0 1-4.800 0c0-1.200.9-2.200 2.500-3.500z', IN(c))],
+  water: (c) => [P('M12 4.600c2.900 3.500 4.900 6 4.900 8.800a4.900 4.900 0 0 1-9.800 0c0-2.800 2-5.300 4.900-8.800z', WH), P('M9 13.300c.2 2 1.400 3.200 3.300 3.300l-.1-1.400c-1-.1-1.700-.8-1.800-1.900z', IN(c))],
+  grass: (c) => [P('M18.400 5.900c1.200 7.600-1.700 12.300-7.800 12.200-.8 0-1.500-.2-2.200-.5L7.200 19 5.700 17.700l1.500-1.700C5 10.300 9.900 5.900 18.400 5.900z', WH), P('M7.500 17.500 15.300 8.500 9 18z', IN(c))],
+  ground: () => [P('M5.300 16.500 7 11.300h2.200l1.300 5.200z', WH), P('M9.900 11 10.900 7.300h4.200L18.700 16.500h-7.300z', WH)], // 넓적한 바위 둘
+  electric: () => [P('M14.900 4.300 6.800 13h4L9.300 19.700l8-9.300h-4.300z', WH)],
+  ice: () => [P(Array.from({ length: 6 }, (_, i) => { // 여섯 갈래 눈꽃: 갈래마다 넓은 끝
+    const t = (i * Math.PI) / 3, p = (x, y) => turn(x, y, t);
+    return `M${p(-.75, -.6)}L${p(-.75, -2.300)}L${p(-2.200, -3.600)}L${p(-1.500, -4.500)}L${p(-.75, -3.900)}L${p(0, -6.200)}L${p(.75, -3.900)}L${p(1.500, -4.500)}L${p(2.200, -3.600)}L${p(.75, -2.300)}L${p(.75, -.6)}z`;
+  }).join('') + ring(1.300, 1), WH)],
+  dragon: (c) => [P('M4.400 12.600C6.400 11.600 7.300 10.300 8.300 8.900 9.300 7.500 10.500 6.800 11.900 6.600 12.200 5.500 12.900 4.700 14 4.200 13.800 5.300 14 6.200 14.500 6.900 17 7.700 18.700 9.600 19.400 11.900L17.400 11.600C18 13.300 17.700 15 16.700 16.500L15.400 15.100C15.400 17.200 14.500 18.700 12.500 19.700 12.700 17.700 12.100 16.200 10.700 15.300 9.300 15.500 8.100 15.900 7 16.600L6.300 15.200 8.800 14H5z', WH), P('M9.600 10.700 13 9.500 12 12z', { line: 'none', wash: dark(c, .3) })], // 뿔 달린 용 머리 (왼쪽을 본다)
+  dark: () => [0, Math.PI].map((t) => P(`M${turn(-1, -.6, t)}C${turn(-1.800, -4, t)} ${turn(3.600, -4.800, t)} ${turn(5.700, .9, t)}C${turn(6, -4.600, t)} ${turn(-.6, -7.800, t)} ${turn(-3.600, -4.600, t)}C${turn(-5.600, -2.400, t)} ${turn(-3.400, .9, t)} ${turn(-1, -.6, t)}z`, WH)), // 소용돌이 두 가닥
+};
+const RUNE = Object.fromEntries(Object.entries(RUNE_SIGN).map(([el, sign]) => [el, (c) => {
+  const s = sign(c), white = s.filter(([, a]) => a.wash === WH.wash), k = dark(c, .08);
+  // 판과 상징을 두 번씩 칠해 또렷하게 (한 번이면 색연필 결 사이로 비쳐 작은 칸에서 흐리다)
+  return [P('M12 .800 23.200 12 12 23.200.800 12z', { wash: c }), P('M12 3 21 12 12 21 3 12z', { line: 'none', wash: k }), ...white, ...white.map(([t, a]) => [t, { ...a, wash: '#fffffe' }]), ...s.filter((x) => !white.includes(x))];
+}]));
 // ── 가구 · 집 부품 (하나하나 따로 그림 · w: 고른 나무 색, 나무를 안 쓰는 것은 제 색) ──
 const SOIL = '#d2ad7e';
 const FLOWERET = (x, y, r, c) => P(fuzz(x, y, r, 5)[1].d, { wash: c });
@@ -626,6 +653,7 @@ const YARD_PLOT = {
   lighthouse: () => [P(PATCH, { wash: '#f4f0e6' }), P('M3 10c3-2 6 2 9 0s6 2 9 0v4c-3 2-6-2-9 0s-6-2-9 0z', { wash: '#6fa8c8' })], // 조개 자갈 + 물결
   cafe: () => [P(PATCH, { wash: '#f6eedd' }), P('M12 5l9 7-9 7-9-7z', { wash: '#7cc9b0' })], // 크림 타일 + 민트 마름모
   gacha: () => [P(PATCH, { wash: '#e3d6f4' }), C(12, 12, 5, { wash: '#fffdf8' }), P('M7 12a5 5 0 0 1 10 0z', { wash: '#f07a94' })], // 라벤더 타일 + 뽑기 캡슐
+  magetower: () => [P(PATCH, { wash: '#8f98cc' }), P(star(12, 12, 6.2), { wash: '#ffe08a' })], // 밤하늘 돌 + 별
   training: () => [P(PATCH, { wash: '#e6cf9e' }), C(12, 12, 5.5, { wash: '#e2574c' }), C(12, 12, 2.4, { wash: '#fffdf8' })], // 모래 + 과녁
   mercs: () => [P(PATCH, { wash: '#7d8bb0' }), E(12, 14.2, 3.6, 2.8, { line: 'none', wash: '#fff3dc' }), C(6.9, 10.6, 1.5, { line: 'none', wash: '#fff3dc' }), C(10.2, 8.6, 1.6, { line: 'none', wash: '#fff3dc' }), C(13.8, 8.6, 1.6, { line: 'none', wash: '#fff3dc' }), C(17.1, 10.6, 1.5, { line: 'none', wash: '#fff3dc' })], // 남색 돌 + 발바닥
 };

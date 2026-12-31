@@ -307,6 +307,7 @@ export function roomAt(x, z) {
   if (annexLot(x, z)) return annexLot(x, z);
   if (Math.abs(x - TRAIN_ROOM.x) < 10 && Math.abs(z - TRAIN_ROOM.z) < 4.8) return TRAIN_LOT; // 집 방들(z -290 까지)과 가게 방들(z -300 부터) 사이 빈 띠
   if (Math.abs(x - MERC_ROOM.x) < 10 && Math.abs(z - MERC_ROOM.z) < 4.8) return MERC_LOT; // 훈련소와 같은 띠 서쪽
+  if (Math.abs(x - MAGIC_ROOM.x) < 10 && Math.abs(z - MAGIC_ROOM.z) < 4.8) return MAGIC_LOT; // 훈련소와 같은 띠 동쪽
   if (z > -189.4 && z < -171 && x > -32 && x < 52) return MUSEUM_LOT;
   if (z > -189.4 && z < -171 && Math.abs(x - RANCH_ROOM.x) < 10) return RANCH_LOT; // 박물관 띠 동쪽 끝 (대결장은 x 86 너머)
   if (z > -189.4 && z < -171 && Math.abs(x - GALLERY_ROOM.x) < 10) return GALLERY_LOT; // 박물관 띠 서쪽 끝, 과수원 관리소 바깥
@@ -742,6 +743,28 @@ export function mercBlocked(x, z, r = 0.3) {
   return MERC_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
 }
 
+// ── 마법탑 안 (shared/magic.js · client/src/magic-room.js) ── 훈련소와 같은 띠 동쪽. 앞(문 쪽)이 +z
+// 가운데 뒤쪽 부여대 (떠 있는 룬) · 뒤 벽 별 창과 책장 · 왼쪽 방어구 걸이와 약초 탁자 · 오른쪽 큰 솥 · 앞 구석 책 더미와 별 지구본
+export const MAGIC_LOT = 82;
+export const MAGIC_ROOM = { x: 24, z: -295, w: 9, d: 8 };
+export const MAGIC_COUNTER = { x: 24, z: -296.4, w: 2.2, d: 0.9 }; // 부여대 (shared/world.js MAGIC_BENCH 와 같은 자리)
+export const MAGIC_SOLIDS = [
+  [MAGIC_COUNTER.x, MAGIC_COUNTER.z, MAGIC_COUNTER.w, MAGIC_COUNTER.d],
+  [21.4, -298.6, 2.4, 0.6], // 뒤 왼쪽 책장
+  [26.6, -298.6, 2.4, 0.6], // 뒤 오른쪽 책장
+  [19.95, -295.4, 0.6, 2.4], // 왼쪽 벽 약초 탁자
+  [27.4, -294.6, 1.2, 1.2], // 오른쪽 큰 솥
+  [20.2, -291.8, 0.8, 0.8], // 앞 왼쪽 책 더미
+  [27.8, -291.8, 0.8, 0.8], // 앞 오른쪽 별 지구본
+];
+export const MAGIC_IN = [MAGIC_ROOM.x, MAGIC_ROOM.z + MAGIC_ROOM.d / 2 - 0.5];
+export const MAGIC_OUT = doorOut('magetower');
+export function magicBlocked(x, z, r = 0.3) {
+  const R = MAGIC_ROOM;
+  if (Math.abs(x - R.x) > R.w / 2 - r - 0.1 || Math.abs(z - R.z) > R.d / 2 - r - 0.1) return true;
+  return MAGIC_SOLIDS.some(([sx, sz, w, d]) => Math.abs(x - sx) < w / 2 + r && Math.abs(z - sz) < d / 2 + r);
+}
+
 // ── 미술관 안 ── 박물관 띠(z -172 ~ -189) 서쪽 끝, 과수원 관리소 바깥 (미술관이 Lv1 로 서면 서쪽 문으로 들어간다). 앞(문 쪽)이 +z
 // 흰 벽 + 나무 징두리 · 뒤 벽과 양옆 벽에 두 줄로 액자 42개 (학생마다 한 장, shared/gallery.js hangOrder 차례로) · 가운데 이젤 (그리기 · 사진 올리기)
 // 이젤 옆 물감 탁자 · 양옆 감상 의자 · 앞 구석 화분 (client/src/gallery-room.js)
@@ -800,6 +823,7 @@ export const VISITS = {
   gacha: { lot: GACHA_LOT, in: GACHA_IN, out: GACHA_OUT, blocked: gachaBlocked, name: '가차샵' },
   training: { lot: TRAIN_LOT, in: TRAIN_IN, out: TRAIN_OUT, blocked: trainBlocked, name: '훈련소' },
   mercs: { lot: MERC_LOT, in: MERC_IN, out: MERC_OUT, blocked: mercBlocked, name: '용병 사무소', reach: 1.6 },
+  magetower: { lot: MAGIC_LOT, in: MAGIC_IN, out: MAGIC_OUT, blocked: magicBlocked, name: '마법탑' },
   cafe: { lot: CAFE_LOT, in: CAFE_IN, out: CAFE_OUT, blocked: cafeBlocked, name: '카페', reach: 1.2 }, // 문 앞 테라스 의자에서 '앉기'가 먼저 나오게 문 앞 범위를 좁힌다
   ranch: { lot: RANCH_LOT, in: RANCH_IN, out: hutDoor(PLOTS.find((p) => p.id === 'ranch')), blocked: ranchBlocked, name: '사육장 관리소', reach: 1.6 },
   orchard: { lot: ORCHARD_LOT, in: ORCHARD_IN, out: hutDoor(PLOTS.find((p) => p.id === 'orchard')), blocked: orchardBlocked, name: '과수원 관리소', reach: 1.6 },

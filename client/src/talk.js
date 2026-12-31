@@ -3,7 +3,7 @@
 import { getBinds, keyText } from './input.js';
 
 // 여는 창 종류(main.js openShop) → 고르기 글
-export const OPEN_LABEL = { museum: '생물 기증하기', flower: '꽃씨 사고팔기', shop: '사고팔기', make: '도구 만들기', furn: '집 부품·가구 만들기', pharm: '물약 만들기', forge: '고치기·강화하기', cafe: '메뉴 주문하기', gacha: '인형 보기', train: '퀘스트 받기', merc: '용병 명부', art: '그림 걸기', town: '마을 꾸미기 만들기', hall: '집 상담 (텐트 키트·넓히기·이사)', ranch: '몬스터 관리', orchard: '과수원 장부', board: '게시판' };
+export const OPEN_LABEL = { museum: '생물 기증하기', flower: '꽃씨 사고팔기', shop: '사고팔기', make: '도구 만들기', furn: '집 부품·가구 만들기', pharm: '물약 만들기', forge: '고치기·강화하기', magic: '속성 부여하기', cafe: '메뉴 주문하기', gacha: '인형 보기', train: '퀘스트 받기', merc: '용병 명부', art: '그림 걸기', town: '마을 꾸미기 만들기', hall: '집 상담 (텐트 키트·넓히기·이사)', ranch: '몬스터 관리', orchard: '과수원 장부', board: '게시판' };
 const CPS = 30; // 1초에 나오는 글자 수
 const IDLE = 60000; // 이만큼(ms) 아무것도 안 누르면 끝낸다 (자리를 비워도 고양이가 붙잡혀 있지 않게)
 

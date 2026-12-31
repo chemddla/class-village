@@ -9,6 +9,7 @@ import {
 } from './world.js';
 import { MATS, countMat, petOf, BUILDINGS } from './ages.js';
 import { LOOT_BY_ID } from './loot.js';
+import { RUNE_BY_ID, RUNE_PRICE } from './runes.js';
 import { houseItem } from './house.js';
 import { ARMORS, ARMOR_TIERS, ARMOR_SLOTS, armorText } from './armor.js';
 import { eul, iga } from './josa.js';
@@ -29,6 +30,7 @@ const lootPrice = (l) => Math.round((10 + MONSTERS[l.mon ?? l.from].lv * 2) / 5)
 export function sellPrice(id) {
   if (WOOD_BY_ID[id]) return WOOD_BY_ID[id].rarity === 'common' ? 0 : WOOD_BY_ID[id].price;
   if (STONE_BY_ID[id]) return STONE_BY_ID[id].rarity === 'common' ? 0 : STONE_BY_ID[id].price; // 흔한 돌멩이·부싯돌·숲 돌은 안 판다
+  if (RUNE_BY_ID[id]) return RUNE_PRICE;
   if (LOOT_BY_ID[id]) return lootPrice(LOOT_BY_ID[id]); // 몬스터 부산물 (상점 Lv1부터, '모두 팔기'에는 안 든다)
   const it = FISH_BY_ID[id] ?? BUG_BY_ID[id] ?? FOSSIL_BY_ID[id] ?? RELIC_BY_ID[id] ?? MUSH_BY_ID[id]; // 숲 버섯도 판다 (꽃처럼 상점 Lv1)
   if (it?.price) return it.price;
@@ -54,13 +56,13 @@ export function sellLevel(id) {
   if (FOSSIL_BY_ID[id] || RELIC_BY_ID[id]) return 5;
   return 1;
 }
-// '모두 팔기'에서 빼는 것: 집 부품·가구 · 목재 · 광물 · 몬스터 부산물 (모아 둔 재료를 한 번에 날리지 않게, 줄마다 따로 판다)
-export const sellAllSkip = (id) => !!(houseItem(id) || WOOD_BY_ID[id] || STONE_BY_ID[id] || LOOT_BY_ID[id]);
+// '모두 팔기'에서 빼는 것: 집 부품·가구 · 목재 · 광물 · 몬스터 부산물 · 속성 룬 (모아 둔 재료를 한 번에 날리지 않게, 줄마다 따로 판다)
+export const sellAllSkip = (id) => !!(houseItem(id) || WOOD_BY_ID[id] || STONE_BY_ID[id] || LOOT_BY_ID[id] || RUNE_BY_ID[id]);
 // 팔 수 없는 까닭 (팔 수 있으면 ''): shopLv = 상점 건물 레벨
 export const cannotSell = (id, shopLv) => (shopLv < sellLevel(id) ? `상점이 ${lvGa(sellLevel(id))} 되면 팔 수 있어요` : '');
 // 가방 물건 이름
 export const itemName = (id) => (id === 'woodnet' ? '나무 그물' : POTION_BY_ID[id] ? POTION_BY_ID[id].name : petOf(id) ? `${MONSTERS[petOf(id).kind].name} Lv${petOf(id).lv}` : null) ?? FISH_BY_ID[id]?.name ?? BUG_BY_ID[id]?.name ?? WOOD_BY_ID[id]?.name ?? STONE_BY_ID[id]?.name
-  ?? FOSSIL_BY_ID[id]?.name ?? RELIC_BY_ID[id]?.name ?? LOOT_BY_ID[id]?.name ?? FLOWER_BY_ID[id]?.name ?? MUSH_BY_ID[id]?.name ?? SEED_BY_ID[id]?.name ?? FRUIT_NAMES[id] ?? houseItem(id)?.name ?? id;
+  ?? FOSSIL_BY_ID[id]?.name ?? RELIC_BY_ID[id]?.name ?? LOOT_BY_ID[id]?.name ?? RUNE_BY_ID[id]?.name ?? FLOWER_BY_ID[id]?.name ?? MUSH_BY_ID[id]?.name ?? SEED_BY_ID[id]?.name ?? FRUIT_NAMES[id] ?? houseItem(id)?.name ?? id;
 
 // 상점에서 사는 것: 꽃씨뿐 (도구는 팔지 않는다. 도구·무기는 모두 작업장 터의 작업대에서 만든다)
 // 꽃씨는 빨강·노랑·하양만 판다 (다른 색은 대각선으로 심어 교배해서 얻는다)
@@ -120,9 +122,6 @@ export const RECIPES = [
   { id: 'crossStaff', tool: 'crossStaff', j2: 'priest', name: '나무 십장', lv: 1, price: 1500, cost: { willow: 10, mossstone: 6, spore: 5, glue: 5 }, note: '만들면 사제가 돼요. 둥근 고리가 십자를 감싼 긴 지팡이예요' },
   { id: 'woodHarp', tool: 'woodHarp', j2: 'bard', name: '나무 하프', lv: 1, price: 1500, cost: { fir: 10, willow: 4, frogegg: 5, heron: 5 }, note: '만들면 음유시인이 돼요. 품에 안고 튕기는 작은 하프예요' },
   { id: 'woodMace', tool: 'woodMace', j2: 'exorcist', name: '나무 메이스', lv: 1, price: 1500, cost: { foak: 12, fhard: 2, mudstone: 6, owl: 5, ink: 5 }, note: '만들면 성전사가 돼요.' },
-  // 안개 늪 재료로 다는 전기 손잡이 (up 'zap', shared/world.js ZAP_UP): 무기를 바꾸지 않고 내 무기 공격에 전기 속성을 입힌다 (숲 파이어볼의 불과 짝)
-  { id: 'zapGrip', up: 'zap', name: '장어 가죽 전기 손잡이', lv: 7, minLv: 33, // 2026-12-15 25 → 33: 장어 가죽·조개돌이 안개 수렁(찌릿 장어 Lv33)에서만 나와 Lv25 에 열려도 못 만들었다 (방어구와 같은 규칙: 재료 몬스터 레벨에 맞춘다)
-    price: 800, cost: { eelskin: 8, willow: 10, shellstone: 6, ink: 4 }, note: '장어 가죽 손잡이로 찌릿찌릿! 내 무기 공격이 전기 속성이 돼요. 물 몬스터에게 두 배, 땅 몬스터에게는 반만 들어가요' },
   { id: 'bag1', bag: 1, slots: 3, name: '천 가방 Lv1', lv: 1, minLv: 1, price: 30, cost: { wood: 6, fluff: 4 }, note: '만들면 바로 가방 칸이 3칸 늘어요' },
   { id: 'bag2', bag: 2, slots: 3, name: '튼튼한 천 가방 Lv2', lv: 2, minLv: 3, price: 80, cost: { pine: 8, fluff: 8, graystone: 4 }, note: '가방 칸이 3칸 더 늘어요' },
   { id: 'bag3', bag: 3, slots: 3, name: '가죽 가방 Lv3', lv: 3, minLv: 5, price: 150, cost: { pine: 10, hardwood: 3, spring: 6, redstone: 6 }, note: '가방 칸이 3칸 더 늘어요' },

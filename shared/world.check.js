@@ -256,7 +256,7 @@ assert.ok(abilitiesOf(statsOf(10, 'archer'), 10, 'archer').spread < abilitiesOf(
   assert.equal(shareXp(() => 20, new Map(), new Map()).size, 0);
 }
 console.log('world.check (스텟): ok');
-// 속성: 앞이 뒤에 강하다 (물 → 불 → 풀·얼음, 풀 → 땅 → 전기 → 물, 얼음 → 용 → 어둠 → 무속성)
+// 속성: 앞이 뒤에 강하다 (물 → 불 → 풀·얼음, 풀 → 땅 → 전기 → 물, 얼음 → 용 → 어둠 → 노말)
 {
   const { elemMult, ELEMENTS, ELEM_BEATS, MONSTERS: M } = await import('./world.js');
   assert.equal(elemMult('fire', 'grass'), 2); assert.equal(elemMult('fire', 'ice'), 2); assert.equal(elemMult('fire', 'water'), 0.5);
@@ -269,28 +269,28 @@ console.log('world.check (스텟): ok');
   for (const [k, m] of Object.entries(M)) assert.ok(ELEMENTS[m.el], `${k} 속성`);
   console.log('world.check (속성): ok');
 }
-// 속성 내성: Lv1 은 0, 레벨마다 직업 res 만큼 무속성 빼고 모든 속성에, 무속성 공격은 그대로, 한도 RESIST_MAX
+// 속성 내성: Lv1 은 0, 레벨마다 직업 res 만큼 노말 빼고 모든 속성에, 노말은 부여한 내성만, 한도 RESIST_MAX
 {
   const { abilitiesOf, statsOf, resistCut, RESIST_MAX, ELEMENTS } = await import('./world.js');
   const at = (lv, job) => abilitiesOf(statsOf(lv, job), lv, job);
   const one = at(1, '');
-  assert.deepEqual(Object.keys(one.resist).sort(), Object.keys(ELEMENTS).filter((e) => e !== 'neutral').sort());
+  assert.deepEqual(Object.keys(one.resist).sort(), Object.keys(ELEMENTS).sort());
   for (const v of Object.values(one.resist)) assert.equal(v, 0);
   const mage = at(30, 'mage');
   assert.ok(Math.abs(mage.resist.fire - 0.145) < 1e-9, `마법사 Lv30 불 내성 ${mage.resist.fire}`);
   assert.ok(mage.resist.fire > at(30, 'warrior').resist.fire, '마법사가 전사보다 내성이 높다');
   assert.ok(Math.abs(resistCut(mage.resist, 'fire') - 0.855) < 1e-9);
-  assert.equal(resistCut(mage.resist, 'neutral'), 1); assert.equal(resistCut(mage.resist), 1);
+  assert.equal(resistCut(mage.resist, 'neutral'), 1); assert.equal(resistCut(mage.resist), 1); assert.equal(resistCut({ neutral: 0.1 }), 0.9);
   assert.equal(resistCut({ fire: 0.9 }, 'fire'), 1 - RESIST_MAX);
   assert.equal(resistCut(undefined, 'fire'), 1);
   console.log('world.check (속성 내성): ok');
 }
-// 속성 공격력: Lv1 은 0, 레벨마다 직업 eatk 만큼 무속성 빼고 모든 속성에, 무속성 공격은 그대로, 한도 ELEM_ATK_MAX
+// 속성 공격력: Lv1 은 0, 레벨마다 직업 eatk 만큼 노말 빼고 모든 속성에, 노말은 속성 강화만, 한도 ELEM_ATK_MAX
 {
   const { abilitiesOf, statsOf, elemAtkMult, ELEM_ATK_MAX, ELEMENTS } = await import('./world.js');
   const at = (lv, job) => abilitiesOf(statsOf(lv, job), lv, job);
   const one = at(1, '');
-  assert.deepEqual(Object.keys(one.elemAtk).sort(), Object.keys(ELEMENTS).filter((e) => e !== 'neutral').sort());
+  assert.deepEqual(Object.keys(one.elemAtk).sort(), Object.keys(ELEMENTS).sort());
   for (const v of Object.values(one.elemAtk)) assert.equal(v, 0);
   const mage = at(30, 'mage');
   assert.ok(Math.abs(mage.elemAtk.fire - 0.145) < 1e-9, `마법사 Lv30 불 공격력 ${mage.elemAtk.fire}`);

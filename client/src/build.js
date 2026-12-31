@@ -1156,6 +1156,51 @@ function building(id, age, W, D, lv = 5) {
       parts.push(cyl(0.27, 0.05, x, 0.28, bz + 0.34, NAVY, { rx: Math.PI / 2 - 0.2, seg: 16 }), cyl(0.09, 0.07, x, 0.29, bz + 0.36, GOLD, { rx: Math.PI / 2 - 0.2, seg: 12 }));
     }
     wins = []; lamps = [-0.75];
+  } else if (id === 'magetower') { // 마법탑: 통나무 아래층 + 가운데로 솟은 팔각 탑 · 보라 고깔지붕과 금별 · 둥근 노란 창 · 문 위 수정 간판
+    //   Lv2 문 양옆 별 깃발 · Lv3 둘레에 떠 있는 룬 돌 · Lv4 옆의 작은 탑 · Lv5 탑을 도는 금빛 고리 · 돌 시대: 푸른 돌벽 + 더 높은 탑 + 고리 둘
+    const VIO = 0x7a55b8, VIO_D = 0x5e3f96, GOLD = 0xf0c050, GLOW = 0xffe08a, CRY = 0x9be0ff, WALL = stone ? 0xaeb4d2 : 0xb98a62, WALL_D = stone ? 0x8d94b8 : 0x966a48;
+    if (stone) stoneWalls(parts, bw, bd, H, { color: 0xb4bad6, dark: 0x8d94b8 });
+    else { stoneBase(parts, bw + 0.5, bd + 0.5, 1.1); logWalls(parts, bw, bd, H, { a: 0x7a5a78, b: 0x8f6c8a }); }
+    hipRoof(parts, bw, bd, H, 1.7, VIO, VIO_D);
+    const tr = Math.min(1.35, bw * 0.29), th = (stone ? 3.6 : 2.7) * (age === 1 ? 0.75 + 0.25 * k : 1), y0 = H + 0.75, y1 = y0 + th;
+    const spire = (x, z, r, a, b, tip) => { // 팔각 탑: 몸통 · 띠 · 처마 · 고깔지붕(두 겹) · 금별
+      parts.push(cyl(r, b - a, x, (a + b) / 2, z, WALL, { r2: r * 0.94, seg: 8 }));
+      for (let i = 1; i < (b - a) / 0.5; i++) parts.push(cyl(r * (1.012 - 0.06 * (i * 0.5) / (b - a)), 0.045, x, a + i * 0.5, z, WALL_D, { seg: 8 }));
+      parts.push(cyl(r * 1.16, 0.16, x, b, z, stone ? 0x8d94b8 : C.logDark, { r2: r * 1.2, seg: 8 }), cyl(r * 1.42, tip * 0.3, x, b + 0.08 + tip * 0.15, z, VIO_D, { r2: r * 0.94, seg: 8 }), cone(r * 1.02, tip * 0.76, x, b + 0.08 + tip * 0.66, z, VIO, 8));
+      parts.push(cyl(r * 0.62, 0.06, x, b + 0.08 + tip * 0.6, z, GOLD, { r2: r * 0.57, seg: 8 }));
+      const y = b + tip * 1.06 + 0.2, s = r * 0.24;
+      for (const [p, q] of [[1, 0.34], [0.34, 1]]) parts.push(paint(new THREE.OctahedronGeometry(s).scale(p, q, 0.34).translate(x, y, z), GOLD));
+    };
+    const round = (x, y, z, r) => parts.push(cyl(r + 0.07, 0.08, x, y, z, GOLD, { rx: Math.PI / 2, seg: 18 }), cyl(r, 0.08, x, y, z + 0.02, GLOW, { rx: Math.PI / 2, seg: 18 }), box(0.04, r * 2, 0.04, x, y, z + 0.06, VIO_D), box(r * 2, 0.04, 0.04, x, y, z + 0.06, VIO_D));
+    const tip = stone ? 2.5 : 2.0;
+    spire(0, -0.1, tr, y0 - 0.6, y1, tip);
+    round(0, y1 - 0.75, -0.1 + tr * 0.92, tr * 0.27);
+    if (stone) round(0, y1 - 2.0, -0.1 + tr * 0.94, tr * 0.22);
+    { // 문 위 수정 간판: 금 받침 · 큰 하늘빛 수정 · 양옆 작은 수정
+      const y = H + 0.34, z = front + 0.5;
+      parts.push(cyl(0.3, 0.09, 0, y - 0.3, z, GOLD, { r2: 0.36, seg: 12 }));
+      for (const [dx, r, dy, a] of [[0, 0.21, 0.12, 0], [-0.22, 0.12, -0.02, 0.35], [0.22, 0.12, -0.02, -0.35]]) parts.push(paint(new THREE.OctahedronGeometry(r).scale(1, 1.75, 1).rotateZ(a).translate(dx, y + dy, z), dx ? 0xc8a8ff : CRY));
+    }
+    if (f2) for (const s of [-1, 1]) { // 문 양옆 별 깃발
+      const x = s * Math.min(1.25, bw / 2 - 0.45), z = front + (stone ? 0.08 : 0.2), y = Math.min(H - 0.2, 2.0);
+      parts.push(cyl(0.028, 0.62, x, y, z + 0.03, GOLD, { rz: Math.PI / 2 }), box(0.48, 0.95, 0.03, x, y - 0.5, z + 0.03, VIO), box(0.48, 0.07, 0.04, x, y - 0.95, z + 0.03, GOLD));
+      for (const [p, q] of [[1, 0.34], [0.34, 1]]) parts.push(paint(new THREE.OctahedronGeometry(0.17).scale(p, q, 0.16).translate(x, y - 0.46, z + 0.05), GLOW));
+    }
+    if (f3) [0xff7a3c, 0x4fb0ff, 0x6fcf5a, 0xffe14a, 0xb07aff, 0x9be8ff].forEach((c, i) => { // 둘레에 떠 있는 룬 돌
+      const a = (i * Math.PI) / 3 + 0.3, r = tr + 0.85;
+      parts.push(paint(new THREE.OctahedronGeometry(0.14).scale(1, 1.6, 1).rotateZ(0.2).translate(Math.cos(a) * r, y0 + th * 0.72 + (i % 2) * 0.3, -0.1 + Math.sin(a) * r), c));
+    });
+    if (lv >= 4 || stone) { // 오른쪽 뒤 작은 탑
+      const r = tr * 0.5, x = bw / 2 - r - 0.1, z = -bd / 2 + r + 0.25;
+      spire(x, z, r, H - 0.3, H + th * 0.45, tip * 0.6);
+      round(x, H + th * 0.45 - 0.4, z + r * 0.93, r * 0.32);
+    }
+    if (lv >= 5) for (let i = 0; i < (stone ? 2 : 1); i++) { // 탑을 비스듬히 도는 금빛 고리
+      const R = tr * 1.5 + i * 0.22, y = y0 + th * 0.3 + i * th * 0.32;
+      parts.push(paint(new THREE.TorusGeometry(R, 0.045, 6, 36).rotateX(Math.PI / 2).rotateZ(i ? -0.2 : 0.22).translate(0, y, -0.1), GOLD));
+      for (const s of [-1, 1]) parts.push(ball(0.12, s * R * 0.975, y + s * (i ? -0.2 : 0.22) * R, -0.1, s < 0 ? CRY : 0xffa0d0));
+    }
+    wins = []; lamps = [-0.75];
   } else if (id === 'gallery') { // 미술관: 크림색 통나무 + 하늘빛 박공지붕 · 문 양옆 금테 큰 그림 둘 (해·언덕 / 꽃) · 문 위 팔레트 간판 · Lv2 문 옆 이젤 · Lv3 처마 색 깃발 줄 · 물감 통
     //   돌 시대: 흰 돌벽 + 잿빛 기와 (그림·간판은 그대로)
     const rise = Math.min(1.5, bd * 0.34);

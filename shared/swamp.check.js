@@ -164,18 +164,12 @@ console.log(`swamp.check (물길·진흙): ok — 구역 ${zoneArea.join(' · ')
   console.log(`swamp.check (채집): ok · 나무 ${G.trees.length} 바위 ${G.rocks.length} 풀 ${G.plants.length} · 낚시 웅덩이 ${fishable}/${SWAMP_MAP.pools.length}`);
 }
 
-// 장어 가죽 전기 손잡이: up 'zap' 은 저장(upList)에 남고, 도구 목록엔 안 들며, 레벨·작업장 레벨을 본다 · 연근은 먹을 수 있다
+// 장어 가죽 전기 손잡이는 없앴다 (2026-12-31 마법탑): 저장에 남은 zap 은 알아보되 목록에서는 뺀다 · 연근은 먹을 수 있다
 {
-  const { upList, elemMult, FRUIT_HEAL } = await import('./world.js');
-  const { RECIPE_BY_ID, cannotMake } = await import('./shop.js');
-  assert.deepEqual(upList('axe,zap,nope'), ['axe', 'zap']);
-  const r = RECIPE_BY_ID.zapGrip;
-  const bag = new Map([['loot_eelskin', 8], ['willow', 10], ['shellstone', 6], ['loot_ink', 4]]);
-  const base = { bag, own: [], lv: 33, job: 'warrior', smith: 7, shop: 0, money: 0, up: [] };
-  assert.equal(cannotMake(r, base), '');
-  assert.ok(cannotMake(r, { ...base, lv: 32 }).includes('33'), '레벨 모자람');
-  assert.ok(cannotMake(r, { ...base, smith: 6 }).includes('작업장'), '작업장 레벨 모자람');
-  assert.ok(cannotMake(r, { ...base, up: ['zap'] }), '이미 달았음');
+  const { upList, hadZap, elemMult, FRUIT_HEAL } = await import('./world.js');
+  const { RECIPE_BY_ID } = await import('./shop.js');
+  assert.deepEqual(upList('axe,zap,nope'), ['axe']);
+  assert.ok(hadZap('axe,zap') && !hadZap('axe') && !hadZap(undefined) && !RECIPE_BY_ID.zapGrip);
   assert.equal(elemMult('electric', 'water'), 2);
   assert.ok(FRUIT_HEAL.reed_root.hp > 0);
   console.log('swamp.check (전기 손잡이·연근): ok');

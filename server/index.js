@@ -10,7 +10,7 @@ import {
   ANIM, ANIM_MAX, TOOLS, ARROW, BOLTS, AMMO_OLD, TOOL_DURABILITY, STONE_UP, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
   WORLD, WOODS, OLD_WOOD, STONES, FRUITS, WILD_FRUITS, FOREST_FRUIT, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind, zoneAt,
   FOSSIL_SPOTS, pickFossil, FRUIT_HEAL, RELICS, RELIC_SPOTS, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH_ALL, BUGS_ALL, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, inOrchard, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
-  PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, shareBonus, levelOf, xpAt, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
+  PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, shareBonus, levelOf, xpAt, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, hadZap, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
   ELEMENTS, TELEPORT, canTeleport, PLAYER_STATUS,
   MQ_VER, mqMigrate, mainTalked, mainHunt, huntGot, huntText, varietyGot, varietySum, jobActive, job2Active, JOB2_QUESTS, questList, MAIN_QUEST, TUT_VER, tutMigrate,
   DOG_NAME, DOG_COATS, DOG_ON, dogCoat, dogOn, HAWK_NAME, HAWK_COATS, knowsSkill, AURA_OFF,
@@ -63,7 +63,7 @@ import { PARTY_SHARE } from '../shared/party.js';
 import { MONEY_MAX, SHOP_REACH, ownList, ownText, bagRoom, BAG_INF, POTION_BY_ID, POTION_CD, setBagFree } from '../shared/shop.js';
 import { setupHealer } from './healer.js';
 import { setupTaunt } from './taunt.js';
-import { rollLoot, LOOT, bossExtraLoot, dgBoxId, dgBoxDiff, dgBoxKind, rollDgBox } from '../shared/loot.js';
+import { rollLoot, LOOT, LOOT_OF, bossExtraLoot, dgBoxId, dgBoxDiff, dgBoxKind, rollDgBox } from '../shared/loot.js';
 import { BUILDINGS, ALWAYS_OPEN, WOOD_LEVELS, onNewBridge, standing, inBuilt, CRAFTED, buildLevel, signOf } from '../shared/ages.js';
 import * as classes from './classes.js';
 import { ORCHARD_COUNTER } from '../shared/house.js';
@@ -72,6 +72,7 @@ import { visitDoor, houseSolid, homeZone, inRooms, mapKey, HOUSE_ITEMS, HALL_OUT
 import { clothList, CLOTH_KEYS, origList } from '../shared/clothes.js';
 import { armorList, wornList } from '../shared/armor.js';
 import { enhOf, enhText } from '../shared/forge.js';
+import { magicOf, magicText, runeOfKill, runeOfDungeon, runeOfLife, RUNES } from '../shared/magic.js';
 import { titleOk, grantTitle, TITLES, stBump } from '../shared/title.js';
 import { verifyGoogle, FIREBASE_PROJECT } from './google-auth.js';
 
@@ -192,6 +193,7 @@ const Player = schema({
   tt: 'string', // 받은 기간제 칭호와 끝나는 때 'id:초,…' (shared/title.js grantTitle)
   ti: 'string', // 단 칭호 id (shared/title.js TITLES, 비어 있으면 없음). 머리 위 이름 위에 뜬다
   en: 'string', // 제련소에서 강화한 무기·방어구 'id:수치' 를 쉼표로 (shared/forge.js enhOf)
+  mg: 'string', // 마법탑에서 부여한 무기 속성·방어구 내성 'id:속성' · 'id:속성:내성%' 를 쉼표로 (shared/magic.js magicOf)
   bl: 'uint8', // 인벤토리 가방 Lv (0 = 처음 가방). 작업장에서 다음 Lv 가방을 만들면 오르고 가방 칸이 는다 (shared/shop.js bagSlots)
   qk: 'uint8', // 강타 스킬 퀘스트: 나무 몽둥이로 몬스터를 맞힌 수 (SKILL_QUESTS), 배운 뒤에는 단계 (STRIKE_QK)
   dog: 'string', // 사냥개 이름 (사냥꾼만)
@@ -364,7 +366,7 @@ function cleanName(n) {
 }
 
 // 시험 명령 → 문 앞으로 데려갈 건물 (테스트 서버)
-const VISIT_CMD = { '/museum': 'museum', '/ranch': 'ranch', '/orchard': 'orchard', '/cafe': 'cafe', '/gacha': 'gacha', '/gallery': 'gallery', '/forge': 'forge', '/train': 'training', '/mercs': 'mercs', '/pharm': 'pharmacy', '/flower': 'seed' };
+const VISIT_CMD = { '/museum': 'museum', '/ranch': 'ranch', '/orchard': 'orchard', '/cafe': 'cafe', '/gacha': 'gacha', '/gallery': 'gallery', '/forge': 'forge', '/train': 'training', '/mercs': 'mercs', '/magic': 'magetower', '/pharm': 'pharmacy', '/flower': 'seed' };
 
 class VillageRoom extends Room {
   maxClients = MAX_CLIENTS;
@@ -563,7 +565,7 @@ class VillageRoom extends Room {
     // 접속 목록에서 고른 친구 정보: 멀어서 내 화면에 없는 친구도 친구 정보 창을 그릴 만큼만
     this.onMessage('peek', (client, sid) => {
       const p = typeof sid === 'string' ? this.state.players.get(sid) : null;
-      if (p) client.send('peek', [sid, { name: p.name, xp: p.xp, job: p.job, j2: p.j2, aw: p.aw, up: p.up, sk: p.sk, t: p.t }]);
+      if (p) client.send('peek', [sid, { name: p.name, xp: p.xp, job: p.job, j2: p.j2, aw: p.aw, up: p.up, mg: p.mg, sk: p.sk, t: p.t }]);
     });
     this.onMessage('shake', (client, i) => this.shakeBy(client, this.state.players.get(client.sessionId), i));
 
@@ -633,6 +635,7 @@ class VillageRoom extends Room {
       p.dex.set(f.fish.id, Math.min(65535, (p.dex.get(f.fish.id) ?? 0) + 1));
       p.xp += huntXp(gatherXp('fish', f.fish.id, levelOf(p.xp).lv, inField(fromCm(p.x), fromCm(p.z))), p); // 물고기마다: 희귀할수록 · 높은 레벨 사냥터 것일수록 많이 (gatherXp)
       this.daily(client.sessionId, 'fish');
+      this.runeLife(client, p, 'fish');
       if (f.fish.rarity === 'legend') this.news('fish', { w: p.name, s: f.fish.name }); // 마을 게시판 소식
       this.broadcast('caught', [client.sessionId, f.fish.id]); // 모두의 화면에서 머리 위로 물고기를 들어 보임
     });
@@ -660,7 +663,7 @@ class VillageRoom extends Room {
       if (w.n <= 0) { this.woodLeft.set(i, w); client.send('woodRest'); return; }
       w.n -= 1;
       if (!w.at) w.at = now + WOOD_REGROW * 1000;
-      if (!o) this.daily(client.sessionId, 'chop'); // 고양이가 대신 찍은 것은 안 센다
+      if (!o) { this.daily(client.sessionId, 'chop'); this.runeLife(client, p, 'chop'); } // 고양이가 대신 찍은 것은 안 센다
       this.woodLeft.set(i, w);
       // 마지막 목재까지 베면 나무가 찍은 사람 반대쪽(조금 옆으로)으로 쓰러지고 밑동만 남는다. TREE_REGROW 초 뒤 다시 자란다
       // (광장 체험용 나무는 쓰러지지 않고 예전처럼 잠시 쉰다)
@@ -779,6 +782,7 @@ class VillageRoom extends Room {
         if (relic) this.clock.setTimeout(() => this.addRelicSpot(), RELIC_SPOTS.respawn * 1000);
         else this.clock.setTimeout(() => this.addFossilSpot(field, plaza), (plaza && TEST_FOSSIL ? TEST_FOSSIL.respawn : FOSSIL_SPOTS.respawn) * 1000);
         // 판 학생이 바로 손에 들고(가방에 넣고) 좋아한다. 가방이 꽉 찼으면 예전처럼 구덩이 옆에 놓는다
+        this.runeLife(client, p, 'fossil');
         const { id: fossil, name: fossilName, rarity } = pickFossil(Math.random, relic ? RELICS : undefined);
         if (rarity === 'legend') this.news('fossil', { w: p.name, s: fossilName }); // 마을 게시판 소식
         const have = p.bag.get(fossil) ?? 0;
@@ -1005,7 +1009,7 @@ class VillageRoom extends Room {
       if (now - (client.userData?.mineAt ?? 0) < 400) return; // 너무 빠른 연속 찍기는 무시
       client.userData = { ...client.userData, mineAt: now };
       const hp = (this.rockHp.get(i) ?? ROCK_HP) - 1;
-      if (!o) this.daily(client.sessionId, 'mine');
+      if (!o) { this.daily(client.sessionId, 'mine'); this.runeLife(client, p, 'mine'); }
       this.broadcast('rockHit', [client.sessionId, i, hp]); // 모두의 화면에서 바위가 흔들리고 조각이 튄다
       // 돌: 찍은 사람의 왼쪽이나 오른쪽 옆 바위 둘레에 툭 (정면이면 발밑에 깔려 안 보인다 · 갈 수 없는 곳은 피함)
       const base = Math.atan2(px - r.x, pz - r.z);
@@ -1072,6 +1076,7 @@ class VillageRoom extends Room {
       this.pluckFlower(Number(i));
       p.bag.set(item, have + 1);
       this.daily(client.sessionId, 'flower');
+      this.runeLife(client, p, 'flower');
     });
 
     // 떨어진 과일·목재 줍기: [번호]. 가까이 있을 때만 가방에 넣는다
@@ -1266,8 +1271,8 @@ class VillageRoom extends Room {
       // 화상 (STATUS.burn): 양수면 이 한 대로 화상이 걸림(1/10초, 8초까지) · -1 이면 이 피해가 화상 피해 한 번 (밀리지 않음). 없으면 0
       const bn = Math.round(Number(m[6]) || 0), burn = bn === -1 ? -1 : Math.max(0, Math.min(80, bn));
       if (dmg > 0 && k && burn !== -1) { const p = this.state.players.get(client.sessionId); questHit(p, TOOLS[p.t]); } // 강타 퀘스트: 몽둥이로 맞힌 수
-      // 공격 속성 번호 (ELEMENTS 순서, 0 무속성): 다른 화면이 피해 숫자를 그 속성 색으로 그린다
-      const e7 = Math.round(Number(m[7]) || 0), el = e7 > 0 && e7 < ELEM_COUNT ? e7 : 0; // 없는 번호는 무속성
+      // 공격 속성 번호 (ELEMENTS 순서, 0 노말): 다른 화면이 피해 숫자를 그 속성 색으로 그린다
+      const e7 = Math.round(Number(m[7]) || 0), el = e7 > 0 && e7 < ELEM_COUNT ? e7 : 0; // 없는 번호는 노말
       // 빙결 (STATUS.freeze): 이 한 대로 얼어붙은 시간 (1/10초, 3초까지). 없으면 0
       const fz = Math.max(0, Math.min(30, Math.round(Number(m[8]) || 0)));
       // 감전 (STATUS.shock): 이 한 대로 감전된 시간 (1/10초, 5초까지). 없으면 0
@@ -1476,7 +1481,7 @@ class VillageRoom extends Room {
       if (FREE_LOOK && t === '/teacher') {
         p.c = MONEY_MAX;
         p.bl = BAG_INF;
-        for (const { id } of [...WOODS, ...STONES, ...LOOT, ...CRAFTED, ...MUSHROOMS, ...RELICS, ...FISH_ALL.filter((f) => f.where !== 'river' && f.where !== 'sea'), ...BUGS_ALL.filter((b) => b.forest || b.desert)]) p.bag.set(id, BAG_MAX);
+        for (const { id } of [...WOODS, ...STONES, ...LOOT, ...RUNES, ...CRAFTED, ...MUSHROOMS, ...RELICS, ...FISH_ALL.filter((f) => f.where !== 'river' && f.where !== 'sea'), ...BUGS_ALL.filter((b) => b.forest || b.desert)]) p.bag.set(id, BAG_MAX);
         p.bag.set(FOREST_FRUIT, BAG_MAX); // 깊은 숲 재료도 (건물 Lv6~10 공사 시험)
         for (const id of [...FRUITS, ...FLOWER_ITEMS.map((f) => f.id), ...BUGS_ALL.filter((b) => !b.forest && !b.desert).map((b) => b.id)]) p.bag.set(id, BAG_MAX); // 과일·꽃·곤충 (약국 물약 시험)
         return;
@@ -2128,9 +2133,19 @@ class VillageRoom extends Room {
       const luck = this.party.bonus(sid).loot + this.healer.lootAdd(sid); // 환대(힐러)는 기본 확률의 절반을 더한다 · 파티 사냥이면 부산물이 더 잘 떨어진다 (보스는 늘 같은 개수)
       const got = rollLoot(kind, () => Math.random() / luck);
       for (const g of [got, ...bossExtraLoot(kind, diff)]) if (g) this.dropNear(at, g[0], g[1], o);
+      const rune = runeOfKill(kind, !!LOOT_OF[kind]?.boss && diff < 0, () => Math.random() / luck); // 속성 룬: 아주 드물게, 그 학생 몫으로 (던전 보스는 상자에서)
+      if (rune) this.dropNear(at, rune, 1, sid, DROP_LIFE * 5);
       if (box) this.dropNear(at, dgBoxId(diff, dk), 1, sid, DROP_LIFE * 5, 1.2); // 보상 상자: 3분이 아니라 15분 남음
     }
   }
+  // 속성 룬을 얻음 (shared/magic.js): 가방에 넣고 알린다. 가방이 꽉 찼으면 발밑에 놓는다 (그 학생만 주울 수 있음)
+  giveRune(client, p, rune) {
+    if (!rune) return;
+    if (bagRoom(p.bag, rune, p.bl) > 0) p.bag.set(rune, (p.bag.get(rune) ?? 0) + 1);
+    else this.dropNear({ x: fromCm(p.x), z: fromCm(p.z) }, rune, 1, client.sessionId, DROP_LIFE * 5);
+    client.send('rune', rune);
+  }
+  runeLife(client, p, what) { this.giveRune(client, p, runeOfLife(what)); } // 생활을 한 번 할 때마다 아주 낮은 확률로
   // 애기곰 보상 상자 열기: 경험치 · 돈 · 무작위 물건 하나. 가방이 꽉 차면 열지 않고 'full' (상자는 그대로)
   // 꽉 찼을 때 뽑은 물건을 기억해 두어, 거듭 눌러 원하는 물건이 나올 때까지 다시 뽑지 못하게 한다
   openDgBox(client, p, id, bd) {
@@ -2147,6 +2162,7 @@ class VillageRoom extends Room {
     this.state.drops.delete(id);
     this.dropAt.delete(id);
     client.send('dgBox', ['ok', g.item, g.n, g.money, xp, dgBoxKind(d.f)]);
+    this.giveRune(client, p, runeOfDungeon(bd));
     return true;
   }
   // 던전 칸 k 를 나가는 학생: 아직 안 연 내 보상 상자는 바로 열어 준다 (판이 비면 땅에 떨어진 것은 모두 치우므로)
@@ -2230,7 +2246,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, tutv: TUT_VER, mq: p.mq, mqv: MQ_VER, mt: p.mt, mk: p.mk || undefined, tq: p.tq, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, hw: p.hw || undefined, hk: p.hk || undefined, jq: p.jq, js: p.js, jn: p.jn, jv: p.jv || undefined, s35: 1, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, ti: p.ti, tt: p.tt, st: Object.fromEntries(p.st ?? []), en: p.en, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, qs: who.qs === null ? undefined : who.qs ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, mc: who.mc, oa: who.oa || undefined, tl: who.tl, ms: who.ms, ml: who.ml,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, tutv: TUT_VER, mq: p.mq, mqv: MQ_VER, mt: p.mt, mk: p.mk || undefined, tq: p.tq, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, hw: p.hw || undefined, hk: p.hk || undefined, jq: p.jq, js: p.js, jn: p.jn, jv: p.jv || undefined, s35: 1, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, ti: p.ti, tt: p.tt, st: Object.fromEntries(p.st ?? []), en: p.en, mg: p.mg || undefined, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, qs: who.qs === null ? undefined : who.qs ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, mc: who.mc, oa: who.oa || undefined, tl: who.tl, ms: who.ms, ml: who.ml,
     });
   }
   saveAll() {
@@ -2249,6 +2265,7 @@ class VillageRoom extends Room {
     p.cl = clothList(save.cl).join(',');
     p.co = JSON.stringify(origList(save.co));
     p.up = upList(save.up).join(',');
+    if (hadZap(save.up)) p.bag.set('rune_electric', Math.min(BAG_MAX, (p.bag.get('rune_electric') ?? 0) + 1)); // 없앤 전기 손잡이는 전기 룬 하나로 (다음 저장부터 up 에 zap 이 없어 한 번만)
     p.tut = Math.min(TUT_MAX, tutMigrate(n(save.tut, TUT_MAX), n(save.tutv, TUT_VER))); // 튜토리얼에 단계를 끼워 넣은 판이면 새 차례로 옮긴다 (shared/world.js TUT_INSERTS)
     p.mq = Math.min(MQ_MAX, mqMigrate(n(save.mq, MQ_MAX), n(save.mqv, MQ_VER))); // 메인 퀘스트에 단계를 끼워 넣은 판이면 새 차례로 옮긴다 (shared/world.js MQ_INSERTS)
     p.mt = save.mt === undefined ? mainTalked(p.mq) : n(save.mt, MAIN_QUEST.length * 2);
@@ -2281,6 +2298,7 @@ class VillageRoom extends Room {
     p.ao = armorList(save.ao).join(',');
     p.aw = wornList(save.aw, armorList(p.ao)).join(','); // 가진 것만, 부위마다 하나
     p.en = enhText(enhOf(save.en));
+    p.mg = magicText(magicOf(save.mg));
     p.st = new MapSchema();
     for (const [k, v] of Object.entries(save.st ?? {})) if (/^\w{1,20}$/.test(k) && Number.isInteger(v) && v > 0) p.st.set(k, Math.min(4e9, v));
     p.tt = grantTitle(save.tt, ''); // 아는 기간제 칭호만 (지난 것도 목록에 흐리게 남긴다)
@@ -2363,9 +2381,11 @@ class VillageRoom extends Room {
     p.ti = '';
     p.tt = '';
     p.en = '';
+    p.mg = '';
     p.sb = 0;
     p.ar = 0; // 새 캐릭터는 화살·볼트 없이 (저장이 있으면 loadInto 가 되돌린다)
     p.bo = 0;
+    let zapped = false;
     { // 체험 학생은 이름이 곧 저장 열쇠
       const id = auth.guest ? `n:${p.name}` : auth.id;
       let dgAt = null; // 하던 던전 판이 있으면 그 자리 [x, z, 방향] (cm)
@@ -2381,6 +2401,7 @@ class VillageRoom extends Room {
       }
       const save = classes.loadSave(this.classCode || '_guest', id);
       this.loadInto(p, save);
+      zapped = hadZap(save?.up);
       this.who.set(client.sessionId, { id, ...this.homeJoin(id, p.name, auth.no, save), dq: cleanDaily(save?.dq), mc: cleanMerc(save?.mc), oa: cleanOasis(save?.oa), tl: cleanTales(save?.tl), ms: cleanStore(save?.ms), ml: cleanMail(save?.ml), du: save && !save.du ? null : cleanDura(save?.du), ks: save && save.ks === undefined ? null : Array.isArray(save?.ks) ? cleanSlots(save.ks) : undefined, qs: save && save.qs === undefined ? null : save?.qs ? cleanToolSlots(save.qs) : undefined }); // ml: 우편함 (server/mail.js) // ms: 개인 창고 (server/store.js) · 우리 집 { lot: 집 터 번호, home } (server/home.js) 은 Player 가 아니라 여기에
       // 던전에서 서버가 다시 켜졌으면(배포) 광장이 아니라 하던 판의 그 자리로 돌아간다 (판과 자리는 서버가 적어 둔 것: server/dungeon.js)
       setBagFree(p.bag, this.who.get(client.sessionId).qs?.u); // 소모품 칸에 넣은 것은 가방 칸을 차지하지 않는다
@@ -2393,6 +2414,7 @@ class VillageRoom extends Room {
     this.state.players.set(client.sessionId, p);
     this.state.online = this.state.players.size;
     this.mailJoin(client); // 읽지 않은 우편 알림
+    if (zapped) client.send('rune', 'zap'); // 전기 손잡이가 전기 룬으로 바뀌었다고 알림
     this.raid.reward(client.sessionId, client); // 이번 주 레이드 보스가 쓰러졌으면 보상 옷 (못 받았으면)
     // 보이는 친구만 받는다: 처음에는 나만, 나머지는 바로 아래 updateViews 가 거리를 보고 넣는다
     client.view = new StateView();

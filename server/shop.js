@@ -6,16 +6,19 @@
 //                questTake: 훈련소에서 받을 직업·스킬 퀘스트 id (shared/world.js trainQuests)
 //                wear: 방어구 id (입었으면 벗고, 아니면 그 부위에 입는다 · shared/armor.js)
 //                title: 칭호 id (얻은 칭호만, 같은 칭호·빈 글자면 뗀다 · shared/title.js)
-//   서버 → 학생  sold: [물건 id, 개수, 받은 C] · soldTool: [이름, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · repaired: 도구 이름 · enhanced: [id, 'up'|'keep'|'down'|'break', 새 수치] · shopNo: 못 한 까닭
+//                magic: [무기·방어구 id, 속성] · magicUp: 무기 id (속성 강화) · magicClear: 무기 id (해제하고 룬 돌려받기) (마법탑 부여대 · shared/magic.js)
+//   서버 → 학생  magicked: [id, 속성, 내성%(무기는 0)] · magicUpped: [id, 속성, 새 단계] · magicCleared: [id, 속성, 돌려받은 룬 수] · sold: [물건 id, 개수, 받은 C] · soldTool: [이름, 받은 C] · bought: [상품 id, 개수, 쓴 C] · made: 만든 것 id · repaired: 도구 이름 · enhanced: [id, 'up'|'keep'|'down'|'break', 새 수치] · shopNo: 못 한 까닭
 import { titleOk } from '../shared/title.js';
 import { SMITHY_BENCH, SHOP_IN_COUNTER, FLOWER_COUNTER, FLOWER_LOT, TRAIN_LOT, roomAt } from '../shared/house.js';
 import { CATS } from '../shared/cats.js';
-import { skillQuestXp, trainQuests, questList, jobActive, SEED_BY_ID, fromCm, levelOf, xpAt, SKILLS, SKILL_QUESTS, STRIKE_QK, strikeStep, JOB_LEVEL, passiveId, job2Active, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, MAIN_QUEST, mainOpen, mainMeet, mainHunt, huntGot, huntText, mainStop, holdsAll, mainTalk, mainLimit, mainGain, mainEndXp, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
+import { skillQuestXp, trainQuests, questList, jobActive, SEED_BY_ID, fromCm, levelOf, xpAt, SKILLS, SKILL_QUESTS, STRIKE_QK, strikeStep, JOB_LEVEL, passiveId, job2Active, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, MAIN_QUEST, mainOpen, mainMeet, mainHunt, huntGot, huntText, mainStop, holdsAll, mainTalk, mainLimit, mainGain, mainEndXp, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, MAGIC_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
 import { job2Complete, job2Finish } from './job2.js';
 import { SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, toolSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText, copyBagFree } from '../shared/shop.js';
 import { pickMat, takeMats, buildLevel } from '../shared/ages.js';
 import { ARMOR_BY_ID, armorList, wornList, toggleWear, betterArmor } from '../shared/armor.js';
 import { enhOf, enhText, enhCost, cannotEnhance, enhRoll, enhKind } from '../shared/forge.js';
+import { magicOf, magicText, magicDrop, magicKind, magicCost, cannotMagic, pickParts, resistPct, weaponMagic, cannotUp, upCost, cannotClear, clearFee, runesIn } from '../shared/magic.js';
+import { RUNE_BY_EL } from '../shared/runes.js';
 import { eun } from '../shared/josa.js';
 
 export const TUT_MAX = 60; // 튜토리얼 단계 수의 넉넉한 끝 (저장 값 검사용. 예전 튜토리얼은 44단계까지 있어서, 그 값이 남아 있어도 '다 마침'으로 읽는다)
@@ -253,6 +256,7 @@ export function setupShop(room) {
     if (up.includes(tool)) p.up = up.filter((x) => x !== tool).join(',');
     const en = enhOf(p.en);
     if (en[tool]) { delete en[tool]; p.en = enhText(en); }
+    p.mg = magicDrop(p.mg, tool);
     p.c = Math.min(MONEY_MAX, (p.c ?? 0) + t.price);
     client.send('soldTool', [t.name, t.price]);
   });
@@ -328,9 +332,65 @@ export function setupShop(room) {
     if (res === 'break') { // 부서짐: 가진 것에서 뺀다 (작업대에서 다시 만든다 · 무기가 다 닳아 부서진 것과 같게)
       if (enhKind(id) === 'weapon') { p.own = ownText(own.filter((t) => t !== id)); p.up = up.filter((t) => t !== id).join(','); }
       else { p.ao = armors.filter((a) => a !== id).join(','); p.aw = wornList(p.aw, armorList(p.ao)).join(','); }
+      p.mg = magicDrop(p.mg, id);
     }
     p.en = enhText(en);
     client.send('enhanced', [id, res, en[id]]);
+  });
+
+  const atMagic = (client, p) => {
+    if (buildLevel(room.village, 'magetower') < 1) { client.send('shopNo', '마법탑이 아직 없어요. 훈련소 옆 마법탑 터 표지판 앞에서 X를 눌러 다 같이 지어요'); return false; }
+    if (!nearTo(p, MAGIC_BENCH)) { client.send('shopNo', '부여대에 더 가까이 가 봐요'); return false; }
+    return true;
+  };
+  const magicCtx = (p, mg) => ({ own: ownList(p.own), armors: armorList(p.ao), mg, j2: p.j2, magic: buildLevel(room.village, 'magetower'), shop: buildLevel(room.village, 'shop'), bag: p.bag, bl: p.bl, money: p.c ?? 0 });
+  const useUp = (p, k, n) => { const left = p.bag.get(k) - n; if (left > 0) p.bag.set(k, left); else p.bag.delete(k); };
+  // 마법탑 부여대: 무기는 속성 룬 하나 + 돈, 방어구는 그 속성 몬스터 부산물 + 돈 (실패 없음)
+  room.onMessage('magic', (client, m) => {
+    const p = room.state.players.get(client.sessionId);
+    const [id, el] = Array.isArray(m) ? m : [];
+    if (!p || typeof id !== 'string' || typeof el !== 'string' || !magicKind(id) || !ready(client)) return;
+    if (!atMagic(client, p)) return;
+    const mg = magicOf(p.mg), ctx = magicCtx(p, mg), lv = ctx.magic;
+    const why = cannotMagic(id, el, ctx);
+    if (why) { client.send('shopNo', why); return; }
+    const c = magicCost(id, el, lv);
+    p.c -= makePrice(c, ctx.shop);
+    for (const [k, n] of c.rune ? [[c.rune, 1]] : pickParts(p.bag, el, c.parts)) useUp(p, k, n);
+    mg[id] = c.rune ? { el, n: 0 } : { el, pct: resistPct(lv, el) };
+    p.mg = magicText(mg);
+    client.send('magicked', [id, el, mg[id].pct ?? 0]);
+    if (c.rune) room.saveOf?.(client.sessionId); // 귀한 룬을 썼으니 바로 저장
+  });
+  // 속성 강화: 같은 속성 룬을 단계만큼 더 쓴다
+  room.onMessage('magicUp', (client, id) => {
+    const p = room.state.players.get(client.sessionId);
+    if (!p || typeof id !== 'string' || magicKind(id) !== 'weapon' || !ready(client) || !atMagic(client, p)) return;
+    const mg = magicOf(p.mg), ctx = magicCtx(p, mg);
+    const why = cannotUp(id, ctx);
+    if (why) { client.send('shopNo', why); return; }
+    const m = weaponMagic(mg, id), c = upCost(id, m.el, m.n, ctx.magic);
+    p.c -= makePrice(c, ctx.shop);
+    useUp(p, c.rune, c.runes);
+    mg[id] = { el: m.el, n: m.n + 1 };
+    p.mg = magicText(mg);
+    client.send('magicUpped', [id, m.el, m.n + 1]);
+    room.saveOf?.(client.sessionId);
+  });
+  // 부여 해제: 돈을 내고 속성과 속성 강화를 떼면 쓴 룬을 모두 돌려받는다
+  room.onMessage('magicClear', (client, id) => {
+    const p = room.state.players.get(client.sessionId);
+    if (!p || typeof id !== 'string' || magicKind(id) !== 'weapon' || !ready(client) || !atMagic(client, p)) return;
+    const mg = magicOf(p.mg), ctx = magicCtx(p, mg);
+    const why = cannotClear(id, ctx);
+    if (why) { client.send('shopNo', why); return; }
+    const m = weaponMagic(mg, id), back = runesIn(id, m), rune = RUNE_BY_EL[m.el].id;
+    p.c -= makePrice({ price: clearFee(m.n) }, ctx.shop);
+    p.bag.set(rune, (p.bag.get(rune) ?? 0) + back);
+    delete mg[id];
+    p.mg = magicText(mg);
+    client.send('magicCleared', [id, m.el, back]);
+    room.saveOf?.(client.sessionId);
   });
 
   // 작업대에서 만들기: 재료 묶음을 가방에서 빼고 도구를 준다 (무기는 Lv10 전직한 제 직업 것만)
@@ -366,7 +426,7 @@ export function setupShop(room) {
     if (r.up) { // 돌 도구·돌 무기: 그 종류를 돌로 바꾼다 (돌 생활 도구는 나무 것이 없었어도 갖게 된다)
       p.up = [...upList(p.up), r.up].join(',');
       { const en = enhOf(p.en); if (en[r.up]) { delete en[r.up]; p.en = enhText(en); } } // 곰 무기는 새 무기: 강화는 +0 부터
-      if (STONE_UP[r.up] && !own.includes(r.up)) p.own = ownText([...own, r.up]); // 전기 손잡이(zap)는 도구가 아님
+      if (!own.includes(r.up)) p.own = ownText([...own, r.up]);
     }
     // 2차 전직 퀘스트 3단계: 그 갈래 무기를 만들면 2차 직업이 정해진다 (이미 그 2차 직업이면 부서진 무기를 다시 만든 것)
     if (r.j2 && !p.j2) job2Finish(p);
@@ -449,6 +509,7 @@ export function setupShop(room) {
     p.aw = wornList(p.aw, armorList(p.ao)).join(',');
     const en = enhOf(p.en);
     if (en[m[1]]) { delete en[m[1]]; p.en = enhText(en); }
+    p.mg = magicDrop(p.mg, m[1]);
   });
 
   // 도구가 다 닳아 부서짐 (내구도는 화면이 센다): 가진 도구에서 뺀다 → 상점에서 다시 산다
@@ -462,5 +523,6 @@ export function setupShop(room) {
     if (upList(p.up).includes(tool)) p.up = upList(p.up).filter((t) => t !== tool).join(','); // 돌 도구도 부서지면 다시 나무부터
     const en = enhOf(p.en);
     if (en[tool]) { delete en[tool]; p.en = enhText(en); } // 부서진 무기의 강화도 사라진다
+    p.mg = magicDrop(p.mg, tool); // 부여한 속성도
   }
 }

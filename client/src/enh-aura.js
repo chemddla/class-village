@@ -1,20 +1,26 @@
-// 강화한 무기의 빛 (shared/forge.js): 손에 든 무기의 실루엣을 따라 빛 테두리가 감싸고, 무기 겉에도 강화 색이 살짝 덧칠된다 (반짝이 동그라미는 뺐다: 2026-12-15)
-//   +3~4 하얀 테두리 · +5~6 파란 · +7~8 보라 · +9 주황 · +10 붉은 빛 · 오를수록 테두리·덧칠이 진하다 (테두리 두께는 모두 같다) · +1~2 는 빛 없음
+// 속성을 부여한 무기의 색 (shared/magic.js): 손에 든 무기 겉에 그 속성 색이 덧칠되고, 실루엣을 따라 같은 색 테두리가 감싼다
+//   속성 강화 0 → +5 로 갈수록 덧칠·테두리가 진하고 색도 깊어진다 (밝은 color → 진한 deep) · 속성이 없으면 아무것도 없다
+//   제련소 강화(+1~+10)는 색을 바꾸지 않는다 (2026-12-31)
 // 테두리 = 무기 부품을 하나로 합쳐 법선 쪽으로 살짝 부풀린 뒷면 껍질 (외곽선과 같은 방식, client/src/villager/toon.js addOutline)
 // 그래픽 부하를 작게: 무기 하나에 그리기 2번 (테두리 껍질 1 + 덧칠 1, 모양은 같이 씀) · 껍질은 무기마다 처음 한 번만 만든다
 // 무기 부품에 붙이지 않고 캐릭터 root 아래에 두어 장면마다 무기 자리를 따라간다 (도구는 바꿔 쥘 때 통째로 치우고 다시 묶기 때문: equipment.js attachEquipment · character.js toonSteps)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { ELEMENTS } from '../../shared/world.js';
 
-const TIERS = [ // [이 수치부터, 색, 테두리 진하기, 덧칠 진하기]
-  [10, 0xff2a2a, 0.6, 0.35],
-  [9, 0xff8a2a, 0.55, 0.32],
-  [7, 0xb070ff, 0.5, 0.3],
-  [5, 0x4aa8ff, 0.45, 0.25],
-  [3, 0xffffff, 0.35, 0.15],
-];
+const ALPHA = [[0.45, 0.45], [0.52, 0.53], [0.6, 0.6], [0.68, 0.68], [0.76, 0.76], [0.85, 0.85]]; // 속성 강화 단계마다 [테두리, 덧칠] 진하기
 const THICK = 0.004; // 테두리 두께 (m), 모든 단계 같다
-export const auraTier = (n) => TIERS.find((t) => n >= t[0]) ?? null;
+const NEUTRAL_DEEP = '#8a6a5c'; // 노말의 진한 색 (치명타 숫자의 노란 deep 대신)
+const cache = new Map();
+// { el, n } → { line: 테두리 색, tint: 덧칠 색, a: [테두리, 덧칠] 진하기 }
+export function auraLook(m) {
+  const E = m && ELEMENTS[m.el];
+  if (!E || (m.el === 'neutral' && !m.n)) return null; // 노말은 처음부터 붙은 속성이라 강화해야 색을 띤다
+  const n = Math.min(ALPHA.length - 1, Math.max(0, m.n ?? 0)), key = `${m.el}${n}`;
+  const deep = new THREE.Color(E.tone ? NEUTRAL_DEEP : E.deep);
+  if (!cache.has(key)) cache.set(key, { line: deep, tint: new THREE.Color(E.tone ?? E.color).lerp(deep, 0.2 + (n / (ALPHA.length - 1)) * 0.8), a: ALPHA[n] });
+  return cache.get(key);
+}
 
 // 빛 껍질 재질: 뒷면만, 법선 쪽으로 uThick 만큼 부풀린다 (셰이더는 모두 같이 씀)
 function hullMat() {
@@ -103,20 +109,20 @@ function handAura(root) {
       item.getWorldScale(ws);
       const pulse = 0.8 + 0.2 * Math.sin(time * 3);
       mat.userData.thick.value = (THICK / Math.max(0.01, ws.x)) * (0.9 + 0.1 * pulse); // 세상 크기 두께 (무기가 커져 있어도 같은 두께)
-      mat.opacity = t[2] * pulse;
-      mat.color.set(t[1]);
-      tintMat.color.set(t[1]);
-      tintMat.opacity = t[3] * (0.85 + 0.15 * pulse);
+      mat.opacity = t.a[0] * pulse;
+      mat.color.copy(t.line);
+      tintMat.color.copy(t.tint);
+      tintMat.opacity = t.a[1] * (0.85 + 0.15 * pulse);
     },
   };
 }
 
-// 캐릭터 하나: 오른손·왼손 무기마다 빛 (n = 지금 든 무기의 강화 수치)
+// 캐릭터 하나: 오른손·왼손 무기마다 빛 (m = 지금 든 무기에 붙은 속성 { el, n }, 없으면 null)
 export function createEnhAura(root) {
   const hands = [handAura(root), handAura(root)];
   return {
-    update(rig, n, time) {
-      const t = auraTier(n);
+    update(rig, m, time) {
+      const t = auraLook(m);
       [rig?.rightSocket, rig?.leftSocket].forEach((sock, i) => hands[i].update(t && sock?.children[0], t, time));
     },
   };

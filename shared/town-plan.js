@@ -130,7 +130,7 @@ export const PLAN_PLOTS = [
   { id: 'tri1', name: '삼각 꽃밭 터', use: '삼각 꽃밭 (대각선 대로가 자른 블록 귀퉁이)', lv: 2, x: 30, z: 25, w: 4.5, d: 3.5, door: 'w' },
   { id: 'tri2', name: '삼각 쉼터 터', use: '삼각 쉼터·작은 분수', lv: 2, x: 20, z: 31.5, w: 4.5, d: 3.5, door: 's' },
   { id: 'river2', name: '강변 가게 2 터', use: '훈련소 (2026-12-24 세움 · shared/world.js PLOTS training)', lv: 2, x: 35.5, z: -2.5, w: 6.5, d: 6, door: 's' },
-  { id: 'river3', name: '강변 가게 3 터', use: '도구 대여점', lv: 2, x: 43.25, z: -2.5, w: 6.5, d: 6, door: 's' },
+  { id: 'river3', name: '강변 가게 3 터', use: '마법탑 (2026-12-31 세움 · shared/world.js PLOTS magetower)', lv: 2, x: 43.25, z: -2.5, w: 6.5, d: 6, door: 's' },
   // Lv3 공원·운동장
   { id: 'cPark', name: '중앙 공원 터', use: '중앙 공원 (남쪽 연못을 품은 잔디밭·정자·산책길) · 블록 넷', lv: 3, x: 31.25, z: 67.75, w: 26.5, d: 26.5, door: 'n' },
   // 학교 + 운동장: 같은 크기 두 터가 맞붙은 학교 마당 (사이 길 없음 · 학교 문은 북쪽 2번 길, 운동장 문은 남쪽 4번 길)
@@ -161,7 +161,7 @@ export const PLAN_PLOTS = [
   ...pair('b7a', '호텔 블록', 7, 48, 67, '호텔', '기념품 가게', { cut: true }), ...pair('b7b', '가게 블록 K', 7, 64, 51, '솜사탕 가게', '풍선 가게', { cut: true }), big('fun2', '마차 정류장 터', '마차 정류장', 7, 80, 51, 's'),
   // Lv8 별빛 언덕 (바깥 고리길 · 북서쪽 언덕)
   { id: 'observ', name: '천문대 터', use: '천문대·전망대 (산꼭대기 동쪽 어깨, 높이 약 12m)', lv: 8, x: -68, z: -82, w: 8, d: 8, door: 'e', snap: 'armNW' },
-  { id: 'magic', name: '마법 탑 터', use: '마법 탑 (마법사 수련)', lv: 8, x: -7.5, z: -86, w: 9, d: 9, door: 'e' },
+  { id: 'magic', name: '마법 학교 터', use: '마법 학교 (마법사 수련)', lv: 8, x: -7.5, z: -86, w: 9, d: 9, door: 'e' },
   { id: 'pondG', name: '숲 정원 터', use: '숲 정원·정자', lv: 8, x: -62, z: -48, w: 10, d: 12, door: 'e', snap: 'ring2' },
   { id: 'temple', name: '명예의 전당 터', use: '명예의 전당', lv: 8, x: -7.5, z: -105.3, w: 9, d: 5, door: 'e' },
   // Lv9 숲속 동물원

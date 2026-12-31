@@ -3,7 +3,7 @@ import { ei, emojiHtml } from './emoji-icons.js';
 import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
-  ANIM, COLORS, TOOLS, STONE_UP, ZAP_UP, weaponAtk, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
+  ANIM, COLORS, TOOLS, STONE_UP, weaponAtk, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
   WEAPON_KIND, TOOL_KIND, ARROW, BOLTS, AMMO_OLD, DOG_NAME, HAWK_NAME, dogCoat, dogOn, auraOn, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUGS_ALL, FISH_ALL, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, snapGrid, ROCKS_GONE, TREES_DOWN, treeWoodKind, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, WILD_FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, mainGain, mainEndXp, MAIN_STEPS, statsOf, abilitiesOf, defCut, HURT_ALL, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, weaponStat, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, bowSpec, farMult, STATUS, BOSS_KINDS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, strikeStep, PASSIVE_LV, passiveId, passiveIds, job2Passives, skillOf, JOB_STRIKE, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, ACTIVE_QUEST, activeStep, FOSSILS, FOSSIL_BY_ID, RELICS, RELIC_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, MUSHROOMS, MUSH_BY_ID, flowerSpotItem, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind, inOrchard,
   BUILT_HOOK, SIGNS_GONE, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, giftHall, PLOTS, PHARM_BENCH, FORGE_BENCH, HOUSE_LOT, inLot, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
@@ -52,6 +52,12 @@ import { createSalonView, createSalonQuiz } from './salon.js';
 import { TITLES, TITLE_CATS, titleOk, titleName, titleUntil, titleFxText, titleProg, withTitle } from '../../shared/title.js';
 import { armorList, wornList, armorBonus, wornBySlot, betterArmor, ARMOR_BY_ID, ARMOR_TIERS, ARMOR_SLOTS, armorText } from '../../shared/armor.js';
 import { enhOf, enhAtk } from '../../shared/forge.js';
+import { magicOf, baseEl, magicResist, magicLabel, weaponMagic, weaponEl, withWeaponUp } from '../../shared/magic.js';
+import { RUNES, RUNE_BY_ID, RUNE_BY_EL } from '../../shared/runes.js';
+import { renderMagicPanel } from './magic-panel.js';
+import { createMagicView } from './magic-room.js';
+import { MAGIC_LOT } from '../../shared/house.js';
+import { MAGIC_BENCH } from '../../shared/world.js';
 import { ownList, SHOP_REACH, GOOD_BY_ID, RECIPE_BY_ID, RECIPES, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF, BAG_TIP, POTIONS, POTION_CD, setBagFree, sellPrice } from '../../shared/shop.js';
 import { LOOT, LOOT_BY_ID, dgBoxDiff, dgBoxOf, DG_BOX, DG_BOXES } from '../../shared/loot.js';
 import { buildVillage, fishModel, bugModel, treePerch, SEASON, setTownHall } from './village.js';
@@ -466,7 +472,7 @@ const talk = createTalk({
 });
 // 담당 고양이의 건물 창: 고양이 건너편에서 말을 걸었으면 작업대가 멀 수 있다. 서버가 받아 주는 거리(SHOP_REACH + 0.8) 밖이면 다가오라고만
 function openDuty(kind) {
-  const b = { shop: counter, flower: flowerBench, make: bench, furn: furnBench, pharm: pharmBench, forge: forgeBench, cafe: cafeBench, train: trainBench, merc: mercDesk, art: easel, town: hallDesk, hall: hallDesk }[kind];
+  const b = { shop: counter, flower: flowerBench, make: bench, furn: furnBench, pharm: pharmBench, forge: forgeBench, cafe: cafeBench, train: trainBench, merc: mercDesk, magic: magicBench, art: easel, town: hallDesk, hall: hallDesk }[kind];
   const far = kind === 'flower' ? inRoom !== FLOWER_LOT : kind === 'museum' ? inRoom !== MUSEUM_LOT : kind === 'hall' || kind === 'town' ? hallDist(me?.x, me?.z) > 2.0 : b && b.dist(me.x, me.z) > SHOP_REACH + 0.7; // 꽃집은 가게 안 어디서든 // 마을회관 창구는 서버가 창구 판 2.2m 안까지만 받는다
   if (me && far) { toast(kind === 'hall' ? '창구 앞으로 조금 더 다가가서 다시 말을 걸어 줘요' : '작업대(계산대)에 조금 더 다가가서 다시 말을 걸어 줘요'); return; }
   openShop(kind);
@@ -1064,6 +1070,7 @@ let myArmors = []; // 가진 방어구 id (서버 Player.ao, shared/armor.js)
 let myWorn = []; // 입은 방어구 id (서버 Player.aw: 머리·몸·신발에 하나씩)
 let myTitle = ''; // 단 칭호 id (서버 Player.ti, shared/title.js)
 let myTitleTimes = ''; // 받은 기간제 칭호 'id:끝나는초,…' (서버 Player.tt)
+let myMg = {}; // 마법탑에서 부여한 무기 속성·방어구 내성 { id: { el, n } | { el, pct } } (서버 Player.mg, shared/magic.js)
 let myEn = {}; // 제련소에서 강화한 무기·방어구 { id: 수치 } (서버 Player.en, shared/forge.js)
 // 음유시인 (server/healer.js): 듣고 있는 노래가 끝나는 때(ms), 0 이면 없음. tune 신나는 가락(특성) · song 용기의 노래(SKILLS.braveSong) · swift 신속의 노래(SKILLS.swiftSong)
 const heard = { tune: 0, song: 0, swift: 0 };
@@ -1089,7 +1096,7 @@ function hear(kind, sec, atk = 0) { // sec 0: 그친다 · atk 부른 음유시�
 }
 let myBless = null; // 받고 있는 축복 { until, hp, atk, def } (힐러 SKILLS.bless, 서버가 정한 양). atk 는 atkOf 가 더한다
 let myWard = null; // 받고 있는 보호의 체력·방어력 { until, hp, def } (사제 SKILLS.protect). 보호막은 myShield 가 따로 센다: 다 깎여도 이것은 남는다
-const calcAb = () => { const lv = levelOf(myXp).lv; ab = abilitiesOf(statsOf(lv, myJob), lv, myJob, mySkills, myJ2, withTitle(armorBonus(myWorn, myEn), myTitle)); for (const b of [myBless, myWard]) if (b) ab = { ...ab, hpMax: ab.hpMax + b.hp, def: Math.round((ab.def + b.def) * 10) / 10 }; withSong(); }; // 단 칭호 효과도 방어구처럼 더한다 // 2차 직업 몫 (화염술사 불 속성 공격력) · 입은 방어구
+const calcAb = () => { const lv = levelOf(myXp).lv; ab = abilitiesOf(statsOf(lv, myJob), lv, myJob, mySkills, myJ2, withTitle(armorBonus(myWorn, myEn, magicResist(myMg)), myTitle)); for (const b of [myBless, myWard]) if (b) ab = { ...ab, hpMax: ab.hpMax + b.hp, def: Math.round((ab.def + b.def) * 10) / 10 }; withSong(); }; // 단 칭호 효과도 방어구처럼 더한다 // 2차 직업 몫 (화염술사 불 속성 공격력) · 입은 방어구
 // 좌측 상단: 고리 안 레벨 + 쪽지 "어쌔신 홍길동" (2차 전직을 했으면 2차 직업 이름)
 function renderWho() {
   const w = $id('who');
@@ -1289,14 +1296,14 @@ function boomAt(a, direct) {
   let any = false, wore = false;
   for (const mon of hereMonsters()) {
     if (!mine && mon.id) continue; // 남의 폭발: 피해는 쏜 학생이 보낸 값으로 (monHit)
-    const k = rollHit(mine, mon.stats), em = elemOn(mon), on = mon === direct, held = mon.hobbled;
-    const m = mon.tryHit(x, z, (mx, mz) => on || Math.hypot(mx - x, mz - z) < S.radius + monRadius(mon) - 0.35, mine, (on ? S.power : S.splash) * k * dmgRoll((mine ? ab : BASE_AB).spread) * atkOf(mine, 'huntBow') * em, 1);
+    const k = rollHit(mine, mon.stats), el = mine ? myEl('huntBow') : 'neutral', em = elemOn(mon, el), on = mon === direct, held = mon.hobbled;
+    const m = mon.tryHit(x, z, (mx, mz) => on || Math.hypot(mx - x, mz - z) < S.radius + monRadius(mon) - 0.35, mine, (on ? S.power : S.splash) * k * dmgRoll((mine ? ab : BASE_AB).spread) * atkOf(mine, 'huntBow', el) * elemAtkOn(mine, el, 'huntBow') * em, 1);
     if (!m) continue;
     if (k && !m.dead && !held) mon.shoveBy?.(x, z, S.push); // 덫에 묶인 몬스터는 밀리지 않는다
-    if (mine) { reportHit(mon, m, x, z, k); if (!wore) { wore = true; wearTool('huntBow'); } }
+    if (mine) { reportHit(mon, m, x, z, k, 0, 0, el); if (!wore) { wore = true; wearTool('huntBow'); } }
     any ||= k > 0;
     if (k) FX.hitStars(m.x, from.groundY + m.y, m.z, { crit: k > 1, power: 1.25 });
-    showDamage(m.dmg, k, m.x, from.groundY + m.y + 0.5, m.z, em);
+    showDamage(m.dmg, k, m.x, from.groundY + m.y + 0.5, m.z, em, el);
     if (mine && on && !m.dead) petTarget(mon, m.x, m.z);
   }
   if (mine) FX.hitstop(any ? 0.09 : 0.03);
@@ -1477,7 +1484,7 @@ function rollHit(mine = false, mon = null, crit = 0, critDmg = 0) { // crit: 더
 }
 // 몬스터를 칠 때 한 대 공격력: 무기가 쓰는 스텟의 공격력 × 무기 배수(WEAPON_MULT). 남이 친 것은 기본값 × 무기 배수
 const atkOf = (mine, weapon, el = 'neutral') => (mine ? (ab.attack[weaponStat(weapon, myJob)] + weaponAtk(weapon, myUp) + enhAtk(weapon, myUp, myEn[weapon]) + (myBless?.atk ?? 0) + (ab.atkAdd ?? 0) + (el === 'neutral' ? 0 : ab.elemAdd ?? 0)) * ab.dmg : STAT.hit) * (WEAPON_MULT[weapon] ?? 1); // 돌 무기는 공격력을 더한다 (shared/world.js weaponAtk)
-// 피해 숫자: 공격 속성의 색 (ELEMENTS color, 무속성은 하얀색), 치명타(k > 1)면 그 속성의 더 진한 색(deep)에 '!' · 빗나가면 '빗나감'
+// 피해 숫자: 공격 속성의 색 (ELEMENTS color, 노말은 하얀색), 치명타(k > 1)면 그 속성의 더 진한 색(deep)에 '!' · 빗나가면 '빗나감'
 // dmg: 실제로 깎인 체력 (방어력까지 뺀 것) · em: 속성 배수 (elemMult) · el: 공격 속성
 // 글은 붙이지 않고 크기로만 알린다: 약점을 찌르면(2배) 크게, 상대가 강하면(반감) 작게. 치명타도 크게
 function showDamage(dmg, k, x, y, z, em = 1, el = 'neutral') {
@@ -1487,17 +1494,20 @@ function showDamage(dmg, k, x, y, z, em = 1, el = 'neutral') {
   const size = (k > 1 ? 1.4 : 1) * (em > 1 ? 1.4 : em < 1 ? 0.7 : 1);
   FX.damage(k > 1 ? `${n}!` : `${n}`, x, y, z, k > 1 ? E.deep : E.color, size);
 }
-// 몬스터를 칠 때 속성 배수: 공격 속성(el, 없으면 무속성) → 몬스터 속성 (shared/world.js ELEM_BEATS)
+// 몬스터를 칠 때 속성 배수: 공격 속성(el, 없으면 노말) → 몬스터 속성 (shared/world.js ELEM_BEATS)
 const elemOn = (mon, el = 'neutral') => elemMult(el, mon?.stats?.el ?? 'neutral');
-const myEl = () => JOB2[myJ2]?.el ?? (myUp.includes(ZAP_UP) ? 'electric' : 'neutral'); // 화염술사면 내 기본 공격은 불 (패시브 불꽃 마력) · 장어 가죽 전기 손잡이를 달았으면 전기
-// 내 속성 공격력 배수 (그 속성 공격력만큼 더 아프게, 무속성은 1). 남이 친 것은 그 학생이 보낸 피해(monHit)에 이미 들어 있어 1
+// 내 무기 공격의 속성: 마법사 2차 직업은 직업 속성(화염술사 불 …) · 그 밖은 그 무기에 마법탑에서 부여한 속성
+const myEl = (weapon = TOOLS[local.tool]) => weaponEl(myJ2, myMg, weapon);
+// 내 속성 공격력: 능력치 + 그 무기의 속성 강화
+const myElemAtk = (weapon = TOOLS[local.tool]) => withWeaponUp(ab.elemAtk, myMg, weapon);
+// 내 속성 공격력 배수 (그 속성 공격력만큼 더 아프게, 노말은 속성 강화만). 남이 친 것은 그 학생이 보낸 피해(monHit)에 이미 들어 있어 1
 // 피해 숫자 크기(em)에는 넣지 않는다: 약점·반감만 크기로 알린다
-const elemAtkOn = (mine, el = 'neutral') => (mine ? elemAtkMult(ab.elemAtk, el) : 1);
+const elemAtkOn = (mine, el = 'neutral', weapon = TOOLS[local.tool]) => (mine ? elemAtkMult(myElemAtk(weapon), el) : 1);
 // 함께 잡기: 내가 몬스터를 맞혔다 (h: tryHit 결과, k: 맞힘 배수). 함께 잡는 몬스터(id 있음)는 모두에게 피해를 그대로 알려
 // 모든 화면에서 체력이 같게 깎이게 하고, 서버는 그걸로 기여도를 센다. 쓰러뜨렸으면 서버가 기여도대로 경험치를 나눈다
 // st: 맞은 몬스터가 움찔해 공격이 늦어지는 시간(초, 대검 묵직한 날). 몬스터를 맡은 화면이 받아 늦춘다
 // burn: 이 한 대로 화상이 걸린 시간(초) · -1 이면 이 피해가 화상 피해 한 번 (다른 화면에서 밀리지 않게)
-// el: 공격 속성 (다른 화면도 피해 숫자를 그 속성 색·약점 크기로 그린다. ELEM_IDS 번호로 보낸다, 무속성은 빼고)
+// el: 공격 속성 (다른 화면도 피해 숫자를 그 속성 색·약점 크기로 그린다. ELEM_IDS 번호로 보낸다, 노말은 빼고)
 const ELEM_IDS = Object.keys(ELEMENTS);
 // frz: 이 한 대로 얼어붙은 시간(초, 빙결술사 서리 마력). 다른 화면에서도 얼어붙어 멈춘다
 // shk: 이 한 대로 감전된 시간(초, 전격술사 전류). 다른 화면에서도 몸에 번개가 튀고 전기 피해를 더 받는다
@@ -1710,13 +1720,13 @@ let burnFxAt = 0;
 // 화상 피해 = 건 사람 공격력 × STATUS.burn.dmg × 불 속성 공격력 배수 (weapon: 맞힌 무기)
 function tryBurn(mon, h, k, el, weapon) {
   if (!k || !h || h.dead || !(h.dmg > 0) || el !== 'fire' || !JOB2[myJ2]?.burn || !mon.burn) return 0;
-  const r = burnRoll(ab.elemAtk.fire, fireRes(h.kind, mon.stats?.el));
+  const r = burnRoll(myElemAtk(weapon).fire, fireRes(h.kind, mon.stats?.el));
   if (Math.random() >= r.chance) return 0;
   const B = STATUS.burn, now = performance.now();
   mon.burn(r.time);
   burnSeen.add(mon);
   const was = burns.get(mon);
-  burns.set(mon, { until: Math.max(was?.until ?? 0, now + r.time * 1000), next: was?.next ?? now + B.tick * 1000, dmg: B.dmg * atkOf(true, weapon, 'fire') * elemAtkMult(ab.elemAtk, 'fire') });
+  burns.set(mon, { until: Math.max(was?.until ?? 0, now + r.time * 1000), next: was?.next ?? now + B.tick * 1000, dmg: B.dmg * atkOf(true, weapon, 'fire') * elemAtkMult(myElemAtk(weapon), 'fire') });
   if (mon.root.visible) FX.damage('화상!', h.x, mon.root.position.y + h.y + 1.05, h.z, B.color, 0.8);
   return Math.round(r.time * 10) / 10;
 }
@@ -1727,7 +1737,7 @@ const frozenSeen = new Set(); // 얼어 있는 몬스터 (내가 얼렸든 남�
 // sure: 반드시 얼린다 (아이스 애로우. 시간은 굴린 그대로)
 function tryFreeze(mon, h, k, el, sure = false) {
   if (!k || !h || h.dead || !(h.dmg > 0) || el !== 'ice' || !JOB2[myJ2]?.freeze || !mon.freeze) return 0;
-  const r = freezeRoll(ab.elemAtk.ice, iceRes(h.kind, mon.stats?.el));
+  const r = freezeRoll(myElemAtk().ice, iceRes(h.kind, mon.stats?.el));
   if (!sure && Math.random() >= r.chance) return 0;
   mon.freeze(r.time);
   frozenSeen.add(mon);
@@ -1759,7 +1769,7 @@ const shockMult = (mon, el) => (el === 'electric' && isShocked(mon) ? 1 + STATUS
 // sure: 반드시 감전시킨다 (방전. 시간은 굴린 그대로)
 function tryShock(mon, h, k, el, sure = false) {
   if (!k || !h || h.dead || !(h.dmg > 0) || el !== 'electric' || !JOB2[myJ2]?.shock) return 0;
-  const r = shockRoll(ab.elemAtk.electric, elecRes(h.kind, mon.stats?.el));
+  const r = shockRoll(myElemAtk().electric, elecRes(h.kind, mon.stats?.el));
   if (!sure && Math.random() >= r.chance) return 0;
   const was = isShocked(mon);
   shockMon(mon, r.time);
@@ -2225,11 +2235,12 @@ function hitFx(char, action, n = 1) {
       const k = rollHit(char === me, m.stats, mine2 ? tw2.crit ?? 0 : 0, mine2 ? tw2.critDmg ?? 0 : 0);
       const bk = char === me && mine2 && tw2.back && k && (behindMon(m, char) || (backKept.get(m) ?? 0) > performance.now()) ? tw2.back : 1; // 어쌔신 백어택: 몬스터 등 뒤에서 찌르면 더 아프다 (백어택으로 이어 찌르는 중이면 돌아봤어도)
       if (bk > 1) backKept.set(m, performance.now() + tw2.backKeep * 1000);
-      const em = elemOn(m, char === me ? myEl() : 'neutral'); // 근접 공격은 무속성 (전기 손잡이면 전기)
+      const mel = char === me ? myEl(meleeWeapon) : 'neutral'; // 무기에 부여한 속성 (없으면 노말)
+      const em = elemOn(m, mel);
       const heavy = great ? heavyMult(m.stats?.def) : 1; // 대검 묵직한 날: 방어력의 30% 를 무시
       const rk = char === me && k && mine2 && tw2.rush ? rushK : 1; // 몰아치기 (쌍검사): 쉬지 않고 맞힐수록 세진다
       const direct = crash && !!m.tryHit(char.x, char.z, (bx, bz) => great.direct(char.x, char.z, char.targetRot, bx, bz), false, 0); // 파쇄참: 칼에 바로 맞았는지 (아니면 충격파). 피해 0 으로 물어만 본다: 큰 보스는 몸 가장자리도 보게
-      const h = m.tryHit(char.x, char.z, (bx, bz) => hits(char.x, char.z, char.targetRot, bx, bz), char === me, k * dmgRoll((char === me ? ab : BASE_AB).spread) * atkOf(char === me, meleeWeapon, myEl()) * (crash && !direct ? great.wave : power) * em * elemAtkOn(char === me, myEl()) * heavy * rk * bk);
+      const h = m.tryHit(char.x, char.z, (bx, bz) => hits(char.x, char.z, char.targetRot, bx, bz), char === me, k * dmgRoll((char === me ? ab : BASE_AB).spread) * atkOf(char === me, meleeWeapon, mel) * (crash && !direct ? great.wave : power) * em * elemAtkOn(char === me, mel, meleeWeapon) * heavy * rk * bk);
       if (h && char === me && mine2 && myJ2 === 'assassin' && k > 1) tryBleed(m, h, meleeWeapon); // 어쌔신 급소: 치명타면 출혈
       if (h && !h.dead && char === me && bk > 1) m.freeze?.(JOB2.assassin.backStun); // 어쌔신 백어택: 맞은 몬스터가 순간 굳는다 (이 화면에서만)
       if (h && !h.dead && char === me && shadowHit && bk > 1 && local.shadowN === 0) m.freeze?.(SKILLS.assassinStep.stun); // 섀도 스텝 1타를 등 뒤에서: 2타까지 굳는다 (얼음 껍질 없이 이 화면에서만)
@@ -2237,13 +2248,13 @@ function hitFx(char, action, n = 1) {
       const st = great && h?.dmg > 0 && !h.dead ? GREAT_FLINCH / quick : 0; // 맞은 몬스터는 움찔해 공격이 늦어진다
       if (st) m.stagger?.(st);
       if (st && char === me && great.kind === 'whirl') m.freeze?.(SKILLS.greatSpin.stiff / quick); // 대회전: 맞은 몬스터가 잠깐 굳는다 (얼음 껍질 없이 이 화면에서만. 다른 화면은 위의 움찔만큼 공격이 늦어진다)
-      if (h && char === me) reportHit(m, h, char.x, char.z, k, st, tryBurn(m, h, k, myEl(), meleeWeapon), myEl(), tryFreeze(m, h, k, myEl())); // 화염술사: 불 속성으로 맞히면 화상 · 빙결술사: 얼음 속성이면 빙결
+      if (h && char === me) reportHit(m, h, char.x, char.z, k, st, tryBurn(m, h, k, mel, meleeWeapon), mel, tryFreeze(m, h, k, mel)); // 화염술사: 불 속성으로 맞히면 화상 · 빙결술사: 얼음 속성이면 빙결
       const stunSec = leap ? leap.stun : direct ? SKILLS.greatCrash.stun : 0;
       if (h && !h.dead && k && char === me && stunSec && m.stun) { // 심판의 일격 · 파쇄참 직격: 기절. 친구 화면에는 패링과 같은 소식으로 (피해 0 + 멈춤, monHitFrom)
         stunMon(m, stunSec);
         if (m.id) room?.send('monHit', [m.id, toCm(char.x), toCm(char.z), 0, 1, Math.round(stunSec * 100)]);
       }
-      return h && { ...h, k, em, rk, bk, el: char === me ? myEl() : 'neutral' };
+      return h && { ...h, k, em, rk, bk, el: mel };
     }).filter(Boolean) : [];
     if (char === me && shadowHit) local.shadowN = (local.shadowN ?? 0) + 1; // 섀도 스텝 몇 번째 타인지
     if (char === me && monHits.length) wearTool(meleeWeapon); // 무기 내구도: 몬스터를 맞힌 휘두르기 한 번에 1
@@ -2387,6 +2398,7 @@ function hitFx(char, action, n = 1) {
       const l = LOOT_BY_ID[f];
       room?.send('grab', pend.grab);
       if (l) toast(`${l.name} ${Math.max(1, many)}개 주웠어요!${seenLoot.has(f) ? '' : ` (${l.use})`}`), seenLoot.add(f); // 쓰임새는 이번 접속에서 처음 주울 때만
+      else if (RUNE_BY_ID[f]) toast(`${eul(RUNE_BY_ID[f].name)} 주웠어요! 마법탑에서 무기에 속성을 부여할 수 있어요`);
       else if (many > 1) toast(`${eul(tossName(f))} ${many}개 주웠어요!`);
       else if (w) toast(`${eul(w.name)} 주웠어요! ${stars(w.rarity)} ${RARITY[w.rarity].name}`);
     }
@@ -2509,7 +2521,8 @@ function arrowHit(a, from, mine) {
   // 친구는 잠자리채로만 때릴 수 있어 화살은 사람을 지나간다
   const weapon = a.wave ? 'woodHarp' : a.star ? 'shuriken' : mine && (isBow(local.tool) || (a.cross && local.tool === CROSS)) ? TOOLS[local.tool] : 'bow'; // 장궁·석궁은 공격력·배수가 다르다
   const hard = a.cross ? JOB2.cross : null; // 석궁 단단한 볼트: 방어력 일부 무시 · 더 밀어냄
-  const dmg = atkOf(mine, weapon) * a.dmg * (mine ? farMult(weapon, Math.hypot(x - a.sx, z - a.sz)) : 1); // 먼 과녁 (궁사)
+  const ael = mine ? myEl(weapon) : 'neutral'; // 무기에 부여한 속성
+  const dmg = atkOf(mine, weapon, ael) * elemAtkOn(mine, ael, weapon) * a.dmg * (mine ? farMult(weapon, Math.hypot(x - a.sx, z - a.sz)) : 1); // 먼 과녁 (궁사)
   const R = a.wave?.r ?? ARROW_HIT_R; // 음파는 넓게 스친다
   let m = null;
   let k = 0;
@@ -2523,16 +2536,16 @@ function arrowHit(a, from, mine) {
       continue;
     }
     k = rollHit(mine, mon.stats);
-    em = elemOn(mon); // 화살은 무속성
+    em = elemOn(mon, ael);
     const pierceDef = hard ? defCut((mon.stats?.def ?? 0) * (1 - hard.defIgnore)) / defCut(mon.stats?.def ?? 0) : 1; // 방어력을 defIgnore 만큼 덜 받는다
     m = mon.tryHit(bx, bz, (mx, mz) => Math.hypot(mx - x, mz - z) < R, mine, k * dmgRoll((mine ? ab : BASE_AB).spread) * dmg * em * pierceDef, hard ? hard.push : 1);
-    if (m) { a.struck.add(mon); if (mine) { reportHit(mon, m, bx, bz, k); if (a.cast ? a.cast.wear(a) : a.struck.size === 1 && !a.only && !a.free) wearTool(weapon); if (weapon === 'huntBow' && !m.dead) petTarget(mon, m.x, m.z); } break; } // 꿰뚫는 화살도 한 발에 1만 닳음
+    if (m) { a.struck.add(mon); if (mine) { reportHit(mon, m, bx, bz, k, 0, 0, ael); if (a.cast ? a.cast.wear(a) : a.struck.size === 1 && !a.only && !a.free) wearTool(weapon); if (weapon === 'huntBow' && !m.dead) petTarget(mon, m.x, m.z); } break; } // 꿰뚫는 화살도 한 발에 1만 닳음
   }
   if (!m) return false;
   const hitMon = [...a.struck].at(-1);
   if (a.star && hitMon?.root) a.stickTo = { bone: hitMon.root, mon: true }; // 표창은 화살과 달리 맞은 몬스터에 잠깐 꽂혀 함께 움직인다 (arrows.js stickBody)
   if (k) FX.hitStars(m.x, from.groundY + m.y, m.z, { crit: k > 1, power: a.dmg > 1 ? 1.25 : 1 }); // 센 화살은 더 멀리 튄다
-  showDamage(m.dmg, k, m.x, from.groundY + m.y + 0.5, m.z, em);
+  showDamage(m.dmg, k, m.x, from.groundY + m.y + 0.5, m.z, em, ael);
   if (mine && k && (!a.cast || a.cast.stop(a))) FX.hitstop(a.dmg > 1 ? 0.08 : 0.04); // 표창 난무는 두 손이 한 번씩 뿌릴 때마다 한 번만 멈칫
   return done();
 }
@@ -2583,11 +2596,11 @@ function boltBurst(a, at) {
     if (!mine && mon.id) continue; // 남의 마법 볼: 함께 잡는 몬스터는 쏜 학생이 보낸 피해로 (monHit)
     if (fb && !fb.splash && mon !== direct) continue; // 아이스 애로우: 곧바로 맞은 몬스터만
     const k = rollHit(mine, mon.stats);
-    const em = elemOn(mon, fb?.el ?? (mine ? myEl() : 'neutral')); // 마법 볼은 무속성(전기 손잡이면 전기), 파이어볼은 불
+    const bel = fb?.el ?? (mine ? myEl(wpn) : 'neutral'), em = elemOn(mon, bel); // 마법 볼은 무기에 부여한 속성, 파이어볼은 불
     const mult = fb ? (mon === direct ? fb.power : fb.splash) : a.size;
-    const m = mon.tryHit(at.x, at.z, (mx, mz) => mon === direct || Math.hypot(mx - at.x, mz - at.z) < R, mine, mult * em * elemAtkOn(mine, fb?.el ?? myEl()) * k * dmgRoll((mine ? ab : BASE_AB).spread) * atkOf(mine, wpn, fb?.el ?? myEl()));
-    if (m && mine) { reportHit(mon, m, at.x, at.z, k, 0, tryBurn(mon, m, k, fb?.el ?? myEl(), wpn), fb?.el ?? myEl(), tryFreeze(mon, m, k, fb?.el ?? myEl(), !!fb?.freeze)); if (!wore) { wore = true; wearTool(wpn); } } // 한 번 터질 때 1만 닳음 · 화염술사: 불 속성으로 맞히면 화상
-    if (m) { any ||= k > 0; if (k) star(m.x, from.groundY + m.y, m.z, m.x - at.x, m.z - at.z, k > 1); showDamage(m.dmg, k, m.x, from.groundY + m.y + 0.5, m.z, em, fb?.el ?? (mine ? myEl() : 'neutral')); } // 숫자 색도 그 속성 (화염술사 기본 공격은 불)
+    const m = mon.tryHit(at.x, at.z, (mx, mz) => mon === direct || Math.hypot(mx - at.x, mz - at.z) < R, mine, mult * em * elemAtkOn(mine, bel, wpn) * k * dmgRoll((mine ? ab : BASE_AB).spread) * atkOf(mine, wpn, bel));
+    if (m && mine) { reportHit(mon, m, at.x, at.z, k, 0, tryBurn(mon, m, k, bel, wpn), bel, tryFreeze(mon, m, k, bel, !!fb?.freeze)); if (!wore) { wore = true; wearTool(wpn); } } // 한 번 터질 때 1만 닳음 · 화염술사: 불 속성으로 맞히면 화상
+    if (m) { any ||= k > 0; if (k) star(m.x, from.groundY + m.y, m.z, m.x - at.x, m.z - at.z, k > 1); showDamage(m.dmg, k, m.x, from.groundY + m.y + 0.5, m.z, em, bel); } // 숫자 색도 그 속성 (화염술사 기본 공격은 불)
   }
   if (fb && mine) FX.hitstop(any ? 0.09 : 0.03);
   else if (any && mine) FX.hitstop(0.04);
@@ -2928,7 +2941,7 @@ function chainHit(c) {
     let sk = 0;
     if (k && !m.dead && m.dmg > 0 && !c.shocked.has(mon)) {
       c.shocked.add(mon);
-      const r = shockRoll(ab.elemAtk.electric, elecRes(m.kind, mon.stats?.el));
+      const r = shockRoll(myElemAtk().electric, elecRes(m.kind, mon.stats?.el));
       const was = isShocked(mon);
       shockMon(mon, r.time);
       sk = Math.round(r.time * 10) / 10;
@@ -4285,7 +4298,7 @@ function durabilityBar(t) {
   const k = Math.min(1, local.dura[name] / maxDura(name));
   return `<span class="dura${local.dura[name] <= wearWarn(name) ? ' low' : ''}"><i style="width:${Math.round(k * 100)}%"></i></span>`;
 }
-const duraText = (t) => (WEAR_TOOLS.includes(TOOLS[t]) && !WEAPONS.includes(TOOLS[t]) ? ` · 남은 횟수 ${local.dura[TOOLS[t]]}/${maxDura(TOOLS[t])}` : '');
+const duraText = (t) => (WEAR_TOOLS.includes(TOOLS[t]) && !WEAPONS.includes(TOOLS[t]) ? ` · 남은 횟수 ${local.dura[TOOLS[t]]}/${maxDura(TOOLS[t])}` : '') + (weaponMagic(myMg, TOOLS[t]) ? ` · ${magicLabel(weaponMagic(myMg, TOOLS[t]))}` : '');
 // 소모품 칸 그림 (가방 개수가 바뀔 때마다 renderInv 가 다시 그린다)
 // (함수로 만들어 두어 이 줄보다 먼저 그려도 된다)
 function useGroupEl() { return (useGroupEl.el ??= Object.assign(document.createElement('div'), { className: 'use-group' })); }
@@ -4468,6 +4481,7 @@ function itemIcon0(id) {
   if ((x = houseIcon(id))) return x;
   if ((x = by(WOODS))) return { icon: x.shape === 'branch' ? ei('🌿') : ei('🪵'), color: hex(x.inner) };
   if ((x = by(LOOT))) return { icon: x.icon, color: hex(x.color) };
+  if (RUNE_BY_ID[id]) return { icon: itemSvg(id), color: hex(RUNE_BY_ID[id].color) };
   if (by(BUGS_ALL)) return { icon: ei('🦋') };
   if (petOf(id)) return { icon: ei('🐾') };
   return { icon: ei('📦') };
@@ -4666,6 +4680,10 @@ function renderInv() {
     add(`loot:${l.id}`, info(cell(itemSvg(l.id) ?? l.icon, { count: bag.get(l.id), title: `${l.name} ×${bag.get(l.id)}`, color: `#${l.color.toString(16).padStart(6, '0')}` }),
       `${l.name} ×${bag.get(l.id)}: 쓰는 곳: ${l.use}. 남으면 상점에 ${sellPrice(l.id)}원에 팔 수도 있어요`));
   }
+  for (const r of RUNES.filter((x) => bag.get(x.id) > 0)) {
+    add(`rune:${r.id}`, info(cell(itemSvg(r.id), { count: bag.get(r.id), title: `${r.name} ×${bag.get(r.id)}`, color: hex(r.color) }),
+      `${r.name} ×${bag.get(r.id)}: 마법탑 부여대에서 ${r.el === 'neutral' ? '노말 속성 무기의 속성을 강화해요' : `무기에 ${ELEMENTS[r.el].name} 속성을 부여하거나 강화해요`}`));
+  }
   for (const b of BUGS_ALL.filter((x) => bag.get(x.id) > 0)) {
     add(`bug:${b.id}`, info(cell(itemSvg(b.id), { count: bag.get(b.id), title: `${b.name} ×${bag.get(b.id)}` }),
       `${b.name} ×${bag.get(b.id)} (${RARITY[b.rarity].name}): 희귀할수록 비싸게 팔 수 있어요`));
@@ -4758,7 +4776,7 @@ function renderBuild() {
 }
 // 건물 안 가판대 창 위 탭: [기능 | 건물 업그레이드] (계산대·작업대·창구·미용실 의자·옷가게 마네킹·사육장 장부, 담당 고양이)
 // 공사 게시판은 없다: 서 있는 가게의 건물 업그레이드는 늘 이 탭에서
-const KIND_OF = { shop: 'shop', smithy: 'make', townhall: 'town', workshop: 'furn', seed: 'flower', museum: 'museum', pharmacy: 'pharm', forge: 'forge', cafe: 'cafe', gacha: 'gacha', training: 'train', mercs: 'merc', orchard: 'orchard', ranch: 'ranch', board: 'board', gallery: 'art' }; // 건물 → 여는 창 (마을 게시판은 바깥 게시판 앞)
+const KIND_OF = { shop: 'shop', smithy: 'make', townhall: 'town', workshop: 'furn', seed: 'flower', museum: 'museum', pharmacy: 'pharm', forge: 'forge', cafe: 'cafe', gacha: 'gacha', training: 'train', mercs: 'merc', magetower: 'magic', orchard: 'orchard', ranch: 'ranch', board: 'board', gallery: 'art' }; // 건물 → 여는 창 (마을 게시판은 바깥 게시판 앞)
 // 창 → 담당 고양이 건물: 담당 고양이가 다 자리를 비웠으면 그 계산대·작업대·창구는 X 버튼이 '무인 판매기' (쓰는 것은 같다)
 const SELF_SERVE = { museum: 'museum', flower: 'seed', shop: 'shop', make: 'smithy', furn: 'workshop', pharm: 'pharmacy', forge: 'forge', cafe: 'cafe', town: 'townhall', hall: 'townhall', desk: 'townhall' };
 // 상점 창(shopPanel)이 아닌 기능 창: { label: 탭 글, open: 기능 창으로 돌아가기, leave: 업그레이드 창으로 넘어가며 기능 창 닫기 }
@@ -4787,6 +4805,7 @@ const SUB_TABS = {
   shop: { kind: 'shop', tabs: () => [['sell', '팔기'], ['buy', '사기']], get: () => shopTab, set: (t) => { shopTab = t; } },
   seed: { kind: 'flower', tabs: () => [['buy', '사기'], ['sell', '팔기']], get: () => flowerTab, set: (t) => { flowerTab = t; } },
   forge: { kind: 'forge', tabs: () => { const n = wornTools().length; return [['enh', '강화'], ['fix', n ? `수리 ${n}` : '수리']]; }, get: () => forgeTab, set: (t) => { forgeTab = t; } },
+  magetower: { kind: 'magic', tabs: () => [['weapon', '무기 속성'], ['armor', '방어구 내성']], get: () => magicTab, set: (t) => { magicTab = t; } },
   workshop: { kind: 'furn', tabs: () => FURN_TAB_LIST, get: getFurnTab, set: setFurnTab },
   smithy: {
     kind: 'make',
@@ -4880,6 +4899,7 @@ const ranchBench = { dist: (x, z) => (inRoom === RANCH_LOT ? Math.hypot(x - RANC
 const pharmBench = { dist: (x, z) => (inRoom === PHARM_LOT ? Math.hypot(x - PHARM_BENCH.x, z - PHARM_BENCH.z) : Infinity), near: (x, z) => buildLevel(villageBuild, 'pharmacy') >= 1 && inRoom === PHARM_LOT && Math.hypot(x - PHARM_BENCH.x, z - PHARM_BENCH.z) <= SHOP_REACH }; // 약국 안 계산대 = 약제대: 회복 물약 (약국 Lv1 부터 · 그림은 pharm-room.js 계산대)
 const forgeBench = { dist: (x, z) => (inRoom === FORGE_LOT ? Math.hypot(x - FORGE_BENCH.x, z - FORGE_BENCH.z) : Infinity), near: (x, z) => buildLevel(villageBuild, 'forge') >= 1 && inRoom === FORGE_LOT && Math.hypot(x - FORGE_BENCH.x, z - FORGE_BENCH.z) <= SHOP_REACH }; // 제련소 안 제련대: 고치기·강화 (제련소 Lv1 부터, shared/forge.js · 그림은 forge-room.js)
 const trainBench = { dist: (x, z) => (inRoom === TRAIN_LOT ? Math.hypot(x - TRAIN_BENCH.x, z - TRAIN_BENCH.z) : Infinity), near: (x, z) => buildLevel(villageBuild, 'training') >= 1 && inRoom === TRAIN_LOT && Math.hypot(x - TRAIN_BENCH.x, z - TRAIN_BENCH.z) <= SHOP_REACH }; // 훈련소 안 접수대: 직업·스킬 퀘스트 받기
+const magicBench = { dist: (x, z) => (inRoom === MAGIC_LOT ? Math.hypot(x - MAGIC_BENCH.x, z - MAGIC_BENCH.z) : Infinity), near: (x, z) => buildLevel(villageBuild, 'magetower') >= 1 && inRoom === MAGIC_LOT && Math.hypot(x - MAGIC_BENCH.x, z - MAGIC_BENCH.z) <= SHOP_REACH }; // 마법탑 안 부여대: 무기 속성 · 방어구 내성
 const mercDesk = { dist: (x, z) => (inRoom === MERC_LOT ? Math.hypot(x - MERC_BENCH.x, z - MERC_BENCH.z) : Infinity), near: (x, z) => buildLevel(villageBuild, 'mercs') >= 1 && inRoom === MERC_LOT && Math.hypot(x - MERC_BENCH.x, z - MERC_BENCH.z) <= SHOP_REACH }; // 용병 사무소 안 단장 책상: 함께 싸울 용병 명부
 // 카페 안 주문 계산대 (shared/house.js CAFE_COUNTER): 판 가장자리에서 1.2m 안이면 주문 창 (카페 Lv1 부터 · 그림은 cafe-room.js)
 const cafeCounterDist = (x, z) => Math.hypot(Math.max(0, Math.abs(x - CAFE_COUNTER.x) - CAFE_COUNTER.w / 2), Math.max(0, Math.abs(z - CAFE_COUNTER.z) - CAFE_COUNTER.d / 2));
@@ -4981,6 +5001,7 @@ const forgeView = createForgeView(scene); // 제련소 안: 용광로와 강화 
 const gachaCounterDist = (x, z) => Math.hypot(Math.max(0, Math.abs(x - GACHA_COUNTER.x) - GACHA_COUNTER.w / 2), Math.max(0, Math.abs(z - GACHA_COUNTER.z) - GACHA_COUNTER.d / 2));
 const gachaBench = { dist: (x, z) => (inRoom === GACHA_LOT ? gachaCounterDist(x, z) : Infinity), near: (x, z) => buildLevel(villageBuild, 'gacha') >= 1 && inRoom === GACHA_LOT && gachaCounterDist(x, z) <= 1.2 };
 const gachaView = createGachaView(scene); // 가차샵 안: 인형뽑기 기계 둘 · 경품 카운터 · 캡슐 뽑기 · 인형 진열장
+const magicView = createMagicView(scene); // 마법탑 안: 부여대 · 책장 · 큰 솥 · 별 지구본
 const trainView = createTrainView(scene); // 훈련소 안: 접수대 · 과녁 · 무기 걸이 · 짚 허수아비
 const mercRoomView = createMercRoomView(scene); // 용병 사무소 안: 단장 책상 · 의뢰판 · 벽난로
 const cafeView = createCafeView(scene); // 카페 안: 주문 계산대 · 책장 · 2인 테이블 넷
@@ -5015,6 +5036,7 @@ function showRoom(lot, floor = 0) {
   cafeView.show(lot === CAFE_LOT);
   gachaView.show(lot === GACHA_LOT);
   trainView.show(lot === TRAIN_LOT);
+  magicView.show(lot === MAGIC_LOT);
   mercRoomView.show(lot === MERC_LOT);
   galleryView.show(lot === GALLERY_LOT);
   if (lot === GALLERY_LOT && !galleryAsked) { galleryAsked = true; room?.send('gallery'); } // 그림은 커서 미술관에 들어갈 때 처음 한 번만 받는다
@@ -5113,6 +5135,8 @@ function setMoney(v, prev) {
   renderTut();
 }
 let flowerTab = 'buy'; // 꽃집 창: 사기 · 팔기
+let magicTab = 'weapon'; // 마법탑 부여대 창: 무기 속성 · 방어구 내성
+let magicEl = 'fire'; // 부여대에서 고른 속성
 let forgeTab = 'enh'; // 제련대 창: 강화 · 수리
 let makeTab = 0; // 작업대 창: 종류 번호 (shop.js MAKE_KINDS: 무기 · 화살·볼트 · 생활 도구 · 방어구 · 가방)
 let makeLife = 'axe'; // 작업대 창 생활 도구 탭: 고른 도구 종류 (shop.js LIFE_KIND)
@@ -5144,6 +5168,7 @@ function renderShop() {
   else if (shopOpen === 'make') makeKinds = renderMakePanel(shopPanel, { ...makeOpts(), tab: inRoom === SMITHY_LOT ? makeTab : null, sub: makeLife, setSub: (k) => { makeLife = k; renderShop(); }, send });
   else if (shopOpen === 'board') { renderBoardPanel(shopPanel, { v: villageBuild, board: boardData, redraw: renderShop }); boardRead(); }
   else if (shopOpen === 'forge') renderForgePanel(shopPanel, { tab: forgeTab, setTab: (t) => { forgeTab = t; renderShop(); }, bag, own: ownTools, up: myUp, armors: myArmors, en: myEn, forge: buildLevel(villageBuild, 'forge'), shop: buildLevel(villageBuild, 'shop'), money, worn: wornTools(), send });
+  else if (shopOpen === 'magic') renderMagicPanel(shopPanel, { tab: magicTab, setTab: (t) => { magicTab = t; renderShop(); }, el: magicEl, setEl: (e) => { magicEl = e; renderShop(); }, ask: askBox, bag, bl: myBl, own: ownTools, up: myUp, armors: myArmors, mg: myMg, en: myEn, j2: myJ2, magic: buildLevel(villageBuild, 'magetower'), shop: buildLevel(villageBuild, 'shop'), money, send });
   else if (shopOpen === 'art') renderArtPanel(shopPanel, { gallery: galleryData, mine: myArt, lv: buildLevel(villageBuild, 'gallery'), onDraw: (img) => openDrawer(img, hangArt), onPhoto: () => pickPhoto((cv) => openDrawer(cv, hangArt)), onDel: () => send('artDel') });
   bldTabs(shopPanel, shopOpen === 'hall' || shopOpen === 'job' ? 'townhall' : Object.keys(KIND_OF).find((id) => KIND_OF[id] === shopOpen));
 }
@@ -6234,7 +6259,7 @@ function lotDoor() {
 function insidePlace(id) {
   const v = VISITS[id];
   if (inRoom !== v.lot) return { x: v.out[0], z: v.out[1] };
-  const at = { shop: [SHOP_IN_COUNTER.x - 0.9, SHOP_IN_COUNTER.z], smithy: [SMITHY_BENCH.x, SMITHY_BENCH.z + 1], townhall: [DECOR_BENCH.x, DECOR_BENCH.z + 0.9], workshop: [WORKSHOP_BENCH.x, WORKSHOP_BENCH.z + 1], seed: [FLOWER_COUNTER.x, FLOWER_COUNTER.z + 1], pharmacy: [PHARM_BENCH.x, PHARM_BENCH.z + 1], forge: [FORGE_BENCH.x, FORGE_BENCH.z + 1], cafe: [CAFE_COUNTER.x, CAFE_COUNTER.z + 1.2], gacha: [GACHA_COUNTER.x, GACHA_COUNTER.z + 1.1], training: [TRAIN_BENCH.x, TRAIN_BENCH.z + 1], mercs: [MERC_BENCH.x, MERC_BENCH.z + 1], museum: [MUSEUM_DESK.x, MUSEUM_DESK.z + 1], ranch: [RANCH_COUNTER.x, RANCH_COUNTER.z + 1], orchard: [ORCHARD_COUNTER.x, ORCHARD_COUNTER.z + 1], salon: [SALON_CHAIRS[0][0] - 0.7, SALON_CHAIRS[0][1]] }[id] ?? v.in;
+  const at = { shop: [SHOP_IN_COUNTER.x - 0.9, SHOP_IN_COUNTER.z], smithy: [SMITHY_BENCH.x, SMITHY_BENCH.z + 1], townhall: [DECOR_BENCH.x, DECOR_BENCH.z + 0.9], workshop: [WORKSHOP_BENCH.x, WORKSHOP_BENCH.z + 1], seed: [FLOWER_COUNTER.x, FLOWER_COUNTER.z + 1], pharmacy: [PHARM_BENCH.x, PHARM_BENCH.z + 1], forge: [FORGE_BENCH.x, FORGE_BENCH.z + 1], cafe: [CAFE_COUNTER.x, CAFE_COUNTER.z + 1.2], gacha: [GACHA_COUNTER.x, GACHA_COUNTER.z + 1.1], training: [TRAIN_BENCH.x, TRAIN_BENCH.z + 1], mercs: [MERC_BENCH.x, MERC_BENCH.z + 1], magetower: [MAGIC_BENCH.x, MAGIC_BENCH.z + 1], museum: [MUSEUM_DESK.x, MUSEUM_DESK.z + 1], ranch: [RANCH_COUNTER.x, RANCH_COUNTER.z + 1], orchard: [ORCHARD_COUNTER.x, ORCHARD_COUNTER.z + 1], salon: [SALON_CHAIRS[0][0] - 0.7, SALON_CHAIRS[0][1]] }[id] ?? v.in;
   return { x: at[0], z: at[1] };
 }
 // 이름 → 자리 (shop.js TUT 의 go 와 퀘스트별 할 일)
@@ -6249,6 +6274,7 @@ function guidePlace(key) {
   if (key === 'pharm') return buildLevel(villageBuild, 'pharmacy') >= 1 ? insidePlace('pharmacy') : guidePlace('sign:pharmacy');
   if (key === 'merc') { const q = mercs.quest(); if (q && q.h < q.n) return null; const at = mercs.quester(me.x, me.z); return at.g === 'office' ? insidePlace('mercs') : { x: at.x, z: at.z }; } // 들판을 도는 용병이 지금 있는 곳 (의뢰를 하는 중이면 가리키지 않는다)
   if (key === 'spring') return { x: FOREST_SPRINGS[0].x, z: FOREST_SPRINGS[0].z }; // 깊은 숲 이끼 샘
+  if (key === 'magetower') return buildLevel(villageBuild, 'magetower') >= 1 ? insidePlace('magetower') : guidePlace('sign:magetower');
   if (key === 'training') return buildLevel(villageBuild, 'training') >= 1 ? insidePlace('training') : guidePlace('sign:training');
   if (key === 'counter') return insidePlace('shop'); // 상점 앞문 → 안 계산대
   if (key === 'store') return { x: STORE.x, z: STORE.z + 1 };
@@ -6428,9 +6454,9 @@ function renderInfo() {
   const pct = (v) => `${Math.round(v * 1000) / 10}%`;
   const tag = (k) => (k === job.main ? '<span class="tag">주</span>' : k === job.sub ? '<span class="tag sub">부</span>' : '');
   // 입은 방어구: 이름(효과) 한 줄씩 + 세트 효과 (세부정보에서만, 안 입었으면 줄이 없다)
-  const arm = armorBonus(myWorn, myEn);
+  const arm = armorBonus(myWorn, myEn, magicResist(myMg));
   const armDef = arm.def ? ` <small>(방어구 +${arm.def})</small>` : '';
-  const armRow = () => (!myWorn.length ? '' : row('방어구', [...myWorn.map((id) => `${myEn[id] ? `+${myEn[id]} ` : ''}${ARMOR_BY_ID[id].name} <small>(${armorText(ARMOR_BY_ID[id])})</small>`), ...(arm.set ? [`${ARMOR_TIERS[arm.set].name} 세트 <small>(${armorText(ARMOR_TIERS[arm.set].set)})</small>`] : [])].join('<br>')));
+  const armRow = () => (!myWorn.length ? '' : row('방어구', [...myWorn.map((id) => `${myEn[id] ? `+${myEn[id]} ` : ''}${ARMOR_BY_ID[id].name} <small>(${armorText(ARMOR_BY_ID[id])}${myMg[id] ? ` · 부여한 ${magicLabel(myMg[id])}` : ''})</small>`), ...(arm.set ? [`${ARMOR_TIERS[arm.set].name} 세트 <small>(${armorText(ARMOR_TIERS[arm.set].set)})</small>`] : [])].join('<br>')));
   const caught = (list) => { const got = list.filter((f) => dex.get(f.id) > 0); return `${got.reduce((n, f) => n + dex.get(f.id), 0)}마리 (${got.length}/${list.length}종)`; };
   infoPanel.innerHTML = `<h3>내 정보 <small>(U)</small></h3>
     <div class="who">${room?.state.players.get(room.sessionId)?.name ?? ''} <small>Lv ${lv} · ${jobTitle(myJob, myJ2)}</small></div>
@@ -6452,7 +6478,7 @@ function renderInfo() {
     ${row('명중치', `${Math.round(ab.acc)} <small>(같은 레벨 보통 몬스터 ${pct(hitRate(ab, lv))} · 잘 피하는 몬스터·높은 레벨이면 낮아져요)</small>`)}${row('회피치', `${Math.round(myAvoid())} <small>(같은 레벨 몬스터 공격 ${pct(dodgeChance(myAvoid(), monAcc(lv)))} 피함 · 높은 레벨이면 낮아져요)</small>`)}${row('다시 구르기까지', `${ab.dodgeCool.toFixed(2)}초`)}
     ${row('패시브', [...ab.passives.map((ps) => `${ps.name} <small>(${ps.effect})</small>`), ...(JOB2[myJ2] ? [`${JOB2[myJ2].trait} <small>(${JOB2[myJ2].traitDesc} · ${JOB2[myJ2].anyWeapon ? '무기 상관없이 늘' : `${eul(WEAPON_KINDS[JOB2[myJ2].tool])} 들고 있을 때`})</small>`] : [])].join('<br>') || `<small>${myJob ? `Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요` : `전직한 뒤 Lv ${PASSIVE_LV}·25 스킬 퀘스트로 배워요`}</small>`)}${JOB2[myJ2]?.tool && JOB2[myJ2].traitReady ? row(`공격력 (${WEAPON_KINDS[JOB2[myJ2].tool] ?? WEAPON_NAMES[JOB2[myJ2].tool]})`, `${atkOf(true, JOB2[myJ2].tool).toFixed(1)} <small>(+${weaponAtk(JOB2[myJ2].tool)} · 한 대 ×${WEAPON_MULT[JOB2[myJ2].tool]})</small>`) : ''}
     <h4>속성 공격력 <small>(그 속성 피해 + · 최대 ${Math.round(ELEM_ATK_MAX * 100)}%)</small></h4>
-    <div class="info-resist">${Object.entries(ab.elemAtk).map(([e, v]) => row(ELEMENTS[e].name, `+${pct(v)}${ab.elemAdd ? ` <small>+${ab.elemAdd}</small>` : ''}`)).join('')}</div>
+    <div class="info-resist">${Object.entries(myElemAtk()).map(([e, v]) => row(ELEMENTS[e].name, `+${pct(v)}${ab.elemAdd && e !== 'neutral' ? ` <small>+${ab.elemAdd}</small>` : ''}`)).join('')}</div>
     <h4>속성 내성 <small>(그 속성 피해 − · 최대 ${Math.round(RESIST_MAX * 100)}%)</small></h4>
     <div class="info-resist">${Object.entries(ab.resist).map(([e, v]) => row(ELEMENTS[e].name, pct(v))).join('')}</div>
     <h4>생활</h4>
@@ -6532,7 +6558,8 @@ function renderPeek() {
   const job = JOBS[p.job] ?? JOBS[''];
   const worn = wornList(p.aw ?? '');
   const en = enhOf(p.en);
-  const arm = armorBonus(worn, en);
+  const mg = magicOf(p.mg);
+  const arm = armorBonus(worn, en, magicResist(mg));
   const up = upList(p.up);
   const st = statsOf(lv, p.job);
   const a = abilitiesOf(st, lv, p.job, String(p.sk ?? '').split(',').filter((k) => SKILLS[k]), p.j2, arm);
@@ -6540,7 +6567,7 @@ function renderPeek() {
   const row = (k, v) => `<div class="info-row"><span>${k}</span><b>${v}</b></div>`;
   const pct = (v) => `${Math.round(v * 1000) / 10}%`;
   const tool = TOOLS[p.t] ?? 'none';
-  const toolName = up.includes(tool) ? STONE_UP[tool].name : EQUIPMENT[tool]?.label ?? '맨손';
+  const toolName = `${up.includes(tool) ? STONE_UP[tool].name : EQUIPMENT[tool]?.label ?? '맨손'}${weaponMagic(mg, tool) ? ` · ${magicLabel(weaponMagic(mg, tool))}` : ''}`;
   const by = wornBySlot(worn);
   const cell = (icon, badge, title, color) => `<div class="inv-cell ${color ? 'on' : 'empty'}" title="${title}"><i>${icon}</i>${badge ? `<small>${badge}</small>` : ''}${color ? `<b style="background:${color}"></b>` : ''}</div>`;
   peekPanel.innerHTML = `<h3>친구 정보</h3>
@@ -7901,7 +7928,7 @@ const input = createInput({
       if (hseat >= 0) { sitHall(hseat); return; }
       const seat = !d && !onField && !inRoom && villageBuild ? seatNear(me.x, me.z, villageBuild.decor, takenSeats()) : null; // 마을 꾸밈 의자·모닥불 둘레
       if (seat) { sitDecor(seat); return; }
-      const npcAt = !d && !onField ? (counter.near(me.x, me.z) ? 'shop' : flowerBench.near(me.x, me.z) ? 'flower' : museumDesk.near(me.x, me.z) ? 'museum' : bench.near(me.x, me.z) ? 'make' : furnBench.near(me.x, me.z) ? 'furn' : pharmBench.near(me.x, me.z) ? 'pharm' : orchardBench.near(me.x, me.z) ? 'orchard' : ranchBench.near(me.x, me.z) ? 'ranch' : forgeBench.near(me.x, me.z) ? 'forge' : cafeBench.near(me.x, me.z) ? 'cafe' : gachaBench.near(me.x, me.z) ? 'gacha' : trainBench.near(me.x, me.z) ? 'train' : mercDesk.near(me.x, me.z) ? 'merc' : easel.near(me.x, me.z) ? 'art' : hallDesk.near(me.x, me.z) ? 'desk' : boardSpot.near(me.x, me.z) ? 'board' : storeChest.near(me.x, me.z) ? 'store' : !inRoom && donateBox.near(me.x, me.z) ? 'donate' : myLot && !inRoom && (nearAt(myHome()?.at, me.x, me.z, 0.8) || inMyYard(me.x, me.z)) ? 'home' : myLot && inRoom === myLot ? 'deco' : null) : null; // 계산대 앞: 상점 창 · 작업대 앞: 만들기 창 · 공방 작업대 앞: 가구 · 마을회관 창구: 꾸미기·업그레이드·집 창구 탭 · 내 집 앞: 문 표지
+      const npcAt = !d && !onField ? (counter.near(me.x, me.z) ? 'shop' : flowerBench.near(me.x, me.z) ? 'flower' : museumDesk.near(me.x, me.z) ? 'museum' : bench.near(me.x, me.z) ? 'make' : furnBench.near(me.x, me.z) ? 'furn' : pharmBench.near(me.x, me.z) ? 'pharm' : orchardBench.near(me.x, me.z) ? 'orchard' : ranchBench.near(me.x, me.z) ? 'ranch' : forgeBench.near(me.x, me.z) ? 'forge' : cafeBench.near(me.x, me.z) ? 'cafe' : gachaBench.near(me.x, me.z) ? 'gacha' : trainBench.near(me.x, me.z) ? 'train' : mercDesk.near(me.x, me.z) ? 'merc' : magicBench.near(me.x, me.z) ? 'magic' : easel.near(me.x, me.z) ? 'art' : hallDesk.near(me.x, me.z) ? 'desk' : boardSpot.near(me.x, me.z) ? 'board' : storeChest.near(me.x, me.z) ? 'store' : !inRoom && donateBox.near(me.x, me.z) ? 'donate' : myLot && !inRoom && (nearAt(myHome()?.at, me.x, me.z, 0.8) || inMyYard(me.x, me.z)) ? 'home' : myLot && inRoom === myLot ? 'deco' : null) : null; // 계산대 앞: 상점 창 · 작업대 앞: 만들기 창 · 공방 작업대 앞: 가구 · 마을회관 창구: 꾸미기·업그레이드·집 창구 탭 · 내 집 앞: 문 표지
       if (npcAt === 'desk') { if (hallOpen()) { closeShop(); closeBuild(); } else openHallDesk(); return; } // 마을회관 창구: 지난번 탭으로
       if (npcAt) { if (shopOpen === npcAt) closeShop(); else openShop(npcAt); return; }
       const frame = !d ? artFrameNear(me.x, me.z) : -1; // 미술관 그림 앞: 크게 보기 (◀ ▶ 로 다른 그림도)
@@ -8647,7 +8674,7 @@ function attach(r) {
       me.setArrows(local.arrows);
       r.send('mineGet'); // 내구도·스킬 키 칸·무기 칸·생활 도구 칸: 캐릭터에 저장된 값을 받는다 (takeDura · takeSlots · takeTools)
       me.setStone(myUp);
-      me.setEnh(myEn);
+      me.setMagic(myMg);
       me.setPose(fromCm(p.x), fromCm(p.z), byteToAngle(p.r));
       me.root.rotation.y = me.targetRot;
       scene.add(me.root);
@@ -8760,7 +8787,8 @@ function attach(r) {
       });
       $(p).listen('bl', (v) => { myBl = v ?? 0; renderInv(); renderShop(); renderTut(); });
       $(p).listen('ao', (v) => { myArmors = armorList(v); renderShop(); renderInv(); renderQuests(); });
-      $(p).listen('en', (v) => { myEn = enhOf(v); me?.setEnh(myEn); calcAb(); stats.hp = Math.min(stats.hp, ab.hpMax); renderShop(); renderInv(); renderQuick(); renderInfo(); renderTut(); });
+      $(p).listen('mg', (v) => { myMg = magicOf(v); me?.setMagic(myMg); calcAb(); renderShop(); renderInv(); renderQuick(); renderEquip(); renderInfo(); });
+      $(p).listen('en', (v) => { myEn = enhOf(v); calcAb(); stats.hp = Math.min(stats.hp, ab.hpMax); renderShop(); renderInv(); renderQuick(); renderInfo(); renderTut(); });
       $(p).listen('aw', (v, prev) => { // 방어구를 입거나 벗음: 능력치 다시 (최대 체력이 줄면 지금 체력도 맞춘다)
         myWorn = wornList(v, myArmors.length ? myArmors : null);
         calcAb();
@@ -8885,7 +8913,7 @@ function attach(r) {
       char.setTool(p.t);
       char.setArrows(p.q);
       char.setStone(upList(p.up));
-      char.setEnh(enhOf(p.en));
+      char.setMagic(magicOf(p.mg));
       char.setPose(fromCm(p.x), fromCm(p.z), byteToAngle(p.r));
       char.root.rotation.y = char.targetRot;
       scene.add(char.root);
@@ -8914,7 +8942,7 @@ function attach(r) {
         char.setTool(p.t);
         char.setArrows(p.q);
         char.setStone(upList(p.up));
-        if (p.en !== o.en) { o.en = p.en; char.setEnh(enhOf(p.en)); } // 강화한 무기의 빛
+        if (p.mg !== o.mg) { o.mg = p.mg; char.setMagic(magicOf(p.mg)); } // 무기에 부여한 속성의 색
         if (p.ti !== o.ti) { o.ti = p.ti; char.setTitle(titleName(p.ti)); } // 친구가 단 칭호
       };
       push();
@@ -9488,7 +9516,6 @@ function attach(r) {
     if (rc?.item === 'bolts') { setBolts(local.bolts + rc.n); renderShop(); toast(`석궁 볼트 ${rc.n}개를 만들었어요! (볼트통 ${local.bolts}/${BOLTS.max})`); return; }
     if (rc?.item === 'arrows') { setArrows(local.arrows + rc.n); renderShop(); toast(`화살 ${rc.n}개를 만들었어요! (화살통 ${local.arrows}/${ARROW.max})`); return; }
     if (rc && WEAR_TOOLS.includes(rc.tool)) { local.dura[rc.tool] = TOOL_DURABILITY[rc.tool]; saveDura(); } // 새 도구는 새것
-    if (rc?.up === ZAP_UP) { toast(`${eul(rc.name)} 달았어요! 이제 내 무기 공격이 전기 속성이에요`); return; }
     if (rc?.up && STONE_UP[rc.up].dura) { local.dura[rc.up] = STONE_UP[rc.up].dura; saveDura(); } // 새 돌 도구도 새것
     if (rc?.up) { toast(`${eul(rc.name)} 만들었어요! ${STONE_UP[rc.up].atk ? `손에 든 무기가 곰 무기로 바뀌었어요. 공격력 +${STONE_UP[rc.up].atk}` : 'T로 들고 G로 써요'}`); return; }
     if (rc?.pharm) { tutFlags.potion = true; renderTut(); toast(`${eul(rc.name)} ${rc.n > 1 ? `${rc.n}병 ` : ''}달였어요! 가방(I)에서 눌러 마셔요`); return; }
@@ -9505,6 +9532,18 @@ function attach(r) {
     renderShop();
     toast(`${eul(toolLabel(tool))} 고쳤어요! 다시 ${maxDura(tool)}번 쓸 수 있어요`);
   });
+  // 마법탑 (shared/magic.js): 룬을 얻음 · 부여 · 속성 강화 · 해제
+  const gearName = (id) => ARMOR_BY_ID[id]?.name ?? (myUp.includes(id) ? STONE_UP[id]?.name : EQUIPMENT[id]?.label) ?? id;
+  const magicBurst = (n = 14) => FX.burst('sparkle', n, me.x, me.groundY + 1.3, me.z, { floor: me.groundY, spread: Math.PI, power: 1 });
+  r.onMessage('rune', (id) => {
+    if (id === 'zap') { toast('전기 손잡이가 없어지고, 대신 전기 룬 1개를 받았어요. 마법탑에서 무기에 전기 속성을 부여할 수 있어요'); return; }
+    if (!RUNE_BY_ID[id]) return;
+    if (me) magicBurst();
+    toast(`와! 아주 귀한 ${iga(RUNE_BY_ID[id].name)} 나왔어요!`);
+  });
+  r.onMessage('magicked', ([id, el, pct] = []) => { if (!ELEMENTS[el]) return; magicBurst(); toast(`${gearName(id)}에 ${ELEMENTS[el].name} ${pct ? `내성 ${pct}%를` : '속성을'} 부여했어요!`); });
+  r.onMessage('magicUpped', ([id, el, n] = []) => { if (!ELEMENTS[el]) return; magicBurst(20); toast(`${gearName(id)}의 ${iga(`${ELEMENTS[el].name} 속성`)} +${n}이 됐어요!`); });
+  r.onMessage('magicCleared', ([id, el, back] = []) => { if (RUNE_BY_EL[el]) toast(`${gearName(id)}의 ${el === baseEl(id) ? '속성 강화를 풀고' : '속성을 해제하고'} ${RUNE_BY_EL[el].name} ${back}개를 돌려받았어요`); });
   r.onMessage('enhanced', ([id, res, n] = []) => { // 제련대 강화 결과 (수치는 Player.en 으로도 온다)
     const name = ARMOR_BY_ID[id]?.name ?? (myUp.includes(id) ? STONE_UP[id]?.name : EQUIPMENT[id]?.label) ?? id;
     if (res === 'up') { FX.burst('star', 10, me.x, me.groundY + 1.4, me.z, { floor: me.groundY, spread: Math.PI, power: 0.9 }); toast(`강화 성공! ${eul(`+${n} ${name}`)} 만들었어요`); }
@@ -9709,7 +9748,7 @@ function attach(r) {
       if (lot) { cam.yaw = camGoal.yaw = 0; local.fpsPitch = 0; } // 카메라도 등 뒤에서 안쪽을 보게
       camTarget.set(nx, 0, nz);
       if (lot && !visitOf(lot)) { tutFlags.homeIn = true; renderTut(); }
-      toast(lot === SALON_LOT ? '미용실에 들어왔어요! 의자 앞에서 X로 앉으면 머리·얼굴을 바꿀 수 있어요' : lot === CLOTHES_LOT ? '옷가게에 들어왔어요! 마네킹 앞에서 X로 옷을 보고, 오른쪽 뒤 피팅룸에서 입어 봐요' : lot === SMITHY_LOT ? '작업장에 들어왔어요! 안쪽 장인 작업대 앞에서 X로 도구·무기를 만들어요' : lot === SHOP_LOT ? '상점에 들어왔어요! 오른쪽 무인 계산대 앞에서 X로 사고팔아요' : lot === WORKSHOP_LOT ? '가구 공방에 들어왔어요! 안쪽 공방 작업대 앞에서 X로 가구·벽지·바닥을 만들어요' : lot === HALL_LOT ? '마을회관에 들어왔어요! 마을 일을 돌보는 곳이에요' : lot === RANCH_LOT ? '사육장 관리소에 들어왔어요! 안쪽 장부 계산대에서 X로 몬스터를 맡겨요' : lot === ORCHARD_LOT ? '과수원 관리소에 들어왔어요! 안쪽 저울 계산대에서 X로 과수원 장부를 봐요' : lot === FLOWER_LOT ? '꽃집에 들어왔어요! 계산대 앞에서 X로 꽃씨를 사고팔아요' : lot === PHARM_LOT ? '약국에 들어왔어요! 안쪽 계산대 앞에서 X로 물약을 달여요' : lot === TRAIN_LOT ? '훈련소에 들어왔어요! 안쪽 접수대 앞에서 X로 직업·스킬 퀘스트를 받아요' : lot === MERC_LOT ? '용병 사무소에 들어왔어요! 책상 앞에서 X로 함께 싸울 용병을 보고, 용병에게 H로 말을 걸어 의뢰를 받아요' : lot === GACHA_LOT ? '가차샵에 들어왔어요! 양쪽 인형뽑기 기계 앞에서 X로 한 판 해요' : lot === CAFE_LOT ? '카페에 들어왔어요! 계산대에서 X로 주문하고, 빈 의자에 X로 앉아 쉬어요' : lot === FORGE_LOT ? '제련소에 들어왔어요! 안쪽 제련대 앞에서 X로 무기·도구를 고치고 강화해요' : lot === GALLERY_LOT ? '미술관에 들어왔어요! 가운데 이젤 앞에서 X로 그림을 그리거나 사진을 올려 벽에 걸고, 액자 앞에서 X로 크게 봐요' : lot === MUSEUM_LOT ? '박물관에 들어왔어요! 안내 데스크의 나비에게 X로 잡은 생물을 기증하고, 벽 문으로 전시관을 구경해요' : fromV ? `${VISITS[fromV].name}에서 나왔어요` : lot ? `${lot === myLot ? '우리' : `${homeList.get(lot)?.name ?? ''} 친구`} 집에 들어왔어요! 문 앞에서 X로 나가요` : '밖으로 나왔어요');
+      toast(lot === SALON_LOT ? '미용실에 들어왔어요! 의자 앞에서 X로 앉으면 머리·얼굴을 바꿀 수 있어요' : lot === CLOTHES_LOT ? '옷가게에 들어왔어요! 마네킹 앞에서 X로 옷을 보고, 오른쪽 뒤 피팅룸에서 입어 봐요' : lot === SMITHY_LOT ? '작업장에 들어왔어요! 안쪽 장인 작업대 앞에서 X로 도구·무기를 만들어요' : lot === SHOP_LOT ? '상점에 들어왔어요! 오른쪽 무인 계산대 앞에서 X로 사고팔아요' : lot === WORKSHOP_LOT ? '가구 공방에 들어왔어요! 안쪽 공방 작업대 앞에서 X로 가구·벽지·바닥을 만들어요' : lot === HALL_LOT ? '마을회관에 들어왔어요! 마을 일을 돌보는 곳이에요' : lot === RANCH_LOT ? '사육장 관리소에 들어왔어요! 안쪽 장부 계산대에서 X로 몬스터를 맡겨요' : lot === ORCHARD_LOT ? '과수원 관리소에 들어왔어요! 안쪽 저울 계산대에서 X로 과수원 장부를 봐요' : lot === FLOWER_LOT ? '꽃집에 들어왔어요! 계산대 앞에서 X로 꽃씨를 사고팔아요' : lot === PHARM_LOT ? '약국에 들어왔어요! 안쪽 계산대 앞에서 X로 물약을 달여요' : lot === TRAIN_LOT ? '훈련소에 들어왔어요! 안쪽 접수대 앞에서 X로 직업·스킬 퀘스트를 받아요' : lot === MAGIC_LOT ? '마법탑에 들어왔어요! 안쪽 부여대 앞에서 X로 무기에 속성을, 방어구에 내성을 부여해요' : lot === MERC_LOT ? '용병 사무소에 들어왔어요! 책상 앞에서 X로 함께 싸울 용병을 보고, 용병에게 H로 말을 걸어 의뢰를 받아요' : lot === GACHA_LOT ? '가차샵에 들어왔어요! 양쪽 인형뽑기 기계 앞에서 X로 한 판 해요' : lot === CAFE_LOT ? '카페에 들어왔어요! 계산대에서 X로 주문하고, 빈 의자에 X로 앉아 쉬어요' : lot === FORGE_LOT ? '제련소에 들어왔어요! 안쪽 제련대 앞에서 X로 무기·도구를 고치고 강화해요' : lot === GALLERY_LOT ? '미술관에 들어왔어요! 가운데 이젤 앞에서 X로 그림을 그리거나 사진을 올려 벽에 걸고, 액자 앞에서 X로 크게 봐요' : lot === MUSEUM_LOT ? '박물관에 들어왔어요! 안내 데스크의 나비에게 X로 잡은 생물을 기증하고, 벽 문으로 전시관을 구경해요' : fromV ? `${VISITS[fromV].name}에서 나왔어요` : lot ? `${lot === myLot ? '우리' : `${homeList.get(lot)?.name ?? ''} 친구`} 집에 들어왔어요! 문 앞에서 X로 나가요` : '밖으로 나왔어요');
     } else if (roomAt(nx, nz) && roomFloor(nx, nz) !== roomFloor(me.x, me.z)) { // 같은 집 안 계단·방 문: 그 방으로 화면을 바로 바꾼다 (카메라가 빈 곳을 미끄러져 가지 않게)
       const fl = roomFloor(nx, nz);
       me.setPose(nx, nz, me.targetRot);
@@ -10444,7 +10483,7 @@ function updateMe(dt) {
     if (dodgeLabel.textContent !== dodgeName) dodgeLabel.textContent = dodgeName;
     const grab = nearDrop(me.x, me.z);
     const door = !grab && !onField && doorNear(me.x, me.z);
-    const shopNear = !grab && !door && !onField && (counter.near(me.x, me.z) ? 'shop' : flowerBench.near(me.x, me.z) ? 'flower' : museumDesk.near(me.x, me.z) ? 'museum' : bench.near(me.x, me.z) ? 'make' : furnBench.near(me.x, me.z) ? 'furn' : pharmBench.near(me.x, me.z) ? 'pharm' : orchardBench.near(me.x, me.z) ? 'orchard' : ranchBench.near(me.x, me.z) ? 'ranch' : forgeBench.near(me.x, me.z) ? 'forge' : cafeBench.near(me.x, me.z) ? 'cafe' : gachaBench.near(me.x, me.z) ? 'gacha' : trainBench.near(me.x, me.z) ? 'train' : mercDesk.near(me.x, me.z) ? 'merc' : easel.near(me.x, me.z) ? 'art' : hallDesk.near(me.x, me.z) ? 'desk' : boardSpot.near(me.x, me.z) ? 'board' : storeChest.near(me.x, me.z) ? 'store' : !inRoom && donateBox.near(me.x, me.z) ? 'donate' : myLot && !inRoom && (nearAt(myHome()?.at, me.x, me.z, 0.8) || inMyYard(me.x, me.z)) ? 'home' : myLot && inRoom === myLot ? 'deco' : null);
+    const shopNear = !grab && !door && !onField && (counter.near(me.x, me.z) ? 'shop' : flowerBench.near(me.x, me.z) ? 'flower' : museumDesk.near(me.x, me.z) ? 'museum' : bench.near(me.x, me.z) ? 'make' : furnBench.near(me.x, me.z) ? 'furn' : pharmBench.near(me.x, me.z) ? 'pharm' : orchardBench.near(me.x, me.z) ? 'orchard' : ranchBench.near(me.x, me.z) ? 'ranch' : forgeBench.near(me.x, me.z) ? 'forge' : cafeBench.near(me.x, me.z) ? 'cafe' : gachaBench.near(me.x, me.z) ? 'gacha' : trainBench.near(me.x, me.z) ? 'train' : mercDesk.near(me.x, me.z) ? 'merc' : magicBench.near(me.x, me.z) ? 'magic' : easel.near(me.x, me.z) ? 'art' : hallDesk.near(me.x, me.z) ? 'desk' : boardSpot.near(me.x, me.z) ? 'board' : storeChest.near(me.x, me.z) ? 'store' : !inRoom && donateBox.near(me.x, me.z) ? 'donate' : myLot && !inRoom && (nearAt(myHome()?.at, me.x, me.z, 0.8) || inMyYard(me.x, me.z)) ? 'home' : myLot && inRoom === myLot ? 'deco' : null);
     const pitch = !grab && !door && !shopNear ? pitchSpot() : null;
     pitchGhost.show(pitch);
     const site = !grab && !shopNear && !pitch && !onField && buildSpot(me.x, me.z);
@@ -10455,7 +10494,7 @@ function updateMe(dt) {
     const talkSpan = $id('talk-btn').querySelector('span');
     if ((talkSpan.dataset.text ?? 'H 이야기') !== talkText) talkSpan.textContent = talkSpan.dataset.text = talkText;
     $id('talk-btn').classList.toggle('hidden', onArena || onRace || !!local.fishing || !!local.sitting || (!local.camel && stopK < 0 && mercs.near(me.x, me.z, CAT_GREET_REACH) < 0 && catNpcs.nearCat(me.x, me.z, CAT_GREET_REACH) < 0)); // 고양이 가까이: 이야기 단추
-    if (shopOpen && (onField || (shopOpen === 'deco' ? inRoom !== myLot : shopOpen === 'home' ? !nearAt(myHome()?.at, me.x, me.z, 3) && !inMyYard(me.x, me.z, 2) : ({ museum: { dist: (x, z) => (inRoom === MUSEUM_LOT && !roomFloor(x, z) ? 0 : Infinity) }, flower: { dist: () => (inRoom === FLOWER_LOT ? 0 : Infinity) }, hall: hallDesk, job: hallDesk, shop: counter, make: bench, furn: furnBench, pharm: pharmBench, orchard: orchardBench, ranch: ranchBench, forge: forgeBench, cafe: cafeBench, gacha: gachaBench, train: trainBench, merc: mercDesk, art: easel, town: hallDesk, board: boardSpot, store: storeChest, donate: { dist: (x, z) => Math.hypot(x - DONATE.x, z - DONATE.z) } }[shopOpen]).dist(me.x, me.z) > SHOP_REACH + 1.5))) closeShop(); // 계산대·작업대에서 멀어지면 닫는다
+    if (shopOpen && (onField || (shopOpen === 'deco' ? inRoom !== myLot : shopOpen === 'home' ? !nearAt(myHome()?.at, me.x, me.z, 3) && !inMyYard(me.x, me.z, 2) : ({ museum: { dist: (x, z) => (inRoom === MUSEUM_LOT && !roomFloor(x, z) ? 0 : Infinity) }, flower: { dist: () => (inRoom === FLOWER_LOT ? 0 : Infinity) }, hall: hallDesk, job: hallDesk, shop: counter, make: bench, furn: furnBench, pharm: pharmBench, orchard: orchardBench, ranch: ranchBench, forge: forgeBench, cafe: cafeBench, gacha: gachaBench, train: trainBench, merc: mercDesk, magic: magicBench, art: easel, town: hallDesk, board: boardSpot, store: storeChest, donate: { dist: (x, z) => Math.hypot(x - DONATE.x, z - DONATE.z) } }[shopOpen]).dist(me.x, me.z) > SHOP_REACH + 1.5))) closeShop(); // 계산대·작업대에서 멀어지면 닫는다
     const shut = door?.in && door.in !== myLot && homeList.get(door.in).home.door; // 남의 집 문 표지
     const chairNear = !grab && !door && inRoom === SALON_LOT && !local.sitting && salonChairNear(me.x, me.z) >= 0;
     const accNear = !grab && !door && inRoom === CLOTHES_LOT && accShopNear(me.x, me.z); // 소품샵 진열대 앞
@@ -10471,7 +10510,7 @@ function updateMe(dt) {
     if (seatHere) ui.pickBtn.classList.remove('hidden');
     if (chairNear) ui.pickBtn.classList.remove('hidden');
     if (artFrameNear(me.x, me.z) >= 0 || starNear(me.x, me.z)) ui.pickBtn.classList.remove('hidden'); // 미술관 액자 앞: 그림 보기
-    const label = catchable ? `${ICO.grab}<span>X 잡기</span>` : door?.museum ? `${ICO.door}<span>X ${MUSEUM_ROOMS[door.museum.to].name}${door.museum.to ? '' : '로'} 가기</span>` : door?.stairs != null ? `${door.go.kind === 'stairs' ? ICO.stairs : ICO.ladder}<span>X ${door.go.name}</span>` : door?.visit ? (door.out ? `${ICO.door}<span>X 나가기</span>` : `${{ salon: ICO.salon, clothes: ICO.clothes, smithy: ICO.hammer, townhall: ICO.hall, shop: ICO.shop, workshop: ICO.chair, seed: ICO.flower, museum: ICO.hall, pharmacy: ICO.pill, forge: ICO.anvil, cafe: ICO.cafe, gacha: ICO.gacha, training: ICO.train, mercs: ICO.merc, gallery: ICO.palette, ranch: ICO.ranch, orchard: ICO.orchard }[door.visit]}<span>X ${VISITS[door.visit].name} 들어가기</span>`) : accNear ? `${ICO.ribbon}<span>X 소품샵</span>` : dollNear ? `${ICO.clothes}<span>X 옷 보기</span>` : wardrobeNear ? `${ICO.door}<span>X 옷장</span>` : chairNear ? `${ICO.salon}<span>X 의자에 앉기</span>` : clawHere ? `${ICO.claw}<span>X 인형뽑기 (${GACHA_PRICE}원)</span>` : cafeHere ? `${ICO.cafe}<span>X 앉기</span>` : seatHere ? `${ICO.chair}<span>X 앉기</span>` : door ? (shut === 2 ? `${ICO.lock}<span>닫힘</span>` : `${ICO.door}<span>X ${door.in ? '들어가기' : '나가기'}</span>`) : SELF_SERVE[shopNear] && !catNpcs.onDuty(SELF_SERVE[shopNear]) ? `${ICO.bot}<span>X ${shopNear === 'museum' ? '무인 기증함' : '무인 판매기'}</span>` : shopNear === 'museum' ? `${ICO.hall}<span>X 안내 데스크 (기증)</span>` : shopNear === 'shop' ? `${ICO.cart}<span>X 계산대</span>` : shopNear === 'flower' ? `${ICO.flower}<span>X 꽃 계산대</span>` : shopNear === 'make' ? `${ICO.hammer}<span>X 작업대</span>` : shopNear === 'furn' ? `${ICO.chair}<span>X 공방 작업대</span>` : shopNear === 'pharm' ? `${ICO.flask}<span>X 약제대</span>` : shopNear === 'orchard' ? `${ICO.orchard}<span>X 과수원 장부</span>` : shopNear === 'ranch' ? `${ICO.ranch}<span>X 사육장 장부</span>` : shopNear === 'forge' ? `${ICO.anvil}<span>X 제련대</span>` : shopNear === 'cafe' ? `${ICO.cafe}<span>X 주문 계산대</span>` : shopNear === 'gacha' ? `${ICO.gacha}<span>X 경품 카운터</span>` : shopNear === 'train' ? `${ICO.train}<span>X 훈련 접수대</span>` : shopNear === 'merc' ? `${ICO.merc}<span>X 용병 명부</span>` : shopNear === 'art' ? `${ICO.palette}<span>X 그림 걸기</span>` : shopNear === 'board' ? `${ICO.board}<span>X 마을 게시판</span>` : shopNear === 'desk' ? `${ICO.hall}<span>X 마을회관 창구</span>` : shopNear === 'store' ? `${ICO.box}<span>X 마을 창고</span>` : shopNear === 'donate' ? `${ICO.donate}<span>X 학급 기부함</span>` : shopNear === 'home' ? `${ICO.home}<span>X 우리 ${myHome()?.lv ? '집' : '텐트'}</span>` : shopNear === 'deco' ? `${ICO.chair}<span>X 꾸미기</span>` : pitch ? (pitch.why ? `${ICO.tent}<span>여기는 안 돼요</span>` : `${ICO.tent}<span>X ${myHome()?.lv ? '집 세우기' : '텐트 치기'}</span>`) : grab ? (dgBoxDiff(drops.get(grab.id)?.f) >= 0 ? `${DG_BOX.icon}<span>X 열기</span>` : `${FRUIT_ICON[drops.get(grab.id)?.f] ?? LOOT_BY_ID[drops.get(grab.id)?.f]?.icon ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? ei('🪵') : ei('🪨'))}<span>X 줍기</span>`) : artFrameNear(me.x, me.z) >= 0 ? `${ICO.image}<span>X 그림 보기</span>` : starNear(me.x, me.z) ? `${ICO.trophy}<span>X 이번 주 그림</span>` : site ? `${ICO.hammer}<span>X 공사</span>` : `${ICO.shake}<span>X 흔들기</span>`;
+    const label = catchable ? `${ICO.grab}<span>X 잡기</span>` : door?.museum ? `${ICO.door}<span>X ${MUSEUM_ROOMS[door.museum.to].name}${door.museum.to ? '' : '로'} 가기</span>` : door?.stairs != null ? `${door.go.kind === 'stairs' ? ICO.stairs : ICO.ladder}<span>X ${door.go.name}</span>` : door?.visit ? (door.out ? `${ICO.door}<span>X 나가기</span>` : `${{ salon: ICO.salon, clothes: ICO.clothes, smithy: ICO.hammer, townhall: ICO.hall, shop: ICO.shop, workshop: ICO.chair, seed: ICO.flower, museum: ICO.hall, pharmacy: ICO.pill, forge: ICO.anvil, cafe: ICO.cafe, gacha: ICO.gacha, training: ICO.train, mercs: ICO.merc, magetower: ICO.magic, gallery: ICO.palette, ranch: ICO.ranch, orchard: ICO.orchard }[door.visit]}<span>X ${VISITS[door.visit].name} 들어가기</span>`) : accNear ? `${ICO.ribbon}<span>X 소품샵</span>` : dollNear ? `${ICO.clothes}<span>X 옷 보기</span>` : wardrobeNear ? `${ICO.door}<span>X 옷장</span>` : chairNear ? `${ICO.salon}<span>X 의자에 앉기</span>` : clawHere ? `${ICO.claw}<span>X 인형뽑기 (${GACHA_PRICE}원)</span>` : cafeHere ? `${ICO.cafe}<span>X 앉기</span>` : seatHere ? `${ICO.chair}<span>X 앉기</span>` : door ? (shut === 2 ? `${ICO.lock}<span>닫힘</span>` : `${ICO.door}<span>X ${door.in ? '들어가기' : '나가기'}</span>`) : SELF_SERVE[shopNear] && !catNpcs.onDuty(SELF_SERVE[shopNear]) ? `${ICO.bot}<span>X ${shopNear === 'museum' ? '무인 기증함' : '무인 판매기'}</span>` : shopNear === 'museum' ? `${ICO.hall}<span>X 안내 데스크 (기증)</span>` : shopNear === 'shop' ? `${ICO.cart}<span>X 계산대</span>` : shopNear === 'flower' ? `${ICO.flower}<span>X 꽃 계산대</span>` : shopNear === 'make' ? `${ICO.hammer}<span>X 작업대</span>` : shopNear === 'furn' ? `${ICO.chair}<span>X 공방 작업대</span>` : shopNear === 'pharm' ? `${ICO.flask}<span>X 약제대</span>` : shopNear === 'orchard' ? `${ICO.orchard}<span>X 과수원 장부</span>` : shopNear === 'ranch' ? `${ICO.ranch}<span>X 사육장 장부</span>` : shopNear === 'forge' ? `${ICO.anvil}<span>X 제련대</span>` : shopNear === 'cafe' ? `${ICO.cafe}<span>X 주문 계산대</span>` : shopNear === 'gacha' ? `${ICO.gacha}<span>X 경품 카운터</span>` : shopNear === 'train' ? `${ICO.train}<span>X 훈련 접수대</span>` : shopNear === 'merc' ? `${ICO.merc}<span>X 용병 명부</span>` : shopNear === 'magic' ? `${ICO.magic}<span>X 부여대</span>` : shopNear === 'art' ? `${ICO.palette}<span>X 그림 걸기</span>` : shopNear === 'board' ? `${ICO.board}<span>X 마을 게시판</span>` : shopNear === 'desk' ? `${ICO.hall}<span>X 마을회관 창구</span>` : shopNear === 'store' ? `${ICO.box}<span>X 마을 창고</span>` : shopNear === 'donate' ? `${ICO.donate}<span>X 학급 기부함</span>` : shopNear === 'home' ? `${ICO.home}<span>X 우리 ${myHome()?.lv ? '집' : '텐트'}</span>` : shopNear === 'deco' ? `${ICO.chair}<span>X 꾸미기</span>` : pitch ? (pitch.why ? `${ICO.tent}<span>여기는 안 돼요</span>` : `${ICO.tent}<span>X ${myHome()?.lv ? '집 세우기' : '텐트 치기'}</span>`) : grab ? (dgBoxDiff(drops.get(grab.id)?.f) >= 0 ? `${DG_BOX.icon}<span>X 열기</span>` : `${FRUIT_ICON[drops.get(grab.id)?.f] ?? LOOT_BY_ID[drops.get(grab.id)?.f]?.icon ?? (WOOD_BY_ID[drops.get(grab.id)?.f] ? ei('🪵') : ei('🪨'))}<span>X 줍기</span>`) : artFrameNear(me.x, me.z) >= 0 ? `${ICO.image}<span>X 그림 보기</span>` : starNear(me.x, me.z) ? `${ICO.trophy}<span>X 이번 주 그림</span>` : site ? `${ICO.hammer}<span>X 공사</span>` : `${ICO.shake}<span>X 흔들기</span>`;
     // 공사 창을 연 채 표지판에서 멀어지면 닫는다
     if (buildOpen) { const g = buildAt ?? signOf(buildOpen); if (onField || Math.hypot(me.x - g.x, me.z - g.z) > BUILD_REACH + 1.5) closeBuild(); }
     if (ui.pickBtn.dataset.label !== label) { ui.pickBtn.dataset.label = label; ui.pickBtn.innerHTML = label; }

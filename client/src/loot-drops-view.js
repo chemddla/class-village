@@ -1,5 +1,5 @@
 // 바닥에 떨어진 몬스터 부산물을 나란히 보는 화면 (client/loot-drops.html). 게임과 같은 모형·재질·외곽선
-// 주소에 ?k=fish|bug|flower|seed|dug|mush|pot|home|yard|part|pet|etc 를 붙이면 학생이 가방에서 버린 물건을 본다
+// 주소에 ?k=fish|bug|flower|seed|dug|mush|pot|home|yard|part|pet|rune|etc 를 붙이면 학생이 가방에서 버린 물건을 본다
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { groundMesh } from './village.js';
@@ -8,6 +8,7 @@ import { LOOT, dgBoxId, DG_BOXES } from '../../shared/loot.js';
 import { DG_DIFFS } from '../../shared/dungeon.js';
 import { FISH_ALL, BUGS_ALL, FLOWER_ITEMS, SEEDS, MUSHROOMS, FRUITS, WOODS, STONES } from '../../shared/world.js';
 import { POTIONS, itemName } from '../../shared/shop.js';
+import { RUNES } from '../../shared/runes.js';
 import { PARTS, FURNITURE } from '../../shared/house.js';
 import { CRAFTED, ranchKinds, petKey } from '../../shared/ages.js';
 
@@ -34,6 +35,7 @@ const TOSSED = {
   dug: () => [...FRUITS, 'seed_tulip_red', 'seed_cosmos_pink', 'seed_pansy_blue'].flatMap((f) => [1, 2].map((g) => ({ id: `${f}@${g}`, name: `${itemName(f)} ${g}단계` }))),
   home: () => house(FURNITURE.filter((d) => !d.yard && !d.skin)), yard: () => house(FURNITURE.filter((d) => d.yard || d.skin)), part: () => house(PARTS),
   pet: () => ranchKinds(10).map((k) => ({ id: petKey(k, 3), name: itemName(petKey(k, 3)) })),
+  rune: () => RUNES,
   etc: () => [...CRAFTED, { id: 'woodnet', name: '나무 그물' }, ...WOODS, ...STONES],
 }[new URLSearchParams(location.search).get('k')]?.();
 const COLS = TOSSED ? 8 : 5;

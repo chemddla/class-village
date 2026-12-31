@@ -1,10 +1,12 @@
-// 강화 단계별 무기 빛 시안 (client/enh.html): 줄마다 무기, 칸마다 강화 수치. 게임과 같은 코드(client/src/enh-aura.js)로 그린다
+// 속성을 부여한 무기의 색 시안 (client/enh.html?el=fire): 줄마다 무기, 칸마다 속성 강화 단계. ?weapon=woodSword 면 그 무기 하나를 줄마다 다른 속성으로
+// 게임과 같은 코드(client/src/enh-aura.js)로 그린다
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { makeEquipment } from './villager/equipment.js';
 import { createEnhAura } from './enh-aura.js';
-import { JOB2 } from '../../shared/world.js';
+import { JOB2, ELEMENTS } from '../../shared/world.js';
+import { MAGIC_OPEN, UP_MAX, bornEl } from '../../shared/magic.js';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -19,17 +21,20 @@ const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 60);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 
-const LEVELS = [0, 3, 5, 7, 9, 10];
-const WEAPONS = [['woodSword', false, '나무 한손검'], ['woodSword', true, '곰발톱 한손검'], ['bow', false, '나무 활'], ['staff', false, '나무 지팡이'], ['dagger', false, '나무 단검']];
+const Q = new URLSearchParams(location.search), EL = Q.get('el') ?? 'fire', ONE = Q.get('weapon');
+const LEVELS = [-1, ...Array.from({ length: UP_MAX + 1 }, (_, n) => n)]; // -1: 속성 없음
+let WEAPONS = [['woodSword', false, '나무 한손검'], ['woodSword', true, '곰발톱 한손검'], ['bow', false, '나무 활'], ['staff', false, '나무 지팡이'], ['dagger', false, '나무 단검']];
 // 밑에 2차 전직 무기 (두 손 무기는 한 손 것만: 시안에선 무기 모양만 본다)
 for (const j of Object.values(JOB2)) if (j.tool) WEAPONS.push([j.tool, false, `${j.toolName ?? j.weapon} (${j.name})`]);
+WEAPONS = WEAPONS.map((w) => [...w, bornEl(w[0]) ?? EL]);
+if (ONE) WEAPONS = Object.keys(MAGIC_OPEN).map((e) => [ONE, false, ELEMENTS[e].name, e]);
 const GX = 0.7;
 const GY = 0.6;
 const cells = [];
 const labels = [];
 const label = (text, at, cls = 'lb') => { const el = document.createElement('div'); el.className = cls; el.textContent = text; document.body.appendChild(el); labels.push({ el, at }); };
 const ROWS = Math.ceil(WEAPONS.length / 2), BW = LEVELS.length * GX + 1.9; // 두 단으로: 한 단이면 줄이 많아 무기가 실처럼 작게 보인다
-WEAPONS.forEach(([id, stone, name], i) => {
+WEAPONS.forEach(([id, stone, name, el], i) => {
   const r = i % ROWS, X = (Math.floor(i / ROWS) - 0.5) * BW;
   const y = ((ROWS - 1) / 2 - r) * GY;
   label(name, new THREE.Vector3(X - (LEVELS.length / 2) * GX + 0.68, y, 0), "row");
@@ -46,8 +51,8 @@ WEAPONS.forEach(([id, stone, name], i) => {
     holder.add(m);
     holder.position.set(X + (c - (LEVELS.length - 1) / 2) * GX + 0.8, y, 0); // 왼쪽 이름표 자리만큼 오른쪽으로
     scene.add(holder);
-    cells.push({ holder, rig: { rightSocket: { children: [m] }, leftSocket: null }, aura: createEnhAura(scene), n });
-    if (r === 0) label(n ? `+${n}` : '+0', new THREE.Vector3(holder.position.x, y + 0.36, 0));
+    cells.push({ holder, rig: { rightSocket: { children: [m] }, leftSocket: null }, aura: createEnhAura(scene), m: n < 0 ? null : { el, n } });
+    if (r === 0) label(n < 0 ? '없음' : `+${n}`, new THREE.Vector3(holder.position.x, y + 0.36, 0));
   });
 });
 
@@ -67,7 +72,7 @@ renderer.setAnimationLoop(() => {
   const t = clock.getElapsedTime();
   for (const c of cells) c.holder.rotation.y = 0.9 + Math.sin(t * 0.6) * 0.6; // 날이 옆을 보는 도구가 많아 비스듬히
   scene.updateMatrixWorld();
-  for (const c of cells) c.aura.update(c.rig, c.n, t);
+  for (const c of cells) c.aura.update(c.rig, c.m, t);
   controls.update();
   renderer.render(scene, camera);
   for (const l of labels) {

@@ -9,6 +9,7 @@ import {
   inOrchard, MUSH_BY_ID, plantItem,
 } from '../../shared/world.js';
 import { LOOT_BY_ID, dgBoxDiff, dgBoxKind } from '../../shared/loot.js';
+import { RUNE_BY_ID } from '../../shared/runes.js';
 import { inForest, FOREST_SPRINGS } from '../../shared/forest.js';
 import { SWAMP_MAP, inSwamp } from '../../shared/swamp.js';
 import { inDesert, OASES } from '../../shared/desert.js';
@@ -2651,6 +2652,20 @@ export function groundItem(f) {
   if (fo) {
     if (!groundItemCache.has(f)) {
       const g = mergeGeometries(fossilParts(fo));
+      g.computeBoundingBox();
+      g.translate(0, -g.boundingBox.min.y, 0);
+      groundItemCache.set(f, g);
+    }
+    return groundItemCache.get(f);
+  }
+  const rn = RUNE_BY_ID[f];
+  if (rn) { // 속성 룬: 그 속성 색 마름모 판이 누워 있고 가운데 하얀 수정이 박혀 있다 (가방 그림과 같은 모양)
+    if (!groundItemCache.has(f)) {
+      const slab = tint(new THREE.CylinderGeometry(0.15, 0.17, 0.05, 4), rn.color, (c, x, y) => c.multiplyScalar(y > 0 ? 1.05 : 0.72));
+      const rim = tint(new THREE.CylinderGeometry(0.105, 0.115, 0.02, 4).translate(0, 0.034, 0), rn.color, (c) => c.lerp(new THREE.Color(0xffffff), 0.35));
+      const bits = [tint(new THREE.OctahedronGeometry(0.06).scale(1, 0.8, 1).translate(0, 0.06, 0), 0xffffff, (c, x, y) => c.multiplyScalar(y > 0.06 ? 1 : 0.9)), rim];
+      const g = mergeGeometries([slab, ...bits].map((p) => { const q = p.index ? p.toNonIndexed() : p; q.deleteAttribute('uv'); return q; }));
+      g.computeVertexNormals();
       g.computeBoundingBox();
       g.translate(0, -g.boundingBox.min.y, 0);
       groundItemCache.set(f, g);

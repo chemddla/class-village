@@ -417,17 +417,17 @@ export const JOBS = {
   thief: { name: '도적', main: 'luk', sub: 'dex', weapon: 'dagger', def: 1.6, hp: 1.3, spread: 0.3, res: 0.003, eatk: 0.003 }, // 2026-12-15 def 1.2 → 1.6 · hp 1.3배: 붙어 싸우는데 같은 레벨 몬스터에게 4~5대면 쓰러졌다 → 6대쯤 (전사 9~11대 · 궁수·마법사는 멀리서 3대)
 };
 // 속성 내성: 그 속성 공격(몬스터 스킬, shared/monskill.js el)을 덜 아프게 받는 비율. 0.2 면 그 속성 피해 −20%
-// 무속성(보통 공격)에는 내성이 없다 (방어력이 맡는다). 방어력에 더해 곱하고, RESIST_MAX 를 넘지 않는다
+// 노말(보통 공격)에는 레벨·패시브 내성이 붙지 않고 (방어력이 맡는다) 마법탑에서 방어구에 부여한 노말 내성만 든다. 방어력에 더해 곱하고, RESIST_MAX 를 넘지 않는다
 // Lv1 은 0, 레벨마다 직업의 res 만큼 모든 속성에 오르고, 배운 패시브의 resist { 속성: 비율 } 을 그 속성에 더한다
 export const RESIST_MAX = 0.6;
 export const resistOf = (lv, job = '') => (lv - 1) * (JOBS[job] ?? JOBS['']).res;
-export const resistCut = (resist, el = 'neutral') => (el === 'neutral' ? 1 : 1 - Math.min(RESIST_MAX, Math.max(0, resist?.[el] ?? 0)));
+export const resistCut = (resist, el = 'neutral') => 1 - Math.min(RESIST_MAX, Math.max(0, resist?.[el] ?? 0));
 // 속성 공격력: 그 속성으로 몬스터를 칠 때(파이어볼은 불, 전기 손잡이면 무기 공격이 전기) 더 아프게 하는 비율. 0.2 면 그 속성 피해 +20%
-// 무속성 공격에는 붙지 않는다 (공격력이 맡는다). 약점·반감(elemMult)과 따로 곱하고, ELEM_ATK_MAX 를 넘지 않는다
+// 노말 공격에는 레벨·직업 몫이 붙지 않고 (공격력이 맡는다) 마법탑 속성 강화만 든다. 약점·반감(elemMult)과 따로 곱하고, ELEM_ATK_MAX 를 넘지 않는다
 // Lv1 은 0, 레벨마다 직업의 eatk 만큼 모든 속성에 오르고, 배운 패시브의 elemAtk { 속성: 비율 } 을 그 속성에 더한다
 export const ELEM_ATK_MAX = 1;
 export const elemAtkOf = (lv, job = '') => (lv - 1) * (JOBS[job] ?? JOBS['']).eatk;
-export const elemAtkMult = (elemAtk, el = 'neutral') => (el === 'neutral' ? 1 : 1 + Math.min(ELEM_ATK_MAX, Math.max(0, elemAtk?.[el] ?? 0)));
+export const elemAtkMult = (elemAtk, el = 'neutral') => 1 + Math.min(ELEM_ATK_MAX, Math.max(0, elemAtk?.[el] ?? 0));
 // 방어력: Lv1 은 0, 레벨마다 직업의 def 만큼 (전직하면 처음부터 그 직업이었던 것처럼 다시 짠다)
 export const defenseOf = (lv, job = '') => Math.round((lv - 1) * (JOBS[job] ?? JOBS['']).def * 10) / 10;
 // 방어력 → 받는 피해 배수: 방어력 50이면 절반만 아프다 (몬스터도 같은 식)
@@ -508,12 +508,12 @@ export function abilitiesOf(s, lv = 1, job = '', sk = [], j2 = '', arm = null) {
     avoid: (avoidOf(lv, s) + add('avoid') + (arm?.avoid ?? 0)) * mul('avoidMul'), // 회피치 (dodgeChance) · 방어구 avoid 는 더하기 · 패시브 avoidMul 은 곱하기
     acc: accOf(lv, s, job) + add('acc') + (arm?.acc ?? 0), // 명중치 (hitChance) · 패시브 acc · 방어구 acc 는 명중치 더하기
     def: Math.round((defenseOf(lv, job) * (JOB2[j2]?.def ?? 1) + (arm?.def ?? 0) + s.str * add('strDef')) * 10) / 10, // 레벨 방어력 + 방어구 + 강철 갑옷(힘에 비례)
-    // 속성마다 공격력 (무속성 빼고): 레벨·직업 몫 + 패시브 몫, ELEM_ATK_MAX 한도
-    elemAtk: Object.fromEntries(Object.keys(ELEMENTS).filter((e) => e !== 'neutral')
-      .map((e) => [e, Math.min(ELEM_ATK_MAX, Math.round((elemAtkOf(lv, job) + pas.reduce((a, p) => a + (p.elemAtk?.[e] ?? 0), 0) + (JOB2[j2]?.elemAtk?.[e] ?? 0) + (arm?.elemAtk?.[e] ?? 0)) * 1000) / 1000)])), // 칭호 속성 공격력도 (shared/title.js)
-    // 속성마다 내성 (무속성 빼고): 레벨·직업 몫 + 패시브 몫, RESIST_MAX 한도
-    resist: Object.fromEntries(Object.keys(ELEMENTS).filter((e) => e !== 'neutral')
-      .map((e) => [e, Math.min(RESIST_MAX, Math.round((resistOf(lv, job) + pas.reduce((a, p) => a + (p.resist?.[e] ?? 0), 0) + (arm?.resist?.[e] ?? 0)) * 1000) / 1000)])), // 방어구 내성도 더함
+    // 속성마다 공격력: 레벨·직업 몫 (노말은 없음) + 패시브 몫, ELEM_ATK_MAX 한도
+    elemAtk: Object.fromEntries(Object.keys(ELEMENTS)
+      .map((e) => [e, Math.min(ELEM_ATK_MAX, Math.round(((e === 'neutral' ? 0 : elemAtkOf(lv, job)) + pas.reduce((a, p) => a + (p.elemAtk?.[e] ?? 0), 0) + (JOB2[j2]?.elemAtk?.[e] ?? 0) + (arm?.elemAtk?.[e] ?? 0)) * 1000) / 1000)])), // 칭호 속성 공격력도 (shared/title.js)
+    // 속성마다 내성: 레벨·직업 몫 (노말은 없음) + 패시브 몫, RESIST_MAX 한도
+    resist: Object.fromEntries(Object.keys(ELEMENTS)
+      .map((e) => [e, Math.min(RESIST_MAX, Math.round(((e === 'neutral' ? 0 : resistOf(lv, job)) + pas.reduce((a, p) => a + (p.resist?.[e] ?? 0), 0) + (arm?.resist?.[e] ?? 0)) * 1000) / 1000)])), // 방어구 내성도 더함
     spread: (JOBS[job] ?? JOBS['']).spread, // 피해 흔들림 범위 (dmgRoll)
     hpMax: Math.round((100 + 3 * b('str') + b('dex') + b('int') + b('luk')) * mul('hp') * ((JOBS[job] ?? JOBS['']).hp ?? 1) * (JOB2[j2]?.hp ?? 1)) + (arm?.hp ?? 0) + Math.round(s.str * add('strHp')), // 강철 갑옷(힘에 비례)은 배수를 다 곱한 뒤에 더한다 · // 직업 체력 배수 (도적 hp) // 전사 패시브(거인의 심장)면 더 많이 · 방어구 몸은 더하기
     mpMax: Math.round((100 + 3 * b('int') + b('str') + b('dex') + b('luk')) * mul('mp')) + (arm?.mp ?? 0), // 칭호 최대 마나는 더하기 // 마법사 패시브(마나의 샘)면 더 많이
@@ -532,12 +532,12 @@ export function abilitiesOf(s, lv = 1, job = '', sk = [], j2 = '', arm = null) {
 // crit: 치명타 확률 (치명타 피해는 1.5배) · xp: 쓰러뜨리면 얻는 경험치
 // 여럿이 함께하는 게임이라 일반 몬스터도 단단하게: 같은 레벨은 혼자 잡을 만하고, 레벨이 높은 몬스터는 혼자면 쓰러지기 쉬워 둘·셋이 함께 잡는 게 좋다
 export const MON_CRIT_MULT = 1.5;
-// ── 속성 ── 공격과 몬스터에 붙는다. 속성이 없는 공격·몬스터는 무속성(neutral)
-// ELEM_BEATS: 앞 속성이 뒤 속성에 강하다 (물 → 불 → 풀·얼음, 풀 → 땅 → 전기 → 물, 얼음 → 용 → 어둠 → 무속성)
+// ── 속성 ── 공격과 몬스터에 붙는다. 따로 정하지 않은 공격·몬스터는 노말 속성(neutral)
+// ELEM_BEATS: 앞 속성이 뒤 속성에 강하다 (물 → 불 → 풀·얼음, 풀 → 땅 → 전기 → 물, 얼음 → 용 → 어둠 → 노말)
 // 내 공격 속성이 몬스터 속성에 강하면(몬스터의 약점) 2배, 몬스터 속성이 내 공격 속성에 강하면 반만 (몬스터와 싸울 때만, 학생끼리는 그대로)
 export const ELEMENTS = {
-  // color: 피해 숫자 색 · deep: 치명타일 때 더 진한 색
-  neutral: { name: '무속성', icon: '⚪', color: '#ffffff', deep: '#ffe14d' },
+  // color: 피해 숫자 색 · deep: 치명타일 때 더 진한 색 · tone: 꼬리표·무기에 칠하는 색 (없으면 color · 노말은 피해 숫자가 하얀색이라 따로)
+  neutral: { name: '노말', icon: '⚪', color: '#ffffff', deep: '#ffe14d', tone: '#cdb9ad' },
   fire: { name: '불', icon: '🔥', color: '#ff9a52', deep: '#e8480c' },
   water: { name: '물', icon: '💧', color: '#6cc4ff', deep: '#1f78e0' },
   grass: { name: '풀', icon: '🌿', color: '#8ee07a', deep: '#2f9e2f' },
@@ -545,7 +545,7 @@ export const ELEMENTS = {
   electric: { name: '전기', icon: '⚡', color: '#fff27a', deep: '#f2b600' },
   ice: { name: '얼음', icon: '❄️', color: '#bff0ff', deep: '#3fb8e0' },
   dragon: { name: '용', icon: '🐉', color: '#c79bff', deep: '#7a3fe0' },
-  dark: { name: '어둠', icon: '🌑', color: '#b9a3d6', deep: '#6a4a96' },
+  dark: { name: '어둠', icon: '🌑', color: '#f08fb4', deep: '#b01c56' },
 };
 export const ELEM_BEATS = { water: ['fire'], fire: ['grass', 'ice'], grass: ['ground'], ground: ['electric'], electric: ['water'], ice: ['dragon'], dragon: ['dark'], dark: ['neutral'] };
 export const ELEM_STRONG = 2; // 약점을 찔렀을 때
@@ -555,7 +555,7 @@ export function elemMult(atk = 'neutral', def = 'neutral') {
   if (ELEM_BEATS[def]?.includes(atk)) return ELEM_RESIST;
   return 1;
 }
-// el: 몬스터 속성 (생김새에 맞춰). 어둠은 무속성 공격을 반만 받아 모든 학생에게 단단해지므로 아직 용 속성 공격이 없는 지금은 쓰지 않는다
+// el: 몬스터 속성 (생김새에 맞춰). 어둠은 노말 공격을 반만 받아 모든 학생에게 단단해지므로 아직 용 속성 공격이 없는 지금은 쓰지 않는다
 // DEEP_GROW: 숲·늪 가장 깊은 구역(반딧불 숲속·안개 수렁) 몬스터의 성장 비율 (MONSTERS 의 grow). 기본 체력이 커서 MON_GROW 그대로면 기본 레벨(33~35)보다
 //   다섯 레벨만 올라도 체력이 학생 공격력보다 훨씬 빨리 붙어, Lv37~40 은 한 마리에 15~18대가 들었다 (다른 곳은 9~13대). 체력(+16% → +4%)·방어력·경험치를 덜 붙여 Lv33~40 모두 11~12대 · 레벨당 8~10마리로 (2026-12-13)
 export const DEEP_GROW = { hp: 0.04, def: 0.3, xp: 0.1 };
@@ -1794,6 +1794,8 @@ export const PLOTS = [
   { id: 'training', name: '훈련소 터', x: 35.55, z: -2.5, w: 6.5, d: 6, door: 's', late: true, planLot: 'river2' },
   // 고양이 용병 사무소 (2026-12-24 세움 · 2026-12-27 부터 학생들이 짓고 키운다): 상점 서쪽 강변 가게 터 · 레벨마다 함께 싸울 용병이 하나씩 열린다 (shared/mercs.js MERC_JOIN)
   { id: 'mercs', name: '용병 사무소 터', x: -25.3, z: -2.5, w: 5.5, d: 6, door: 's', signDx: 2, late: true, planLot: 'river1' },
+  // 마법탑 (2026-12-31): 훈련소 바로 동쪽 강변 터 · 무기에 속성, 방어구에 내성을 부여한다 (shared/magic.js)
+  { id: 'magetower', name: '마법탑 터', x: 43.25, z: -2.5, w: 6.5, d: 6, door: 's', late: true, planLot: 'river3' },
 ];
 // 건물이 서는 네모: 터에서 deck(테라스) 몫을 문 쪽에서 뺀 것 (deck 이 없으면 터 그대로). 그리기·부딪히기·문 자리가 같이 쓴다
 export function plotBody(p) {
@@ -1856,6 +1858,8 @@ export const MERC_BENCH = { x: -24, z: -297.3, name: '용병 명부' };
 export const GACHA_BENCH = { x: -14, z: -312.4, name: '경품 카운터' };
 // 훈련 접수대: 훈련소 안 뒤 벽 가운데 (shared/house.js TRAIN_COUNTER 와 같은 자리). 직업·스킬 퀘스트 받기 · 건물 업그레이드
 export const TRAIN_BENCH = { x: 0, z: -297.6, name: '훈련 접수대' };
+// 마법탑 부여대: 마법탑 안 가운데 뒤쪽 (shared/house.js MAGIC_COUNTER 와 같은 자리). 무기 속성·방어구 내성 부여 · 건물 업그레이드
+export const MAGIC_BENCH = { x: 24, z: -296.4, name: '부여대' };
 
 // 집 터 30칸 (주택 마을): 동서로 난 길 세 줄(1·2·3번 길) 양쪽에 5칸씩. 한 칸 7m × 6.5m, 문은 길 쪽
 // 번호: 1번 길 북쪽 1~5 · 남쪽 6~10 · 2번 길 북쪽 11~15 · 남쪽 16~20 · 3번 길 북쪽 21~25 · 남쪽 26~30 (동쪽 → 서쪽)
@@ -2963,9 +2967,9 @@ export const STONE_UP = { // 돌 도구 내구도 2026-12-17 100 → 800 (나무
 // 무기가 더해 주는 공격력: 돌 > 나무(0). 스텟 공격력에 더한 뒤 무기 배수(WEAPON_MULT)를 곱한다
 // 2차 무기는 JOB2[…].atk (돌로 바꾸지 않는다)
 export const weaponAtk = (weapon, up = []) => JOB2_TOOL[weapon]?.atk ?? (up.includes(weapon) ? STONE_UP[weapon]?.atk ?? 0 : 0);
-// ZAP_UP: 장어 가죽 전기 손잡이를 단 학생 (Player.up 에 함께 적는다): 내 무기 공격(근접·화살·마법 볼)이 전기 속성이 된다 → 물 몬스터 2배 · 땅 몬스터 반
-export const ZAP_UP = 'zap';
-export const upList = (s) => String(s ?? '').split(',').filter((t) => Object.hasOwn(STONE_UP, t) || t === ZAP_UP);
+// 예전 장어 가죽 전기 손잡이: 2026-12-31 마법탑이 생기며 없앴다. 저장에 남아 있으면 들어올 때 전기 룬 하나로 바꿔 준다 (server/index.js)
+export const hadZap = (s) => String(s ?? '').split(',').includes('zap');
+export const upList = (s) => String(s ?? '').split(',').filter((t) => Object.hasOwn(STONE_UP, t));
 // 돌 도끼로 찍으면 좋은 목재가 더 잘 나온다 (WOOD_ODDS 대신) · 곡괭이로 캐면 반짝이는 돌이 나오는 확률 (돌 곡괭이는 두 배)
 export const STONE_WOOD_ODDS = { common: 58, uncommon: 28, rare: 12, legend: 2 };
 export const SHINY_ODDS = { wood: 0.15, stone: 0.3 };

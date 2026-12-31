@@ -28,7 +28,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export const fmtC = (n) => `${Number(n || 0).toLocaleString('ko-KR')}${MONEY}`;
 // 이름 앞 그림: 가진 장비 (돌·곰발톱으로 바꾼 것은 그 그림) · 만드는 법 (가방은 단계마다 그림이 따로 없어 이름만)
 const gearPic = (id, up = []) => toolSvg(id, up.includes(id)) ?? armorSvg(ARMOR_BY_ID[id]) ?? '';
-const OTHER_PIC = { woodnet: ei('🕸'), arrows: ei('➶'), bolts: ei('🔩'), zapGrip: ei('⚡') };
+const OTHER_PIC = { woodnet: ei('🕸'), arrows: ei('➶'), bolts: ei('🔩') };
 const makePic = (r) => (r.armor ? armorSvg(ARMOR_BY_ID[r.armor]) : r.tool || r.up ? toolSvg(r.tool ?? r.up, !!r.up) : OTHER_PIC[r.id]) ?? OTHER_PIC[r.id] ?? '';
 
 // ── 상점 계산대: 상점 건물(처음부터 지어져 있음, client/src/build.js) 앞에서 X로 상점 창을 연다. 사람 상인은 두지 않는다 ──
@@ -180,15 +180,13 @@ export function renderMakePanel(el, { tab = null, sub = null, setSub = null, bag
   // 나무 직업 무기는 전직 퀘스트가 열려 직업을 골라야(Lv JOB_LEVEL, pick) 그 직업 것만 보이고, 전직한 뒤에는 제 직업 것만 보인다. 돌 무기도 그 직업으로 전직해야 제 직업 것만 보인다
   // 화살처럼 다른 도구가 있어야 하는 것(needs)은 그 도구(나무 활)를 가져야 보인다
   // 가방은 지금 가진 Lv 와 바로 다음 Lv 만 (앞 Lv 를 만들어야 다음 Lv 가 보인다)
-  // 장어 가죽 전기 손잡이(zap)는 작업장 레벨과 내 레벨이 모두 되어야 보인다 (한참 뒤에 쓰는 것이라 잠금으로도 미리 보여 주지 않는다). 이미 달았으면 그대로 보인다
-  const zapShown = (x) => x.up !== 'zap' || up.includes('zap') || (smith >= x.lv && lv >= x.minLv);
   // 사막 것은 사막이 열렸거나 그 재료를 하나라도 가졌을 때만 (닫혀 있는 동안 갈 수 없는 곳의 물건이 잠금으로 보이지 않게)
   const desertShown = (x) => !x.desert || DESERT_READY || Object.keys(x.cost).some((m) => countMat(bag, m) > 0) || armors.includes(x.armor);
   const shown = (x) => (!x.bag || (x.bag >= bl && x.bag <= bl + 1)) && (!x.job || (job ? x.job === job : lv >= JOB_LEVEL && x.job === pick))
-    && (!x.forJob || (job && x.forJob === job)) && (!x.needs || own.includes(x.needs)) && (!x.j2 || j2Shown(x)) && armorShown(x) && zapShown(x) && desertShown(x);
+    && (!x.forJob || (job && x.forJob === job)) && (!x.needs || own.includes(x.needs)) && (!x.j2 || j2Shown(x)) && armorShown(x) && desertShown(x);
   // 종류별로 묶어 보인다: 무기 → 화살·볼트 → 생활 도구 → 방어구 → 가방
   // 묶음 안에서는 제작법 목록 순서, 돌·곰발톱으로 바꾸는 것(up)은 바꾸기 전 도구 바로 뒤에 (나무 도끼 → 돌 도끼)
-  const kindOf = (x) => (x.armor ? 3 : x.bag ? 4 : x.item ? 1 : (x.id === 'club' || x.job || x.forJob || x.j2 || x.up === 'zap') ? 0 : 2);
+  const kindOf = (x) => (x.armor ? 3 : x.bag ? 4 : x.item ? 1 : (x.id === 'club' || x.job || x.forJob || x.j2) ? 0 : 2);
   const KIND_NAME = MAKE_KINDS;
   const rankOf = (x) => { const i = x.up ? RECIPES.findIndex((b) => b.tool === x.up) : -1; return i >= 0 ? i + 0.5 : RECIPES.indexOf(x); };
   let kindNow = -1;
@@ -261,7 +259,7 @@ export function renderForgePanel(el, { tab = 'enh', bag, own, up = [], armors = 
           + `<div class="btns"><button type="button" data-enh="${esc(id)}" ${why ? 'disabled' : ''}>강화</button>${why && why !== LACK ? `<span class="note">${esc(why)}</span>` : ''}</div>`)
         + '</div>';
     }
-    h += `<p class="inv-help">철광석·금광석은 곡괭이로 바위를 찍으면 가끔 나와요.<br>+${ENH_DROP}부터는 실패하면 한 단계 내려가고, 드물게 부서져요.<br>부서진 것은 작업대에서 다시 만들어요.</p>`;
+    h += `<p class="inv-help">철광석·금광석은 곡괭이로 바위를 찍으면 가끔 나와요.<br>+${ENH_DROP}부터는 실패하면 한 단계 내려가고, 드물게 부서져요.<br>부서진 것은 작업대에서 다시 만들어요.<br>속성을 부여한 무기는 부서지면 룬도 사라져요. 걱정되면 마법탑에서 먼저 해제해요.</p>`;
   }
   el.innerHTML = h;
   for (const b of el.querySelectorAll('button[data-tab]')) b.onclick = () => setTab(b.dataset.tab);
