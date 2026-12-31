@@ -25,6 +25,37 @@ window.show = (acts, { rots = [35, 90, 180], pitch = 12, coats = [0, 1, 2], at =
   }));
   $('out').src = c.toDataURL(); return 'ok';
 };
+window.mem = () => { R.render(s, cam); return [R.info.memory.geometries, R.info.memory.textures]; }; // show() 뒤에 남은 모형·그림 수 (늘어나면 덜 치운 것)
+window.ratio = () => [0, 1, 2].map((k) => { // 날개를 편 채로 잰 [너비 / 몸길이, 게임에서의 너비 m, 몸길이 m] (외곽선 빼고)
+  const h = make(k); h.play('fly'); h.tilt(0, 0); for (let n = 0; n < 110; n++) h.update(1 / 60);
+  h.root.updateMatrixWorld(true); const b = new THREE.Box3(), v = new THREE.Vector3();
+  h.root.traverse((o) => { if (!o.isMesh || o.userData.isOutline || !o.visible) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) b.expandByPoint(v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)); });
+  const z = b.getSize(v); h.dispose(); return [z.x / z.z, z.x, z.z].map((n) => +n.toFixed(2));
+});
+// 게임이 쓰는 움직임(hunt-hawk.js)과 붉은 기운(pet-aura.js)을 그대로 돌려 순서대로 찍는다. from 초부터 step 초마다 rows × cols 장 · hunt 표적이 있나 · wild 야성 해방 · near 매만 가까이
+window.game = async ({ coat = 0, from = 0, step = 0.1, cols = 5, rows = 4, hunt = true, wild = false, near = false, name = '보라매', old = false } = {}) => {
+  const [{ createHuntHawks }, { createPetAuras }, { FX }] = await Promise.all(['/src/hunt-hawk.js', '/src/pet-aura.js', (await (await fetch('/src/pet-aura.js')).text()).match(/"([^"]*fx\.js[^"]*)"/)[1]].map(new Function('f', 'return import(f)'))); // fx.js 는 붉은 기운이 쓰는 바로 그것을 (import 를 그대로 쓰면 vite 가 주소를 바꿔 딴 벌이 열리고, 카메라가 전해지지 않는다)
+  if (!R) R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  const w = 400, h = 300, S = scene(), C = new THREE.PerspectiveCamera(near ? 22 : 45, w / h, 0.05, 200), log = [];
+  R.setPixelRatio(1); R.setSize(w, h); $('live').style.display = $('bar').style.display = 'none';
+  const put = (g, c, x, y, z) => { const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: c })); m.position.set(x, y, z); S.add(m); return m; };
+  put(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), '#8fbf6a', 0, 0, 0);
+  const me = { x: 0, z: 0, root: put(new THREE.CapsuleGeometry(0.28, 0.7, 4, 12), '#7b5a3c', 0, 0.63, 0) }, mon = { root: put(new THREE.SphereGeometry(0.5, 20, 14), '#c96b6b', 4, 0.5, -1), tryHit: (x, z, f) => { f(4, -1); return false; } };
+  const H = createHuntHawks(S, { send() {} }), A = createPetAuras(S), up = wild ? { size: 1.3, bite: 1.5, aspd: 1.5, move: 1.3 } : { size: 1, bite: 1, aspd: 1, move: 1 };
+  const ctx = { owners: [{ sid: null, char: me, name, coat, up, move: 1 }], monsters: [mon], center: (m, o) => o.copy(m.root.position), strike: () => log.push(+T.toFixed(2)) };
+  const c = document.createElement('canvas'); c.width = w * cols; c.height = h * rows; const g = c.getContext('2d'); g.font = 'bold 16px sans-serif';
+  let T = 0, i = 0;
+  C.position.set(1, 5.2, 8.5); C.lookAt(1.6, 1.1, 0); FX.cam = C;
+  while (i < rows * cols) {
+    if (hunt && T > 0.5) H.setTarget(mon, 4, -1);
+    H.update(1 / 60, ctx); T += 1 / 60;
+    const v = H.of(null);
+    if (near) { C.position.copy(v.g.position).add(new THREE.Vector3(0.6, 1.6, 4.6)); C.lookAt(v.g.position); }
+    C.updateMatrixWorld(); A(wild ? [{ key: 'h', pos: v.g.position.clone(), size: 0.62 * v.k, left: 20, ...(old ? { floor: -99 } : {}) }] : [], 1 / 60); // old: 땅 짐승처럼 가까이 둔 예전 자리
+    if (T >= from + i * step) { R.render(S, C); g.drawImage(R.domElement, (i % cols) * w, Math.floor(i / cols) * h); g.fillText(T.toFixed(2) + '초 ' + v.anim, (i % cols) * w + 6, Math.floor(i / cols) * h + 20); i++; }
+  }
+  H.clear(); $('out').src = c.toDataURL(); return log; // 발톱이 닿은 시각들
+};
 window.icons = async (name = 'hawk') => {
   const { ICO } = await import('/src/icons.js');
   $('ico').innerHTML = [110, 64, 42, 28, 20].map((n) => `<span style="font-size:${n}px;line-height:1">${ICO[name]}</span>`).join('');
@@ -34,8 +65,8 @@ window.icons = async (name = 'hawk') => {
 // ── 움직이는 매 셋 ──
 const LS = scene(), LC = new THREE.PerspectiveCamera(24, 2, 0.05, 100), LR = new THREE.WebGLRenderer({ canvas: $('live'), antialias: true });
 LR.setPixelRatio(devicePixelRatio);
-const birds = FEATHERS.map((f, i) => { const h = make(i), g = new THREE.Group(); g.position.x = (i - 1) * 1.3; g.add(h.root); LS.add(g); return h; });
-let act = '', cyc = 0, rot = 30, pit = 14, dist = 5.6;
+const birds = FEATHERS.map((f, i) => { const h = make(i), g = new THREE.Group(); g.position.x = (i - 1) * 1.7; g.add(h.root); LS.add(g); return h; });
+let act = '', cyc = 0, rot = 30, pit = 14, dist = 6.8;
 const LIST = { fly: HAWK_MOTIONS.fly.label, flap: HAWK_MOTIONS.flap.label, dive: HAWK_MOTIONS.dive.label, strike: HAWK_MOTIONS.strike.label, hunt: '쫓기 → 꽂기 → 채기' };
 const set = (a) => { act = a; cyc = 0; for (const b of $('bar').querySelectorAll('button')) b.classList.toggle('on', b.dataset.a === a); if (a !== 'hunt') for (const h of birds) { h.play(a); h.tilt(0, 0); } };
 $('bar').innerHTML = Object.entries(LIST).map(([k, v]) => `<button data-a="${k}">${v}</button>`).join('') + '<span>끌면 돌아가고, 굴리면 가까워져요 · 왼쪽부터 ' + FEATHERS.map((f) => f.name).join(' · ') + '</span>';

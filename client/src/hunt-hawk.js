@@ -16,6 +16,7 @@ const SCALE = 5.2, OUTLINE_SCALE = 0.65;
 const HOME = { r: 1.25, h: 3, w: 1.5 }; // 주인 위를 맴도는 반지름(m) · 높이(m) · 빠르기(라디안/초)
 const OVER = { r: 1.1, h: 1.7, w: 2.4 }; // 표적 위 (h: 몬스터 몸 가운데에서)
 const DIVE = 0.26, RISE = 0.5; // 내리꽂는 시간 · 다시 솟는 시간 (초)
+const LABEL_Y = 0.78; // 이름표 높이: 치켜든 날개 끝(약 0.7m)보다 위 (m)
 const CLAW = 0.12; // 몸 가운데보다 이만큼 위에서 발톱이 닿는다 (m)
 const LOST = 26; // 주인과 이보다 멀면 곁으로 (맵을 옮겼을 때)
 const SHADOW = new THREE.MeshBasicMaterial({ color: 0x2a3b1a, transparent: true, opacity: 0.16, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -28,7 +29,7 @@ function makeView(scene, coat, name) {
   hawk.play('fly');
   g.add(hawk.root);
   const label = makeLabel(name, { size: 0.55 });
-  label.position.y = 0.42;
+  label.position.y = LABEL_Y;
   g.add(label);
   const shadow = new THREE.Mesh(blobGeometry, SHADOW);
   shadow.renderOrder = 1;
@@ -79,7 +80,7 @@ export function createHuntHawks(scene, { send, ground = () => 0 }) {
     h.cd -= dt * up.aspd;
     v.k += (up.size - v.k) * Math.min(1, dt * 9); // 야성 해방: 부풀었다가 도로 줄어든다
     v.hawk.root.scale.setScalar(SCALE * v.k);
-    v.label.position.y = 0.42 * v.k;
+    v.label.position.y = LABEL_Y * v.k;
     const px = h.x, py = h.y, pz = h.z;
     if (h.move === 'dive') {
       h.t = Math.min(1, h.t + (dt / DIVE) * Math.min(1.3, up.aspd));

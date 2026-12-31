@@ -42,7 +42,7 @@ export function createPetAuras(scene) {
       o.m.scale.setScalar(p.size);
       if (FX.cam) {
         o.m.quaternion.copy(FX.cam.quaternion);
-        off.copy(p.pos).sub(FX.cam.position).normalize().multiplyScalar(p.size * 0.45); // 짐승보다 조금 뒤에 두어 몸을 가리지 않게
+        off.copy(p.pos).sub(FX.cam.position).normalize().multiplyScalar(p.size * (p.floor === undefined ? 1.4 : 0.45)); // 짐승보다 조금 뒤에 두어 몸을 가리지 않게. 나는 짐승(매)은 편 날개가 뚫고 나오지 않게 날개 길이만큼 더 뒤로
       }
       o.m.position.copy(p.pos).add(off);
       if ((o.puff -= dt) <= 0) { o.puff = 0.16; FX.burst('warp_fire', 1, p.pos.x, p.pos.y - p.size * 0.2, p.pos.z, { power: 0.45 }); } // 피어오르는 불티
