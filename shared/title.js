@@ -105,7 +105,8 @@ add('adv', [
   ['dgParty', '든든한 파티원', '4명 파티로 던전 보스 20번 쓰러뜨리기', { hp: 30, def: 2 }, st('dgParty', 20)],
   ['dgSolo', '고독한 영웅', `혼자서 ${DG_DIFFS[HARD].name} 던전 보스 쓰러뜨리기`, { crit: 0.03, avoid: 3 }, st('dgSolo', 1)],
 ]);
-const SET_FX = { bear: { hp: 40 }, forest: { resist: { grass: 0.05 }, avoid: 2 }, swamp: { resist: { water: 0.05, dark: 0.03 }, def: 2 } };
+const SET_FX = { bear: { hp: 40 }, forest: { resist: { grass: 0.05 }, avoid: 2 }, swamp: { resist: { water: 0.05, dark: 0.03 }, def: 2 },
+  ...(DESERT_READY ? { desert: { resist: { fire: 0.05, ground: 0.03 }, def: 3 } } : {}) }; // 사막이 열려야 목록에 보인다
 add('adv', Object.keys(ARMOR_TIERS).filter((t) => SET_FX[t]).map((t) => [`set_${t}`, `${ARMOR_TIERS[t].name} 갑옷 수집가`, `${ARMOR_TIERS[t].name} 방어구 세 부위 모두 만들기`, SET_FX[t], (p) => fullSet(p, t)]));
 
 // ── 놀이터: 장애물 달리기 · 활쏘기 대결 · 햄버거 가게 · 눈사람 ──

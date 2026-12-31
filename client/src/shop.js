@@ -182,8 +182,10 @@ export function renderMakePanel(el, { tab = null, sub = null, setSub = null, bag
   // 가방은 지금 가진 Lv 와 바로 다음 Lv 만 (앞 Lv 를 만들어야 다음 Lv 가 보인다)
   // 장어 가죽 전기 손잡이(zap)는 작업장 레벨과 내 레벨이 모두 되어야 보인다 (한참 뒤에 쓰는 것이라 잠금으로도 미리 보여 주지 않는다). 이미 달았으면 그대로 보인다
   const zapShown = (x) => x.up !== 'zap' || up.includes('zap') || (smith >= x.lv && lv >= x.minLv);
+  // 사막 것은 사막이 열렸거나 그 재료를 하나라도 가졌을 때만 (닫혀 있는 동안 갈 수 없는 곳의 물건이 잠금으로 보이지 않게)
+  const desertShown = (x) => !x.desert || DESERT_READY || Object.keys(x.cost).some((m) => countMat(bag, m) > 0) || armors.includes(x.armor);
   const shown = (x) => (!x.bag || (x.bag >= bl && x.bag <= bl + 1)) && (!x.job || (job ? x.job === job : lv >= JOB_LEVEL && x.job === pick))
-    && (!x.forJob || (job && x.forJob === job)) && (!x.needs || own.includes(x.needs)) && (!x.j2 || j2Shown(x)) && armorShown(x) && zapShown(x);
+    && (!x.forJob || (job && x.forJob === job)) && (!x.needs || own.includes(x.needs)) && (!x.j2 || j2Shown(x)) && armorShown(x) && zapShown(x) && desertShown(x);
   // 종류별로 묶어 보인다: 무기 → 화살·볼트 → 생활 도구 → 방어구 → 가방
   // 묶음 안에서는 제작법 목록 순서, 돌·곰발톱으로 바꾸는 것(up)은 바꾸기 전 도구 바로 뒤에 (나무 도끼 → 돌 도끼)
   const kindOf = (x) => (x.armor ? 3 : x.bag ? 4 : x.item ? 1 : (x.id === 'club' || x.job || x.forJob || x.j2 || x.up === 'zap') ? 0 : 2);

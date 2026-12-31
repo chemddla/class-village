@@ -66,6 +66,23 @@ export function floatText(scene, w = 3.4) {
   };
 }
 
+// 화면 위 가운데 카드: 싸움터 안 학생에게 문제를 보여 준다 (보스 둘레에 띄운 글은 보스가 화면 가장자리에 있으면 잘려서 못 읽는다)
+function hudCard() {
+  const el = document.createElement('div');
+  el.id = 'quizHud';
+  let was = '';
+  return {
+    show(key, fill) { // key 가 바뀔 때만 다시 채운다 · put(태그, 글, 넣을 곳)
+      if (key === was) return;
+      was = key;
+      el.replaceChildren();
+      fill((tag, text, to = el) => { const e = document.createElement(tag); e.textContent = text; to.appendChild(e); return e; });
+      if (!el.isConnected) document.body.appendChild(el);
+    },
+    hide() { if (was) { was = ''; el.remove(); } },
+  };
+}
+
 // ── 종류마다 다른 부분 ── X: { G, E, label, last() 마지막 문턱인지, idx() 몇 번째 문턱인지 }
 //   begin 맡은 화면에서 새로 뽑음 · enter 풀기 시작 (모든 화면) · step(dt, V, own) 맡은 화면이면 다 풀었을 때 true · hit 때림 (다 풀면 true)
 //   draw(V, t) · hide · pack 22비트까지 · unpack(n, 지난 초) · key 바뀌면 바로 보냄 · motion 틀고 있을 동작
@@ -132,6 +149,7 @@ const PUZZLES = {
     });
     const spot = (() => { const [l, i] = shape('disc'); return groundMark(l, i, new THREE.MeshBasicMaterial({ color: '#7be08a', transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide })); })(); // 맞는 눈금에 서면 차오르는 초록 원
     E.scene.add(spot.mesh);
+    const card = hudCard(); // 부르는 길이: 싸움터 안 학생에게는 화면 위 카드로, 구경하는 학생에게는 줄자 위에
     const count = () => G.n[Math.min(idx(), G.n.length - 1)];
     // 눈금 뽑기: 숫자가 적힌 5·10은 빼고, 앞 눈금과 2m 넘게 떨어지게 · 마지막 기믹의 마지막 눈금은 더하기나 빼기로
     const make = () => {
@@ -174,7 +192,9 @@ const PUZZLES = {
       right: () => false,
       draw(V, t) {
         const up = t > G.lay, [mx, mz] = pos(V, G.len / 2), my = -curveDrop(mx, mz), cur = list[locked];
-        if (up && cur) label.show(mx, my + 3.4, mz, cur[1], '#ffe37a', [locked, list.length], 1.15 + 0.3 * (1 - Math.min(1, bornT / 0.3))); else label.hide();
+        const inside = up && cur && V.me && (E.inArena?.(V.me) ?? true);
+        if (inside) card.show(`${locked},${cur[1]}`, (put) => { put('i', `눈금 ${locked + 1}/${list.length}`); put('b', cur[1]); }); else card.hide();
+        if (up && cur && !inside) label.show(mx, my + 3.4, mz, cur[1], '#ffe37a', [locked, list.length], 1.15 + 0.3 * (1 - Math.min(1, bornT / 0.3))); else label.hide();
         nums.forEach((l, i) => { if (!up) { l.hide(); return; } const [x, z] = pos(V, 5 * (i + 1)); l.show(x, -curveDrop(x, z) + 1.0, z, `${5 * (i + 1)}`, '#ff8d7a', null, outBack((t - G.lay) / 0.3)); });
         // 내가 밟은 눈금의 숫자 (맞든 틀리든: 세는 것을 돕는다. 틀려도 벌은 없음)
         const [f, r] = V.me ? along(V, V.me) : [0, 99], k = Math.round(f);
@@ -193,7 +213,7 @@ const PUZZLES = {
           if (pinFx === i + 1 && g.userData.t > 0.16) { pinFx = 0; FX.burst('star', 10, x, y + 0.6, z, { floor: y, power: 0.9, ring: true }); FX.burst('redsand', 10, x, y + 0.1, z, { floor: y, power: 0.8, ring: true }); }
         });
       },
-      hide(all) { spot.mesh.visible = false; here.hide(); for (const l of nums) l.hide(); if (all) for (const g of pins) g.visible = false; },
+      hide(all) { spot.mesh.visible = false; card.hide(); here.hide(); for (const l of nums) l.hide(); if (all) for (const g of pins) g.visible = false; },
       get key() { return `${seed},${locked}`; },
       pack() { return locked | seed << 2; }, // 박은 수(2비트) · 씨앗(10)
       unpack(n) {
@@ -201,7 +221,7 @@ const PUZZLES = {
         if (s !== seed || !list.length) { seed = s; locked = 0; make(); }
         if (k > locked) lock(k); else if (k < locked) locked = k;
       },
-      dispose() { for (const l of [...nums, here]) l.dispose(); for (const g of pins) { g.removeFromParent(); for (const m of g.children) { m.geometry.dispose(); m.material.dispose(); } } spot.mesh.removeFromParent(); spot.mesh.geometry.dispose(); spot.mesh.material.dispose(); },
+      dispose() { card.hide(); for (const l of [...nums, here]) l.dispose(); for (const g of pins) { g.removeFromParent(); for (const m of g.children) { m.geometry.dispose(); m.material.dispose(); } } spot.mesh.removeFromParent(); spot.mesh.geometry.dispose(); spot.mesh.material.dispose(); },
     };
   },
 };
@@ -216,24 +236,14 @@ PUZZLES.riddle = ({ G, E, idx }) => {
     const mk = (kind, opts, opacity) => { const [l, i] = shape(kind, opts); const m = groundMark(l, i, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide })); E.scene.add(m.mesh); m.mesh.visible = false; return m; };
     return { disc: mk('disc', {}, 0.45), rim: mk('ring', { inner: 0.88 }, 0.95), color };
   });
-  // 싸움터 안 학생에게는 문제를 화면 위 가운데 카드로 (보스 머리 위 글은 보스가 화면 가장자리에 있으면 잘려서 못 읽는다). 구경하는 학생에게는 보스 머리 위에
-  const card = document.createElement('div');
-  card.id = 'quizHud'; card.className = 'hidden';
-  document.body.appendChild(card);
-  let cardKey = '';
-  const showCard = (left, mine) => {
-    const key = `${no},${ord},${left},${mine}`;
-    if (key === cardKey) return;
-    cardKey = key;
-    card.className = '';
-    card.replaceChildren();
-    const put = (tag, text, to = card) => { const e = document.createElement(tag); e.textContent = text; to.appendChild(e); return e; };
+  // 싸움터 안 학생에게는 문제를 화면 위 카드로, 구경하는 학생에게는 보스 머리 위에
+  const card = hudCard();
+  const showCard = (left, mine) => card.show(`${no},${ord},${left},${mine}`, (put) => {
     put('i', `${left}초`).className = left <= 3 ? 'soon' : '';
     put('b', R().q);
     const row = put('div', '');
     answers().forEach((a, i) => { const e = put('span', a, row); e.style.setProperty('--pad', COL[i]); e.className = i === mine ? 'on' : ''; });
-  };
-  const hideCard = () => { if (cardKey) { cardKey = ''; card.className = 'hidden'; } };
+  });
   const R = () => RIDDLES[no % RIDDLES.length], answers = () => RIDDLE_ORDERS[ord].map((i) => R().a[i]), rightPad = () => RIDDLE_ORDERS[ord].indexOf(R().ok);
   const two = (q) => { // 가운데에 가까운 띄어쓰기에서 두 줄로
     if (q.length < 12) return q;
@@ -284,7 +294,7 @@ PUZZLES.riddle = ({ G, E, idx }) => {
       if (!told) { told = true; E.hint?.('수수께끼! 맞는 답 발판 위에 서요'); }
       const grow = outBack(t / 0.4), left = Math.max(0, V.limit - t), A = answers();
       if (V.me && (E.inArena?.(V.me) ?? true)) { quiz.hide(); showCard(Math.ceil(left), pads.findIndex((_, i) => onPad(V, V.me, i))); }
-      else { hideCard(); quiz.show(V.px, V.gy + E.top + 2.3, V.pz, two(R().q), '#fff6e2', null, Math.min(1, t / 0.25)); }
+      else { card.hide(); quiz.show(V.px, V.gy + E.top + 2.3, V.pz, two(R().q), '#fff6e2', null, Math.min(1, t / 0.25)); }
       clock.show(V.px, V.gy + E.top + 0.35, V.pz, `${Math.ceil(left)}초`, left < 3.5 ? '#ff8d7a' : '#ffe37a', null, left < 3.5 ? 1 + 0.15 * Math.abs(Math.sin(t * 5)) : 0.9);
       pads.forEach((p, i) => {
         p.disc.mesh.material.color.set(p.color); p.rim.mesh.material.color.set(p.color);
@@ -301,12 +311,12 @@ PUZZLES.riddle = ({ G, E, idx }) => {
       p.disc.mesh.material.color.set('#7be08a'); p.rim.mesh.material.color.set('#3fae55');
       tags[lastRight].show(x, -curveDrop(x, z) + 1.9, z, `★ ${R().a[R().ok]}`, '#8df09a', null, 1.1 * fade);
     },
-    hide(all) { quiz.hide(); clock.hide(); hideCard(); if (all) for (let i = 0; i < 3; i++) off(i); },
+    hide(all) { quiz.hide(); clock.hide(); card.hide(); if (all) for (let i = 0; i < 3; i++) off(i); },
     reset() { broken = 0; },
     get key() { return `${no},${ord},${broken}`; },
     pack() { return broken | no << 3 | ord << 10; }, // 돌(3비트) · 문제(7) · 차례(3)
     unpack(n) { broken = n & 7; no = n >> 3 & 127; ord = Math.min(5, n >> 10 & 7); },
-    dispose() { card.remove(); for (const l of [quiz, clock, ...tags]) l.dispose(); for (const p of pads) for (const m of [p.disc, p.rim]) { m.mesh.removeFromParent(); m.mesh.geometry.dispose(); m.mesh.material.dispose(); } },
+    dispose() { card.hide(); for (const l of [quiz, clock, ...tags]) l.dispose(); for (const p of pads) for (const m of [p.disc, p.rim]) { m.mesh.removeFromParent(); m.mesh.geometry.dispose(); m.mesh.material.dispose(); } },
   };
 };
 

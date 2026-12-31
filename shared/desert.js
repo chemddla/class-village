@@ -184,6 +184,7 @@ const OPEN = [
   ...STATUES.map((s) => ({ x: s.x, z: s.z, r: 4 * s.s })),
   ...ARCHES.map((a) => ({ x: a.x, z: a.z, r: a.half + a.r })),
 ];
+const CRAB_SPOT = { x: 687, z: 248, arena: 18 }; // 나침반 소라게(DESERT_CRAB) 자리와 싸움터 반지름
 // 비워 두는 곳 가장자리까지 (m, 안이면 음수). 15m 넘게 먼 곳은 모두 15 로 친다: 쓰는 곳이 14m 안만 보므로 멀리 있는 것은 셈하지 않는다
 export const openDist = (x, z) => {
   let d = 15;
@@ -392,6 +393,9 @@ function generateDesert(seed = 20261223) {
     if (desertEdge(x, z) < 1 || desertPathDist(x, z) < DESERT_PATH_HALF + 0.4 || openDist(x, z) < 0 || !free(x, z, 0.2, 0.3)) continue;
     shrubs.push({ x, z, s: 0.7 + rand() * 0.7, rot: rand() * 6.28 });
   }
+  // 나침반 소라게 싸움터는 비운다: 바늘이 가리키는 쪽에 바위가 있으면 설 자리가 없다. 다 놓은 뒤에 빼서 다른 것의 자리는 그대로다
+  const inLair = (o) => Math.hypot(o.x - CRAB_SPOT.x, o.z - CRAB_SPOT.z) < CRAB_SPOT.arena + o.r;
+  for (const list of [rocks, cacti, solid]) list.splice(0, list.length, ...list.filter((o) => !inLair(o)));
   const colliders = [
     ...solid.map(({ x, z, r }) => ({ x, z, r })),
     ...OASES.map((o) => ({ x: o.x, z: o.z, r: o.water - 0.4 })), // 물가는 조금 밟을 수 있게
@@ -433,7 +437,7 @@ export function desertBlocked(x, z, radius) {
 }
 
 // ── 필드보스 자리 ── 몬스터 무리가 싸움터를 비켜 가야 하므로 보스를 만들기 전에 자리부터 정해 둔다 (docs/사막_몬스터_설계.md 2장)
-export const DESERT_CRAB = { id: 'b5', kind: 'sorage', lv: 42, x: 687, z: 248, arena: 18, rot: Math.atan2(DESERT_ENTRY.x - 687, DESERT_ENTRY.z - 248) }; // 묻힌 배 남쪽 빈터, 입구 쪽을 봄
+export const DESERT_CRAB = { id: 'b5', kind: 'sorage', lv: 42, ...CRAB_SPOT, rot: Math.atan2(DESERT_ENTRY.x - CRAB_SPOT.x, DESERT_ENTRY.z - CRAB_SPOT.z) }; // 묻힌 배 남쪽 빈터, 입구 쪽을 봄
 export const DESERT_WORM = { id: 'b6', kind: 'julja', lv: 45, x: DRY_BED.x, z: DRY_BED.z, arena: 24, rot: Math.atan2(DESERT_ENTRY.x - DRY_BED.x, DESERT_ENTRY.z - DRY_BED.z) }; // 마른 강바닥
 export const DESERT_SPHINX = { id: 'b7', kind: 'sphinx', lv: 50, x: STATUE_PLAZA.x, z: STATUE_PLAZA.z, arena: STATUE_PLAZA.r, rot: Math.atan2(DESERT_ENTRY.x - STATUE_PLAZA.x, DESERT_ENTRY.z - STATUE_PLAZA.z) }; // 석상 광장
 export const DESERT_BOSSES = [DESERT_CRAB, DESERT_WORM, DESERT_SPHINX];

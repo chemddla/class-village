@@ -121,25 +121,40 @@ export function createGamul({ fxParent = null, onDone = null, outlineScale = 1 }
   // 휘기: z 가 허리(Z0)보다 뒤인 꼭짓점을 허리 축 둘레로 돌린다. 뒤로 갈수록 더 많이 (부드러운 활 모양)
   const Z0 = ZF - 0.42 * LEN, ZE = ZT - 0.04;
   let bentAt = null;
-  const bendAll = (ang) => {
-    if (bentAt !== null && Math.abs(bentAt - ang) < 1e-4) return;
-    bentAt = ang;
-    for (const m of bendables) {
-      for (const g of [m.geometry, m.userData.outline?.geometry]) {
-        if (!g || (g !== m.geometry && g.attributes.position === m.geometry.attributes.position)) continue;
-        const P = g.attributes.position;
-        if (!g.userData.base) g.userData.base = P.array.slice();
-        const B = g.userData.base;
-        for (let n = 0; n < P.count; n++) {
-          const x = B[n * 3], z = B[n * 3 + 2];
-          if (z >= Z0) { P.setXYZ(n, x, B[n * 3 + 1], z); continue; }
-          const t = Math.min(1, (Z0 - z) / (Z0 - ZE)), a = ang * t * t * 1.3, d = Z0 - z; // 허리에서 멀수록 더 꺾임
-          P.setXYZ(n, x * Math.cos(a) - d * Math.sin(a), B[n * 3 + 1], Z0 - (d * Math.cos(a) + x * Math.sin(a)));
-        }
-        P.needsUpdate = true;
-        fixTip(g);
-        g.computeBoundingSphere();
+  // 휘는 꼭짓점만 미리 골라 둔다. 면 방향도 자리와 같은 각으로 돌려 맞춘다 (장면마다 면 방향을 처음부터 다시 재면 한 마리에 3~6ms 라 늪이 느려졌다)
+  let bent = null; // [{ P 자리, N 면 방향, B·M 펴진 때 값, at 꼭짓점 번호들, w 꺾임 몫, d 허리에서 뒤로 잰 길이 }]
+  const readyBend = () => {
+    bent = [];
+    for (const m of bendables) for (const g of [m.geometry, m.userData.outline?.geometry]) {
+      if (!g || (g !== m.geometry && g.attributes.position === m.geometry.attributes.position)) continue;
+      fixTip(g);
+      g.computeBoundingSphere();
+      g.boundingSphere.radius *= 1.3; // 꼬리를 쳐도 벗어나지 않게 넉넉히
+      const P = g.attributes.position, at = [], w = [], d = [];
+      for (let n = 0; n < P.count; n++) {
+        const back = Z0 - P.getZ(n);
+        if (back <= 0) continue;
+        const t = Math.min(1, back / (Z0 - ZE));
+        at.push(n); w.push(t * t * 1.3); d.push(back); // 허리에서 멀수록 더 꺾임
       }
+      bent.push({ P, N: g.attributes.normal, at, w, d });
+    }
+    for (const b of bent) { b.B = b.P.array.slice(); b.M = b.N.array.slice(); }
+  };
+  const bendAll = (ang) => {
+    if (!C.root.visible || (bentAt !== null && Math.abs(bentAt - ang) < 1e-4)) return; // 화면 밖이면 쉰다 (다시 보일 때 맞춘다)
+    if (!bent) readyBend();
+    bentAt = ang;
+    for (const { P, N, B, M, at, w, d } of bent) {
+      const p = P.array, q = N.array;
+      let last = -1, c = 1, s = 0;
+      for (let i = 0; i < at.length; i++) {
+        const k = at[i] * 3, x = B[k], nx = M[k], nz = M[k + 2];
+        if (w[i] !== last) { last = w[i]; c = Math.cos(ang * last); s = Math.sin(ang * last); } // 같은 고리의 점은 각이 같다
+        p[k] = x * c - d[i] * s; p[k + 2] = Z0 - (d[i] * c + x * s);
+        q[k] = nx * c + nz * s; q[k + 2] = nz * c - nx * s;
+      }
+      P.needsUpdate = N.needsUpdate = true;
     }
   };
   // 가슴지느러미: 머리 뒤 옆구리에 둥근 부채 (발처럼 짚음)

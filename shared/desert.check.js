@@ -110,6 +110,7 @@ for (const h of DESERT_MONSTERS) {
 }
 for (const m of DESERT_MOBS.filter((m) => m.kind === 'jakal')) assert.ok(DESERT_MOBS.some((o) => o !== m && o.kind === 'jakal' && Math.hypot(o.x - m.x, o.z - m.z) < 3.5), '석상 자칼은 늘 짝과 함께');
 for (const b of DESERT_BOSSES) assert.ok(!desertBlocked(b.x, b.z, 3.5) && reach(b.x, b.z), `${b.kind} 자리가 비어 있음`);
+for (let a = 0; a < 72; a++) for (let r = 0; r <= DESERT_CRAB.arena; r++) assert.ok(!desertBlocked(DESERT_CRAB.x + Math.cos(a * Math.PI / 36) * r, DESERT_CRAB.z + Math.sin(a * Math.PI / 36) * r, 0.2), '소라게 싸움터에는 막힘이 없음 (바늘이 어느 쪽을 가리켜도 설 수 있게)');
 for (const [ox, oz] of [[0, 0], [10, 0], [-10, 0], [0, 10], [0, -10], [15, 0], [-15, 0], [0, 15], [0, -15]]) { // 스핑크스: 싸움터 어디서든 답 발판 셋(앞 8m, 사이 6m, 반지름 2.5m)을 빈 땅에 놓을 쪽이 있음
   const S = DESERT_SPHINX, px = S.x + ox, pz = S.z + oz;
   assert.ok(Array.from({ length: 16 }, (_, i) => i * Math.PI / 8).some((a) => [-6, 0, 6].every((k) => { const x = px + Math.sin(a) * 8 + Math.cos(a) * k, z = pz + Math.cos(a) * 8 - Math.sin(a) * k; return Math.hypot(x - S.x, z - S.z) < S.arena - 2.5 && !desertBlocked(x, z, 1.5); })), `답 발판 자리 (${ox}, ${oz})`);
@@ -207,4 +208,12 @@ console.log(`desert.check (몬스터): ok — 무리 ${DESERT_MONSTERS.length} �
     assert.ok(at.length >= 1 && at.every(([, m]) => m.age === 3), `${id} 재료 묶음 ${at.map(([k, m]) => `${k}(${m.age})`)}`);
   }
   console.log(`desert.check (채집): ok · 나무 ${G.trees.length} 바위 ${G.rocks.length} 열매 ${G.plants.length} · 물고기 ${of.length} 곤충 ${db.length} 유물 ${RELICS.length}`);
+}
+
+// 부산물은 모두 재료로 쓸 수 있다: 묶음 이름이 다른 것과 겹치면 뒤의 것이 덮어쓴다 (선인장 가시가 선인장 열매에 덮였던 일)
+{
+  const { MATS } = await import('./ages.js');
+  const { LOOT } = await import('./loot.js');
+  for (const l of LOOT) assert.ok(MATS[l.mat]?.has(l.id), `부산물 ${l.id}: 묶음 이름 ${l.mat} 이 다른 것과 겹침`);
+  console.log('desert.check (부산물 재료): ok');
 }

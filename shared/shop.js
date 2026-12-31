@@ -131,7 +131,7 @@ export const RECIPES = [
   // 들판 던전 보스 애기곰의 부산물로 만드는 가방: 털은 '쉬움'(Lv5)부터, 발톱은 '어려움'(Lv15)부터 나온다
   { id: 'bag6', bag: 6, slots: 5, name: '곰털 배낭 Lv6', lv: 5, minLv: 12, price: 800, cost: { bearfur: 6, hardwood: 6, peachwood: 10, spring: 8 }, note: '애기곰의 털로 짠 푹신한 배낭이에요. 가방 칸이 5칸 더 늘어요' },
   { id: 'bag7', bag: 7, slots: 5, name: '곰발톱 탐험 배낭 Lv7', lv: 5, minLv: 18, price: 1500, cost: { bearclaw: 3, bearfur: 10, oldwood: 2, whisker: 8 }, note: '애기곰의 발톱으로 단단히 여민 탐험 배낭이에요. 가방 칸이 5칸 더 늘어요' },  // 방어구 (shared/armor.js): 머리·몸·신발. 직업 구분 없이 누구나, 등급마다 내 레벨이 되어야 만든다. 만들면 그 부위가 비었거나 더 좋은 등급일 때 저절로 입는다
-  ...ARMORS.map((a) => ({ id: a.id, armor: a.id, name: a.name, lv: 1, minLv: ARMOR_TIERS[a.tier].minLv, price: a.price, cost: a.cost,
+  ...ARMORS.map((a) => ({ id: a.id, armor: a.id, name: a.name, lv: 1, minLv: ARMOR_TIERS[a.tier].minLv, desert: a.tier === 'desert', price: a.price, cost: a.cost,
     note: `${ARMOR_SLOTS[a.slot].icon} ${ARMOR_SLOTS[a.slot].name} 방어구 · ${armorText(a)}. ${ARMOR_TIERS[a.tier].name} 세 부위를 모두 입으면 세트 효과: ${armorText(ARMOR_TIERS[a.tier].set)}` })),
 ].filter((r) => !r.tool || TOOLS.includes(r.tool));
 

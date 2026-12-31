@@ -47,8 +47,8 @@ export const LOOT = [
   // ── 모래바람 사막 (Lv40~50) ──
   { id: 'loot_foxear', mon: 'yeou', name: '여우 귀털', mat: 'foxear', icon: '🦊', color: 0xe8bf84, use: '사막 재료' },
   { id: 'loot_sting', mon: 'jeongal', name: '전갈 꼬리침', mat: 'sting', icon: '🦂', color: 0xc9702e, use: '사막 재료' },
-  { id: 'loot_cactus', mon: 'seonin', name: '선인장 가시', mat: 'cactus', icon: '🌵', color: 0x5fa653, use: '사막 재료' },
-  { id: 'loot_droplet', mon: 'ttat', name: '땃쥐 물방울', mat: 'droplet', icon: '💧', color: 0x59b7e8, use: '사막 재료 · 물 속성 무기 손질' },
+  { id: 'loot_cactus', mon: 'seonin', name: '선인장 가시', mat: 'spine', icon: '🌵', color: 0x5fa653, use: '사막 재료' },
+  { id: 'loot_droplet', mon: 'ttat', name: '땃쥐 물방울', mat: 'droplet', icon: '💧', color: 0x59b7e8, use: '사막 재료' },
   { id: 'loot_frill', mon: 'domabaem', name: '도마뱀 목도리', mat: 'frill', icon: '🦎', color: 0xe85a3c, use: '사막 재료' },
   { id: 'loot_sandpaper', mon: 'sapo', name: '사포 비늘', mat: 'sandpaper', icon: '🟫', color: 0xb9714a, use: '사막 재료' },
   { id: 'loot_vulture', mon: 'doksuri', name: '독수리 깃털', mat: 'vulture', icon: '🪶', color: 0x5b4636, use: '사막 재료' },

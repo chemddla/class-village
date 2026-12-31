@@ -649,7 +649,7 @@ export function toolSvg(name, bear = false) {
   return toolCache.get(name);
 }
 
-// ── 장비: 방어구 15벌 (투구·갑옷·장화 × 나무·들판·곰·숲·늪, 색은 단계 색) ──
+// ── 장비: 방어구 18벌 (투구·갑옷·장화 × 나무·들판·곰·숲·늪·사막, 색은 단계 색) ──
 const HELM = 'M4 15a8 8 0 0 1 16 0v3H4z', MAIL = 'M6 4h12l1 4-1.5 1V20h-11V9L5 8z', BOOT = 'M6 3h8v13l5.5 2c.9.4 1 1 1 1.6V21H6z';
 const ARMOR = {
   woodHelm: (c) => [P(HELM, { wash: c }), P('M9 7.6V18M15 7.6V18M3 18h18', NO)],
@@ -657,16 +657,19 @@ const ARMOR = {
   bearHelm: (c) => [C(6.5, 7.5, 2.3, { wash: c }), C(17.5, 7.5, 2.3, { wash: c }), P('M4 17a8 7.5 0 0 1 16 0z', { wash: c }), P('M3.5 17h17v3h-17z', { wash: tint(c, .35) })],
   forestHelm: (c) => [P('M5 16a7 7 0 0 1 14 0v3H5z', { wash: c }), P('M7 10 4.5 6.5M10 7.8 9 3.8M14 7.8l1-4M17 10l2.5-3.5M4 19h16', NO)],
   swampHelm: (c) => [P('M3 15.5a9 9.5 0 0 1 18 0z', { wash: c }), P('M1.8 15.5h20.4V20H1.8z', { wash: c }), P('M9.6 8h4.8l2 3-2 3H9.6l-2-3z', { line: 'none', wash: tint(c, .75) })],
+  desertHelm: (c) => [P('M6.2 11.5C.8 11.8-.2 4.6 5.6 2.4c-.6 2.8.6 4.6 3.4 5.2z', { wash: GOLD }), P('M17.8 11.5c5.4.3 6.4-6.9.6-9.1.6 2.8-.6 4.6-3.4 5.2z', { wash: GOLD }), P('M5 17a7 9.5 0 0 1 14 0z', { wash: c }), P('M3.8 17h16.4v3.6H3.8z', { wash: tint(c, .45) })], // 휘어 말린 산양 뿔 둘
   woodMail: (c) => [P(MAIL, { wash: c }), P('M10 5v15M14 5v15', NO)],
   fieldMail: (c) => [P('M7 4h10l2.5 3v14h-15V7z', { wash: c }), P('M4.5 10.5c2 1 13 1 15 0M4.5 16c2 1 13 1 15 0', NO)],
   bearMail: (c) => [P('M6 4h12l3 5-2.5 1.5V20h-13v-9.5L3 9z', { wash: c }), P('M5.5 20 7 21.5 8.5 20l1.5 1.5L11.5 20l1.5 1.5L14.5 20l1.5 1.5L17.5 20M9 4l3 3 3-3', NO)],
   forestMail: (c) => [P(MAIL, { wash: c }), P('M12 18.5C7.5 16.5 7.5 11.5 12 7c4.5 4.5 4.5 9.5 0 11.5z', { line: 'none', wash: '#3f9a4c' })],
   swampMail: (c) => [P(MAIL, { wash: c }), P('M9.5 7h5l2.2 3.5-2.2 3.5h-5l-2.2-3.5z', { line: 'none', wash: tint(c, .75) }), P('M7 16.5h10', NO)],
+  desertMail: (c) => [P(MAIL, { wash: c }), P('M12 9.5c-4 0-5.5 2.6-5.5 5.6V20h11v-4.9c0-3-1.5-5.6-5.5-5.6z', { line: 'none', wash: '#6f8fd8' }), P('M12 9.5V20M6.8 9.5h10.4', NO)], // 가운데가 갈라진 남빛 딱지날개
   woodShoes: (c) => [P(BOOT, { wash: c }), P('M6 7.5h8M6 12h8', NO)],
   fieldShoes: (c) => [P(BOOT, { wash: c }), P('M14 6c3-1.5 6-1.5 8 0-2 1.2-4 1.8-6 1.8 1.6.6 3.2.6 5 0-2 1.6-4.2 2.2-7 1.7', { wash: W_ })],
   bearShoes: (c) => [P(BOOT, { wash: c }), P('M20 21.2l1.6 1.4M17 21.2l1 1.8M14 21.2l.6 1.8M6 5.5h8', NO)],
   forestShoes: (c) => [P(BOOT, { wash: c }), P('M1 22.5c2-1 4-1 6 0s4 1 6 0 4-1 6 0M6 6h8', NO)],
   swampShoes: (c) => [P(BOOT, { wash: c }), P('M8 6l3 2-3 2 3 2-3 2', NO)],
+  desertShoes: (c) => [P('M6.5 9h7v7l5.5 2c.9.4 1 1 1 1.6V21H6.5z', { wash: c }), P('M6.2 9 1.6 6.4l3.6-1L5 1.6l3.4 2.2L10 .9l1.6 2.9L15 1.6l-.2 3.8 3.6 1L13.8 9z', { wash: '#ff8a5c' })], // 목 둘레에 활짝 편 목도리
 };
 const armorCache = new Map();
 export function armorSvg(a) {

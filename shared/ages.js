@@ -64,7 +64,7 @@ export const MATS = {
   dhard: { name: '단단한 사막 원목', age: 3, has: (id) => id === 'dhard' },
   dold: { name: '사막 고목', age: 3, has: (id) => id === 'dold' },
   dstone: { name: '사막 돌', age: 3, has: (id) => !!STONE_BY_ID[id]?.desert }, // 사암·노을 돌
-  cactus: { name: '선인장 열매', age: 3, has: (id) => id === 'cactus_fruit' },
+  cactus: { name: '선인장 열매', age: 3, has: (id) => id === 'cactus_fruit' }, // 선인장 가시(몬스터 부산물)는 spine
   relic: { name: '유물 조각', age: 3, has: (id) => !!RELIC_BY_ID[id] },
   dbug: { name: '사막 곤충', age: 3, has: (id) => !!BUG_BY_ID[id]?.desert },
   ofish: { name: '오아시스 물고기', age: 3, has: (id) => FISH_BY_ID[id]?.where === 'oasis' },

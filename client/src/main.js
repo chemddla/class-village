@@ -11110,7 +11110,7 @@ function frame() {
   clouds.update(now / 1000, camera, !inRoom); // 건물 안에는 하늘이 없다
   buildSites.setLights(weather.tod, weather.dark, realDt); // 밤에 건물 창 불 (영업시간이 끝나면 꺼짐)
   homes.setLights(weather.tod, weather.dark, realDt); // 집 창 불 (늦은 밤엔 꺼짐)
-  weather.update(realDt, now / 1000, (room?.state.tod ?? 3500) / 10000, (onRace || onDesert || dungeon.cave ? 'clear' : room?.state.wx) || 'clear', me, camera, inRoom !== 0, room?.state.day ?? 0); // 경주장·사막은 날씨 없이 늘 맑음
+  weather.update(realDt, now / 1000, dungeon.cave ? 0.35 : (room?.state.tod ?? 3500) / 10000, (onRace || onDesert || dungeon.cave ? 'clear' : room?.state.wx) || 'clear', me, camera, inRoom !== 0, room?.state.day ?? 0); // 굴 속은 늘 낮 밝기 (밤이면 보스와 바닥 표시가 안 보였다) · 경주장·사막은 날씨 없이 늘 맑음
   showSky();
   SEASON.mode.value = weather.trees.mode; SEASON.k.value = weather.trees.k; SEASON.snow.value = weather.trees.snow; SEASON.ground.value = weather.trees.ground;
   setObjSnow(inRoom !== 0 ? 0 : weather.trees.ground); // 집 안 가구에는 눈이 안 쌓인다
