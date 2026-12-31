@@ -1576,7 +1576,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
       heap.rotation.z = 0.08 * shake;
       heap.position.y = 0.04 * Math.abs(shake);
     }
-    shadow.visible = !hidden() && !(state === 'dead' && motionT > durOf('die'));
+    shadow.visible = state !== 'gone' && !hidden() && !(state === 'dead' && motionT > durOf('die'));
     splatStep(dt, meLocal);
     inkStep(dt, meLocal);
     mistStep(dt, meLocal);

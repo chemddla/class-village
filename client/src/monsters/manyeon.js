@@ -546,7 +546,8 @@ export function createManyeon({ fxParent = null, onDone = null, outlineScale = 1
     ink.scale.y = 0.74 + 0.05 * Math.sin(t * 2.2) + 0.1 * (P.slosh ?? 0) * Math.sin(t * 12);
     // 발밑 웅덩이: 천천히 숨 쉬듯 · 내려앉을 때 철퍽 퍼짐 · 쓰러지면 줄어듦
     const k = 1 + 0.05 * Math.sin(t * 1.6) + 0.22 * (P.land ?? 0);
-    pool.scale.set(0.028 * k * (1 - 0.5 * P.limp), 1, 0.025 * k * (1 - 0.5 * P.limp));
+    pool.visible = P.show > 0; // 쓰러져 사라지면 웅덩이도 함께
+    pool.scale.set(0.028 * k * P.show * (1 - 0.5 * P.limp), 1, 0.025 * k * P.show * (1 - 0.5 * P.limp));
   };
 
   return C.api;

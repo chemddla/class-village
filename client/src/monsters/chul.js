@@ -760,6 +760,7 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
     stats: STATS,
     get hp() { return state === 'gone' || state === 'dead' ? 0 : hp; },
     get state() { return state; },
+    get gone() { return state === 'gone'; }, // 쓰러져 사라짐 (상태 이상·도발 표시를 치울 때 봄)
     colliders() { return state === 'gone' || state === 'dead' ? [] : [{ x: px, z: pz, r: BODY_R }]; },
     // 휘두르기·화살·마법이 닿았는지: 큰 몸이라 가운데뿐 아니라 때린 쪽 몸 가장자리도 본다
     tryHit(ax, az, hits, byMe = false, power = 10) {
@@ -813,7 +814,7 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
       if (s !== state) {
         if (s === 'dead') { if (state !== 'gone') { state = 'dead'; play('die'); clearMinions(); } }
         else if (state === 'gone' || state === 'dead') {
-          if (s !== 'gone') { state = s; hp = STATS.hp; root.visible = true; px = snap.x; pz = snap.z; heading = snap.h; play(s === 'sleep' ? 'sleep' : 'idle'); }
+          if (s !== 'gone') { state = s; hp = STATS.hp; px = snap.x; pz = snap.z; heading = snap.h; play(s === 'sleep' ? 'sleep' : 'idle'); }
         } else {
           if (state === 'fight' && s === 'return') clearMinions();
           state = s;
@@ -878,9 +879,8 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
       if (!minions.length && state !== 'fight') P.minsOut = false;
 
       if (state === 'dead') {
-        if (motionT > motion.dur) { state = 'gone'; goneFor = 0; root.visible = false; }
+        if (motionT > motion.dur) { state = 'gone'; goneFor = 0; }
       } else if (state === 'gone') {
-        root.visible = false;
         goneFor += dt;
         if (goneFor > RESPAWN) { // 제자리에서 자는 모습으로 다시 나타남
           state = 'sleep';
@@ -888,7 +888,6 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
           phase2 = false;
           px = HX; pz = HZ; heading = HOME_HEAD;
           play('sleep');
-          root.visible = true;
         }
       } else if (state === 'wake') {
         if (me) heading += wrap(Math.atan2(me.x - px, me.z - pz) - heading) * Math.min(1, dt * 4);
@@ -969,6 +968,8 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
       }
 
       // 자세
+      // 사라진 동안은 몸(P.g)을 숨긴다. root 는 main.js 가 매 장면 다시 켜고 멀면 update 를 건너뛰어, root 로 숨기면 쓰러진 몸이 하늘에 떠서 깜빡였다
+      P.g.visible = state !== 'gone';
       if (state !== 'gone') {
         P.reset();
         motion.fn(P, motion.loop ? clock : motionT);
