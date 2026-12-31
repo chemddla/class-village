@@ -35,7 +35,7 @@ import { renderTrainPanel, questName } from './train.js';
 import { SKILL_TALES, JOB2_TALES, taleP } from './skill-tales.js';
 import { TRAIN_LOT, MERC_LOT, MERC_ROOM, visitOpen } from '../../shared/house.js';
 import { createMercRoomView } from './merc-room.js';
-import { CAFE_TERRACE, CAFE_DECK, drawRate, TRAIN_BENCH, MERC_BENCH, jobActive, job2Active, JOB2_QUESTS, varietyGot, trainQuests, questList, xpPace, paceFreeCh, pacedXp, skillQuestXp, xpAt, mainChDone, MAIN_QUEST } from '../../shared/world.js';
+import { CAFE_TERRACE, CAFE_DECK, drawRate, burstWide, shockJump, TRAIN_BENCH, MERC_BENCH, jobActive, job2Active, JOB2_QUESTS, varietyGot, trainQuests, questList, xpPace, paceFreeCh, pacedXp, skillQuestXp, xpAt, mainChDone, MAIN_QUEST } from '../../shared/world.js';
 import { renderCafePanel, createCafeTables, createCafeBar, bookTitle, seatCafe, cafeAnim } from './cafe.js';
 import { CAFE_BY_ID, CAFE_EAT_TIME } from '../../shared/cafe.js';
 import { createGalleryView } from './gallery-room.js';
@@ -91,7 +91,12 @@ import { makeBoom } from './arrow-boom.js';
 import { makeTauntRing, makeCrashRing, makeCrack } from './warrior-fx.js';
 import { makeNovaCharge, makeFireNova, makeBlazeBurst, makeFirePop, makeEmbers } from './fire-nova.js';
 import { makeFrostBloom, makeFrostBits, makeIceShell, makeIceBreak, iceSamples } from './ice-fx.js';
-import { NOVA_T } from './villager/flame-actions.js';
+import { NOVA_T, FLARE_T } from './villager/flame-actions.js';
+import { createFlares } from './flare.js';
+import { nearestTarget } from './flare-target.js';
+import { createNeedles } from './ice-needle.js';
+import { NEEDLE_T } from './needle-time.js';
+import { createTeslaBalls } from './tesla-ball.js';
 import { DISCHARGE_T, ZAP_OUT } from './villager/storm-actions.js';
 import { dischargeRays, drawRays, makeDischargeRings } from './discharge-fx.js';
 import { makeIceStorm, iceStormSample } from './ice-storm.js';
@@ -940,7 +945,8 @@ const ATTACKS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM
   ANIM.BOW_AIR, ANIM.BOW_SLAM, ANIM.BOW_BACK, ANIM.STAFF_CAST, ANIM.STAFF_CHARGE, ANIM.STAFF_FIRE, ANIM.STAFF_BIG, ANIM.STORM_ZAP, // 활 점프·더블 점프·달리기 공격 · 지팡이
   ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.DAGGER_AIR, ANIM.DAGGER_SLAM, ANIM.DAGGER_DASH, ANIM.DAGGER_AIR2, ANIM.DAGGER_DASH2, ANIM.STAR_AIR, ANIM.STAR_AIR2, ANIM.NINJA_DIVE, ANIM.ROGUE5, ANIM.ROGUE6, ANIM.ROGUE7, ANIM.ROGUE8, ANIM.ROGUE_GALE, ANIM.STAR1, ANIM.STAR2, ANIM.STAR3, ANIM.NINJA_DASH,
   ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.STREAM_SHOT, ANIM.BUCKSHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.FIREBALL, ANIM.FLAMEBALL, ANIM.FIRE_NOVA, ANIM.ICE_ARROW, ANIM.CHAIN_LIGHTNING, ANIM.DISCHARGE, ANIM.ROGUE_HASTE, ANIM.NINJA_STEALTH, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.KNIGHT_STANCE, ANIM.HEAL_CAST, ANIM.BLESS_CAST, ANIM.PROTECT_CAST, ANIM.HEAL_ALL_CAST, ANIM.BRAVE_SONG, ANIM.SWIFT_SONG, ANIM.MACE_SLAM, ANIM.MACE_RUSH, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, ANIM.SURE_SHOT, ANIM.DOG_CALL, ANIM.MULTI_AIM, ANIM.MULTI_SHOT, ANIM.BOOM_AIM, ANIM.BOOM_SHOT, ANIM.QUICK_LOAD, ANIM.CROSS_LUCKY, ANIM.CROSS_LUCKY2, // 차지샷 · 백발백중 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
-  ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN3, ANIM.TWIN_STRIKE, ANIM.TWIN_WHIRL, ANIM.TWIN_AIR, ANIM.TWIN_SLAM, ANIM.TWIN_DASH, ANIM.TWIN_GALE, ANIM.TWIN_FLURRY, ANIM.TWIN_SWIFT, ANIM.TAUNT, ANIM.SET_TRAP]); // 쌍검사 · 기사 도발 · 사냥꾼 덫 설치
+  ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN3, ANIM.TWIN_STRIKE, ANIM.TWIN_WHIRL, ANIM.TWIN_AIR, ANIM.TWIN_SLAM, ANIM.TWIN_DASH, ANIM.TWIN_GALE, ANIM.TWIN_FLURRY, ANIM.TWIN_SWIFT, ANIM.TAUNT, ANIM.SET_TRAP,
+  ANIM.FLARE, ANIM.ICE_NEEDLE, ANIM.TESLA_BALL]); // Lv 40 마법사 // 쌍검사 · 기사 도발 · 사냥꾼 덫 설치
 // 강타: 휘두르는 동안 보는 쪽으로 힘차게 나아간다 ([시작, 끝](초), 가장 빠를 때 m/초. 서버 이동 검사 0.1초에 1.3m 안쪽)
 // 몽둥이 0.6m쯤 · 목검 0.65m쯤(숙이며 크게 베어 내린다) · 단검 0.5m쯤(뛰어오르며)
 const STRIKE_STEP = { [ANIM.STRIKE_CLUB]: [[0.42, 0.62], 4.5], [ANIM.STRIKE_SWORD]: [[0.42, 0.6], 5], [ANIM.STRIKE_KNIGHT]: [[KNIGHT_BASH.dur + 0.42, KNIGHT_BASH.dur + 0.6], 5], [ANIM.TWIN_STRIKE]: [[0.42, 0.58], 5], [ANIM.STRIKE_DAGGER]: [[0.2 + DAGGER_CHARGE.sec, 0.38 + DAGGER_CHARGE.sec], 4] }; // 단검은 웅크려 기를 모으는 동안은 제자리, 일어서며 베어 올릴 때 뛰어나간다
@@ -1333,7 +1339,8 @@ function archerStep(dt) {
     for (const c of chars) { const b = c.anim === ANIM.BOOM_AIM && c.root.visible && c.villager.rig.tipBoom; if (b?.visible) { fuseAt(b, boomV); FX.burst('spark', 1, boomV.x, boomV.y, boomV.z, { power: 0.3 }); } }
   }
 }
-const quickDrawOn = (char, p) => (char === me ? knowsSkill('quickDraw') : !!p && knowsSkillOf('quickDraw', p.sk ?? '', p.job, levelOf(p.xp ?? 0).lv, p.j2));
+const knowsOn = (id, char, p) => (char === me ? knowsSkill(id) : !!p && knowsSkillOf(id, p.sk ?? '', p.job, levelOf(p.xp ?? 0).lv, p.j2)); // 나든 친구든 그 스킬을 배웠는지
+const quickDrawOn = (char, p) => knowsOn('quickDraw', char, p);
 // 야성 해방 (사냥꾼 Lv 35 액티브, SKILLS.dogCall): 휘파람을 부는 순간 사냥개가 커지고 세진다 (hunt-dog.js dogUp)
 function startDogCall(char) {
   char.dogUntil = performance.now() + SKILLS.dogCall.dur * 1000;
@@ -1562,6 +1569,7 @@ function monHitFrom(sid, id, ax, az, dmg, k, st = 0, burn = 0, el = 'neutral', f
   if (burn === -1) { const h = mon?.burnHit?.(dmg); if (h && mon.root.visible) burnNumber(mon, h); return; } // 남이 건 화상의 피해 한 번: 밀리지 않고 체력만
   if (k && !dmg && bd > 0) { mon?.stun?.(bd); return; } // 어쌔신 처형: 칼을 뽑을 때까지 꼼짝 못 한다 (밀리지도, '기절!' 글자도 없이)
   if (k && !dmg && st > 0) { mon?.parry?.(ax, az, st); stunMon(mon, st); return; } // 기사 패링: 피해 없이 공격이 끊기고 기절
+  if (k && !dmg && shk > 0) { if (mon && monAlive(mon)) shockMon(mon, shk); return; } // 정전기로 번진 감전: 피해 없이 감전만 (spreadShock)
   const h = mon?.applyHit(ax, az, k ? dmg : 0, sid);
   if (h && shk > 0 && !h.dead) shockMon(mon, shk); // 전격술사가 감전시켰다: 몸에 튀는 번개·전기 피해 증가는 모든 화면에서
   if (h && st > 0 && k) mon.stagger?.(st); // 대검 묵직한 날: 맡은 화면에서 공격이 늦어진다
@@ -1749,7 +1757,7 @@ const frozenSeen = new Set(); // 얼어 있는 몬스터 (내가 얼렸든 남�
 // sure: 반드시 얼린다 (아이스 애로우. 시간은 굴린 그대로)
 function tryFreeze(mon, h, k, el, sure = false) {
   if (!k || !h || h.dead || !(h.dmg > 0) || el !== 'ice' || !JOB2[myJ2]?.freeze || !mon.freeze) return 0;
-  const r = freezeRoll(myElemAtk().ice, iceRes(h.kind, mon.stats?.el));
+  const r = freezeRoll(myElemAtk().ice, iceRes(h.kind, mon.stats?.el), knowsSkill('chill')); // 한기 (Lv 40): 더 잘·오래 언다
   if (!sure && Math.random() >= r.chance) return 0;
   mon.freeze(r.time);
   frozenSeen.add(mon);
@@ -1777,6 +1785,34 @@ const shockMon = (mon, sec) => shocked.set(mon, Math.max(shocked.get(mon) ?? 0, 
 const isShocked = (mon) => (shocked.get(mon) ?? 0) > performance.now();
 // 감전 피해 배수: 감전된 몬스터를 전기 속성으로 치면 더 아프다
 const shockMult = (mon, el) => (el === 'electric' && isShocked(mon) ? 1 + STATUS.shock.dmg : 1);
+// 정전기 (전격술사 Lv 40, SKILLS.staticCharge): 내가 from 을 감전시켰다 → 그 둘레 reach m 안의 다른 적도 저마다 shockJump 확률로 감전된다
+// 번진 감전은 다시 번지지 않는다. 친구 화면에는 피해 없는 monHit(감전 시간만)으로 알린다 (monHitFrom)
+const shockJumps = []; // 옮겨붙는 번개 줄기 [{ a, b, until }] (jumpStep 이 그린다)
+function spreadShock(from) {
+  if (!knowsSkill('staticCharge') || !from?.root) return;
+  const S = SKILLS.staticCharge, p = from.root.position, now = performance.now();
+  for (const t of liveMons()) {
+    if (t.mon === from || Math.hypot(t.x - p.x, t.z - p.z) > S.reach) continue;
+    const res = elecRes(t.mon.kind, t.mon.stats?.el);
+    if (Math.random() >= shockJump(res)) continue;
+    const time = shockRoll(myElemAtk().electric, res).time, was = isShocked(t.mon);
+    shockMon(t.mon, time);
+    if (t.mon.id) room?.send('monHit', [t.mon.id, toCm(p.x), toCm(p.z), 0, 1, 0, 0, Math.max(0, ELEM_IDS.indexOf('electric')), 0, Math.round(time * 10)]);
+    if (!t.mon.root.visible) continue;
+    shockJumps.push({ a: from, b: t.mon, until: now + 260 });
+    if (!was) FX.damage('감전!', t.x, t.y + t.r + 0.55, t.z, STATUS.shock.color, 0.8);
+  }
+}
+const jumpA = new THREE.Vector3(), jumpB = new THREE.Vector3();
+// 매 장면: 옮겨붙는 번개 줄기를 잠깐 그린다
+function jumpStep(now) {
+  for (let i = shockJumps.length - 1; i >= 0; i--) {
+    const j = shockJumps[i];
+    if (j.until < now || j.a.gone || j.b.gone || !j.a.root.visible || !j.b.root.visible) { shockJumps.splice(i, 1); continue; }
+    monCenter(j.a, jumpA); monCenter(j.b, jumpB);
+    zaps.set(`sj${i}`, [jumpA.clone(), jumpA.clone().lerp(jumpB, 0.5).add(new THREE.Vector3(0, 0.25, 0)), jumpB.clone()], { w: 0.9, dots: false, alpha: Math.min(1, (j.until - now) / 140) });
+  }
+}
 // 전기 속성(el)으로 몬스터를 맞혔다: 전격술사면 shockRoll 확률로 감전. 돌려줌: 감전 시간(초, 안 걸렸으면 0)
 // sure: 반드시 감전시킨다 (방전. 시간은 굴린 그대로)
 function tryShock(mon, h, k, el, sure = false) {
@@ -1785,6 +1821,7 @@ function tryShock(mon, h, k, el, sure = false) {
   if (!sure && Math.random() >= r.chance) return 0;
   const was = isShocked(mon);
   shockMon(mon, r.time);
+  spreadShock(mon); // 정전기 (Lv 40): 곁의 적에게 번진다
   if (!was && mon.root.visible) FX.damage('감전!', h.x, mon.root.position.y + h.y + 1.05, h.z, STATUS.shock.color, 0.8);
   return Math.round(r.time * 10) / 10;
 }
@@ -2189,6 +2226,9 @@ function hitFx(char, action, n = 1) {
   if (action === 'staffBolt' || action === 'staffFire' || action === 'staffBig') { arrows.shoot(char, char === me, 0, true, action === 'staffBig' ? BOLT.big : 1); return; } // 지팡이 끝에서 에너지 볼 (다 모아 쏘면 크게)
   if (action === 'knifeExecute' || action === 'knifeExecuteUp') { executeHit(char, n); return; } // 처형
   if (action === 'fireNova') { fireNova(char); return; }
+  if (action === 'flameFlare') { castFlare(char); return; }
+  if (action === 'bookNeedle') { needles.fire(char); return; } // 아이스 니들: 모인 가시를 일제히 (불러내기·날기는 needleStep)
+  if (action === 'bandTesla') { castTesla(char); return; }
   if (action === 'iceStorm') { iceStorm(char, n); return; }
   const leap = action === 'maceSlam' ? SKILLS.maceSlam : null; // 심판의 일격 (성전사): 내려찍은 둘레가 모두 맞는다
   const slam = !!leap || action === 'clubSlam' || action === 'swordSlam' || action === 'greatSlam' || action === 'twinSlam' || action === 'healSlam'; // 대검 더블 점프 공격도 땅을 찍는다
@@ -2587,7 +2627,7 @@ function boltBurst(a, at) {
   const { from, mine } = a;
   // 파이어볼 · 플레임볼 (power·splash·el) · 아이스 애로우 (power·el·freeze: 터지지 않고 처음 닿은 몬스터 하나만, 빙결은 반드시)
   const fb = a.fire ? SKILLS[a.skill ?? 'fireball'] : a.skill === 'iceArrow' ? SKILLS.iceArrow : null;
-  const R = fb ? a.fire || 0 : BOLT.splash * a.size; // 다 모아 쏜 큰 볼은 터지는 둘레도 크다
+  const R = (fb ? a.fire || 0 : BOLT.splash * a.size) * (from.wide ?? 1); // 다 모아 쏜 큰 볼은 터지는 둘레도 크다 · 열기를 배웠으면 더 넓게
   if (mine) spookBugs((b) => Math.hypot(b.x - at.x, b.y - at.y, b.z - at.z) < R + 0.3); // 터진 둘레의 곤충도 놀라 날아감
   const blaze = a.weapon === 'flameStaff', frost = a.weapon === 'frostBook', hot = !blaze && fb && a.fire; // 화염술사는 불길도 불티도 fire-nova.js 것으로
   if (a.skill === 'flameball') arrows.addBurst(makeBlazeBurst(at, R, LOW ? 1 : 0)); // 둥글게 부풀어 터지는 불덩이
@@ -2620,11 +2660,11 @@ function boltBurst(a, at) {
 // 불꽃 폭발 (화염술사 Lv 35): 땅을 찍은 순간 둘레 radius m 의 몬스터가 모두 맞고 바깥으로 밀려난다
 function fireNova(char) {
   const S = SKILLS.fireNova, mine = char === me, { x, z } = char;
-  const y = char.groundY;
-  arrows.addBurst(makeFireNova(new THREE.Vector3(x, y - curveDrop(x, z), z), S.radius, LOW ? 1 : 0));
+  const y = char.groundY, R = S.radius * (char.wide ?? 1); // 열기를 배웠으면 더 넓게
+  arrows.addBurst(makeFireNova(new THREE.Vector3(x, y - curveDrop(x, z), z), R, LOW ? 1 : 0));
   FX.burst('dust', 18, x, y + 0.05, z, { floor: y, ring: true, power: 1.8 });
-  if (mine) spookBugs((b) => Math.hypot(b.x - x, b.z - z) < S.radius);
-  const near = (mx, mz) => Math.hypot(mx - x, mz - z) < S.radius;
+  if (mine) spookBugs((b) => Math.hypot(b.x - x, b.z - z) < R);
+  const near = (mx, mz) => Math.hypot(mx - x, mz - z) < R;
   let any = false;
   for (const mon of hereMonsters()) {
     if (!mine && mon.id) { // 남이 터뜨림: 피해는 그 학생이 보낸 것(monHit)으로, 밀려나는 것만 같이 (맡은 화면이 자리를 정한다)
@@ -2641,6 +2681,142 @@ function fireNova(char) {
     showDamage(m.dmg, k, m.x, y + m.y + 0.5, m.z, em, S.el);
   }
   if (mine) FX.hitstop(any ? 0.09 : 0.03);
+}
+// ── Lv 40 마법사 스킬이 함께 쓰는 것 ── 살아 있는 몬스터 [{ mon, x, y, z, r }] (y 몸 가운데 높이 · r 몸 반지름)
+function liveMons() {
+  const out = [];
+  for (const mon of hereMonsters()) mon.tryHit(0, 0, (mx, mz, ball) => {
+    if (!ball && mon.root.visible) { const c = monCenter(mon, new THREE.Vector3()); out.push({ mon, x: mx, y: c.y, z: mz, r: monMid.get(mon).r }); }
+    return false;
+  });
+  return out;
+}
+// ── 플레어 (화염술사 Lv 40, SKILLS.flare) ── 흩뿌리는 순간: 스태프를 휘두른 머리 앞에서 불꽃이 흩어진다 (움직임은 flare.js)
+const flares = createFlares(scene, { targets: liveMons, burst: flareBurst });
+function castFlare(char) {
+  const r = char.targetRot ?? char.root.rotation.y, p = char.root.position;
+  flares.cast(char, char === me, new THREE.Vector3(p.x + Math.sin(r) * 0.45, p.y + 1.7, p.z + Math.cos(r) * 0.45), r);
+  FX.burst('flame', 10, p.x + Math.sin(r) * 0.45, p.y + 1.7, p.z + Math.cos(r) * 0.45, { floor: p.y, spread: Math.PI, power: 1.2 });
+}
+// 불꽃 하나가 터졌다: 쫓아간 적(direct)은 power 배, 터진 자리 둘레의 다른 적은 splash 배. 불 속성이라 화상도 굴린다
+function flareBurst(f, direct) {
+  const S = SKILLS.flare, { char, mine, pos: at } = f, el = S.el, R = S.radius * (char.wide ?? 1);
+  arrows.addBurst(makeFirePop(at, R));
+  let any = false;
+  for (const mon of hereMonsters()) {
+    if (!mine && mon.id) continue; // 남의 불꽃: 함께 잡는 몬스터는 뿌린 학생이 보낸 피해로 (monHit)
+    const k = rollHit(mine, mon.stats), em = elemOn(mon, el);
+    const m = mon.tryHit(at.x, at.z, (mx, mz) => mon === direct || Math.hypot(mx - at.x, mz - at.z) < R, mine,
+      (mon === direct ? S.power : S.splash) * em * elemAtkOn(mine, el, 'flameStaff') * k * dmgRoll((mine ? ab : BASE_AB).spread) * atkOf(mine, 'flameStaff', el), 0.3);
+    if (!m) continue;
+    if (mine) {
+      reportHit(mon, m, at.x, at.z, k, 0, tryBurn(mon, m, k, el, 'flameStaff'), el);
+      if (!f.cast.wore) { f.cast.wore = true; wearTool('flameStaff'); } // 한 번 쓸 때 1만 닳음
+    }
+    any ||= k > 0;
+    if (k) hitEmbers(m.x, char.groundY + m.y, m.z, m.x - at.x, m.z - at.z, k > 1);
+    showDamage(m.dmg, k, m.x, char.groundY + m.y + 0.5, m.z, em, el);
+  }
+  if (mine && any) FX.hitstop(0.012);
+}
+// ── 아이스 니들 (빙결술사 Lv 40, SKILLS.iceNeedle) ── 가시 그림은 ice-needle.js, 때는 needle-time.js
+const NEEDLE_AIM = 0.5; // 보는 쪽에서 이만큼(cos, 60°) 안의 적만 표적으로
+// 보는 쪽 range m 안의 가장 가까운 적 (바로 곁의 적은 어느 쪽이든)
+function frontTarget(char, range, aim = NEEDLE_AIM) {
+  const rot = char.targetRot ?? char.root.rotation.y, fx = Math.sin(rot), fz = Math.cos(rot);
+  let best = null, bd = range;
+  for (const t of liveMons()) {
+    const dx = t.x - char.x, dz = t.z - char.z, d = Math.hypot(dx, dz);
+    if (d < bd && (d < 0.8 || (dx * fx + dz * fz) / d >= aim)) { best = t; bd = d; }
+  }
+  return best;
+}
+const needles = createNeedles(scene, {
+  born: (p) => arrows.addBurst(makeFrostBits(p, 0, 0, 4)),
+  hit: needleHit,
+  shatter: (p) => arrows.addBurst(makeFrostBits(p, 0, 0, 7)),
+});
+const needleMark = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ color: 0x8fdcff, transparent: true, opacity: 0.85 })); // 내 표적 머리 위 얼음 표시
+needleMark.visible = false;
+scene.add(needleMark);
+// 매 장면: 가시를 불러내는 캐릭터마다 표적을 챙긴다 (쓰러지면 가까운 다른 적으로). 내 몸은 저절로 표적 쪽을 본다
+function needleStep(dt) {
+  const S = SKILLS.iceNeedle, casting = [];
+  let all = null, mark = null;
+  for (const char of [me, ...[...others.values()].map((o) => o.char)]) {
+    if (!char) continue;
+    if (char.anim !== ANIM.ICE_NEEDLE || char.current !== 'bookNeedle' || !char.root.visible) { char.needleSec = Infinity; continue; }
+    all ??= liveMons();
+    if (char !== me && char.actSec < (char.needleSec ?? Infinity)) char.needleMon = frontTarget(char, S.range)?.mon ?? null; // 친구가 새로 썼다: 같은 규칙으로 표적을 고른다
+    char.needleSec = char.actSec;
+    let t = all.find((o) => o.mon === char.needleMon) ?? null;
+    if (!t && char.actSec < NEEDLE_T.fire) { t = nearestTarget(all, char.x, char.z, S.range); char.needleMon = t?.mon ?? null; }
+    if (char === me && t && char.actSec < NEEDLE_T.fire) { me.setPose(me.x, me.z, Math.atan2(t.x - me.x, t.z - me.z)); mark = t; }
+    casting.push({ char, mine: char === me, sec: char.actSec, rot: char.targetRot ?? char.root.rotation.y, target: t });
+  }
+  needleMark.visible = !!mark;
+  if (mark) { needleMark.position.set(mark.x, mark.y + mark.r + 0.75 + Math.sin(performance.now() / 160) * 0.05, mark.z); needleMark.rotation.y += dt * 4; }
+  if (casting.length || needles.count) needles.update(dt, casting, (mon) => (all ??= liveMons()).find((o) => o.mon === mon) ?? null);
+}
+// 가시 하나가 표적에 꽂혔다 (i: 몇 번째). 빙결은 여섯 개를 통틀어 한 번만 굴린다 (가시마다 굴리면 아이스 애로우의 '꼭 얼림'이 묻힌다)
+function needleHit(vo, t, at, i) {
+  const S = SKILLS.iceNeedle, el = S.el, { mon } = t;
+  arrows.addBurst(makeFrostBits(at, t.x - vo.char.x, t.z - vo.char.z, 8));
+  if (!vo.mine) return; // 남의 가시: 그림만 (피해는 그 학생이 보낸다)
+  const k = rollHit(true, mon.stats), em = elemOn(mon, el);
+  const m = mon.tryHit(me.x, me.z, () => true, true, S.power * em * elemAtkOn(true, el, 'frostBook') * k * dmgRoll(ab.spread) * atkOf(true, 'frostBook', el), 0.12);
+  if (!m) return;
+  let frz = 0;
+  if (k && !vo.rolled && !m.dead) { vo.rolled = true; frz = tryFreeze(mon, m, k, el); }
+  reportHit(mon, m, me.x, me.z, k, 0, 0, el, frz);
+  if (!vo.wore) { vo.wore = true; wearTool('frostBook'); } // 한 번 쓸 때 1만 닳음
+  showDamage(m.dmg, k, m.x, mon.root.position.y + m.y + 0.5 + i * 0.1, m.z, em, el);
+  FX.hitstop(0.01);
+}
+// ── 테슬라볼 (전격술사 Lv 40, SKILLS.teslaBall) ── 구체의 움직임은 tesla-ball.js
+const teslaBalls = createTeslaBalls(scene, { tick: teslaTick, end: (b) => zaps.sparks(b.pos.x, b.pos.y, b.pos.z, { n: 9, floor: b.floor, power: 1.2 }) });
+function castTesla(char) {
+  const S = SKILLS.teslaBall, r = char.targetRot ?? char.root.rotation.y, p = char.root.position;
+  teslaBalls.cast(char, char === me, new THREE.Vector3(p.x + Math.sin(r) * S.ahead, p.y + 1.25, p.z + Math.cos(r) * S.ahead), p.y);
+}
+// 구체가 한 번 지진다: 범위 안의 적(near) 모두. 감전도 그때마다 굴리고, 감전된 적은 더 아프다
+function teslaTick(b, near) {
+  const S = SKILLS.teslaBall, el = S.el, now = performance.now();
+  b.arcs = near.map((t) => ({ mon: t.mon, until: now + 190 })); // 뻗는 번개 줄기 (모든 화면)
+  if (!b.mine) return; // 남의 구체: 그림만
+  for (const { mon } of near) {
+    const k = rollHit(true, mon.stats), em = elemOn(mon, el);
+    const m = mon.tryHit(b.pos.x, b.pos.z, () => true, true, S.power * shockMult(mon, el) * em * elemAtkOn(true, el, 'stormBand') * k * dmgRoll(ab.spread) * atkOf(true, 'stormBand', el), 0);
+    if (!m) continue;
+    reportHit(mon, m, b.pos.x, b.pos.z, k, 0, 0, el, 0, tryShock(mon, m, k, el));
+    if (!b.wore) { b.wore = true; wearTool('stormBand'); } // 한 번 쓸 때 1만 닳음
+    if (k) zaps.sparks(m.x, mon.root.position.y + m.y, m.z, { n: 3, floor: mon.root.position.y, crit: k > 1 });
+    showDamage(m.dmg, k, m.x, mon.root.position.y + m.y + 0.5, m.z, em, el);
+  }
+}
+const teslaV = new THREE.Vector3();
+// 매 장면: 구체를 움직이고, 둘레로 튀는 가는 번개와 지질 때 뻗는 줄기를 그린다
+function teslaStep(dt) {
+  if (!teslaBalls.count) return;
+  const now = performance.now();
+  teslaBalls.update(dt, liveMons(), (b) => { // 불러낸 사람이 쓰러지거나, 팔찌를 내려놓거나, 멀리 가면 사라진다
+    const c = b.char, tool = c === me ? local.tool : c.tool;
+    return !!c.root?.parent && c.root.visible && c.anim !== ANIM.FAINT && TOOLS[tool] === 'stormBand' && Math.hypot(c.x - b.pos.x, c.z - b.pos.z) < 60;
+  });
+  let i = 0;
+  for (const b of teslaBalls.list()) {
+    const key = `tb${i++}`;
+    if (now >= (b.crackAt ?? 0)) {
+      b.crackAt = now + 70;
+      b.crack = Array.from({ length: LOW ? 2 : 3 }, () => { const a = Math.random() * 6.283, r = 0.45 + Math.random() * 0.3; return new THREE.Vector3(Math.cos(a) * r, (Math.random() - 0.5) * r * 1.2, Math.sin(a) * r); });
+    }
+    b.crack.forEach((o, k) => zaps.set(`${key}c${k}`, [b.pos.clone(), b.pos.clone().addScaledVector(o, 0.55), b.pos.clone().add(o)], { w: 0.45, dots: false }));
+    b.arcs.forEach((a, k) => {
+      if (a.until < now || a.mon.gone) return;
+      const p = monCenter(a.mon, teslaV);
+      zaps.set(`${key}a${k}`, [b.pos.clone(), b.pos.clone().lerp(p, 0.5).add(new THREE.Vector3(0, 0.18, 0)), p.clone()], { w: 0.8, dots: false, alpha: Math.min(1, (a.until - now) / 120) });
+    });
+  }
 }
 // 아이스스톰 (빙결술사 Lv 35): n 1 은 폭풍을 피우는 때, 그 뒤로 SKILLS.iceStorm.gap 초마다 둘레 radius m 의 몬스터가 모두 맞는다 (밀리지 않는다: 장판 밖으로 나가지 않게)
 const storms = new WeakSet(); // 지금 폭풍이 도는 캐릭터 (도중에 보이기 시작한 친구도 다음 맞히는 때에 피운다)
@@ -2897,6 +3073,7 @@ function rogueStep(now, dt) {
     if (char === me && !dualOn()) { rush.clear(); flow.clear(); } // 다른 무기를 들면 쌓은 것이 사라진다
     char.aspd = rogueSpeed(char, p ? p.j2 : myJ2, tool, now) * dualSpeed(char, p ? p.j2 : myJ2, tool, now);
     char.drawK = TOOLS[tool] === 'longBow' && !onArena ? drawRate(quickDrawOn(char, p)) : 1; // 빠른 준비 (궁사 Lv 40)
+    char.wide = onArena ? 1 : burstWide(knowsOn('heatUp', char, p)); // 열기 (화염술사 Lv 40): 폭발 반지름 배수 (boltBurst · fireNova · flareBurst · arrows.js)
     const haste = (hasteOn(char) && TOOLS[tool] === 'windDagger') || (swiftnessOn(char) && TOOLS[tool] === 'twinSword'); // 그 무기를 들고 있을 때만 바람 자국
     stealthFade(char, dt);
     const full = char === me && rogueOn() && rogueHasteK(now) >= JOB2.rogue.haste.max - 1e-6;
@@ -2956,6 +3133,7 @@ function chainHit(c) {
       const r = shockRoll(myElemAtk().electric, elecRes(m.kind, mon.stats?.el));
       const was = isShocked(mon);
       shockMon(mon, r.time);
+      spreadShock(mon); // 정전기 (Lv 40): 곁의 적에게 번진다
       sk = Math.round(r.time * 10) / 10;
       if (!was && mon.root.visible) FX.damage('감전!', m.x, mon.root.position.y + m.y + 1.05, m.z, STATUS.shock.color, 0.8);
     }
@@ -5466,8 +5644,11 @@ function useSkill(id) {
   if (anim === ANIM.KNIFE_SHADOW && !shadowT?.to) { toast(shadowT ? '그 몬스터 등 뒤로 갈 수 없어요' : `둘레 ${s.range}m 안에 몬스터가 없어요`); return; }
   const kill = anim === ANIM.KNIFE_EXECUTE ? execute.pick() : null; // 처형: 붉은 눈이 뜬 몬스터 (보스 먼저, 그다음 가까운 것)
   if (anim === ANIM.KNIFE_EXECUTE && !kill) { if (stats.mp < s.mp) useMana(s.mp); else toast('처형할 수 있는 몬스터가 없어요. 붉은 눈이 뜬 몬스터에게 써요'); return; }
+  const needleT = anim === ANIM.ICE_NEEDLE ? frontTarget(me, s.range) : null; // 아이스 니들: 보는 쪽의 가장 가까운 몬스터를 표적으로
+  if (anim === ANIM.ICE_NEEDLE && !needleT) { toast('겨냥할 몬스터가 없어요. 몬스터 쪽을 보고 써요'); return; }
   if (local.fishing) stopFishing();
   if (!useMana(skillCost(s, anim))) return;
+  if (needleT) me.needleMon = needleT.mon;
   local.shadowN = 0;
   if (shadowT) startSlip(shadowT.mon, s.time, shadowT.to);
   // 활 강타는 화살을 놓을 때 꺼낸다 (updateMe)
@@ -5513,6 +5694,7 @@ const STRIKE_CHARGE = {
   [ANIM.BUCKSHOT]: { at: 0.1, tip: '화살촉', dur: BUCK_AT.fire - 0.24, rate: 130, life: 0.12, radius: [0.5, 0.85], colors: [0xfff3a0, 0xffc861, 0xff9a3d] }, // 벅샷: 볼트를 얹고 어깨에 대는 동안
   // 플레임볼: 구체가 부푸는 동안 둘레에서 불빛 줄기가 나무 스태프 끝으로 모여든다
   [ANIM.FIRE_NOVA]: { at: 0.12, tip: '끝마개', dur: NOVA_T.charge - 0.15, rate: 120, life: 0.2, radius: [0.9, 1.7], colors: [0xfff1b0, 0xffa040, 0xff5a1f] }, // 불꽃 폭발
+  [ANIM.FLARE]: { at: FLARE_T.set - 0.04, tip: '끝마개', dur: FLARE_T.gather - FLARE_T.set - 0.08, rate: 110, life: 0.15, radius: [0.5, 0.95], colors: [0xfff1b0, 0xffa040, 0xff5a1f] }, // 플레어: 머리 위 스태프 끝으로
   [ANIM.FLAMEBALL]: { at: FLAMEBALL_T.raise + 0.05, tip: '끝마개', dur: FLAMEBALL_T.charge - FLAMEBALL_T.raise, rate: 110, life: 0.16, radius: [0.7, 1.2], colors: [0xfff1b0, 0xffa040, 0xff5a1f] },
   // 아이스 애로우: 손에 눈꽃이 모이는 동안 둘레에서 하늘빛 줄기가 오른손으로 모여든다 (책에는 끝마개가 없어 손 자리로)
   [ANIM.DISCHARGE]: { at: 0.06, fwd: 0.06, dur: DISCHARGE_T.charge - 0.12, rate: 150, life: 0.16, radius: [0.8, 1.5], colors: [0xfffbd0, 0xffe14a, 0xffb800] }, // 방전: 둘레의 노란 빛가루가 움츠린 가슴 앞으로 모인다
@@ -5563,7 +5745,7 @@ for (const [a, T, next] of [[ANIM.HEAL_POUND1, POUND.FIRST, ANIM.HEAL_POUND2], [
 // 기 모으기 연출: 둘레 여기저기에서 노란 빛줄기들이 무기 끝으로 쭉 빨려 들어간다 (무기가 떨려도 따라간다)
 // C: 기 모으기 표 한 칸 (차지샷 2단계는 STRIKE_CHARGE[anim].stage2)
 function chargeFx(char, anim, C = STRIKE_CHARGE[anim]) {
-  if (anim === ANIM.FIRE_NOVA) arrows.addBurst(makeNovaCharge(new THREE.Vector3(char.x, char.groundY - curveDrop(char.x, char.z), char.z), SKILLS.fireNova.radius, NOVA_T.fire - C.at, () => char.anim === anim)); // 발밑으로 빨려 드는 불빛 고리
+  if (anim === ANIM.FIRE_NOVA) arrows.addBurst(makeNovaCharge(new THREE.Vector3(char.x, char.groundY - curveDrop(char.x, char.z), char.z), SKILLS.fireNova.radius * (char.wide ?? 1), NOVA_T.fire - C.at, () => char.anim === anim)); // 발밑으로 빨려 드는 불빛 고리
   if (anim === ANIM.DISCHARGE) { const S = SKILLS.discharge, on = () => char.anim === anim; arrows.addBurst(makeDischargeRings({ x: char.x, y: char.groundY, z: char.z }, S.radius, S.hits, S.gap, () => on() && !!char.dischargeFx, on)); } // 물결 고리: 터지는 순간부터 퍼진다
   const socket = char.villager.rig[C.socket ?? 'rightSocket'];
   const tip = socket.getObjectByName(C.tip) ?? socket;
@@ -10635,7 +10817,7 @@ function updateOthers(now) {
 
 // 개발 중 점검용 (그리기 횟수 등 확인)
 // step: 화면이 가려져 그리기가 멈춘 동안에도 내 캐릭터만 정해진 시간만큼 움직여 보는 점검용
-if (import.meta.env.DEV) window.__game = { openShop, openBuild, toast, weather, LAMPS, fpsBow, field, forest, VIEW, viewReach, setCurveCenter, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, huntDogs, huntHawks, traps, setArrows, hereMonsters, fieldMonsters, showMap, stats, catNpcs, mercs, getHit, stunMe, honeySlow, statusMe, bossStatusMe, myStatus, monsterOpts, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
+if (import.meta.env.DEV) window.__game = { openShop, openBuild, toast, weather, LAMPS, fpsBow, field, forest, VIEW, viewReach, setCurveCenter, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, huntDogs, huntHawks, traps, flares, needles, teslaBalls, zaps, isShocked, spreadShock, setArrows, hereMonsters, fieldMonsters, showMap, stats, catNpcs, mercs, getHit, stunMe, honeySlow, statusMe, bossStatusMe, myStatus, monsterOpts, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
 
 // ── 매 장면 ──
 const clock = new THREE.Clock();
@@ -11109,6 +11291,9 @@ function frame() {
   myStatusStep(performance.now()); // 내 캐릭터에 걸린 몬스터 스킬 상태 이상 (출혈·중독 피해)
   freezeStep(dt);
   shockStep(performance.now());
+  needleStep(dt);
+  teslaStep(dt);
+  jumpStep(performance.now());
   zapStep(performance.now() / 1000, performance.now());
   rogueStep(performance.now(), dt);
   archerStep(dt);
@@ -11119,6 +11304,7 @@ function frame() {
   storeChest.open(shopOpen === 'store' || chestBusy(), dt);
   homes.group.visible = !onField && !inRoom;
   arrows.update(dt);
+  flares.update(dt);
   if (local.execMon && !(EXECUTES.has(local.act) && local.actLeft > 0)) { local.execMon = null; execute.hold(null); } // 처형이 끊겼다 (쓰러짐 등)
   execute.update(dt);
   monTags.update(dt);

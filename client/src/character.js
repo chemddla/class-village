@@ -167,6 +167,7 @@ const ACTS = {
   [ANIM.GALE]: 'daggerGale', // 질풍베기 (도적 스킬)
   [ANIM.FIREBALL]: 'staffFireball', // 파이어볼 (마법사 스킬)
   [ANIM.FIRE_NOVA]: 'fireNova', // 불꽃 폭발 (화염술사, flame-actions.js)
+  [ANIM.FLARE]: 'flameFlare', [ANIM.ICE_NEEDLE]: 'bookNeedle', [ANIM.TESLA_BALL]: 'bandTesla', // Lv 40 마법사: 플레어 · 아이스 니들 · 테슬라볼
   [ANIM.FLAMEBALL]: 'staffFlameball', // 플레임볼 (화염술사 2차 액티브)
   [ANIM.STORM_ZAP]: 'bandZap', // 전격 (전격술사 기본 공격, 꾹 누르는 동안 계속)
   [ANIM.ROGUE_HASTE]: 'rogueHaste', // 쾌속 (로그 2차 액티브)

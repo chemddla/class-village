@@ -1,10 +1,12 @@
 // 빙결술사(2차 전직) 동작: 아이스스톰 (SKILLS.iceStorm, Lv 35)
 // 왼손으로 책을 가슴 앞에 받친 채(equipment.js armL) 오른손을 머리 옆 위로 들어 바람을 젓듯 돌린다 (누르고 있는 동안 계속) → 떼면 손을 아래로 털며 끝낸다
 import { SKILLS } from '../../../shared/world.js';
+import { NEEDLE_T } from '../needle-time.js';
 import { ACTIONS, POSE, ARM_REST } from './actions.js';
 
 const { kf, crouch, wideStance, sm } = POSE;
 const S = SKILLS.iceStorm;
+const NEEDLE_GAP = SKILLS.iceNeedle.gap;
 const HOLD = 60; // character.js LOOP_TIME 과 같게 (끝은 main.js 가 낸다: S.dur 초)
 export const STORM_T = { raise: 0.3, end: 0.5, ticks: Math.floor(S.dur / S.gap + 1e-9) }; // 초: 팔을 다 든 때 · 끝내는 동작 길이 / 맞히는 횟수
 
@@ -34,4 +36,26 @@ ACTIONS.iceStorm = {
 ACTIONS.iceStormEnd = {
   duration: STORM_T.end, equip: 'frostBook', rate: 40,
   fn(u, P, fx) { stormPose(P, fx, kf(u, [0, 1], [0.3, 0, 'in'], [1, 0]), 0, kf(u, [0, 0], [0.32, 1, 'in'], [0.55, 1], [1, 0])); fx.charge = 0; },
+};
+
+// 아이스 니들 (Lv 40, SKILLS.iceNeedle): 책 쏘기 몸짓을 길게 — 손을 들어 가시를 하나씩 불러내고(머리 뒤에 맺힘, client/src/ice-needle.js) 다 모이면 앞으로 뻗어 일제히 날린다
+ACTIONS.bookNeedle = {
+  duration: NEEDLE_T.end, hitAt: NEEDLE_T.fire / NEEDLE_T.end, equip: 'frostBook',
+  fn(u, P, fx) {
+    const T = NEEDLE_T, t = u * T.end, aim = T.fire - 0.12; // aim: 뻗기 시작하는 때
+    const b = t < T.start ? 0.28 * t / T.start
+      : t < aim ? 0.28 + 0.3 * (t - T.start) / (aim - T.start)
+        : t < T.fire ? 0.58 + 0.18 * (t - aim) / (T.fire - aim)
+          : 0.76 + 0.24 * (t - T.fire) / (T.end - T.fire);
+    ACTIONS.bookBolt.fn(b, P, fx);
+    if (t > T.start && t < aim) { // 가시가 맺힐 때마다 손을 톡 튕긴다
+      const beat = ((t - T.start) / NEEDLE_GAP) % 1, flick = Math.max(0, 1 - beat * 4);
+      P['shoulderR.rx'] -= 0.5 + 0.12 * flick; // 손을 머리 높이로
+      P['handR.rx'] -= 0.25 * flick;
+      P['spine.rx'] -= 0.05;
+      P['head.rx'] = -0.12;
+    }
+    fx.glow = t < T.fire ? 1.2 : fx.glow;
+    fx.charge = t < T.fire ? 0.35 : 0;
+  },
 };

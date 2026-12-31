@@ -125,6 +125,8 @@ export const ANIM = {
   // Lv 40 궁수. 멀티샷(궁사): 기를 모으고(AIM) 놓는다(SHOT) · 애로우붐(사냥꾼): 화살에 폭약을 매달아 당기고(AIM) 놓는다(SHOT) · 퀵로딩(석궁수): 크랭크를 빠르게 감아 건다
   //   CROSS_LUCKY · CROSS_LUCKY2: 럭샷이 나온 석궁 한 발 (CROSS_SHOT 과 같은 몸짓. 번호가 달라 친구 화면도 두 발인 줄 안다)
   MULTI_AIM: 161, MULTI_SHOT: 162, BOOM_AIM: 163, BOOM_SHOT: 164, QUICK_LOAD: 165, CROSS_LUCKY: 166, CROSS_LUCKY2: 167,
+  // Lv 40 마법사. 플레어(화염술사): 스태프 끝에 모은 불꽃을 휘둘러 흩뿌린다 · 아이스 니들(빙결술사): 얼음 가시를 하나씩 불러내 일제히 날린다 · 테슬라볼(전격술사): 두 손 사이에 뭉친 전기를 띄운다
+  FLARE: 168, ICE_NEEDLE: 169, TESLA_BALL: 170,
   SET_TRAP: 154, // 사냥꾼 2차 액티브 '덫 설치': 허리 키트에서 덫을 꺼내 쪼그려 앉아 발 앞에 놓는다
   CHARGE: 121, CHARGE_SHOT: 122, CHARGE_SHOT2: 123, // 궁사 2차 액티브 '차지샷': 누르고 있는 동안 장궁에 기를 모으고(단계가 오름), 떼면 1단계·2단계로 쏜다
   // 건물에서 일하기 (고양이 NPC · client/src/villager/work-actions.js): 다른 동작 번호와 겹치지 않게 200부터 (사냥꾼 등 새 동작이 157부터 늘어도 안 겹치게)
@@ -831,6 +833,22 @@ export const SKILLS = {
   arrowBoom: { name: '애로우붐', icon: '🧨', type: 'active', job: 'archer', j2: 'hunt', lv: 40, mp: 45, cool: 12, power: 4, splash: 2.5, radius: 3, push: 1, gather: 1.2, key: 'E',
     weapons: { huntBow: ANIM.BOOM_AIM },
     desc: '폭약을 매단 화살을 쏴요. 맞으면 터져서 둘레 3m 안의 몬스터까지 다쳐요' },
+  // ── Lv 40 마법사 (docs/Lv40_스킬_설계.md 7~9장) ──
+  // 플레어: 불꽃 count 개를 흩뿌린다. 저마다 내 둘레 seek m 안의 적을 (가까운 차례로 고루 나눠) 쫓아가 터진다: 쫓아간 적 power 배 · 터진 자리 radius m 안의 다른 적 splash 배
+  //   적이 없으면 drift 초 동안 떠다니다 사그라진다 (client/src/flare.js). 불 속성이라 화상도 건다
+  flare: { name: '플레어', icon: '🎇', type: 'active', job: 'mage', j2: 'flame', lv: 40, mp: 50, cool: 12, power: 0.5, splash: 0.25, radius: 1.5, count: 8, seek: 8, drift: 3, el: 'fire', key: 'E',
+    weapons: { flameStaff: ANIM.FLARE },
+    desc: '작은 불꽃 여덟 개를 흩뿌려요. 불꽃은 가까운 몬스터를 쫓아가 터져요' },
+  // 아이스 니들: 보는 쪽 range m 안의 가장 가까운 적을 표적으로 정하고, gap 초마다 얼음 가시를 하나씩 count 개 불러낸 뒤 hold 초 뒤에 일제히 날린다 (client/src/ice-needle.js)
+  //   가시 하나에 power 배, 표적만 맞는다. 빙결은 count 개를 통틀어 한 번만 굴린다 (서리 마력의 확률 그대로)
+  iceNeedle: { name: '아이스 니들', icon: '🧊', type: 'active', job: 'mage', j2: 'frost', lv: 40, mp: 45, cool: 10, power: 0.8, count: 6, range: 16, gap: 0.2, hold: 0.3, el: 'ice', key: 'E',
+    weapons: { frostBook: ANIM.ICE_NEEDLE },
+    desc: '몬스터 하나를 겨냥해 얼음 가시 여섯 개를 불러낸 뒤 한꺼번에 날려요' },
+  // 테슬라볼: 내 앞 ahead m 에 전격 구체를 띄운다. dur 초 동안 구체에서 seek m 안의 가장 가까운 적 쪽으로 1초에 speed m 씩 흘러가며,
+  //   tick 초마다 둘레 radius m 안의 적을 모두 power 배로 지진다 (전기 속성 · 감전도 그때마다 굴린다). 한 번에 하나 (client/src/tesla-ball.js)
+  teslaBall: { name: '테슬라볼', icon: '🔮', type: 'active', job: 'mage', j2: 'storm', lv: 40, mp: 50, cool: 20, power: 0.25, tick: 0.5, dur: 8, radius: 3, speed: 1.5, seek: 8, ahead: 2, el: 'electric', key: 'E',
+    weapons: { stormBand: ANIM.TESLA_BALL },
+    desc: '천천히 떠다니는 전기 구체를 불러내요. 8초 동안 둘레의 몬스터를 계속 지져요' },
   // 차지샷: 키를 누르고 있는 동안 기를 모은다. stages[n].at 초를 넘기면 그 단계 (1단계 = 끝까지 당긴 보통 자세, 2단계 = 엉덩이를 더 빼고 더 깊이 앉아 더 세게 당김)
   //   떼면 그 단계로 쏜다 (1단계 전에 떼면 1단계가 될 때 쏜다). power 한 발 배수 · pierce 꿰뚫고 더 맞히는 몬스터 수 · 화살 1개
   charge: { name: '차지샷', icon: '💫', type: 'active', job: 'archer', j2: 'long', lv: 30, mp: 30, cool: 7, key: 'F',
@@ -989,6 +1007,16 @@ export const SKILLS = {
   // 사냥매: 사냥활을 들면 머리 위를 맴돌다가, 사냥개와 같은 표적을 every 초마다 내리꽂아 내 공격력의 hit 배로 친다. 나와 chase m 안까지 쫓는다 (client/src/hunt-hawk.js)
   hawk: { name: '사냥매', icon: '🦅', type: 'passive', job: 'archer', j2: 'hunt', lv: 40, hit: 1, every: 3, chase: 20, effect: '3초마다 화살 한 발만큼 (내 공격력 × 1)',
     desc: '켜 두고 사냥활을 들면 사냥매가 머리 위를 날아다녀요. 내 화살이 마지막으로 맞힌 몬스터에게 내리꽂아요' },
+  // ── Lv 40 마법사 패시브 ── (숫자 이름을 dmg·mp·hp 처럼 abilitiesOf 가 곱하는 이름과 겹치지 않게)
+  // 열기: 기본 공격과 스킬의 폭발 반지름이 wide 배 (burstWide). 세기와 밀어내는 거리는 그대로
+  heatUp: { name: '열기', icon: '♨️', type: 'passive', job: 'mage', j2: 'flame', lv: 40, wide: 1.3, effect: '폭발 범위 +30%',
+    desc: '기본 공격과 스킬이 터지는 범위가 넓어져요' },
+  // 한기: 빙결이 걸릴 확률 odds 배 · 얼어 있는 시간 last 배 (시간 한도는 cap 초로, freezeRoll)
+  chill: { name: '한기', icon: '❄️', type: 'passive', job: 'mage', j2: 'frost', lv: 40, odds: 1.3, last: 1.25, cap: 4, effect: '빙결 확률 1.3배 · 시간 1.25배',
+    desc: '몬스터가 더 잘 얼고, 더 오래 얼어 있어요' },
+  // 정전기: 내가 감전을 걸면, 그 적의 둘레 reach m 안의 다른 적도 저마다 jump 확률로 감전된다 (shockJump · 번진 감전은 다시 번지지 않는다)
+  staticCharge: { name: '정전기', icon: '⚡', type: 'passive', job: 'mage', j2: 'storm', lv: 40, jump: 0.3, reach: 3, effect: '감전이 둘레 3m 적에게 30% 확률로 번짐', 
+    desc: '몬스터를 감전시키면 둘레의 다른 몬스터에게도 가끔 감전이 옮겨붙어요' },
 };
 // 빠른 준비를 배운 궁사가 활을 당기고 기를 모으는 빠르기 배수 (동작을 이만큼 빨리 돌린다)
 export const drawRate = (knows) => (knows ? 1 / (1 - SKILLS.quickDraw.cut) : 1);
@@ -1366,16 +1394,23 @@ export function burnRoll(fireAtk = 0, res = 0) { return statusRoll(STATUS.burn, 
 export const ICE_RES_EL = { ice: 0.6, water: 0.2 };
 export const iceRes = (kind, el = MONSTERS[kind]?.el) => Math.min(0.9, Math.max(MONSTERS[kind]?.iceRes ?? ICE_RES_EL[el] ?? 0, BOSS_KINDS.has(kind) ? 0.5 : 0));
 // 빙결 굴리기: iceAtk 얼음 속성 공격력 · res 빙결 내성 → { chance, time } (화상과 같은 셈)
-export function freezeRoll(iceAtk = 0, res = 0) { return statusRoll(STATUS.freeze, iceAtk, res); }
+// chill: 한기(빙결술사 Lv 40)를 배웠으면 확률·시간이 늘고 시간 한도도 SKILLS.chill.cap 초로
+export function freezeRoll(iceAtk = 0, res = 0, chill = false) { const C = SKILLS.chill; return chill ? statusRoll(STATUS.freeze, iceAtk, res, C.odds, C.last, C.cap) : statusRoll(STATUS.freeze, iceAtk, res); }
+export const FREEZE_MAX = Math.max(STATUS.freeze.max, SKILLS.chill.cap); // 서버가 믿어 주는 가장 긴 빙결 (초)
 // 전기 내성 (0 ~ 0.9): 감전이 걸릴 확률과 시간을 이만큼 줄인다. 전기 몬스터 0.6 · 땅 몬스터 0.6 (전기를 막는다) · 필드보스·던전 보스 0.5 (더 큰 쪽)
 export const ELEC_RES_EL = { electric: 0.6, ground: 0.6 };
 export const elecRes = (kind, el = MONSTERS[kind]?.el) => Math.min(0.9, Math.max(MONSTERS[kind]?.elecRes ?? ELEC_RES_EL[el] ?? 0, BOSS_KINDS.has(kind) ? 0.5 : 0));
 // 감전 굴리기: elecAtk 전기 속성 공격력 · res 전기 내성 → { chance, time } (화상·빙결과 같은 셈)
 export function shockRoll(elecAtk = 0, res = 0) { return statusRoll(STATUS.shock, elecAtk, res); }
+// 정전기 (전격술사 Lv 40): 감전이 곁의 적에게 번질 확률. 그 적의 전기 내성(res)만큼 줄어든다
+export const shockJump = (res = 0) => SKILLS.staticCharge.jump * (1 - Math.min(0.9, Math.max(0, res)));
+// 열기(화염술사 Lv 40)를 배운 사람의 폭발 반지름 배수
+export const burstWide = (knows = false) => (knows ? SKILLS.heatUp.wide : 1);
 // 상태 이상 굴리기: 속성 공격력이 높을수록 잘·오래, 내성이 높을수록 덜·짧게
-function statusRoll(B, atk, res) {
+// odds · last: 패시브가 곱하는 확률·시간 배수 · max: 시간 한도
+function statusRoll(B, atk, res, odds = 1, last = 1, max = B.max) {
   const up = 1 + Math.max(0, atk), cut = 1 - Math.min(0.9, Math.max(0, res));
-  return { chance: Math.min(1, B.chance * up * cut), time: Math.min(B.max, Math.max(B.min, B.time * up * cut)) };
+  return { chance: Math.min(1, B.chance * up * cut * odds), time: Math.min(max, Math.max(B.min, B.time * up * cut * last)) };
 }
 // 활 종류마다 다른 숫자 (나무 활·돌촉 활은 ARROW 그대로, 장궁은 JOB2.long)
 export const bowSpec = (tool) => {

@@ -13,7 +13,7 @@ import {
   PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, shareBonus, levelOf, xpAt, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, hadZap, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
   ELEMENTS, TELEPORT, canTeleport, PLAYER_STATUS,
   MQ_VER, mqMigrate, mainTalked, mainHunt, huntGot, huntText, varietyGot, varietySum, jobActive, job2Active, JOB2_QUESTS, questList, MAIN_QUEST, TUT_VER, tutMigrate,
-  DOG_NAME, DOG_COATS, DOG_ON, dogCoat, dogOn, HAWK_NAME, HAWK_COATS, knowsSkill, AURA_OFF,
+  DOG_NAME, DOG_COATS, DOG_ON, dogCoat, dogOn, HAWK_NAME, HAWK_COATS, knowsSkill, FREEZE_MAX, AURA_OFF,
   huntXp,
 } from '../shared/world.js';
 // 11-30 꽃 키우기 전 꺾은 꽃 이름 → 지금 이름 (보라 장미는 없어서 보라 튤립)
@@ -1273,8 +1273,8 @@ class VillageRoom extends Room {
       if (dmg > 0 && k && burn !== -1) { const p = this.state.players.get(client.sessionId); questHit(p, TOOLS[p.t]); } // 강타 퀘스트: 몽둥이로 맞힌 수
       // 공격 속성 번호 (ELEMENTS 순서, 0 노말): 다른 화면이 피해 숫자를 그 속성 색으로 그린다
       const e7 = Math.round(Number(m[7]) || 0), el = e7 > 0 && e7 < ELEM_COUNT ? e7 : 0; // 없는 번호는 노말
-      // 빙결 (STATUS.freeze): 이 한 대로 얼어붙은 시간 (1/10초, 3초까지). 없으면 0
-      const fz = Math.max(0, Math.min(30, Math.round(Number(m[8]) || 0)));
+      // 빙결 (STATUS.freeze): 이 한 대로 얼어붙은 시간 (1/10초, 한기를 배운 빙결술사의 FREEZE_MAX 초까지). 없으면 0
+      const fz = Math.max(0, Math.min(FREEZE_MAX * 10, Math.round(Number(m[8]) || 0)));
       // 감전 (STATUS.shock): 이 한 대로 감전된 시간 (1/10초, 5초까지). 없으면 0
       const sk = Math.max(0, Math.min(50, Math.round(Number(m[9]) || 0)));
       // 묶임 (사냥꾼 덫): 이 한 대로 꼼짝 못 하는 시간 (1/10초, 5초까지). 없으면 0

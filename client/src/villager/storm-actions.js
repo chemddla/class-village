@@ -109,3 +109,31 @@ ACTIONS.bandChain = {
     fx.charge = sec < fire ? (0.3 + 1.3 * full) * (1 + 0.15 * Math.sin(sec * 37)) : (1.2 + 0.4 * Math.sin(sec * 31)) * on;
   },
 };
+
+// 테슬라볼 (Lv 40, SKILLS.teslaBall): 두 손을 가슴 앞에 모아 사이에 전기를 뭉치고(부르르) → 앞으로 밀어 띄운다 (fire: 구체가 뜸, client/src/tesla-ball.js) → 팔을 거둔다
+export const TESLA_T = { set: 0.2, charge: 0.6, fire: 0.8, end: 1.15 }; // 초: 손을 모음 · 다 뭉침 · 띄움 · 끝
+
+ACTIONS.bandTesla = {
+  duration: TESLA_T.end, hitAt: TESLA_T.fire / TESLA_T.end, equip: 'staff', rate: 60, rootRate: 40,
+  fn(u, P, fx, sec) {
+    const { set, charge, fire, end } = TESLA_T;
+    const K = (...k) => kf(sec, ...k);
+    const cup = K([0, 0], [set, 1, 'out'], [charge, 1], [fire, 0, 'in']); // 가슴 앞에 모은 정도
+    const push = K([charge, 0], [fire, 1, 'out'], [fire + 0.12, 1], [end, 0]); // 앞으로 민 정도
+    const full = sm(sec, set, charge) * (sec < charge ? 1 : 0); // 뭉친 만큼
+    const shake = (Math.sin(sec * 90) * 0.03 + Math.sin(sec * 57) * 0.02) * full;
+    fx.shoulderIn = 0;
+    crouch(P, 0.35 * cup + 0.15 * push);
+    wideStance(P, 0.5 * K([0, 0], [set, 1], [fire + 0.1, 1], [end, 0]));
+    for (const [s, m] of [['R', 1], ['L', -1]]) {
+      P[`shoulder${s}.rx`] = -0.85 * cup - 1.35 * push + shake;
+      P[`shoulder${s}.rz`] = m * (-ARM_REST + (ARM_REST + 0.3) * cup + (ARM_REST + 0.12) * push) + shake * 0.5;
+      P[`elbow${s}.rx`] = -1.35 * cup - 0.15 * push;
+      P[`hand${s}.rx`] = -0.25 * cup - 0.6 * push; // 밀 때는 손바닥이 앞을 보게
+    }
+    P['spine.rx'] = (P['spine.rx'] ?? 0) + 0.18 * cup - 0.1 * push + shake * 0.3;
+    P['head.rx'] = 0.22 * cup - 0.12 * push; // 손 사이를 내려다보다가 떠오르는 구체를 본다
+    fx.glow = 0;
+    fx.charge = sec < fire ? 0.3 + 1.3 * full : 0; // 팔찌 사이 전기 (띄우는 순간 구체로 옮겨 간다)
+  },
+};
