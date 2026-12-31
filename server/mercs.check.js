@@ -260,7 +260,10 @@ assert.equal(mercAt(f1, clock, false).g, 'field');
   const a = mercAt(f1, clock); clock += 4 * 60000; const b = mercAt(f1, clock);
   assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 12, '멀리 감');
   on.mercTake(client, f1); assert.equal(who.mc.q?.m, 'field1');
-  who.mc = null; clock += 15 * 60000; clock = clock - (clock % CYCLE) + VISIT_SLOT * 7; go(f1); p.x += 15000; on.mercTake(client, f1); assert.ok(!who.mc?.q, '먼 곳');
+  who.mc = null; clock += 15 * 60000; clock = clock - (clock % CYCLE) + VISIT_SLOT * 7; go(f1);
+  // 먼 곳: 얼마 전 지나간 길에서도 떨어진 자리 (용병이 사냥터 전체를 돌아서, 그냥 150m 옆은 방금 지나온 길 위일 수 있다)
+  const trail = Array.from({ length: 181 }, (_, k) => mercAt(f1, clock - k * 5000)), far = Array.from({ length: 36 }, (_, k) => [p.x + toCm(150 * Math.cos(k * Math.PI / 18)), p.z + toCm(150 * Math.sin(k * Math.PI / 18))]).find(([x, z]) => trail.every((q) => Math.hypot(toCm(q.x) - x, toCm(q.z) - z) > toCm(40)));
+  assert.ok(far, '시험할 먼 자리'); [p.x, p.z] = far; on.mercTake(client, f1); assert.ok(!who.mc?.q, '먼 곳');
 }
 // 생활 의뢰: 모두 제 사냥터에서만 센다
 for (const [i, m] of MERCS.entries()) for (const [k, d] of m.q.list.entries()) if (d.act && m.at) for (const g of Object.keys(m.at)) {

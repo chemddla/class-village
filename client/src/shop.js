@@ -11,7 +11,7 @@ import { MONEY, GOODS, RECIPES, sellPrice, sellAllSkip, itemName, cannotMake, ma
 import { MATS, countMat } from '../../shared/ages.js';
 import { CAFE_EAT_TIME } from '../../shared/cafe.js';
 import { LOOT } from '../../shared/loot.js';
-import { DG_DIFFS, dgEntryLv, dgCleared, DUNGEONS, forestOpen, desertOpen, DESERT_READY } from '../../shared/dungeon.js';
+import { DG_DIFFS, dgEntryLv, dgCleared, DUNGEONS, forestOpen, desertOpen, desertNeeds, DESERT_READY } from '../../shared/dungeon.js';
 import { FOREST_BOSSES } from '../../shared/forest.js';
 import { SWAMP_BOSS, SWAMP_TOAD } from '../../shared/swamp.js';
 import { DESERT_BOSSES } from '../../shared/desert.js';
@@ -577,7 +577,7 @@ const MAIN_CHAPTERS = [ // 14장부터는 사막이 열려야 나온다 (아래 
     dgStep(1, 2, '엄마곰이 훨씬 세졌어요. 파티 친구와 함께 가요!', 'dgMomHardAck'),
     talkStep('사바에게 알려 주기', '과수원의 <b>사바</b>에게 돌아가 굴에서 본 것을 알려 줘요.'),
     bossStep(SWAMP_TOAD, '<b>안개 늪</b> 버들 웅덩이의 연잎 못', '긴 혀로 낚아채요. 몸을 부풀리면 뛰어와 내려찍으니 얼른 비켜요!'),
-    dgStep(2, 3, '왕악어의 가장 어려운 늪이에요. 물 속성에는 전기 공격이 잘 들어요!', 'dgAkeoVeryAck'),
+    dgStep(2, 3, '왕악어의 가장 어려운 늪이에요. 물 속성에는 전기 공격이 잘 들어요!' + (DESERT_READY ? '<br>나중에 <b>모래바람 사막</b>에 가려면 꼭 깨야 해요.' : ''), 'dgAkeoVeryAck'),
     talkStep('사바에게 다시 알려 주기', '<b>사바</b>에게 돌아가 연꽃 늪에서 본 것을 알려 줘요.'),
     huntStep('안개 수렁 뒤지기', '안개 늪 가장 깊은 <b>안개 수렁</b>에 살아요. <b>바위 거북</b>은 바위인 척하고 있어요.'),
     armorStep('swamp', '🐢', true, '재료는 늪 가장 깊은 <b>안개 수렁</b>의 바위 거북·찌릿 장어·테이프 거미에게서 나와요. 물·전기 내성이 올라요!'),
@@ -596,9 +596,9 @@ const MAIN_CHAPTERS = [ // 14장부터는 사막이 열려야 나온다 (아래 
   ] },
   { title: '모래 위의 돛대', intro: '사바가 과수원에서 봤다는 배를 찾아가요.', steps: [
     talkStep('아숏에게 물통 받기', '가구 공방의 <b>아숏</b>에게 사막에 갈 채비를 물어봐요.'),
-    // 앞 장을 '나중에 할래요'로 넘긴 학생은 아직 못 들어간다: 까닭을 적고 길 안내는 엄마곰의 굴로
-    { title: '모래바람 사막 들어가기', go: (c) => (desertOpen(c.dc) ? 'desertGate' : 'dgGate:1'),
-      text: `들판 <b>오른쪽 아래(남동쪽)</b>, 마을 포탈 가까이의 <b>사막 포탈</b>로 들어가요.<br><b>${dgName(1, 3)}</b>을 깬 사람만 들어갈 수 있어요.`,
+    // 앞 장의 던전을 '나중에 할래요'로 넘긴 학생은 아직 못 들어간다: 까닭을 적고 길 안내는 아직 안 깬 던전으로
+    { title: '모래바람 사막 들어가기', go: (c) => { const [k] = desertNeeds(c.dc); return k === undefined ? 'desertGate' : `dgGate:${k}`; },
+      text: `들판 <b>오른쪽 아래(남동쪽)</b>, 마을 포탈 가까이의 <b>사막 포탈</b>로 들어가요.<br><b>${dgName(1, 3)}</b>과 <b>${dgName(2, 3)}</b>을 둘 다 깬 사람만 들어갈 수 있어요.`,
       done: (c) => c.flags.desert },
     huntStep('돛대 가는 길 뚫기', '사막 <b>모래 언덕 어귀</b>에 살아요. <b>사막여우</b>가 뿌리는 모래를 조심해요.'),
     { title: '모래에 묻힌 배 찾기', go: 'sand:ship',

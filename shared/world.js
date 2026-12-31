@@ -3602,7 +3602,7 @@ function addSpots(spots, want, seed, { x0, x1, z0, z1, gap, ok, lvRange, rMax = 
 
 // ── 사막 포탈 (shared/desert.js) ── 들판 남동쪽, 마을 포탈 곁 ↔ 사막 서쪽 끝 입구
 // 들판 나무·몬스터·과일나무를 다 놓은 뒤에 붙인다: PORTALS 를 피해 자리를 뽑으므로 먼저 넣으면 저장된 나무 번호가 바뀐다 (자리가 비었는지는 desert.check.js 가 본다)
-// lock 'desert': 엄마곰의 굴 매우 어려움을 깬 학생만 (shared/dungeon.js desertOpen, 서버가 막음)
+// lock 'desert': 엄마곰의 굴·왕악어의 연꽃 늪 매우 어려움을 둘 다 깬 학생만 (shared/dungeon.js desertOpen, 서버가 막음)
 {
   const at = { x: 37.8, z: 282.9 }, k = PORTALS.length;
   PORTALS.push(

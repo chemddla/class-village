@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { DUNGEONS } from './dungeon.js';
 import { MONSTERS, BOSS_KINDS, isBlocked, inField, PORTALS, portalArrive, FIELD, FIELD_BOSS, FIELD_MOBS, FIELD_MAP, fieldEdge, terrainH, TERRAIN, DESERT_TERRAIN } from './world.js';
-import { inDungeon, dgClearBit, desertOpen, DESERT_READY } from './dungeon.js';
+import { inDungeon, dgClearBit, desertOpen, desertNeeds, DESERT_READY } from './dungeon.js';
 import { inForest, FOREST_BOSSES } from './forest.js';
 import { inSwamp, SWAMP_BOSSES } from './swamp.js';
 import { LOOT } from './loot.js';
@@ -36,9 +36,10 @@ assert.ok(FIELD_MAP.colliders.every((c) => { const d = Math.hypot(toDesert.x - c
 assert.ok(FIELD_MOBS.every((m) => Math.hypot(toDesert.x - m.x, toDesert.z - m.z) - m.r > 7), '들판 몬스터 자리에서 떨어짐');
 assert.ok(Math.hypot(toDesert.x - FIELD_BOSS.x, toDesert.z - FIELD_BOSS.z) > FIELD_BOSS.arena + 4, '필드보스 싸움터 밖');
 for (const p of PORTALS) if (p !== toDesert) assert.ok(Math.hypot(p.x - toDesert.x, p.z - toDesert.z) > 20, `${p.name} 포탈과 떨어짐`);
-// 잠금: 엄마곰의 굴 매우 어려움. 아직 준비 중이면 누구도 못 들어감
-assert.equal(desertOpen(dgClearBit(1, 3)), DESERT_READY);
-assert.equal(desertOpen(65535 & ~dgClearBit(1, 3)), false);
+// 잠금: 엄마곰의 굴과 왕악어의 연꽃 늪 매우 어려움을 둘 다. 아직 준비 중이면 누구도 못 들어감
+assert.equal(desertOpen(dgClearBit(1, 3) | dgClearBit(2, 3)), DESERT_READY);
+for (const k of [1, 2]) { assert.equal(desertOpen(65535 & ~dgClearBit(k, 3)), false); assert.deepEqual(desertNeeds(65535 & ~dgClearBit(k, 3)), [k]); }
+assert.deepEqual(desertNeeds(0), [1, 2]);
 console.log('desert.check (포탈): ok');
 
 // 걸어서 닿는 곳: 입구에서 모든 표지·길까지
