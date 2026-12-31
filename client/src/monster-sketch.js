@@ -57,6 +57,7 @@ import { createManyeon, MANYEON_MOTIONS } from './monsters/manyeon.js';
 import { createAkeo, AKEO_MOTIONS } from './monsters/akeo.js';
 import { createDukkeobi, DUKKEOBI_MOTIONS } from './monsters/dukkeobi.js';
 import { createDog, DOG_MOTIONS, COATS } from './dog.js';
+import { TRICKS } from './dog-tricks.js';
 import { createRaidBoss } from './monsters/raidboss.js';
 import { RAID_PATTERNS } from '../../shared/raid.js';
 import { createMulgam, MULGAM_MOTIONS } from './monsters/mulgam.js';
@@ -4000,6 +4001,7 @@ const swampBoss = [
 ];
 // 사냥꾼 사냥개 (monsters.html?set=dog): 털색 셋 × 동작 (맨 위 줄은 늑대와 크기 비교)
 const dogRow = (coat) => forestRow((o) => createDog({ ...o, coat }), DOG_MOTIONS, null, ['idle', 'walk', 'run', 'sit', 'bite', 'hit', 'down', 'up']);
+const dogTricks = forestRow((o) => createDog({ ...o, coat: 1 }), DOG_MOTIONS, null, Object.keys(TRICKS)); // 강아지 몸짓·공격 (monsters.html?set=dogTricks)
 const dogs = [...COATS.flatMap((_, i) => dogRow(i))];
 // 깊은 숲 필드보스 둘 · 숲 던전 보스 둘 (monsters.html?set=forestBoss): 게임에서는 forestboss.js 가 키운다
 const forestBoss = [
@@ -6233,6 +6235,7 @@ const SETS = {
   daram: { list: forestRow(createDaram, DARAM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'splat', 'volley', 'volleyRage', 'dash', 'burrow', 'pop', 'dizzy', 'phase', 'hit', 'die']), title: '대왕 다람쥐 점검 시안', link: '?set=daram', cols: 4, spacing: 1.6, rowGap: 1.9, dist: 6.5, onlyFront: true, onlySpacing: 2.0, real: 2.4 }, // 게임 속 실제 크기(forestboss.js size 2.4)로, 주민과 비교 // 숲 던전 보스: 도토리 굴
   eomgom: { list: forestRow(createEomgom, EOMGOM_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'spray', 'quake', 'roar', 'splat', 'call', 'phase', 'hit', 'die']), title: '엄마곰 점검 시안', link: '?set=eomgom', cols: 4, spacing: 1.9, rowGap: 2.2, dist: 7.5, onlyFront: true, onlySpacing: 2.3, real: 2.8 }, // 게임 속 실제 크기(forestboss.js size 2.8)로, 주민과 비교 // 숲 던전 보스: 엄마곰의 굴
   forestBoss: { list: forestBoss, title: '깊은 숲 보스 시안', link: '?set=forestBoss', cols: 11, spacing: 0.5, rowGap: 0.9, dist: 5.2, onlyFront: true, onlySpacing: 0.6 }, // 물감통 대장 · 늑대 우두머리
+  dogTricks: { list: dogTricks, title: '사냥개 몸짓·공격 시안', link: '?set=dogTricks', cols: 7, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 },
   dog: { list: dogs, title: '사냥개 시안 (사냥꾼)', link: '?set=dog', cols: 8, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 },
   somgeum: { list: forestRow(createSomgeum, SOMGEUM_MOTIONS, 'skate'), title: '소금쟁이 점검 시안', link: '?set=somgeum', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 갈대 어귀 Lv20
   ureong: { list: forestRow(createUreong, UREONG_MOTIONS, 'hide'), title: '우렁이 점검 시안', link: '?set=ureong', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 갈대 어귀 Lv21

@@ -12,6 +12,7 @@ const LIE_Z = Math.PI / 2 - 0.08; // 옆으로 누운 각 (꼭 90도면 큰 머�
 const BELLY = 0.0255; // 배를 깔았을 때 몸통 가운데 높이
 const PAW_H = 0.0072, PAW_L = 0.0114; // 발 높이·길이의 반
 import { createCritter, PI, seg, smooth, wobble, lerp } from './monsters/forestkit.js';
+import { TRICKS } from './dog-tricks.js';
 
 export const DOG_MOTIONS = {
   walk: { label: '걷기', loop: true },
@@ -19,6 +20,7 @@ export const DOG_MOTIONS = {
   sit: { label: '앉기 (꼬리 살랑)', loop: true },
   bite: { label: '물기', dur: 0.6 },
   down: { label: '쓰러짐 (잠듦)', loop: true },
+  ...TRICKS, // 강아지 몸짓·공격 동작 (dog-tricks.js)
   up: { label: '일어나기', dur: 1.1 },
 };
 export const DOG_BITE_AT = 0.22; // 물기 동작에서 이빨이 닿는 때 (초)
@@ -138,6 +140,10 @@ export function createDog({ coat = 0, fxParent = null, onDone = null, outlineSca
   const nose = add(sph(1, 16, 12).scale(0.0058, 0.0042, 0.0044), NOSE, head, '코', 0); // 까만 코는 윤곽선 없이 (윤곽이 주둥이 위로 호처럼 비어져 나옴)
   nose.position.set(0, -0.0005, 0.04);
   nose.rotation.x = -0.25;
+  // 혀: 헥헥댈 때만 주둥이 밑으로 늘어짐
+  const tongue = add(sph(1, 12, 8).scale(0.0046, 0.0017, 0.0085).translate(0, 0, 0.006), mat('#ef8a93', 0.5), head, '혀', 0.001);
+  tongue.position.set(0, -0.0125, 0.033);
+  tongue.visible = false;
   // 귀: 두께 있는 둥근 세모 (모서리를 깎아 부드럽게) · 끝은 살짝 앞으로, 귓구멍은 바깥 앞을 본다 · 안쪽 분홍은 오목하게 안에
   const earShape = (w, h, round = false) => {
     const sh = new THREE.Shape();
@@ -272,8 +278,10 @@ export function createDog({ coat = 0, fxParent = null, onDone = null, outlineSca
     } else if (act === 'shake') shake(P, r);
     if (r >= 1) { act = null; rest = 0.8 + Math.random() * 2.8; }
   };
+  let tired = 0, sneakK = 0, sneakV = 0; // 헥헥대는 정도 · 킁킁 걸음·옆걸음의 걸음 섞기
+  const SIZE = { SIT_Y, BELLY, BY, LIE_Z, LIE: hooks.lie };
   const SOFT = { sit: 0.42, bite: 0.09, hit: 0.06 }; // 새 동작으로 섞어 넘어가는 시간 (초)
-  hooks.blend = (from, to) => SOFT[to] ?? (from === 'sit' ? 0.32 : from === 'bite' ? 0.18 : 0.26);
+  hooks.blend = (from, to) => SOFT[to] ?? TRICKS[to]?.blend ?? (from === 'lie' || from === 'nap' || from === 'roll' ? 0.4 : from === 'sit' ? 0.32 : from === 'bite' ? 0.18 : 0.26);
 
   hooks.pose = (P, { state, u, t, dt, once }) => {
     const going = state === 'run' || state === 'walk', v = speed ?? (state === 'run' ? 0.85 : state === 'walk' ? 0.22 : 0);
@@ -284,23 +292,39 @@ export function createDog({ coat = 0, fxParent = null, onDone = null, outlineSca
     // 걸음: 달리기로 넘어가는 빠르기에 틈을 두고(왔다 갔다 하지 않게) 부드럽게 섞음
     galOn = state === 'run' && v > (galOn ? GALLOP_OFF : GALLOP);
     gal = ease(gal, galOn ? 1 : 0, 7, dt);
-    const spin = going || state === 'bite' || state === 'down' || state === 'up' ? 0 : clamp((Math.abs(turnS) - 0.25) / 1.2, 0, 1); // 제자리에서 돌 때도 발을 옮겨 디딤 (팽이처럼 미끄러지지 않게)
+    const spin = going || TRICKS[state] || state === 'bite' || state === 'down' || state === 'up' ? 0 : clamp((Math.abs(turnS) - 0.25) / 1.2, 0, 1); // 제자리에서 돌 때도 발을 옮겨 디딤 (팽이처럼 미끄러지지 않게)
     const walkAmp = clamp(0.26 + v * 1.5, 0.26, 0.6);
     P.amp = !going ? 0.24 : state === 'walk' ? walkAmp : lerp(clamp(0.5 + v * 0.35, 0.5, 0.74), clamp(0.52 + v * 0.26, 0.6, 0.82), gal);
+    const sneak = (state === 'snoop' || state === 'guard') && v > 0.01; // 킁킁대며 걷기 · 으르렁대며 옆걸음
+    sneakK = ease(sneakK, sneak ? 1 : 0, 10, dt); // 멈출 때 걸음이 뚝 끊기지 않게
+    sneakV = ease(sneakV, v, 10, dt);
+    if (state === 'snoop' || state === 'guard') P.amp = clamp(0.26 + sneakV * 1.5, 0.26, 0.6);
     const foot = Math.max(v, Math.abs(turnS) * 0.03); // 발이 땅을 미는 빠르기 (돌 때는 몸 반지름만큼)
     const fit = foot / (4 * (LEG_R * Math.sin(P.amp) + HIP));
-    const want = state === 'walk' ? clamp(fit, 0.9, 3.4) : state === 'run' ? lerp(clamp(fit, 2.4, 4.3), clamp(2.5 + v * 1.6, 3.2, 4.4), gal) : spin > 0 ? clamp(fit, 1.6, 3) : 0;
+    const want = state === 'walk' || sneak ? clamp(fit, 0.9, 3.4) : state === 'run' ? lerp(clamp(fit, 2.4, 4.3), clamp(2.5 + v * 1.6, 3.2, 4.4), gal) : spin > 0 ? clamp(fit, 1.6, 3) : 0;
     hz = want > 0 && hz < 0.3 ? want : ease(hz, want, want > 0 ? 8 : 5, dt); // 멈출 땐 박자가 잦아들며 발을 내려놓음
     stepPh += dt * hz;
     const ph = stepPh * PI * 2;
 
     P.hx = 0; P.hy = 0; P.hz = 0; P.dx = 0; P.dy = 0; P.dz = 0; P.tw = 0; P.tx = 0.06; P.gait = spin; P.trot = 0; P.gal = 0; P.air = 0; P.ext = 0; P.lf = 0; P.lh = 0; P.kf = 0; P.kh = 0;
-    P.sit = 0; P.down = 0; P.ear = 0; P.earL = 0; P.earR = 0;
+    P.sit = 0; P.down = 0; P.ear = 0; P.earL = 0; P.earR = 0; P.hd = 0; P.tongue = 0;
+    P.legA = [0, 0, 0, 0]; P.legZ = [0, 0, 0, 0]; P.legK = [0, 0, 0, 0]; P.legF = [0, 0, 0, 0]; P.legY = [0, 0, 0, 0]; P.legR = [0, 0, 0, 0]; // 다리 하나만 따로 (dog-tricks.js)
+    // 달리고 나면 헥헥 (서거나 앉거나 엎드려 쉬는 동안 천천히 가라앉음)
+    tired = clamp(tired + dt * (gal > 0.5 ? 0.3 : -0.11), 0, 1);
     // 꼬리: 신나는 정도가 천천히 오르내림 (늘 같은 박자로 흔들지 않게)
     wag = ease(wag, wagTo, 1.5, dt);
     wagPh += dt * (6 + 5 * wag);
     const wagS = Math.sin(wagPh);
     if (going && act) { act = null; rest = 1; }
+    if (once('side', 0)) { side = Math.random() < 0.5 ? -1 : 1; act = null; rest = 0.6 + Math.random(); } // 동작이 바뀌면 하던 잔짓은 그만
+    if (tired > 0.25 && (state === 'idle' || state === 'sit' || state === 'lie')) {
+      const k = Math.min(1, (tired - 0.25) * 3);
+      P.tongue = 1; P.dx += 0.035 * k * Math.sin(t * 27); P.sy *= 1 + 0.016 * k * Math.sin(t * 27 - 0.6);
+    } else if (gal > 0.6 && tired > 0.6) P.tongue = 1;
+    if (TRICKS[state]) {
+      TRICKS[state].pose(P, { u, t, dt, once, side, wagS, look, sneakK, C, head, legs, nose, fidget, shake, K: SIZE, step: (n) => { stepPh += dt * n; }, zzz: () => C.drift(zGeo, ZZZ, C.at(head, 0, 0.04, 0), { life: 1.8, size: 1, v: new THREE.Vector3(0, 0.045, 0) }) });
+      return true;
+    }
 
     if (state === 'idle') {
       if (look) { P.hy = look[0]; P.hx = look[1]; }
@@ -361,7 +385,7 @@ export function createDog({ coat = 0, fxParent = null, onDone = null, outlineSca
       const tug = Math.sin(PI * seg(u, DOG_BITE_AT, 0.44)), tw = Math.sin((u - DOG_BITE_AT) * 48);
       P.y = -0.006 * low - 0.003 * tug;
       P.air = 0.011 * fly;
-      P.z = -0.012 * low + 0.05 * hold;
+      P.z = -0.012 * low + 0.04 * hold;
       P.rx = 0.1 * low - 0.15 * fly + 0.08 * tug;
       P.ext = 0.07 * fly - 0.04 * low;
       P.lf = -0.75 * fly + 0.15 * low - 0.25 * tug; // 물고 버틸 땐 앞발로 버팀
@@ -424,9 +448,16 @@ export function createDog({ coat = 0, fxParent = null, onDone = null, outlineSca
     return false;
   };
 
-  let lastY = 0;
+  let lastY = 0, lick = 0;
+  const { y: HEAD_Y, z: HEAD_Z } = head.position.clone();
   hooks.apply = (P, { dt }) => {
+    const ph0 = stepPh * PI * 2;
     const limp = Math.min(1, P.limp + P.down), awake = 1 - limp;
+    head.position.set(0, HEAD_Y - 0.024 * P.hd, HEAD_Z + 0.012 * P.hd); // hd: 엎드려 턱을 앞발에 내려놓음
+    lick += ((P.tongue > 0.5 ? 1 : 0) - lick) * (1 - Math.exp(-dt * 10));
+    tongue.visible = lick > 0.05;
+    tongue.scale.setScalar(Math.max(0.01, lick));
+    tongue.rotation.x = 0.75 + 0.12 * Math.sin(ph0 * 0.5 + lastY * 60);
     body.position.y += P.air;
     // 몸이 위아래로 움직이면 귀·꼬리가 거꾸로 늦게 따라옴
     const vy = clamp((body.position.y - lastY) / Math.max(dt, 1e-3), -0.3, 0.3) * awake;
@@ -440,7 +471,7 @@ export function createDog({ coat = 0, fxParent = null, onDone = null, outlineSca
     for (const { g, s } of ears) g.rotation.set(flop + (s < 0 ? P.earL : P.earR), 0, s * (0.15 + 0.2 * P.limp));
     // 다리: 엉덩이를 축으로 흔들되 무릎이 접혔다 펴진다. 디딘 발은 땅에 붙어 뒤로 밀리고, 뗀 발은 접어 올려 앞으로 가져와 내딛기 직전에 폄
     // rotation.x 가 + 면 발이 뒤로 → 각도가 줄어드는 동안(cos φ < 0)이 앞으로 내딛는 때
-    const { x: rx, z: rz } = core.rotation, sinX = Math.sin(rx), cosX = Math.cos(rx), sinZ = Math.sin(rz), cosZ = Math.cos(rz), ph0 = stepPh * PI * 2;
+    const { x: rx, z: rz } = core.rotation, sinX = Math.sin(rx), cosX = Math.cos(rx), sinZ = Math.sin(rz), cosZ = Math.cos(rz);
     const upright = smooth(clamp(cosZ * 3 - 0.3, 0, 1)) * awake; // 옆으로 누운 동안에는 발을 땅에 맞추지 않음
     const part = lerp(0.1, 0.24, P.gal) * P.gait, lane = lerp(0.5, 1, Math.max(P.trot, P.gal)) * P.gait;
     for (const { g, i, knee, paw, x0, y0, z0, front } of legs) {
@@ -456,14 +487,15 @@ export function createDog({ coat = 0, fxParent = null, onDone = null, outlineSca
       }
       a += front ? -part : part; // 앞다리는 조금 앞에서, 뒷다리는 조금 뒤에서 흔들어 발을 모을 때 서로 파고들지 않게
       a += (front ? P.lf : P.lh) * awake;
-      fold += (front ? P.kf : P.kh) * awake;
+      a += P.legA[i];
+      fold += (front ? P.kf : P.kh) * awake + P.legK[i];
       g.rotation.x = a + (front ? SIT_TILT : -0.68) * P.sit; // 앞다리는 몸이 기운 만큼 되돌려 곧게 섬 · 뒷다리는 땅에 거의 눕힘 (더 눕히면 땅에 묻힘)
-      g.rotation.z = (i % 2 ? -1 : 1) * 0.4 * P.limp;
-      g.position.z = z0 + hip * (front === hip > 0 ? 1 : 0.4);
+      g.rotation.z = (i % 2 ? -1 : 1) * 0.4 * P.limp + P.legZ[i];
+      g.position.z = z0 + hip * (front === hip > 0 ? 1 : 0.4) + P.legR[i];
       g.position.x = x0 * (1 + (front ? -0.12 : 0.3) * lane); // 뒷발은 앞발 바깥쪽으로 지나감
       knee.rotation.x = fold; // + 면 발이 뒤로 접힘
       const flat = -(rx + g.rotation.x + fold); // 발바닥이 땅과 나란해지는 각
-      paw.rotation.x = lerp(flat * (1 - 0.6 * Math.min(1, fold)) + 0.75 * kick, 0, limp);
+      paw.rotation.x = lerp(flat * (1 - 0.6 * Math.min(1, fold)) + 0.75 * kick, 0.25 * P.legF[i], Math.max(limp, P.legF[i]));
       // 발 높이 맞추기: 몸이 기울고 오르내려도 디딘 발바닥은 땅에 딱 닿게 다리 묶음을 올리고 내린다 (짧은 다리라 조금만 어긋나도 묻히거나 떠 보임)
       const h = g.rotation.x, k = h + fold, p = paw.position;
       const fy = y0 + knee.position.y * Math.cos(h) - knee.position.z * Math.sin(h) + p.y * Math.cos(k) - p.z * Math.sin(k);
@@ -473,7 +505,7 @@ export function createDog({ coat = 0, fxParent = null, onDone = null, outlineSca
       const now = body.position.y + ((x * sinZ + fy * cosZ) * core.scale.y * cosX - fz * core.scale.z * sinX) * body.scale.y;
       let need = sole + P.air + 0.004 * swing * (1 + P.gal) - now;
       if (need < 0) need *= 1 - Math.min(1, swing); // 들어 올린 발은 억지로 내리지 않음
-      g.position.y = y0 + clamp(need / (core.scale.y * body.scale.y * cosX * cosZ || 1), -0.009, 0.013) * upright;
+      g.position.y = y0 + clamp(need / (core.scale.y * body.scale.y * cosX * cosZ || 1), -0.009, 0.013) * upright * (need > 0 ? 1 : 1 - P.legF[i]) + P.legY[i]; // 뗀 발도 땅속으로는 들어가지 않게
     }
   };
 
