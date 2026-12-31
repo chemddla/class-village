@@ -11,7 +11,7 @@ import {
 } from '../../shared/world.js';
 import { BUILDINGS, CRAFTED, CRAFT_BY_ID, onNewBridge, NEW_BRIDGES, builtAge, canBuild, waitText, BRIDGE_PLOTS, inBuilt, ageOf, opensOf, WOOD_LEVELS, BUILD_REACH, signOf, buildLevel, standing, petOf, petKey, NET_HP, inRanch, ranchSpot, ranchDropOf } from '../../shared/ages.js';
 import { createBuildSites, renderBuildPanel, renderProgress, isSoon, nearSite, museumStepY } from './build.js';
-import { renderShopPanel, renderFlowerPanel, renderMakePanel, renderPharmPanel, renderForgePanel, createTutorial, tutAdvance, tutGo, TUT, MAIN, MAIN_FLAT, mainAdvance, mainGo, mainLock, mainTalkOf, giveRows, huntRows, mainHint, needHtml, fmtC } from './shop.js';
+import { renderShopPanel, renderFlowerPanel, renderMakePanel, renderPharmPanel, renderForgePanel, createTutorial, tutAdvance, tutGo, TUT, MAIN, MAIN_FLAT, crewFlag, mainAdvance, mainGo, mainLock, mainTalkOf, giveRows, huntRows, mainHint, needHtml, fmtC } from './shop.js';
 import { FURN_TAB_LIST, getFurnTab, setFurnTab, renderFurnPanel, houseIcon, createHomes, renderHomePanel, renderHallPanel, createRoomView, renderDecoPanel } from './home.js';
 import { DAILY, dailyBonus, dailyNext } from '../../shared/daily.js';
 import { visitDoor, GALLERY_LOT, GALLERY_EASEL, GALLERY_STAR, galleryFrameNear, HOUSE_ITEMS, TREES, nearAt, roomFloor, passages, atPassage, FLOOR_NAMES, stairY, spotAhead, spotWhy, hallDeskDist, HOME_DESK, houseSolid, homeZone, newHome, roomAt, roomBlocked, doors, hasDoor, HOME_QUESTS, homeQuestXp, homeQuestOpen, SALON_LOT, SALON_ROOM, SALON_SHELF, SALON_CHAIRS, SALON_CHAIR_R, salonChairNear, CLOTHES_LOT, CLOTHES_ROOM, ACC_SHOP, SMITHY_LOT, SMITHY_BENCH, HALL_LOT, SHOP_LOT, SHOP_IN_COUNTER, WORKSHOP_LOT, FLOWER_LOT, FLOWER_COUNTER, PHARM_LOT, FORGE_LOT, CAFE_LOT, CAFE_COUNTER, CAFE_SEATS, CAFE_SIT, cafeSeatNear, cafeSeatOut, RANCH_LOT, ORCHARD_LOT, WORKSHOP_BENCH, HALL_SEATS, HALL_SIT, hallSeatNear, hallSeatOut, VISITS, visitOf, inFitting, FITTING, FIT_AT, FIT_DOOR, displayNear, nearFurn, accShopNear } from '../../shared/house.js';
@@ -365,9 +365,21 @@ const mercs = createMercs({
   me: () => me, lv: () => levelOf(myXp).lv, own: () => ownTools, ready: () => dailyOpen(), paced: (xp) => pacedNow(xp),
   puff: (x, z) => FX.burst('cloud', 8, x, 0.3, z, { floor: 0, spread: Math.PI, power: 0.5 }),
   warm: (root) => { uploadTextures(root); return compiled(root); },
+  main: (id) => crewItem(id), mainOn: (id) => !!crewNow(id),
 });
 const foeOf = new Map(); // 학생 sid → { mon 방금 때린 몬스터, at }: 함께 싸우는 용병이 같은 몬스터를 친다
 const CAT_LISTS = [catNpcs.cats, mercs.cats]; // 막힘·그리기를 함께 챙길 고양이들
+// 메인 퀘스트에서 지금 이 용병에게 말을 걸 차례면 맨 위 고르기 한 칸 (단계 shared/world.js crew · 대사 talks.js crew). 이야기하면 깃발을 세워 단계를 넘긴다
+function crewNow(id) { // 지금 단계가 이 용병에게 말을 거는 단계면 그 단계 (머리 위 ! 표시도 이것으로)
+  const st = MAIN_FLAT[mqStep];
+  return tutStep >= TUT.length && questNow?.say === 'do' && st?.crew?.includes(id) ? st : null;
+}
+function crewItem(id) {
+  const st = crewNow(id);
+  if (!st) return [];
+  const M = QUEST_TALKS[st.ch].crew[st.i];
+  return [{ label: M.ask, run: () => { tutFlags[crewFlag(st.crew)] = true; renderTut(); }, say: () => M.say[id], then: [{ label: '다음에 또 올게' }] }];
+}
 function talkMerc(i) { // 용병과 이야기 (대화창·카메라는 고양이와 같다)
   const char = mercs.char(i);
   closeShop();
@@ -6273,6 +6285,7 @@ function guidePlace(key) {
   if (key === 'flowerShop') return buildLevel(villageBuild, 'seed') >= 1 ? insidePlace('seed') : guidePlace('sign:seed');
   if (key === 'pharm') return buildLevel(villageBuild, 'pharmacy') >= 1 ? insidePlace('pharmacy') : guidePlace('sign:pharmacy');
   if (key === 'merc') { const q = mercs.quest(); if (q && q.h < q.n) return null; const at = mercs.quester(me.x, me.z); return at.g === 'office' ? insidePlace('mercs') : { x: at.x, z: at.z }; } // 들판을 도는 용병이 지금 있는 곳 (의뢰를 하는 중이면 가리키지 않는다)
+  if (key.startsWith('crew:')) { const at = mercs.where(key.slice(5).split(','), me.x, me.z); return at && (at.g === 'office' ? insidePlace('mercs') : { x: at.x, z: at.z }); } // 메인 퀘스트에서 만날 용병이 지금 있는 곳
   if (key === 'spring') return { x: FOREST_SPRINGS[0].x, z: FOREST_SPRINGS[0].z }; // 깊은 숲 이끼 샘
   if (key === 'magetower') return buildLevel(villageBuild, 'magetower') >= 1 ? insidePlace('magetower') : guidePlace('sign:magetower');
   if (key === 'training') return buildLevel(villageBuild, 'training') >= 1 ? insidePlace('training') : guidePlace('sign:training');

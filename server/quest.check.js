@@ -369,7 +369,7 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   assert.deepEqual([p.mq, p.bag.get(id), saved], [at + 1, 2, 1], '건넨 만큼만 한 번 빠지고 바로 저장');
   // 장의 마지막이 사냥이어도 (5장) 마지막 몫은 알릴 때 받는다
   const e = { ...p, xp: xpAt(12), job: 'warrior', mq: mainFirst(5) - 1, mt: 9 }, x0 = e.xp;
-  for (let i = 0; i < MAIN_STEPS[e.mq]?.hunt?.haak; i++) questKill(e, 'haak', 12);
+  for (const [kind, n] of Object.entries(MAIN_STEPS[e.mq]?.hunt ?? {})) for (let i = 0; i < n; i++) questKill(e, kind, 12);
   assert.deepEqual([e.mq, e.xp], [mainFirst(5), x0]);
   assert.equal(mainTold(e), 'done');
   assert.equal(e.xp - x0, MAIN_STEPS[mainFirst(5) - 1].xp);
@@ -404,6 +404,44 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   for (let d = 0; d < n; d++) { const m = mqMigrate(at + d, 11); assert.ok(m >= mainFirst(k) && m < mainFirst(k + 1) + (k === 9 && d === 3 ? 1 : 0), `${k + 1}장 ${d}단계까지 함`); } // 10장: 앞으로 간 방어구만 남았으면 다 한 것으로
   return at + n;
 }, 0);
+// 판 12 → 13: 덜 만나던 고양이 · 사냥 · 용병단 열세 단계 (5장 샴 · 6장 치즈 · 7장 턱시도·브숏·새 사냥 · 8장 들판 용병 · 9장 숲 용병·늪 용병 · 10장 벵갈 · 11장 스코 · 13장 먼치킨·은비·먹물 길 사냥)
+{
+  const at = (ch, i) => mainFirst(ch) + i;
+  assert.equal(mqMigrate(36, 12), at(4, 1), '5장 노르 차례였으면 샴부터');
+  assert.equal(mqMigrate(37, 12), at(4, 3), '노르를 만났으면 샴은 지나간 것으로');
+  assert.equal(mqMigrate(40, 12), at(5, 1), '6장 아숏 차례였으면 치즈부터');
+  assert.equal(mqMigrate(47, 12), at(6, 2), '7장 스핑 차례였으면 턱시도 등불부터');
+  assert.equal(mqMigrate(48, 12), at(6, 4), '목도리를 받았으면 브숏 도시락이 다음 차례');
+  assert.equal(mqMigrate(53, 12), at(7, 4), '8장 필드보스 차례였으면 들판 용병부터');
+  assert.equal(mqMigrate(57, 12), at(8, 1), '9장 숲 버섯 차례였으면 숲 용병부터');
+  assert.equal(mqMigrate(63, 12), at(8, 8), '늪 풀 차례였으면 늪 용병부터');
+  assert.equal(mqMigrate(70, 12), at(9, 5), '10장 가물치 사냥 차례였으면 벵갈부터');
+  assert.equal(mqMigrate(80, 12), at(10, 6), '11장 엄마곰의 굴 차례였으면 스코부터');
+  assert.equal(mqMigrate(94, 12), at(12, 2), '13장 늑대 사냥 차례였으면 먼치킨부터');
+  assert.equal(mqMigrate(97, 12), at(12, 6), '늪 필드보스 차례였으면 부단장 은비부터');
+  assert.equal(mqMigrate(98, 12), at(12, 9), '필드보스를 지났으면 은비와 먹물 길은 지나간 것으로');
+  for (const [k, old] of [0, 10, 21, 27, 35, 39, 45, 49, 56, 65, 74, 81, 92, 100].entries()) assert.equal(mqMigrate(old, 12), mainFirst(k), `판 13 ${k + 1}장 첫 자리`);
+  // 사막 (닫혀 있어도 자리는 옮긴다): 장의 첫 자리는 그대로 첫 자리
+  { const len = MAIN_ALL.map((c) => c.xp.length), first = (k) => len.slice(0, k).reduce((a, b) => a + b, 0);
+    for (const [k, old] of [100, 108, 115, 125].entries()) assert.equal(mqMigrate(old, 12), first(13 + k), `판 13 ${14 + k}장 첫 자리`);
+    assert.equal(mqMigrate(102, 12), first(13) + 2, '14장 어귀 사냥 차례였으면 사막 용병부터');
+    assert.equal(mqMigrate(109, 12), first(14) + 2, '15장 메인쿤을 만났으면 치즈는 지나간 것으로'); }
+  // 고양이 용병단에게 말을 거는 단계 (crew): 있는 용병이고, 누구에게 걸어도 대사가 있고, 말 걸기·사냥 단계와 겹치지 않는다
+  const { MERC_ALL } = await import('../shared/mercs.js');
+  const { QUEST_TALKS } = await import('../client/src/talks.js');
+  let n = 0;
+  for (const [k, c] of MAIN_ALL.entries()) {
+    assert.deepEqual(Object.keys(QUEST_TALKS[k].crew ?? {}), Object.keys(c.crew ?? {}), `${k + 1}장 용병 대사가 단계마다 있음`);
+    for (const [i, ids] of Object.entries(c.crew ?? {})) {
+      const M = QUEST_TALKS[k].crew[i];
+      assert.ok(i > 0 && i < c.xp.length - 1 && !c.talk?.[i] && !c.hunt?.[i] && M.ask, `${k + 1}장 ${Number(i) + 1}단계`);
+      assert.deepEqual(Object.keys(M.say), ids);
+      for (const id of ids) { assert.ok(MERC_ALL.some((m) => m.id === id), id); assert.ok(M.say[id].length && M.say[id].every((x) => x.length <= 40 && x.includes('냥')), M.say[id].join(' / ')); }
+      n++;
+    }
+  }
+  console.log(`용병단 단계 ${n}`);
+}
 // 생활 경험치: Lv1 은 XP 그대로, 레벨이 오르면 레벨업 경험치를 따라 커진다 (줍기는 덜)
 {
   const { lifeXp, XP, gatherXp, gatherLv } = await import('../shared/world.js');
@@ -493,7 +531,7 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   assert.equal(mqMigrate(14, 11), mainFirst(1) + 9, '2장 가방 차례였으면 브숏에게 장작부터');
   assert.equal(mqMigrate(16, 11), mainFirst(2) + 3, '3장 던전을 깼으면 아비에게 보고부터');
   assert.deepEqual([23, 24].map((m) => mqMigrate(m, 11)), [mainFirst(4) + 1, mainFirst(4) + 1], '5장 배낭·빚 차례였으면 노르부터');
-  assert.equal(mqMigrate(42, 11), mainFirst(9) + 7, '왕악어를 깼으면 스핑에게 보고부터 (앞으로 간 방어구는 지나간 것으로)');
+  assert.equal(mqMigrate(42, 11), mainFirst(9) + 8, '왕악어를 깼으면 스핑에게 보고부터 (앞으로 간 방어구는 지나간 것으로)');
   assert.equal(mqMigrate(43, 11), mainFirst(10), '물약을 만들었으면 10장 끝: 알리러 간다');
   { let was = -1;
     for (let m = 0; m <= 55; m++) { const v = mqMigrate(m, 11); assert.ok(v >= was && v <= mainFirst(DESERT_CH), `${m} → ${v} 되돌아가지 않는다`); was = v; } }

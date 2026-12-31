@@ -262,6 +262,7 @@ export function createMercs(env) {
   // 그 용병 머리 위 표시: done 다 한 의뢰를 알릴 수 있다 · do 이 용병의 의뢰를 하는 중 · take 받을 의뢰가 있다 (다른 의뢰를 하는 중이면 없음)
   function markOf(i) {
     if (!env.ready()) return null;
+    if (env.mainOn?.(MERCS[i].id)) return 'take'; // 메인 퀘스트에서 이 용병에게 말을 걸 차례
     const m = mine(), why = mercWhy(m, i, env.lv(), env.own(), now());
     return why === 'done' ? 'done' : why === 'mine' ? 'do' : !why && !m.q ? 'take' : null;
   }
@@ -510,7 +511,7 @@ export function createMercs(env) {
         { label: '조금 있다가' },
       ] };
     };
-    return [quest(),
+    return [...(env.main?.(MERCS[i].id) ?? []), quest(),
       ...(mineToo ? [{ label: '이제 돌아가도 돼', run: () => env.send('mercBye', i), say: () => [pick(PAL.bye)], then: [bye] }] : []),
       ...(MERCS[i].id === 'captain' ? [{ label: '부단장은 어디 있어요?', say: () => [team.has(1) && !team.get(1).ask ? `은비는 지금 ${team.get(1).name}님과 함께 사냥 중이다냥` : mercAt(1, now(), env.open()).g === 'office' ? '마침 사무소에 들렀다냥, 여기 어디 있을 거다냥' : `은비는 지금 ${GROUNDS[mercGround(1, now())].name}에 있다냥`] }] : []),
       { label: '이야기 나누기', say: () => pick(T.story) }, bye];
@@ -582,6 +583,10 @@ export function createMercs(env) {
       const spots = cats.map(({ i, p }) => ({ i, ...(p ?? mercAt(i, now(), env.open())) })); // 함께 싸우는 중이면 그 학생 곁 (다른 맵이면 g 가 '')
       const kong = mercNo('field1');
       return spots.filter((p) => p.g === 'field' && (done || !mercWhy(m, p.i, env.lv(), env.own(), now()))).sort((a, b) => far(a) - far(b))[0] ?? (spots[kong].g ? spots[kong] : { ...mercAt(kong, now(), env.open()) });
+    },
+    // 이 용병들 가운데 지금 가장 가까운 용병이 있는 곳 { g, x, z } (메인 퀘스트 길 안내 · 다른 맵에서 함께 싸우는 중인 용병은 뺀다)
+    where(ids, x, z) {
+      return cats.filter((c) => ids.includes(c.def.id)).map(({ i, p }) => p ?? mercAt(i, now(), env.open())).filter((p) => p.g).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0] ?? null;
     },
     now, // 서버 시각
     quest: () => (env.ready() ? mine().q : null),
