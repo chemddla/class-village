@@ -1,5 +1,5 @@
 // 용병 사무소 창: 함께 싸울 수 있는 고양이 용병 명부 (열리는 레벨은 shared/mercs.js MERC_JOIN · 함께 싸우기는 server/mercteam.js)
-import { MERCS, GROUNDS, mercPlaces, MERC_JOIN, mercAt, mercOpen, mercGround, teamStay, teamMax } from '../../shared/mercs.js';
+import { MERCS, GROUNDS, mercPlaces, MERC_JOIN, mercAt, mercOpen, teamStay, teamMax } from '../../shared/mercs.js';
 import { ICO } from './icons.js';
 import { mercSvg } from './item-icons.js';
 
@@ -11,9 +11,10 @@ const where = (m) => (m.at ? mercPlaces(m).map((g) => GROUNDS[g].name).join(' ·
 export function renderMercPanel(el, { lv, team, now, me }) {
   const row = (i) => {
     const m = MERCS[i], need = MERC_JOIN[m.id], open = mercOpen(i, lv), t = open && team.get(i);
+    const at = mercAt(i, now), spot = at.g === 'office' ? '사무소' : `${GROUNDS[at.g].name}${at.away ? '에 파견' : ''}`;
     const state = !open ? `${ICO.lock}<span>사무소 Lv ${need}에 열려요</span>`
       : t && !t.ask ? `${ICO.attack}<span>${t.sid === me ? '나와' : `${esc(t.name)}님과`} 함께 싸우는 중 · ${Math.max(1, Math.ceil((t.until - Date.now()) / 60000))}분 남음</span>`
-        : `${ICO.merc}<span>함께 싸울 수 있어요${m.at ? ` · 지금 ${mercAt(i, now).g === 'office' ? '사무소' : GROUNDS[mercGround(i, now)].name}` : ''}</span>`;
+        : `${ICO.merc}<span>함께 싸울 수 있어요${m.at ? ` · 지금 ${spot}` : ''}</span>`;
     return `<div class="merc-row${open ? '' : ' shut'}${t && !t.ask ? ' out' : ''}"><span class="merc-face">${mercSvg(m.id)}</span><div><h4>${m.rank} ${m.name}<small>Lv ${m.lv}</small></h4><p>${where(m)}</p><p class="merc-state">${state}</p></div></div>`;
   };
   const n = ORDER.filter((i) => mercOpen(i, lv)).length;

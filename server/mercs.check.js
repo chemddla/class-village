@@ -1,12 +1,13 @@
 // 고양이 용병단 검사: node server/mercs.check.js
 import assert from 'node:assert/strict';
-import { MERC_ALL, MERCS, GROUNDS, MERC_ACTS, MERC_DAY, MERC_LEASH, VICE_STAY, VISIT_SLOT, VISIT_STAY, mercAt, mercGround, mercDay, mercWhy, mercQuest, mercCounts, mercActs, mercPick, mercStops, mercNext, mercSees, mercLv, cleanMerc, mercNo, MERC_SKILLS, mercSkillNo } from '../shared/mercs.js';
+import { MERC_ALL, MERCS, GROUNDS, MERC_ACTS, MERC_DAY, MERC_LEASH, AWAY_SLOTS, VICE_STAY, VISIT_SLOT, VISIT_STAY, mercAt, mercAway, mercGround, mercDay, mercWhy, mercQuest, mercCounts, mercActs, mercPick, mercStops, mercNext, mercSees, mercLv, cleanMerc, mercNo, MERC_SKILLS, mercSkillNo } from '../shared/mercs.js';
 import { isBlocked, inField, PORTALS, FIELD_MOBS, FIELD_BOSS, MONSTERS, TOOLS, JOB2, TUT_STEPS, xpAt, toCm, xpNeed, WORLD, nearWater } from '../shared/world.js';
 import { FOREST_MOBS, FOREST_BOSSES, inForest } from '../shared/forest.js';
 import { SWAMP_MOBS, SWAMP_BOSSES, inSwamp } from '../shared/swamp.js';
 import { inDesert, desertBlocked, DESERT_MOBS, DESERT_BOSSES } from '../shared/desert.js';
 import { DESERT_READY } from '../shared/dungeon.js';
 import { MERC_LOT, VISITS, roomAt } from '../shared/house.js';
+import { MERC_ROUTES } from '../shared/merc-routes.js';
 import { setupMercs } from './mercs.js';
 import { setupDaily } from './daily.js';
 import { catDmg } from '../shared/cats.js';
@@ -45,6 +46,57 @@ MERCS.forEach((m, i) => {
     assert.ok(near.length, `${m.name} 둘레에 몬스터 없음`);
   }
 });
+// 도는 길: 사냥터 전체를 돌고(닫힌 사막도), 내내 막히지 않은 곳만 · 서는 자리마다 몬스터가 있다. 여기서 걸리면 지도가 바뀐 것이니 node tools/merc-routes.js 로 길을 다시 만든다
+const BOSSES = [FIELD_BOSS, ...FOREST_BOSSES, ...SWAMP_BOSSES, ...DESERT_BOSSES];
+for (const [g, path] of Object.entries(MERC_ROUTES)) {
+  const line = path.flatMap(([x, z], k) => { const [u, v] = path[(k + 1) % path.length], n = Math.ceil(Math.hypot(u - x, v - z) / 0.4); return Array.from({ length: n }, (_, i) => [x + (u - x) * i / n, z + (v - z) * i / n]); });
+  for (const [x, z] of line) {
+    assert.ok(IN[g](x, z) && !isBlocked(x, z, 0.4), `${g} 길이 막힘 ${x} ${z}`);
+    assert.ok(PORTALS.every((q) => Math.hypot(q.x - x, q.z - z) > 4) && BOSSES.every((b) => Math.hypot(b.x - x, b.z - z) > b.arena), `${g} 길이 포탈·보스에 닿음 ${x} ${z}`);
+  }
+  for (const [x, z, stand] of path) if (stand) assert.ok(MOBS[g].some((o) => Math.hypot(o.x - x, o.z - z) < MERC_LEASH + 2), `${g} 서는 자리에 몬스터 없음 ${x} ${z}`);
+  const calm = MOBS[g].filter((o) => BOSSES.every((b) => Math.hypot(b.x - o.x, b.z - o.z) > b.arena + 5)), met = calm.filter((o) => line.some(([x, z]) => Math.hypot(o.x - x, o.z - z) < 25));
+  assert.ok(met.length > calm.length * (g === 'desert' ? 0.75 : 0.95), `${g} 몬스터 ${calm.length}마리 가운데 ${met.length}마리 곁만 지남`);
+  for (const m of MERC_ALL) if (m.at?.[g]) assert.ok(line.some(([x, z]) => Math.hypot(m.at[g][0] - x, m.at[g][1] - z) < 5), `${m.name} 맡은 자리를 지나지 않음`);
+}
+// 돌아다니기: 끊기지 않고 걷는다 · 한 사냥터에 있는 용병은 서로 떨어져 있다 · 한 시간이면 사냥터 끝에서 끝까지 다닌다
+{
+  let last = [];
+  const span = MERCS.map(() => [Infinity, -Infinity]);
+  for (let t = 0; t < 3600e3; t += 1000) {
+    const at = MERCS.map((_, i) => mercAt(i, t));
+    at.forEach((p, i) => {
+      if (last[i]?.g === p.g) assert.ok(Math.hypot(p.x - last[i].x, p.z - last[i].z) < 1.6, `${MERCS[i].name} 순간이동`);
+      if (p.g === MERCS[i].id.replace(/\d$/, '')) span[i] = [Math.min(span[i][0], p.x), Math.max(span[i][1], p.x)];
+      if (p.g !== 'office') at.forEach((q, j) => { if (j > i && q.g === p.g) assert.ok(Math.hypot(p.x - q.x, p.z - q.z) > 4, `${MERCS[i].name}·${MERCS[j].name} 겹침 ${t}`); });
+    });
+    last = at;
+  }
+  MERCS.forEach((m, i) => { if (m.rank === '용병') assert.ok(span[i][1] - span[i][0] > 100, `${m.name} ${span[i]}`); });
+}
+// 파견: 콩이만 빼고 모두 가끔 다른 사냥터로 · 사무소에 들른 뒤 이어서 AWAY_SLOTS 차례까지 · 한 사냥터의 둘이 함께 비우지 않는다 · 의뢰는 제 사냥터 것
+{
+  const n = MERCS.length - 1, seen = MERCS.map(() => new Set()), SLOTS = n * 60;
+  let out = 0;
+  for (let s = 0; s < SLOTS; s++) {
+    const t = s * VISIT_SLOT + VISIT_STAY + 1000, away = MERCS.map((_, i) => mercAway(i, t));
+    away.forEach((g, i) => {
+      const p = mercAt(i, t), m = MERCS[i];
+      assert.equal(!!p.away, !!g);
+      if (!g) return;
+      out++;
+      seen[i].add(g);
+      assert.ok(p.g === g && !m.at[g] && GROUNDS[g], m.name);
+      assert.ok(m.at[mercGround(i, t)] && mercQuest(i, 40, [], t).g === mercGround(i, t), '파견 가서도 제 사냥터 의뢰');
+      assert.ok(Array.from({ length: AWAY_SLOTS }, (_, k) => (s - k) % n === i - 1).some(Boolean), '들른 뒤에만');
+      assert.equal(mercAt(i, t, false).g, g, '사무소가 없어도 간다');
+    });
+    for (const g of Object.keys(GROUNDS)) assert.ok(MERCS.some((m, i) => m.rank === '용병' && m.at[g] && !away[i]), `${g} 를 비움`);
+  }
+  MERCS.forEach((m, i) => assert.equal(seen[i].size, m.rank === '용병' && !m.stay ? Object.keys(GROUNDS).length - 1 : 0, `${m.name} 파견 간 곳`));
+  assert.deepEqual(MERC_ALL.filter((m) => m.stay).map((m) => m.id), ['field1']);
+  assert.ok(out > SLOTS * 0.3 && out < SLOTS * 1.2, `파견 ${out}/${SLOTS}`);
+}
 // 의뢰: 용병마다 다섯 가지 · 서로 다르다 · 싸우지 않는 일과 싸우는 일이 함께 · 일일 퀘스트가 세는 이름·도구 · 그 사냥터에서 할 수 있다
 {
   for (const [k, a] of Object.entries(MERC_ACTS)) if (k !== 'see') assert.ok(DAILY[k] && DAILY[k].need === a.need, `${k} 이름·도구`);
@@ -201,6 +253,15 @@ on.mercTake(client, f1);
 assert.equal(who.mc.q?.m, 'field1', '조금 전 자리에서 의뢰 받기');
 on.mercHit(client, [f1, 'f1']); assert.equal(cast.length, 1, '사무소에서 사냥터 몬스터를 침'); // 사무소가 아직 없으면 들르지 않고 사냥터에 있는다
 assert.equal(mercAt(f1, clock, false).g, 'field');
+// 이야기하는 동안 돌던 길을 멀리 가 버려도 그 자리에서 받을 수 있다 · 지나간 적 없는 곳에서는 안 된다
+{
+  clock = REAL - (REAL % CYCLE) + VISIT_SLOT * 6;
+  who.mc = null; go(f1);
+  const a = mercAt(f1, clock); clock += 4 * 60000; const b = mercAt(f1, clock);
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 12, '멀리 감');
+  on.mercTake(client, f1); assert.equal(who.mc.q?.m, 'field1');
+  who.mc = null; clock += 15 * 60000; clock = clock - (clock % CYCLE) + VISIT_SLOT * 7; go(f1); p.x += 15000; on.mercTake(client, f1); assert.ok(!who.mc?.q, '먼 곳');
+}
 // 생활 의뢰: 모두 제 사냥터에서만 센다
 for (const [i, m] of MERCS.entries()) for (const [k, d] of m.q.list.entries()) if (d.act && m.at) for (const g of Object.keys(m.at)) {
   const q2 = { ...mercQuest(i, 40, [], 0), k, g }, [x, z] = m.at[g];
@@ -262,7 +323,7 @@ assert.ok(MERC_SKILLS.priest.heal < healAmount(crossAtk(30), 'healAll'), '달래
   // 밤톨의 덫은 묶고, 물결의 아이스 애로우는 얼린다
   for (const [id, mon, at, key] of [['forest1', 's3', 11, 'bind'], ['swamp1', 'n3', 9, 'freeze']]) {
     const i = mercNo(id), D = MERC_SKILLS[MERCS[i].job];
-    for (let t = 0; mercAt(i, clock).g === 'office' && t < 100; t++) clock += 60000;
+    for (let t = 0; mercAt(i, clock).g !== id.slice(0, -1) && t < 200; t++) clock += 60000; // 사무소·파견 간 동안은 빼고
     room.monOwner.set(mon, { sid: 's' }); cast.length = 0;
     on.mercHit(client, [i, mon, mercSkillNo(i, clock), D.at.length - 1]);
     assert.equal(cast[0]?.[1][at], D[key] * 10, id);

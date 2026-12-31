@@ -1,7 +1,8 @@
-// 고양이 용병단 (docs/고양이_용병단_설계.md): 사냥터마다 용병 둘 · 사냥터를 돌아다니는 부단장 · 마을 용병 사무소의 단장
+// 고양이 용병단 (docs/고양이_용병단_설계.md): 사냥터마다 용병 둘 · 사냥터를 옮겨 다니는 부단장 · 마을 용병 사무소의 단장
+// 용병들은 제 사냥터 전체를 돌아다니고(merc-routes.js), 가끔 다른 사냥터로 파견을 간다 (2026-12-31)
 // 마을 고양이(shared/cats.js)와 따로다: 자리는 시각(서버 시각)만으로 정해져 모든 화면과 서버가 같은 자리를 안다 (보내는 것이 없다)
 // 의뢰(퀘스트): 용병마다 하루 한 번, 모두 합쳐 하루 MERC_DAY 건. 한 번에 하나만 맡고, 다 하면 용병단 누구에게나 알리면 된다 (server/mercs.js)
-import { xpNeed, isBlocked, inField, JOB2, PORTALS, DG_ENTRY_GATES } from './world.js';
+import { xpNeed, inField, JOB2, PORTALS, DG_ENTRY_GATES } from './world.js';
 import { inForest } from './forest.js';
 import { inSwamp } from './swamp.js';
 import { inDesert, SHIP, BONES, OASES, TEMPLE, PYRAMID } from './desert.js';
@@ -9,6 +10,7 @@ import { DESERT_READY } from './dungeon.js';
 import { MERC_IN, MERC_DESK, MERC_REPORT, MERC_RESTS } from './house.js';
 import { dailyDay } from './daily.js';
 import { catDmg } from './cats.js';
+import { MERC_ROUTES } from './merc-routes.js';
 
 // 사냥터: id 는 그 맵 몬스터 이름 (client/src/main.js: 들판 f · 숲 s · 늪 n · 사막 e) · top 의뢰 보상을 셈하는 가장 높은 레벨 (센 학생이 약한 사냥터에서 큰 보상을 받지 않게)
 //   in(x, z): 그 사냥터 안인가 (생활 의뢰는 학생이 서 있는 자리로 센다)
@@ -25,7 +27,8 @@ export const BOSS_ID = /^b\d$/; // 필드보스 (들판 · 숲 · 늪 · 사막)
 
 // job: 학생의 2차 직업 (world.js JOB2) 가운데 하나, 모두 다르게 · 무기(tool)와 때리는 속성(el)은 그 직업 것 · 공격 동작은 client/src/mercs.js OWN
 // lv: 몬스터를 때리는 세기 (cats.js catDmg)
-// at: 근무 자리 (둘레를 순찰한다) · 부단장은 사냥터마다 하나, 단장은 at 없이 사무소 안
+// at: 맡은 자리 (사냥터를 도는 길이 꼭 지나간다: tools/merc-routes.js) · 부단장은 사냥터마다 하나, 단장은 at 없이 사무소 안
+// stay: 파견을 가지 않는다 (콩이: 들판밖에 못 가는 학생이 받을 수 있는 의뢰는 콩이 것뿐이고, 메인 퀘스트에도 나온다)
 // q: 의뢰 { lv 받을 수 있는 레벨, mul 레벨업 경험치의 몫, list 의뢰 다섯 가지 } · 날마다 그 가운데 하나가 무작위로 나온다 (아래 mercPick, 2026-12-28)
 //   list 한 줄: n 목표 수 · act 생활 의뢰 (아래 MERC_ACTS) · stops 둘러볼 곳 (부단장은 사냥터마다) · boss 필드보스 · kinds 몬스터 종류 (없으면 그 사냥터 아무나) · lo 몬스터 최소 레벨
 //   단장 의뢰는 어디서 해도 센다 · 저장에 차례 번호(q.k)가 남으므로 줄의 차례를 바꾸지 않는다 (바꾸면 하던 의뢰가 다른 것이 된다)
@@ -42,9 +45,9 @@ export const MERC_ACTS = {
   dg: { unit: '번', text: (n) => `던전 보스 ${n}번 쓰러뜨리기` },
   see: { unit: '곳', text: (n) => `${n}곳 둘러보기` },
 };
-// 둘러볼 곳: 용병이 지키는 자리 · 포탈 · 던전 입구 (모두 지도에 이름이 있다)
+// 둘러볼 곳: 용병이 맡은 자리 (post: 용병은 돌아다니므로 지도에는 갈 차례일 때만 깃발로) · 포탈 · 던전 입구 (지도에 이름이 있다)
 const POST = { field1: [-7, 270], field2: [11, 158], forest1: [-146, 317], forest2: [-184, 197], swamp1: [-398, 241], swamp2: [-462, 181], desert1: [684, 426], desert2: [988, 272] };
-const post = (id, name) => ({ name: `용병 ${name}의 자리`, x: POST[id][0], z: POST[id][1], r: 10 });
+const post = (id, name) => ({ name: `용병 ${name}의 자리`, x: POST[id][0], z: POST[id][1], r: 10, post: true });
 const gate = (to, name = `${to} 포탈`) => { const p = PORTALS.find((q) => q.name === to); return { name, x: p.x, z: p.z, r: 10 }; };
 const back = (inside) => { const p = PORTALS.find((q) => q.name === '들판' && inside(q.x, q.z)); return { name: '들판 포탈', x: p.x, z: p.z, r: 10 }; };
 const den = (k) => ({ name: `${DG_ENTRY_GATES[k].name} 입구`, x: DG_ENTRY_GATES[k].x, z: DG_ENTRY_GATES[k].z, r: 10 });
@@ -58,7 +61,7 @@ export const MERC_ALL = [ // 사막 용병은 맨 뒤에 (닫혀 있으면 아�
     { n: 3, act: 'see', stops: { // 용병들이 잘 있나 살피기
       field: [post('field1', '콩이'), den(0), post('field2', '번개')], forest: [back(inForest), post('forest1', '밤톨'), post('forest2', '달래')],
       swamp: [back(inSwamp), post('swamp1', '물결'), post('swamp2', '먹구름')], desert: [post('desert1', '노을'), oasis(0), ship] } }] } },
-  { id: 'field1', rank: '용병', name: '콩이', job: 'ninja', lv: 5, size: 0.9, at: { field: POST.field1 }, q: { lv: 1, mul: 0.2, list: [
+  { id: 'field1', rank: '용병', name: '콩이', job: 'ninja', lv: 5, size: 0.9, stay: true, at: { field: POST.field1 }, q: { lv: 1, mul: 0.2, list: [
     { n: 20, act: 'chop' }, { n: 6, act: 'flower' }, { n: 15, act: 'grab' }, { n: 4, act: 'bug' }, { n: 8, kinds: ['nalgae', 'jjaek'] }] } },
   { id: 'field2', rank: '용병', name: '번개', job: 'storm', lv: 18, at: { field: POST.field2 }, q: { lv: 12, mul: 0.2, list: [
     { n: 8, kinds: ['haak', 'kkakkak'] }, { n: 25, act: 'mine' }, { n: 4, act: 'fish' }, { n: 8, kinds: ['mongdang', 'kkreyong', 'ttok'] },
@@ -100,7 +103,7 @@ export const mercPlaces = (m) => GROUND_IDS.filter((g) => m.at?.[g]); // 이 용
 export const mercNo = (id) => MERCS.findIndex((m) => m.id === id);
 export const MERC_DAY = 3; // 하루에 마칠 수 있는 의뢰 수
 export const VICE_STAY = 10 * 60000; // 부단장이 한 사냥터에 머무는 시간 (ms)
-export const MERC_LEASH = 7; // 순찰 자리에서 이만큼(m) 안의 몬스터까지 쫓아간다
+export const MERC_LEASH = 7; // 순찰하다 선 자리에서 이만큼(m) 안의 몬스터까지 쫓아간다
 
 // ── 동료 (2026-12-27, server/mercteam.js) ── 용병 사무소 레벨마다 하나씩 열린 용병이, 사냥하는 학생에게 함께 싸우자고 한다. 숫자는 해 보며 고친다
 // 의뢰(퀘스트)와 순찰은 사무소 레벨과 상관없다 (튜토리얼이 콩이 의뢰를 쓴다)
@@ -120,21 +123,30 @@ export const teamMax = (lv) => (lv >= 10 ? 2 : 1); // 한 파티에 들어가는
 // 한 대의 피해 (lv: 함께 싸우는 학생 레벨): 용병은 누구나 그 학생과 같은 레벨로 싸운다. 학생 레벨을 넘지 않아 센 용병이 사냥을 대신해 버리지 않고, 약한 용병도 뒤처지지 않는다
 export const teamDmg = (lv) => catDmg(lv);
 
-// 순찰: 가운데 → 둘레 한 자리 → 가운데 → 다음 자리 … (LEG ms 동안 걷고 STAND ms 동안 서서 둘레 몬스터를 친다)
-const PATROL_R = 4, LEG = 2700, STAND = 14000;
-function patrolSpots([x, z]) {
-  const out = [];
-  for (let k = 0; k < 12 && out.length < 3; k++) {
-    const a = k * (Math.PI / 6) * 5, dx = Math.cos(a) * PATROL_R, dz = Math.sin(a) * PATROL_R;
-    let ok = true;
-    for (let t = 0; t <= 1; t += 0.08) ok &&= !isBlocked(x + dx * t, z + dz * t, 0.5);
-    if (ok) out.push([x + dx, z + dz]);
-  }
-  return out.length ? out : [[x, z]];
+// 순찰: 사냥터 전체를 한 바퀴 도는 길(merc-routes.js)을 걷다가 몬스터 곁마다 STAND 동안 서서 친다. 한 사냥터의 용병은 모두 같은 길을 멀찍이 떨어져 돈다
+export const ROAM_SPEED = 1.5; // 걷기 (m/s)
+const STAND = 14000;
+const LAPS = Object.fromEntries(Object.entries(MERC_ROUTES).map(([g, path]) => {
+  const legs = [];
+  let t = 0;
+  path.forEach(([x, z, stand], k) => {
+    const [bx, bz] = path[(k + 1) % path.length], go = (Math.hypot(bx - x, bz - z) / ROAM_SPEED) * 1000, wait = stand ? STAND : 0;
+    legs.push({ t, wait, go, x, z, bx, bz });
+    t += wait + go;
+  });
+  return [g, { legs, ms: t }];
+}));
+function roamAt(g, i, now) {
+  const { legs, ms } = LAPS[g], t = (now + ((i * 0.618034) % 1) * ms) % ms; // 황금비로 나눠 몇 마리가 와도 서로 떨어진다
+  let a = 0, b = legs.length - 1;
+  while (a < b) { const m = (a + b + 1) >> 1; if (legs[m].t <= t) a = m; else b = m - 1; }
+  const l = legs[a], into = t - l.t - l.wait;
+  if (into < 0) return { g, x: l.x, z: l.z, walk: false };
+  const u = Math.min(1, into / l.go);
+  return { g, x: l.x + (l.bx - l.x) * u, z: l.z + (l.bz - l.z) * u, walk: true };
 }
-const SPOTS = MERCS.map((m) => Object.fromEntries(Object.entries(m.at ?? {}).map(([g, p]) => [g, patrolSpots(p)])));
 
-// 그 시각에 그 용병이 맡은 곳: 'office' 또는 사냥터 (사무소에 들른 동안에도 맡은 곳은 그 사냥터)
+// 그 시각에 그 용병이 맡은 곳: 'office' 또는 사냥터 (사무소에 들르거나 파견 나간 동안에도 맡은 곳은 그 사냥터: 의뢰는 늘 맡은 곳 것)
 export function mercGround(i, now) {
   const at = MERCS[i].at;
   if (!at) return 'office';
@@ -159,18 +171,27 @@ function visitAt(i, now) {
     t -= stay[k];
   }
 }
-// 그 시각에 있는 자리 { g 맵 ('office' 사무소 안), x, z, walk 걷는 중 } (몬스터를 쫓는 동안은 화면이 여기서 MERC_LEASH 까지 벗어난다)
+// 파견: 사무소에 들른 용병이 가끔 제 사냥터 대신 다른 사냥터로 나가, 다음 차례가 끝날 때까지 (들르는 시간까지 AWAY_SLOTS 차례) 거기를 돈다
+// 차례가 한 바퀴 돌 때마다 사냥터 짝 가운데 하나만 뽑는다: 한 사냥터의 둘이 함께 비우지 않는다. 뽑힌 용병이 stay 면 그 바퀴는 둘 다 남는다
+export const AWAY_SLOTS = 2;
+export function mercAway(i, now) {
+  const m = MERCS[i], n = MERCS.length - 1;
+  if (m.rank !== '용병' || m.stay) return null;
+  const slot = Math.floor(now / VISIT_SLOT), ago = (((slot - i + 1) % n) + n) % n; // 마지막으로 들른 것이 몇 차례 전인가
+  if (ago >= AWAY_SLOTS) return null;
+  const home = mercPlaces(m)[0], k = GROUND_IDS.indexOf(home), rand = shuffled(Math.floor((slot - ago) / n) * 8 + k, 12)[0]; // 0~11
+  const pair = MERCS.map((_, j) => j).filter((j) => MERCS[j].rank === '용병' && MERCS[j].at[home]), others = GROUND_IDS.filter((g) => g !== home);
+  return pair[rand % 2] === i ? others[(rand >> 1) % others.length] : null;
+}
+// 그 시각에 있는 자리 { g 맵 ('office' 사무소 안), x, z, walk 걷는 중, away 파견 나와 있음 } (몬스터를 쫓는 동안은 화면이 여기서 MERC_LEASH 까지 벗어난다)
 // open: 용병 사무소가 서 있나 (없으면 들르지 않고 사냥터에 있는다)
 export function mercAt(i, now, open = true) {
   const g = mercGround(i, now);
   if (g === 'office') return { g, x: MERC_DESK[0], z: MERC_DESK[1], walk: false, rot: 0 };
   const visit = open && visitAt(i, now);
   if (visit) return visit;
-  const [cx, cz] = MERCS[i].at[g], spots = SPOTS[i][g];
-  const t = now + i * 5000, step = Math.floor(t / (LEG + STAND)), into = t % (LEG + STAND);
-  const [px, pz] = spots[(step >> 1) % spots.length];
-  const k = Math.min(1, into / LEG), out = step % 2 ? 1 - k : k; // 짝수 걸음은 나가고 홀수 걸음은 돌아온다
-  return { g, x: cx + (px - cx) * out, z: cz + (pz - cz) * out, walk: k < 1 };
+  const away = mercAway(i, now);
+  return away ? { ...roamAt(away, i, now), away: true } : roamAt(g, i, now);
 }
 
 // ── 의뢰 ── 저장 (who.mc): { d 날짜, ok 오늘 마친 용병 id 들, q 맡은 의뢰 { m 용병 id, k 그 용병 의뢰 다섯 가지 중 몇째 (없으면 0: 2026-12-28 전에 받은 것), g 사냥터, n 목표, h 한 만큼, xp, c } | null }

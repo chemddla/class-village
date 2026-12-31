@@ -138,7 +138,7 @@ import { createPlazaMonsters } from './monsters/plaza-monsters.js';
 import { createCatNpcs, CAT_RADIUS } from './cat-npcs.js';
 import { createMercs, mercText, mercName } from './mercs.js';
 import { renderMercPanel } from './merc-panel.js';
-import { MERC_DAY, MERC_SKILLS, MERCS, GROUNDS, mercNo, mercQuest, mercWhy, mercStops, mercNext } from '../../shared/mercs.js';
+import { MERC_DAY, MERC_SKILLS, MERCS, GROUNDS, mercQuest, mercWhy, mercStops, mercNext } from '../../shared/mercs.js';
 import { createTalk, OPEN_LABEL } from './talk.js';
 import { askBox } from './ask.js';
 import { renderBoardPanel } from './board.js';
@@ -6079,7 +6079,6 @@ function insidePlace(id) {
   return { x: at[0], z: at[1] };
 }
 // 이름 → 자리 (shop.js TUT 의 go 와 퀘스트별 할 일)
-const MERC_FIELD = MERCS[mercNo('field1')].at.field;
 function guidePlace(key) {
   if (!key) return null;
   if (key.startsWith('sign:') && SIGNS_GONE.has(key.slice(5)) && VISITS[key.slice(5)]) return insidePlace(key.slice(5)); // 표지판을 치운 건물: 안으로 (마을 게시판은 표지판 자리 = 게시판 앞)
@@ -6089,7 +6088,7 @@ function guidePlace(key) {
   if (key === 'cafe') return buildLevel(villageBuild, 'cafe') >= 1 ? insidePlace('cafe') : guidePlace('sign:cafe');
   if (key === 'flowerShop') return buildLevel(villageBuild, 'seed') >= 1 ? insidePlace('seed') : guidePlace('sign:seed');
   if (key === 'pharm') return buildLevel(villageBuild, 'pharmacy') >= 1 ? insidePlace('pharmacy') : guidePlace('sign:pharmacy');
-  if (key === 'merc') { const q = mercs.quest(); return q && q.h < q.n ? null : { x: MERC_FIELD[0], z: MERC_FIELD[1] }; } // 신입 용병 콩이가 지키는 자리 (의뢰를 하는 중이면 가리키지 않는다)
+  if (key === 'merc') { const q = mercs.quest(); if (q && q.h < q.n) return null; const at = mercs.quester(me.x, me.z); return at.g === 'office' ? insidePlace('mercs') : { x: at.x, z: at.z }; } // 들판을 도는 용병이 지금 있는 곳 (의뢰를 하는 중이면 가리키지 않는다)
   if (key === 'spring') return { x: FOREST_SPRINGS[0].x, z: FOREST_SPRINGS[0].z }; // 깊은 숲 이끼 샘
   if (key === 'training') return buildLevel(villageBuild, 'training') >= 1 ? insidePlace('training') : guidePlace('sign:training');
   if (key === 'counter') return insidePlace('shop'); // 상점 앞문 → 안 계산대
@@ -10975,7 +10974,7 @@ function frame() {
     if (!$id('minimap').classList.contains('hidden')) { // 숨긴 미니맵(던전·집 안)은 그리지 않는다
       mapChars.length = 0;
       for (const [sid, o] of others) if (!onArena || duel.ally(sid)) mapChars.push(o.char); // 대결장: 상대 팀은 미니맵에 안 보인다
-      minimap.draw(me, mapChars, cam.yaw, dots, myHome()?.at ?? null, questMarkOn && { ...questCatAt(), mark: questNow.mark });
+      minimap.draw(me, mapChars, cam.yaw, dots, myHome()?.at ?? null, questMarkOn && { ...questCatAt(), mark: questNow.mark }, mercs.marks(onDesert ? 'desert' : onForest ? 'forest' : onSwamp ? 'swamp' : onField ? 'field' : ''));
     }
   }
 

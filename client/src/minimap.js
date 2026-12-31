@@ -6,7 +6,6 @@ import {
   FOREST_GATHER,
   MONSTERS,
 } from '../../shared/world.js';
-import { MERCS } from '../../shared/mercs.js';
 import { ARENA, CAVE, mapCovers, SLOT_MAP, DUEL_SLOT_X, duelSlot } from '../../shared/duel.js';
 import { FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestPathDist, forestDepth, FOREST_PATH_HALF, inForest, FOREST_BOSSES, onForestPath } from '../../shared/forest.js';
 import { DUNGEONS } from '../../shared/dungeon.js';
@@ -255,7 +254,6 @@ function drawArenaBackground(id = 'field') {
 
 // 지도 위 건물·장소 아이콘 (작은 지도는 아이콘만, 큰 지도·크게 키운 작은 지도는 이름도)
 const gates = (where) => DG_ENTRY_GATES.map((g, i) => ({ x: g.x, z: g.z, icon: DUNGEONS[i].icon ?? '🕳️', name: DUNGEONS[i].name, map: DUNGEONS[i].gate.map })).filter((g) => g.map === where);
-const mercPosts = (g) => MERCS.filter((m) => m.at?.[g] && m.rank === '용병').map((m) => ({ x: m.at[g][0], z: m.at[g][1], icon: '🐾', name: `용병 ${m.name}` })); // 고양이 용병 근무 자리
 const MARKS = {
   village: [
     ...PLOTS.map((p) => ({ x: p.x, z: p.z, icon: PLOT_ICON[p.id] ?? '🏗️', name: p.name.replace(/ 터$/, '') })),
@@ -267,25 +265,21 @@ const MARKS = {
     ...PORTALS.filter((p) => p.lock === 'forest').map((p) => ({ x: p.x, z: p.z, icon: inSwamp(PORTALS[p.to].x, PORTALS[p.to].z) ? '🌫️' : '🌲', name: `${p.name} 포탈` })),
     ...PORTALS.filter((p) => p.lock === 'desert').map((p) => ({ x: p.x, z: p.z, icon: '🏜️', name: '사막 포탈' })),
     ...gates('field'),
-    ...mercPosts('field'),
     { x: FIELD_BOSS.x, z: FIELD_BOSS.z, icon: '👑', name: '필드 보스' },
   ],
   forest: [
     ...PORTALS.filter((p) => p.to === 2).map((p) => ({ x: p.x, z: p.z, icon: '🌀', name: '들판 포탈' })),
     ...gates('forest'),
-    ...mercPosts('forest'),
     ...FOREST_BOSSES.map((b) => ({ x: b.x, z: b.z, icon: '👑', name: '숲 보스' })),
   ],
   swamp: [
     ...PORTALS.filter((p) => inSwamp(p.x, p.z)).map((p) => ({ x: p.x, z: p.z, icon: '🌀', name: '들판 포탈' })),
     ...gates('swamp'),
-    ...mercPosts('swamp'),
     { x: SWAMP_NEST.x, z: SWAMP_NEST.z, icon: '👑', name: '늪 보스' },
     { x: SWAMP_TOAD.x, z: SWAMP_TOAD.z, icon: '👑', name: '왕두꺼비' },
   ],
   desert: [
     ...gates('desert'),
-    ...mercPosts('desert'),
     ...PORTALS.filter((p) => inDesert(p.x, p.z)).map((p) => ({ x: p.x, z: p.z, icon: '🌀', name: '들판 포탈' })),
     ...OASES.map((o) => ({ x: o.x, z: o.z, icon: '🌴', name: o.name })),
     ...DESERT_BOSSES.map((b) => ({ x: b.x, z: b.z, icon: '👑', name: MONSTERS[b.kind].name })),
@@ -399,7 +393,7 @@ export function createMinimap(canvas) {
 
   const spreads = new Map(); // 지도판(작은·큰) → 떼어 놓은 아이콘 자리
   // 지도 한 장 그리기: (cx, cz) 를 가운데에 view(m) 까지, yaw 만큼 돌려서. 아이콘·이름은 늘 똑바로 선다
-  function paint(g, W, dpr, map, cx, cz, view, yaw, me, others, party, home, slot, o, quest) {
+  function paint(g, W, dpr, map, cx, cz, view, yaw, me, others, party, home, slot, o, quest, movers) {
     const half = W / 2;
     const s = W / (view * 2);
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -430,6 +424,11 @@ export function createMinimap(canvas) {
       const u = x + (map.x - cx) * s, v = z + (map.z - cz) * s;
       if (Math.hypot(u, v) <= half - o.px * 0.3) seen.push([u * cos - v * sin, u * sin + v * cos, marks[i]]); // 지도 안만
     });
+    for (const m of movers) { // 돌아다니는 것(고양이 용병): 떼어 놓지 않고 있는 자리 그대로
+      if (slot >= 0) break;
+      const u = (m.x - cx) * s, v = (m.z - cz) * s;
+      if (Math.hypot(u, v) <= half - o.px * 0.3) seen.push([u * cos - v * sin, u * sin + v * cos, m]);
+    }
     g.save();
     g.setTransform(1, 0, 0, 1, half, half);
     for (const [x, y, m] of seen) drawMark(g, x, y, m, o.px);
@@ -500,7 +499,7 @@ export function createMinimap(canvas) {
   const ZOOMS = [1, 2, 3];
   function paintBig() {
     if (!last) return;
-    const [me, others, , party, home, quest] = last;
+    const [me, others, , party, home, quest, movers] = last;
     const { map, slot } = pick(me);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const size = bigCanvas.clientWidth;
@@ -511,7 +510,7 @@ export function createMinimap(canvas) {
     const near = (c, m) => Math.max(m - (map.range - view), Math.min(m + (map.range - view), c)); // 지도 밖이 보이지 않게
     const cx = me ? near(me.x, map.x) : map.x;
     const cz = me ? near(me.z, map.z) : map.z;
-    paint(bigCtx, bigCanvas.width, dpr, map, cx, cz, view, 0, me, others, party, home, slot, { px, labels: true, dot: 1.5 }, quest);
+    paint(bigCtx, bigCanvas.width, dpr, map, cx, cz, view, 0, me, others, party, home, slot, { px, labels: true, dot: 1.5 }, quest, movers);
   }
   function setBig(on) {
     if (on && canvas.classList.contains('hidden')) return; // 작은 지도가 숨은 곳(던전·집 안)에서는 열지 않는다
@@ -544,8 +543,9 @@ export function createMinimap(canvas) {
   // me: 내 캐릭터, others: 다른 학생 캐릭터 목록, yaw: 카메라 방향, home: 내 집 자리 [x, z, 문] (null 이면 없음)
   // party: 같은 파티 친구 [{ x, z, colorIndex }] (멀리 있어도 서버가 알려 준 자리. 같은 맵에 있을 때만 금테 두른 큰 점으로)
   // quest: 내 메인 퀘스트 고양이 { x, z, mark: 'take' | 'do' | 'done' } (없으면 null)
-  function draw(me, others, yaw, party = [], home = null, quest = null) {
-    last = [me, others, yaw, party, home, quest];
+  // movers: 지금 맵에서 돌아다니는 고양이 용병 [{ x, z, icon, name }]
+  function draw(me, others, yaw, party = [], home = null, quest = null, movers = []) {
+    last = [me, others, yaw, party, home, quest, movers];
     stampMs = 0;
     const size = canvas.clientWidth;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -573,7 +573,7 @@ export function createMinimap(canvas) {
     const follow = slot < 0 && me;
     const px = Math.max(13, Math.min(22, size * 0.1)) * dpr;
     paint(ctx, canvas.width, dpr, map, follow ? me.x : map.x, follow ? me.z : map.z, follow ? Math.min(map.range, ZOOM) : map.range, yaw,
-      me, others, party, home, slot, { px, labels: size >= 180, dot: 1 }, quest);
+      me, others, party, home, slot, { px, labels: size >= 180, dot: 1 }, quest, movers);
     if (isOpen()) paintBig();
   }
   return {

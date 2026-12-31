@@ -182,16 +182,16 @@ for (const how of ['partyLeave', 'partyDisband', 'gone']) {
   w.say('b', 'partyCreate'); w.say('a', 'partyJoin', 'b'); w.say('b', 'partyReqAnswer', ['a', true]);
   assert.deepEqual([w.last('b', 'party').members.length, w.last('b', 'party').mercs.length], [2, 1], '가입 신청');
 }
-// 단장은 어느 사냥터에나 · 용병은 제 사냥터에서만 (깊은 숲·안개 늪 학생에게 들판 용병이 묻지 않는다)
+// 단장은 어느 사냥터에나 · 용병은 지금 있는 사냥터에서만 (제 사냥터이거나 파견 간 곳)
 {
   const seen = new Set();
   for (let k = 0; k < 40; k++) {
     clock += 60000 * 7;
-    const w = world(8), at = mercAt(mercNo('forest1'), clock, false);
-    w.players.get('a').x = toCm(at.x); w.players.get('a').z = toCm(at.z);
+    const w = world(8), [x, z] = MERCS[mercNo('forest1')].at.forest;
+    w.players.get('a').x = toCm(x); w.players.get('a').z = toCm(z);
     w.step(20, ['a']);
     const i = w.last('a', 'mercAsk');
-    if (i !== undefined) { seen.add(MERCS[i].id); assert.ok(!MERCS[i].at || MERCS[i].at.forest, MERCS[i].id); }
+    if (i !== undefined) { seen.add(MERCS[i].id); assert.ok(!MERCS[i].at || [0, 5000, 10000, 15000, 20000].some((ago) => mercAt(i, clock - ago).g === 'forest'), MERCS[i].id); }
   }
   assert.ok(seen.has('captain') && seen.has('forest1') && seen.has('forest2'), [...seen].join());
 }

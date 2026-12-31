@@ -1,6 +1,7 @@
 // 고양이 용병단 (화면): 용병들의 동작과 대화 (shared/mercs.js · server/mercs.js · docs/고양이_용병단_설계.md · 사무소 건물은 build.js)
 // 단장은 사무소 안(merc-room.js)에 있고, 사냥터 용병들은 아주 가끔 들러 보고하고 쉬다 간다
-// 자리는 서버 시각으로 정해져 모든 화면이 스스로 같은 자리에 그린다. 순찰하다 서 있는 동안 둘레(MERC_LEASH) 몬스터에게 달려가 친다
+// 자리는 서버 시각으로 정해져 모든 화면이 스스로 같은 자리에 그린다. 사냥터 전체를 돌다가 서 있는 동안 둘레(MERC_LEASH) 몬스터에게 달려가 친다
+// 이야기하는 동안은 내 화면에서만 멈춰 있고, 끝나면 돌던 길을 빨리 걸어 따라잡는다 (cat.behind)
 // 때린 피해는 그 몬스터를 맡은 화면(env.owns)만 서버에 알리고(mercHit), 서버가 모두에게 전한다
 // 동료 (server/mercteam.js): 학생과 파티가 된 용병은 그 학생 곁을 따라다니며 그 학생이 때리는 몬스터를 함께 친다. 피해는 그 학생 화면만 알린다(mercAid)
 import * as THREE from 'three';
@@ -48,6 +49,8 @@ const SKILL = {
 };
 
 const W = { SPEED: 1.5, RUN: 3.6, SWING: 2.2, STUCK: 4 }; // 걷기·뛰기 (m/s) · 한 대 사이 (초) · 막혀서 이만큼(초) 못 가면 순찰 자리로
+const CATCH = 1; // 이야기하느라 늦은 만큼 따라잡는 빠르기 (제 걸음에 더하는 배수: 걷기 1.5 × (1 + 1) = 3 m/s, 뛰는 빠르기 3.6 보다 넉넉히 느려야 느린 기기에서도 처지지 않는다)
+const HELD = 4 * 60000; // 이보다 오래(ms) 붙잡아 뒀으면 따라잡지 않고 지금 있을 자리로 옮긴다 (서버는 10분 전 자리까지만 받아 준다: server/mercs.js HELD)
 const LEAVE = 5000; // 사냥터를 떠나기 이만큼(ms) 전에 인사하고 새 몬스터를 쫓지 않는다
 const GREET = 3; // 이만큼(m) 안으로 새로 다가오면 인사
 
@@ -66,7 +69,7 @@ const TALK = {
       ['이만하면 용이 와도 끄떡없겠다냥!'],
       ['오늘 잔치의 주인공은 너다냥!', '제일 큰 놈은 내가 먹겠다냥… 흠흠'],
     ],
-    story: [[`우리 용병단은 ${MERCS.length > 8 ? '열' : '여덟'} 마리다냥`, `들판과 숲과 늪${MERCS.length > 8 ? '과 사막' : ''}에 두 마리씩 나가 있다냥`, `부단장은 ${MERCS.length > 8 ? '네' : '세'} 곳을 돌며 모두를 살핀다냥`], ['가끔 한 마리씩 보고하러 들른다냥', '벽난로 앞 방석은 다들 제일 좋아한다냥']] },
+    story: [[`우리 용병단은 ${MERCS.length > 8 ? '열' : '여덟'} 마리다냥`, `들판과 숲과 늪${MERCS.length > 8 ? '과 사막' : ''}에 두 마리씩 나가 있다냥`, `부단장은 ${MERCS.length > 8 ? '네' : '세'} 곳을 돌며 모두를 살핀다냥`], ['가끔 한 마리씩 보고하러 들른다냥', '벽난로 앞 방석은 다들 제일 좋아한다냥'], ['손이 모자란 사냥터에는 가끔 파견을 보낸다냥', '누가 어디 있는지는 내 책상 위 명부를 봐라냥']] },
   vice: { hi: ['순찰 중이다냥, 이상 없냥?', '부단장 은비다냥'], take: [
       ['마침 손이 모자랐다냥', '이 사냥터를 한 바퀴 정리해 주겠냥?'],
       ['순찰길에 나뭇가지가 자꾸 망토에 걸린다냥', '길가 나무를 좀 손봐 주겠냥?'],
@@ -196,6 +199,7 @@ const TALK = {
 };
 // 사무소에 들른 용병: 인사 · 단장에게 하는 보고 · 단장의 대답
 const VISIT = { hi: ['잠깐 들렀다냥, 금방 다시 나간다냥', '사무소에 오니 마음이 놓인다냥'], go: ['사무소에 들렀다 온다냥!', '단장님께 보고하러 간다냥!'], move: ['다음 사냥터로 간다냥!'],
+  away: ['다른 사냥터로 파견 간다냥!', '파견 명령이다냥, 다녀오겠다냥!'], back: ['파견이 끝났다냥, 내 사냥터로 돌아간다냥!'], out: ['파견 나왔다냥, 여기는 내가 돕겠다냥!', '다른 사냥터 공기는 새롭다냥'],
   report: ['단장님, 오늘도 이상 없습니다냥!', '단장님, 순찰 보고 드립니다냥!'], reply: ['수고 많았다냥, 불 좀 쬐고 가라냥', '든든하다냥, 몸조심해라냥'] };
 // 함께 싸우자는 말 · 함께 가게 됐을 때 · 거절당했을 때 · 헤어질 때
 const JOIN = {
@@ -235,7 +239,7 @@ export function createMercs(env) {
   const made = []; // 만든 용병들: 그리기·막힘은 main.js 가 마을 고양이와 함께 챙긴다
   const now = () => Date.now() + off;
   const mine = () => mercDay(mc, new Date(now() + 9 * 3600e3).toISOString().slice(0, 10));
-  const cats = MERCS.map((def, i) => ({ def, i, char: null, g: '', step: 0, cool: 0, hitT: 0, target: null, stuck: 0, holdT: 0, chaseT: 0, skip: null, near: false }));
+  const cats = MERCS.map((def, i) => ({ def, i, char: null, g: '', step: 0, cool: 0, hitT: 0, target: null, stuck: 0, holdT: 0, chaseT: 0, skip: null, near: false, behind: 0, heldAt: 0 }));
 
   function* make(cat) { // 그 맵에 처음 들어갔을 때 장면마다 한 조각씩 만든다 (다 될 때까지 cat.char 는 비어 있다)
     const { def } = cat;
@@ -272,7 +276,7 @@ export function createMercs(env) {
     if (k) floatQuestMark(cat.mark, cat.char.label);
   }
 
-  // 순찰 자리에서 가장 가까운 몬스터 (필드보스·졸개는 이름이 달라 빠진다)
+  // 순찰하다 선 자리에서 가장 가까운 몬스터 (필드보스·졸개는 이름이 달라 빠진다)
   function prey(p, skip) {
     let best = null, bd = MERC_LEASH;
     for (const m of env.monsters()) {
@@ -432,7 +436,9 @@ export function createMercs(env) {
         cat.part = 0;
         if (!pal) cat.g = '';
       }
-      const p = talking === cat.i ? cat.p : (cat.p = pal ? palSpot(cat, pal, here) : cat.part > 0 ? { g: here, x: cat.char.x, z: cat.char.z, walk: false } : mercAt(cat.i, t, env.open())), on = p.g === here; // 이야기하는 동안은 떠나지 않는다
+      if (pal) cat.behind = 0; else if (cat.behind > 0 && talking !== cat.i) cat.behind = Math.max(0, cat.behind - dt * 1000 * CATCH);
+      const at = t - cat.behind;
+      const p = talking === cat.i ? cat.p : (cat.p = pal ? palSpot(cat, pal, here) : cat.part > 0 ? { g: here, x: cat.char.x, z: cat.char.z, walk: false } : mercAt(cat.i, at, env.open())), on = p.g === here; // 이야기하는 동안은 떠나지 않는다
       if (!cat.char) {
         if (!on || one || !me) continue; // 한 번에 한 마리씩
         one = true;
@@ -443,7 +449,7 @@ export function createMercs(env) {
         if (!done) continue;
       }
       cat.holder.visible = on;
-      if (!on) { if (cat.g && cat.g === here && Math.hypot(cat.char.x - MERC_IN[0], cat.char.z - MERC_IN[1]) > 1) env.puff(cat.char.x, cat.char.z); cat.g = ''; cat.bye = false; continue; }
+      if (!on) { if (cat.g && cat.g === here && Math.hypot(cat.char.x - MERC_IN[0], cat.char.z - MERC_IN[1]) > 1) env.puff(cat.char.x, cat.char.z); cat.g = ''; cat.bye = false; cat.behind = 0; continue; }
       const { char } = cat;
       if (cat.g !== p.g) { cat.g = p.g; cat.stuck = 0; cat.near = true; relax(cat); char.setPose(...(p.pal ? comeFrom(p) : [p.x, p.z]), p.rot ?? 0); }
       if (cat.poseT > 0 && (cat.poseT -= dt) <= 0 && (char.anim === ANIM.TALK || char.anim === ANIM.NOD || char.anim === ANIM.WAVE)) { char.setAnim(ANIM.IDLE); char.actLeft = 0; }
@@ -455,8 +461,8 @@ export function createMercs(env) {
       else if (p.pal) palAct(cat, p, dt);
       else act(cat, p, dt);
       if (cat.line && (cat.lineT -= dt) <= 0 && (!p.pal || Math.hypot(p.o.x - char.x, p.o.z - char.z) < 4 || cat.lineT < -4)) { char.say(cat.line, 5); if (char.actLeft <= 0) char.setAnim(cat.part > 0 || p.pal?.ask ? ANIM.WAVE : ANIM.NOD); cat.poseT = 2; cat.line = ''; }
-      const next = !p.pal && !(cat.part > 0) && talking < 0 && p.g !== 'office' ? mercAt(cat.i, t + LEAVE, env.open()).g : p.g;
-      if (next !== p.g && !cat.bye) { char.say(pick(next === 'office' ? VISIT.go : VISIT.move), 4); if (char.actLeft <= 0) char.setAnim(ANIM.WAVE); }
+      const to = !p.pal && !(cat.part > 0) && talking < 0 && p.g !== 'office' ? mercAt(cat.i, at + LEAVE, env.open()) : p, next = to.g;
+      if (next !== p.g && !cat.bye) { char.say(pick(next === 'office' ? VISIT.go : to.away ? VISIT.away : p.away ? VISIT.back : VISIT.move), 4); if (char.actLeft <= 0) char.setAnim(ANIM.WAVE); }
       cat.bye = next !== p.g;
       if (p.report && !cat.report && talking < 0) { char.say(pick(VISIT.report), 4); pose(cat, ANIM.TALK, 3.5); cat.replyT = 4.5; }
       cat.report = p.report;
@@ -476,7 +482,7 @@ export function createMercs(env) {
     slow++;
   }
 
-  const hello = ({ def, i, p }) => (p?.pal ? (p.pal.ask ? [JOIN[def.id]] : PAL.hi) : i && p?.g === 'office' ? VISIT.hi : TALK[def.id].hi);
+  const hello = ({ def, i, p }) => (p?.pal ? (p.pal.ask ? [JOIN[def.id]] : PAL.hi) : i && p?.g === 'office' ? VISIT.hi : p?.away ? VISIT.out : TALK[def.id].hi);
   const near = (x, z, reach) => {
     let best = -1, bd = reach;
     for (const { char, holder, i } of cats) {
@@ -516,8 +522,14 @@ export function createMercs(env) {
     greeting: (i) => pick(hello(cats[i])),
     gesture: (i) => pose(cats[i], ANIM.TALK, 2.5),
     talkWith: (i) => {
+      if (talking >= 0) { // 붙잡아 둔 만큼 늦었다
+        const cat = cats[talking];
+        cat.behind += now() - cat.heldAt;
+        if (cat.behind > HELD) { cat.behind = 0; if (cat.i && !team.has(cat.i)) { env.puff(cat.char.x, cat.char.z); cat.g = ''; } } // 단장은 늘 제자리
+      }
       talking = i;
       if (i < 0) return;
+      cats[i].heldAt = now();
       const { char } = cats[i], me = env.me();
       relax(cats[i]);
       if (team.get(i)?.sid === env.sid() && Math.hypot(char.x - me.x, char.z - me.z) < PALS.talk) { // 함께 싸우다 바싹 붙어 있으면 한 걸음 물러선다 (겹쳐 서면 내 캐릭터에 가려진다)
@@ -558,6 +570,19 @@ export function createMercs(env) {
       }
     },
     team: () => team,
+    // 지도에 그릴 것: 그 맵에서 지금 용병이 있는 자리 · 둘러볼 차례인 용병의 자리(깃발)
+    marks(g) {
+      const next = env.ready() ? mercNext(mine().q) : null, out = next?.post && GROUNDS[g]?.in(next.x, next.z) ? [{ x: next.x, z: next.z, icon: '🚩', name: next.name }] : [];
+      for (const { def, char, holder, p } of cats) if (def.rank === '용병' && p?.g === g) out.push({ ...(holder?.visible ? { x: char.x, z: char.z } : { x: p.x, z: p.z }), icon: '🐾', name: `용병 ${def.name}` });
+      return out;
+    },
+    // 의뢰를 받거나 알리러 찾아갈 용병: 들판에서 가장 가까운 용병 (받을 수 있는 의뢰가 있는 용병만). 없으면 콩이가 있는 곳 { g, x, z }
+    quester(x, z) {
+      const m = mine(), done = m.q && m.q.h >= m.q.n, far = (p) => Math.hypot(p.x - x, p.z - z);
+      const spots = cats.map(({ i, p }) => ({ i, ...(p ?? mercAt(i, now(), env.open())) })); // 함께 싸우는 중이면 그 학생 곁 (다른 맵이면 g 가 '')
+      const kong = mercNo('field1');
+      return spots.filter((p) => p.g === 'field' && (done || !mercWhy(m, p.i, env.lv(), env.own(), now()))).sort((a, b) => far(a) - far(b))[0] ?? (spots[kong].g ? spots[kong] : { ...mercAt(kong, now(), env.open()) });
+    },
     now, // 서버 시각
     quest: () => (env.ready() ? mine().q : null),
     today: () => mine().ok.length,

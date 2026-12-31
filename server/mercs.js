@@ -12,6 +12,7 @@ import { dailyOpen } from './daily.js';
 import { checkQuest } from './shop.js';
 
 const TALK = 4.5; // 이만큼(m) 안에서 이야기 (server/shop.js questTalk 과 같게)
+const HELD = 10 * 60000; // 이야기하느라 이만큼(ms)까지 뒤처진 자리를 받아 준다
 const HIT_GAP = 1500; // 한 용병이 치는 사이 최소 간격 (ms)
 const ELEM_IDS = Object.keys(ELEMENTS); // monHit 의 속성 번호 (main.js 와 같은 차례)
 const BUSY = 8000; // 학생이 이만큼(ms) 안에 때린 몬스터는 용병이 건드리지 않는다 (학생 경험치를 빼앗지 않게)
@@ -29,8 +30,10 @@ export function setupMercs(room) {
     if (!Number.isInteger(i) || !MERCS[i]) return false;
     const pal = room.state.players.get(room.mercTeam?.owner(i)); // 함께 싸우는 중이면 그 학생 곁에 있다
     if (pal && Math.hypot(fromCm(p.x) - fromCm(pal.x), fromCm(p.z) - fromCm(pal.z)) <= TALK + MERC_LEASH) return true;
-    // 이야기하는 사이 사무소나 다른 사냥터로 옮길 시각이 되면 화면은 말이 끝날 때까지 붙잡아 둔다: 조금 전 자리도 친다
-    return [0, 60000, 180000].some((ago) => { const q = at(i, Date.now() - ago); return Math.hypot(fromCm(p.x) - q.x, fromCm(p.z) - q.z) <= TALK + MERC_LEASH; });
+    // 이야기하는 동안 그 화면은 용병을 붙잡아 둔다 (돌던 길을 가거나 사무소·다른 사냥터로 옮길 시각이 되어도): 10분 전까지 지나온 자리도 친다
+    const now = Date.now(), x = fromCm(p.x), z = fromCm(p.z);
+    for (let ago = 0; ago <= HELD; ago += 5000) { const q = at(i, now - ago); if (Math.hypot(x - q.x, z - q.z) <= TALK + MERC_LEASH) return true; }
+    return false;
   };
 
   // 맡은 의뢰를 센다: ok(의뢰, 학생) 이면 n 만큼 (server/daily.js 가 부른다)
@@ -97,7 +100,7 @@ export function setupMercs(room) {
     room.broadcast('monHit', ['', id, Math.round(q.x * 100), Math.round(q.z * 100), Math.round(catDmg(MERCS[i].lv) * (S?.power ?? 1) * 10), 1, 0, 0, ELEM_IDS.indexOf(MERCS[i].el), last ? (S.freeze ?? 0) * 10 : 0, 0, last ? (S.bind ?? 0) * 10 : 0]); // 고양이 사냥(server/cats.js)처럼: 경험치·부산물은 없다 · 속성은 숫자 색만 (화염술사는 불)
   });
 
-  // 달래의 회복 · 노을의 가락: 차례마다 한 번, 순찰 자리에 서 있을 때 가까이 있는 학생에게 (파티가 아니어도 · 쓰러지거나 잡혀 있으면 빼고 · 회복은 다친 학생에게만)
+  // 달래의 회복 · 노을의 가락: 차례마다 한 번, 순찰하다 서 있을 때 가까이 있는 학생에게 (파티가 아니어도 · 쓰러지거나 잡혀 있으면 빼고 · 회복은 다친 학생에게만)
   const aided = MERCS.map(() => 0);
   room.clock.setInterval(() => MERCS.forEach((m, i) => {
     const S = MERC_SKILLS[m.job], now = Date.now();
