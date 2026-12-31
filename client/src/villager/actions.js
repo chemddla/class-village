@@ -2526,6 +2526,17 @@ Object.assign(ACTIONS, {
       P['spine.rz'] = (P['spine.rz'] ?? 0) + Math.sin(sec * 47) * 0.005 * k;
     },
   },
+  // 멀티샷(궁사 Lv 40): SKILLS.multiShot.gather 초 동안 끝까지 당기며 차지샷 2단계만큼 깊이 앉고, 다 모이면 저절로 놓는다 (main.js GATHER_SHOTS)
+  multiAim: {
+    duration: SKILLS.multiShot.gather, hold: true, equip: 'bow',
+    fn(u, P, fx, sec) {
+      const T = SKILLS.multiShot.gather, k = sm(sec, T * 0.35, T * 0.95);
+      bowPose(0.6 * Math.min(1, sec / (T * 0.6)), P, fx, { power: k });
+      P['spine.rx'] = (P['spine.rx'] ?? 0) + Math.sin(sec * 67) * 0.007 * k;
+      P['spine.rz'] = (P['spine.rz'] ?? 0) + Math.sin(sec * 51) * 0.006 * k;
+    },
+  },
+  multiShot: { duration: CHARGE.back + 0.05, hitAt: 0.01, equip: 'bow', fn: (u, P, fx, sec) => chargeShot(sec, P, fx, 1) },
   longChargeShot: { duration: CHARGE.back + 0.05, hitAt: 0.01, equip: 'bow', fn: (u, P, fx, sec) => chargeShot(sec, P, fx, 0) },
   longChargeShot2: { duration: CHARGE.back + 0.05, hitAt: 0.01, equip: 'bow', fn: (u, P, fx, sec) => chargeShot(sec, P, fx, 1) },
   // 백발백중(궁사 Lv 35 액티브): 살짝 웅크렸다가 몸을 쭉 펴며 활을 머리 옆 위로 번쩍 치켜든다 (hitAt: 다 들어 올린 때 버프가 걸린다)
@@ -2993,7 +3004,7 @@ const BLEND_IN = 0.12; // 서 있다가 일회성 동작을 시작할 때 앞 �
 const CUTS = new Set(['roll', 'hurt', 'hit', 'faint', 'jump', 'ninjaStep']); // 하던 동작을 도중에 끊고 들어오는 동작: 팔은 끊긴 자세에서 이어 붙인다 (equipment.js linkArms)
 // 기본 공격을 휘두르다 곧바로 넘어가는 스킬: 팔·무기·몸을 모두 앞 자세에서 이어 붙인다 (안 섞으면 무기가 한 장면에 순간이동한다)
 const SKILL_CUTS = new Set(['clubStrike', 'swordStrike', 'swordWhirl', 'knightStrike', 'knightWhirl', 'knightGuard', 'knightStance', 'knightTaunt', 'greatStrike', 'greatThrust', 'greatCrash', 'greatWhirl', 'twinStrike', 'twinWhirl', 'twinGale', 'twinFlurry', 'twinSwift',
-  'bowStrike', 'bowVolley', 'longCharge', 'longSureShot', 'streamShot', 'buckshot', 'setTrap', 'dogCall', 'daggerStrike', 'daggerGale', 'daggerGaleX', 'daggerStab9', 'rogueHaste', 'knifeShadow', 'knifeExecute', 'ninjaStealth', 'starStorm',
+  'bowStrike', 'bowVolley', 'longCharge', 'multiAim', 'boomAim', 'quickLoad', 'longSureShot', 'streamShot', 'buckshot', 'setTrap', 'dogCall', 'daggerStrike', 'daggerGale', 'daggerGaleX', 'daggerStab9', 'rogueHaste', 'knifeShadow', 'knifeExecute', 'ninjaStealth', 'starStorm',
   'staffMeditate', 'staffFireball', 'staffFlameball', 'fireNova', 'bookIceArrow', 'iceStorm', 'bandChain', 'bandDischarge', 'healCast', 'blessCast', 'healAllCast', 'protectCast', 'harpSong', 'harpSwift', 'maceSlam', 'maceRush', 'knifeSlip']);
 // 벤 직후 곧장 기본 1타로 잇는 대시·더블 점프 공격 (main.js JOB2_CHAIN. 쌍검은 dual-actions.js blendPrev)
 const CHAINS = new Set(['swordDash', 'swordSlam', 'greatDash', 'greatSlam', 'healDash', 'healSlam', 'staffDash', 'staffSlam', 'maceFlip', 'daggerDash2', 'daggerSlam', 'ninjaDash', 'ninjaDive']);
@@ -3172,4 +3183,4 @@ export function createAnimator(rate = 18) {
 }
 
 // 다른 파일에서 동작을 만들 때 쓰는 도우미 (2차 전직 무기 동작: great-actions.js)
-export const POSE = { kf, mix, unit, slerpDir, gripPath, crouch, wideStance, twoHand, sm, SIDES, legs, BLEND_IN, BLEND_OUT, key, swordPath, swordLeftArm, SHOULDER_R, REACH }; // key·swordPath…: 한 손 쥐기 키 (암살자 나이프 동작)
+export const POSE = { bowPose, kf, mix, unit, slerpDir, gripPath, crouch, wideStance, twoHand, sm, SIDES, legs, BLEND_IN, BLEND_OUT, key, swordPath, swordLeftArm, SHOULDER_R, REACH }; // key·swordPath…: 한 손 쥐기 키 (암살자 나이프 동작)

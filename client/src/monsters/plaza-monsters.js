@@ -1508,6 +1508,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       bindLeft = Math.max(bindLeft, sec);
       bindAt ??= [px, pz];
     },
+    get hobbled() { return bindLeft > 0; }, // 묶여 있나 (애로우붐은 묶인 몬스터를 밀지 않는다)
     // 기절 (STATUS.stun): sec 초 동안 행동불능 — 덫에 묶인 것과 같이 못 걷고 공격·스킬도 못 함. stunned 로 별을 그린다
     stun(sec) {
       if (!(sec > 0) || px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn') return;

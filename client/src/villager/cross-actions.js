@@ -42,6 +42,8 @@ const crossShot = {
 };
 ACTIONS.crossShot = crossShot;
 ACTIONS.crossShot2 = { ...crossShot };
+ACTIONS.crossLucky = { ...crossShot }; // 럭샷: 몸짓은 같고 볼트가 두 발 (main.js hitFx)
+ACTIONS.crossLucky2 = { ...crossShot };
 
 // 장전 (탄창을 다 쓰면): 석궁을 허리로 내려 앞 끝을 아래로 · 크랭크를 돌려 시위를 걸쇠까지 당기고 · 볼트를 얹는다
 ACTIONS.crossReload = {
@@ -56,6 +58,19 @@ ACTIONS.crossReload = {
     P['spine.rx'] = 0.18 * low; // 내려다보며
     P['head.rx'] = 0.2 * low;
     P['spine.ry'] = -0.25 * (1 - low);
+  },
+};
+
+// 퀵로딩 (Lv 40): 장전과 같은 몸짓을 아주 빠르게 하고 크랭크를 더 여러 바퀴 돌린다. 다 감은 때(hitAt) 버프가 켜진다 (quick-load.js)
+ACTIONS.quickLoad = {
+  duration: 0.55, hitAt: 0.68, equip: 'crossbow', rate: 34,
+  fn(u, P, fx, sec) {
+    ACTIONS.crossReload.fn(u, P, fx, sec);
+    fx.crank *= 2;
+    P['spine.rz'] = Math.sin(sec * 80) * 0.02 * kf(u, [0.2, 0], [0.3, 1], [0.62, 1], [0.7, 0]); // 힘껏 돌리느라 들썩
+    const up = kf(u, [0.68, 0], [0.8, 1], [1, 0]); // 다 걸고 어깨로 척
+    P['spine.rx'] -= 0.1 * up;
+    P['root.sy'] = 0.03 * up;
   },
 };
 

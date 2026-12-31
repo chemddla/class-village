@@ -178,7 +178,7 @@ export function job2Clear(p) {
   const tool = JOB2[p.j2]?.tool;
   if (tool) p.own = ownText(ownList(p.own).filter((k) => k !== tool));
   p.j2 = '';
-  p.dg = 0; // 사냥개: 다시 사냥꾼이 되면 꺼진 채로
+  p.dg = p.hk = 0; // 사냥개·사냥매: 다시 사냥꾼이 되면 꺼진 채로
   p.jq = '';
   p.js = 0;
   p.jn = 0;

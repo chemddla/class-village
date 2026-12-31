@@ -160,6 +160,7 @@ const ACTS = {
   [ANIM.MACE1]: 'maceSwing1', [ANIM.MACE2]: 'maceSwing2', [ANIM.MACE3]: 'maceSwing3', [ANIM.MACE_RUSH]: 'maceRush', // 성전사 메이스 3타 (mace-actions.js)
   [ANIM.STAFF_SWING1]: 'staffSwing1', [ANIM.STAFF_SWING2]: 'staffSwing2', [ANIM.STAFF_SWING3]: 'staffSwing3', // 사제 십장 3타 (staff-actions.js)
   [ANIM.HEAL_POUND1]: 'healPound1', [ANIM.HEAL_POUND2]: 'healPound2', [ANIM.HEAL_POUND3]: 'healPound3', // 힐러 십자가 내려찍기 (healer-actions.js)
+  [ANIM.MULTI_AIM]: 'multiAim', [ANIM.MULTI_SHOT]: 'multiShot', [ANIM.QUICK_LOAD]: 'quickLoad', [ANIM.CROSS_LUCKY]: 'crossLucky', [ANIM.CROSS_LUCKY2]: 'crossLucky2', [ANIM.BOOM_AIM]: 'boomAim', [ANIM.BOOM_SHOT]: 'boomShot', // Lv 40 궁수
   [ANIM.SET_TRAP]: 'setTrap', [ANIM.DOG_CALL]: 'dogCall', // 사냥꾼 (hunt-actions.js)
   [ANIM.CHARGE]: 'longCharge', [ANIM.CHARGE_SHOT]: 'longChargeShot', [ANIM.CHARGE_SHOT2]: 'longChargeShot2', [ANIM.SURE_SHOT]: 'longSureShot', // 차지샷 · 백발백중 (궁사 2차 액티브)
   [ANIM.GALE]: 'daggerGale', // 질풍베기 (도적 스킬)
@@ -184,7 +185,7 @@ const CONTINUES = { [ANIM.HEAL_AIR]: ANIM.JUMP, [ANIM.HEAL_SLAM]: ANIM.FLIP, [AN
 const RESUMES = { [ANIM.GREAT_SLASH3]: [ANIM.GREAT_SLASH3C, GREAT_SLASH3C.raise] };
 // 반복형은 정해 둔 시간, 쓰러지기는 누운 채 잠시 있다가 일어남
 // 입질 기다리기는 낚시가 끝날 때까지 (main.js 가 다시 이어 줌), 활 조준은 공격키를 뗄 때까지 (main.js 가 끝낸다)
-const LOOP_TIME = { talk: 60, nod: 60, sitEat: 600, sitDrink: 600, sitStraw: 600, sitRead: 600, workHammer: 60, workSaw: 60, workPlane: 60, workBellows: 60, workGrind: 60, workPestle: 60, workShake: 60, workArrange: 60, workPin: 60, workRead: 60, workInspect: 60, workDust: 60, workWeigh: 60, workWrite: 60, workFeed: 60, workRope: 60, workLookout: 60, workSnip: 60, workComb: 60, workFold: 60, workMeasure: 60, sitCount: 60, sitStamp: 60, sitWrite: 60, sit: 600, wave: 1.6, cheer: 1.6, faint: 3.5, fishWait: 60, bowAim: 60, kneelAim: 60, slingAim: 60, staffCharge: 60, bandZap: 60, bowStrike: 60, longCharge: 60, staffMeditate: 600, knightGuard: 600, greatWhirl: 60, iceStorm: 60, cuffed: 600 }; // 기 모으기도 떼거나 다 모을 때까지 (main.js 가 끝낸다)
+const LOOP_TIME = { talk: 60, nod: 60, sitEat: 600, sitDrink: 600, sitStraw: 600, sitRead: 600, workHammer: 60, workSaw: 60, workPlane: 60, workBellows: 60, workGrind: 60, workPestle: 60, workShake: 60, workArrange: 60, workPin: 60, workRead: 60, workInspect: 60, workDust: 60, workWeigh: 60, workWrite: 60, workFeed: 60, workRope: 60, workLookout: 60, workSnip: 60, workComb: 60, workFold: 60, workMeasure: 60, sitCount: 60, sitStamp: 60, sitWrite: 60, sit: 600, wave: 1.6, cheer: 1.6, faint: 3.5, fishWait: 60, bowAim: 60, kneelAim: 60, slingAim: 60, staffCharge: 60, bandZap: 60, bowStrike: 60, longCharge: 60, multiAim: 60, boomAim: 60, staffMeditate: 600, knightGuard: 600, greatWhirl: 60, iceStorm: 60, cuffed: 600 }; // 기 모으기도 떼거나 다 모을 때까지 (main.js 가 끝낸다)
 // 뛰어오른 뒤 발이 땅에 닿는 시각(초): 액션의 높이 곡선이 0이 되는 때 (jump: 진행도 0.78, flip: 0.74)
 export const BOW_SLAM_LAND = 0.85; // 활 더블 점프 공격은 쏠 틈을 두려고 조금 더 떠 있다가 내려앉는다
 export const LAND = { jump: 0.78 * ACTIONS.jump.duration + 0.015, flip: 0.74 * ACTIONS.flip.duration };
@@ -212,12 +213,13 @@ export const QUICK_SWINGS = new Set([ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, A
 // 공격 속도(Character.tempo: 음유시인 '신나는 가락' · '신속의 노래')가 듣는 동작 = 땅에서 하는 기본 공격. 점프·대시 공격은 떨어지고 달려드는 때와 묶여 있어 뺀다
 const BASIC_SWINGS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM.SLASH1, ANIM.SLASH2, ANIM.SLASH3, ANIM.SLASH4, ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.ROGUE5, ANIM.ROGUE6, ANIM.ROGUE7, ANIM.KNIFE1, ANIM.KNIFE2, ANIM.KNIFE3, ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN3,
   ANIM.GREAT_SLASH, ANIM.GREAT_SLASH2, ANIM.GREAT_SLASH3, ANIM.GREAT_SLASH3C, ANIM.HEAL_POUND1, ANIM.HEAL_POUND2, ANIM.HEAL_POUND3, ANIM.STAFF_SWING1, ANIM.STAFF_SWING2, ANIM.STAFF_SWING3, ANIM.MACE1, ANIM.MACE2, ANIM.MACE3, ANIM.HARP_STRUM1, ANIM.HARP_STRUM2, ANIM.HARP_STRUM3, ANIM.STAR1, ANIM.STAR2, ANIM.STAR3,
-  ANIM.BOW_AIM, ANIM.BOW_SHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.CROSS_RELOAD, ANIM.STAFF_CAST, ANIM.STAFF_FIRE, ANIM.STAFF_BIG]);
+  ANIM.BOW_AIM, ANIM.BOW_SHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.CROSS_LUCKY, ANIM.CROSS_LUCKY2, ANIM.CROSS_RELOAD, ANIM.STAFF_CAST, ANIM.STAFF_FIRE, ANIM.STAFF_BIG]);
 // 성전사가 메이스로 하는 기본·대시·점프 공격: 맞아도 끊기지 않는 대신 (main.js getHit) 느리다
 const MACE_ACTS = new Set([ANIM.MACE1, ANIM.MACE2, ANIM.MACE3, ANIM.HEAL_DASH, ANIM.HEAL_AIR, ANIM.HEAL_SLAM]);
 const MACE_RATE = 0.85;
 export const isMaceSwing = (c, a) => TOOLS[c.tool] === 'woodMace' && MACE_ACTS.has(a);
-export const swingRate = (c, a) => (QUICK_SWINGS.has(a) ? c.aspd ?? 1 : 1) * (BASIC_SWINGS.has(a) ? c.tempo ?? 1 : 1) * (isMaceSwing(c, a) ? MACE_RATE : 1);
+const DRAW_ACTS = new Set([ANIM.BOW_AIM, ANIM.CHARGE, ANIM.MULTI_AIM]); // 빠른 준비(궁사 Lv 40, Character.drawK)로 빨라지는 당기기·기 모으기
+export const swingRate = (c, a) => (QUICK_SWINGS.has(a) ? c.aspd ?? 1 : 1) * (DRAW_ACTS.has(a) ? c.drawK ?? 1 : 1) * (BASIC_SWINGS.has(a) ? c.tempo ?? 1 : 1) * (isMaceSwing(c, a) ? MACE_RATE : 1);
 export const actTime = (a) => LOOP_TIME[ACTS[a]] ?? ACTIONS[ACTS[a]]?.duration ?? 0;
 
 // 말풍선 그림 모음: 말 → 처음 만든 말풍선 (최근 BUBBLE_KEEP 개만, 오래된 것부터 버림)

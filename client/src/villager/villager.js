@@ -23,6 +23,7 @@ import './storm-actions.js'; // 전격술사 방전 (ACTIONS 에 더한다)
 import './hunt-actions.js'; // 사냥꾼 덫 설치 동작 (ACTIONS 에 더한다)
 import './work-actions.js'; // 고양이 NPC 가 건물에서 일하는 동작 (ACTIONS 에 더한다)
 import { makeTrap } from '../trap-model.js';
+import { holdCharge } from '../boom-charge.js';
 import { EQUIPMENT, attachEquipment, disposeEquipment, updateEquipment, straightenWrists, linkArms } from './equipment.js';
 import { resolveArmCollision } from './collision.js';
 
@@ -4162,6 +4163,7 @@ export function createVillager(options = {}, { texScale = 1, hairSegs = 720, seg
       rig.rightSocket.add(rig.handTrap);
     }
     if (rig.handTrap) rig.handTrap.visible = !!fx.trapHand;
+    holdCharge(rig, fx); // 애로우붐: 손·화살의 폭약
     resolveArmCollision(rig, dt); // 팔이 몸·옷 속으로 들어가지 않게 (장비 IK까지 끝난 뒤)
     straightenWrists(rig); // 팔꿈치가 옮겨진 뒤에도 손목은 아래팔과 한 줄로
     const two = EQUIPMENT[state.equipment]?.twoHand != null;

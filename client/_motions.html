@@ -29,7 +29,7 @@ const names = [...used].filter((n) => ACTIONS[n]);
 // 공중 공격은 뛰어오른 도중에 이어받는다
 const AIR = (n) => (/Air2$/.test(n) ? ({ starAir2: 'ninjaJump2' })[n] ?? n.replace('Air2', 'Air') : /Air$/.test(n) ? 'jump' : n === 'ninjaDive' ? 'ninjaFlip' : /Slam$/.test(n) && n !== 'maceSlam' ? 'flip' : null);
 // 동작이 정하지 않은 무기는 그 직업 것으로
-const TOOL = (n) => (/^harp/.test(n) ? 'woodHarp' : /^mace/.test(n) ? 'woodMace' : /^(healCast|blessCast|protectCast|healAllCast)/.test(n) ? 'crossStaff' : /^band/.test(n) ? 'stormBand' : /^long/.test(n) ? 'longBow' : /^(setTrap|dogCall)/.test(n) ? 'huntBow' : /^ninja(Jump|Flip|Step)/.test(n) ? 'shuriken' : null);
+const TOOL = (n) => (/^harp/.test(n) ? 'woodHarp' : /^mace/.test(n) ? 'woodMace' : /^(healCast|blessCast|protectCast|healAllCast)/.test(n) ? 'crossStaff' : /^band/.test(n) ? 'stormBand' : /^(long|multi)/.test(n) ? 'longBow' : /^(setTrap|dogCall|boom)/.test(n) ? 'huntBow' : /^ninja(Jump|Flip|Step)/.test(n) ? 'shuriken' : null);
 // 이어 치기: [앞 타, 넘어가는 때(초), 다음 타] (main.js COMBO_AT)
 const G = await import('./src/villager/great-actions.js');
 const CHAIN = {};
@@ -42,7 +42,7 @@ for (const [a, t, b] of [['clubSmash', 0.47, 'clubSmash2'], ['clubSmash2', 0.405
   ['staffSwing1', 0.42, 'staffSwing2'], ['staffSwing2', 0.36, 'staffSwing3'], ['maceSwing1', 0.56, 'maceSwing2'], ['maceSwing2', 0.56, 'maceSwing3'],
   ['harpStrum1', 0.5, 'harpStrum2'], ['harpStrum2', 0.5, 'harpStrum3'], ['bowAim', 1, 'bowRelease'], ['bowAim', 1, 'bowRelease2'], ['kneelAim', 1, 'kneelRelease'], ['kneelAim', 1, 'kneelRelease2'],
   ['staffCharge', 0.8, 'staffFire'], ['staffCharge', 1.2, 'staffBig'], ['slingAim', 0.8, 'slingRelease'], ['bowStrike', 1.2, 'bowStrikeShot'], ['longCharge', 0.8, 'longChargeShot'], ['longCharge', 1.9, 'longChargeShot2'],
-  ['fishCast', 1.2, 'fishWait'], ['fishWait', 1, 'fishCatch'], ['sitDown', 0.8, 'sit'], ['iceStorm', 1, 'iceStormEnd']]) CHAIN[b] ??= [...(CHAIN[a] ?? []), [a, t]];
+  ['multiAim', 1, 'multiShot'], ['boomAim', 1.2, 'boomShot'], ['fishCast', 1.2, 'fishWait'], ['fishWait', 1, 'fishCatch'], ['sitDown', 0.8, 'sit'], ['iceStorm', 1, 'iceStormEnd']]) CHAIN[b] ??= [...(CHAIN[a] ?? []), [a, t]];
 // ?who=girl · ?who=cat · &look={"outfit":"dress","hat":"floppy"} 로 다른 몸·옷
 const qs = new URLSearchParams(location.search);
 const COAT = qs.get('coat') ?? 'cheese';

@@ -13,7 +13,7 @@ import {
   PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, shareBonus, levelOf, xpAt, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
   ELEMENTS, TELEPORT, canTeleport, PLAYER_STATUS,
   MQ_VER, mqMigrate, mainTalked, mainHunt, huntGot, huntText, varietyGot, varietySum, jobActive, job2Active, JOB2_QUESTS, questList, MAIN_QUEST, TUT_VER, tutMigrate,
-  DOG_NAME, DOG_COATS, DOG_ON, dogCoat, dogOn, AURA_OFF,
+  DOG_NAME, DOG_COATS, DOG_ON, dogCoat, dogOn, HAWK_NAME, HAWK_COATS, knowsSkill, AURA_OFF,
   huntXp,
 } from '../shared/world.js';
 // 11-30 꽃 키우기 전 꺾은 꽃 이름 → 지금 이름 (보라 장미는 없어서 보라 튤립)
@@ -196,6 +196,8 @@ const Player = schema({
   qk: 'uint8', // 강타 스킬 퀘스트: 나무 몽둥이로 몬스터를 맞힌 수 (SKILL_QUESTS), 배운 뒤에는 단계 (STRIKE_QK)
   dog: 'string', // 사냥개 이름 (사냥꾼만)
   dg: 'uint8', // 사냥개 패시브: 털색+1 (0 = 아직 안 고름) · DOG_ON 비트면 켬 (shared/world.js dogCoat·dogOn) · 사제·음유시인은 AURA_OFF 비트면 오라 끔 (auraOn)
+  hw: 'string', // 사냥매 이름 (사냥꾼만)
+  hk: 'uint8', // 사냥매 패시브: 깃털 색+1 (0 = 아직 안 고름) · DOG_ON 비트면 켬 (dg 와 같은 꼴)
   j2: 'string', // 2차 직업 (shared/world.js JOB2 열쇠, 비어 있으면 아직). 2차 전직 퀘스트 마지막 단계에 무기를 만들면 정해지고, 바꾸려면 마을회관에서 돈을 낸다 (server/job2.js · jobchange.js)
   jq: 'string', // 2차 전직 퀘스트: 진행 중인 갈래 (JOB2 열쇠, 비어 있으면 안 고름). 포기하면 비운다
   js: 'uint8', // 2차 전직 퀘스트: 진행 중인 단계 (1~3, 0 = 안 고름) · 전직한 뒤에는 Lv 35 스킬 퀘스트의 단계 (0 = 1단계)
@@ -353,8 +355,8 @@ const rooms = new Set(); // 지금 열린 마을들 (서버를 끌 때 모두 �
 const safeJson = (s) => { try { return JSON.parse(s); } catch { return null; } };
 
 // 사냥개 이름: 학생 이름과 같은 규칙 (10자 · 조절 문자·<> 지움) · 비우면 바둑이
-function cleanDog(n) {
-  return String(n ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, DOG_NAME.max) || DOG_NAME.none;
+function cleanDog(n, N = DOG_NAME) {
+  return String(n ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, N.max) || N.none;
 }
 function cleanName(n) {
   const s = String(n ?? '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 10);
@@ -1289,6 +1291,25 @@ class VillageRoom extends Room {
       if (!p || p.j2 !== 'hunt' || dogCoat(p.dg) < 0) return;
       p.dg = (p.dg & 7) | (on ? DOG_ON : 0);
     });
+    // 사냥매 (사냥꾼 Lv 40 패시브): 깃털 색·이름 고르기 · 켜고 끄기 · 내리꽂는 자리 [x cm, z cm] 를 같은 맵 친구들에게
+    const hawkOwner = (client) => { const p = this.state.players.get(client.sessionId); return p && p.j2 === 'hunt' && knowsSkill('hawk', p.sk, p.job, levelOf(p.xp).lv, p.j2) ? p : null; };
+    this.onMessage('hawkSet', (client, d) => {
+      const p = hawkOwner(client);
+      if (!p || !Array.isArray(d) || !Number.isInteger(d[0]) || d[0] < 0 || d[0] >= HAWK_COATS || typeof d[1] !== 'string') return;
+      p.hw = cleanDog(d[1], HAWK_NAME);
+      p.hk = (p.hk & DOG_ON) | (d[0] + 1);
+    });
+    this.onMessage('hawkOn', (client, on) => {
+      const p = hawkOwner(client);
+      if (p && dogCoat(p.hk) >= 0) p.hk = (p.hk & 7) | (on ? DOG_ON : 0);
+    });
+    this.onMessage('hawkDive', (client, d) => {
+      const p = hawkOwner(client);
+      if (!p || !dogOn(p.hk) || !Array.isArray(d) || d.length !== 2 || !d.every(Number.isFinite) || Math.hypot(d[0] - p.x, d[1] - p.z) > 2500) return;
+      const onMap = (q) => q && mapKey(fromCm(q.x), fromCm(q.z), inField(fromCm(q.x), fromCm(q.z)));
+      const here = onMap(p), msg = [client.sessionId, Math.round(d[0]), Math.round(d[1])];
+      for (const c of this.clients) if (c !== client && onMap(this.state.players.get(c.sessionId)) === here) c.send('hawkDive', msg);
+    });
     this.onMessage('dogSync', (client, d) => {
       const p = this.state.players.get(client.sessionId);
       if (!p || p.j2 !== 'hunt' || !dogOn(p.dg) || !Array.isArray(d) || d.length !== 5 || !d.every(Number.isFinite)) return;
@@ -2209,7 +2230,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, tutv: TUT_VER, mq: p.mq, mqv: MQ_VER, mt: p.mt, mk: p.mk || undefined, tq: p.tq, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, jq: p.jq, js: p.js, jn: p.jn, jv: p.jv || undefined, s35: 1, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, ti: p.ti, tt: p.tt, st: Object.fromEntries(p.st ?? []), en: p.en, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, qs: who.qs === null ? undefined : who.qs ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, mc: who.mc, oa: who.oa || undefined, tl: who.tl, ms: who.ms, ml: who.ml,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, tutv: TUT_VER, mq: p.mq, mqv: MQ_VER, mt: p.mt, mk: p.mk || undefined, tq: p.tq, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, hw: p.hw || undefined, hk: p.hk || undefined, jq: p.jq, js: p.js, jn: p.jn, jv: p.jv || undefined, s35: 1, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, ti: p.ti, tt: p.tt, st: Object.fromEntries(p.st ?? []), en: p.en, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, qs: who.qs === null ? undefined : who.qs ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, mc: who.mc, oa: who.oa || undefined, tl: who.tl, ms: who.ms, ml: who.ml,
     });
   }
   saveAll() {
@@ -2242,6 +2263,8 @@ class VillageRoom extends Room {
     const j2ok = (k) => typeof k === 'string' && Object.hasOwn(JOB2, k) && JOB2[k].base === p.job;
     p.j2 = j2ok(save.j2) ? save.j2 : '';
     p.dog = p.j2 === 'hunt' && typeof save.dog === 'string' ? cleanDog(save.dog) : '';
+    p.hw = p.j2 === 'hunt' && typeof save.hw === 'string' ? cleanDog(save.hw, HAWK_NAME) : '';
+    p.hk = p.j2 === 'hunt' && dogCoat(n(save.hk, 15)) < HAWK_COATS ? n(save.hk, 15) : 0;
     p.dg = p.j2 === 'hunt' && dogCoat(n(save.dg, 15)) < DOG_COATS ? n(save.dg, 15) : JOB2[p.j2]?.aura ? n(save.dg, 255) & AURA_OFF : 0;
     p.jq = !p.j2 && j2ok(save.jq) ? save.jq : '';
     const sid = job2Active(p.j2); // Lv 35 스킬 퀘스트 (js·jn 을 이어 쓴다)
@@ -2327,6 +2350,8 @@ class VillageRoom extends Room {
     p.j2 = '';
     p.dog = '';
     p.dg = 0;
+    p.hw = '';
+    p.hk = 0;
     p.jq = '';
     p.js = 0;
     p.jn = 0;

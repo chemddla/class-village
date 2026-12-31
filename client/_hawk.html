@@ -1,0 +1,70 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8" /><title>사냥매 모형 점검</title>
+<style>body{margin:0;background:#fff;font-family:sans-serif;color:#4a3b2a}#bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px}button{font-size:15px;padding:6px 14px;border:2px solid #4a3b2a;border-radius:10px;background:#fff;cursor:pointer}button.on{background:#ffe08a}#live{display:block;width:100%;height:calc(100vh - 190px);touch-action:none}#out{width:100%;display:block}#out:not([src]){display:none}#ico svg{width:1em;height:1em;display:block}#ico{display:flex;gap:18px;align-items:center;padding:12px}</style></head>
+<body><div id="bar"></div><canvas id="live"></canvas><img id="out"><div id="ico"></div>
+<script type="module">
+// 위: 움직이는 매 셋 (단추로 동작, 끌어서 돌리고 굴려서 당긴다). 아래: 깃털 색 × 동작 × 각도를 한 장에 펼친다
+// 콘솔: show(['fly','flap','dive','strike'], { rots: [40, 90, 180], pitch: 15 }) · 'flap@0.3' 처럼 쓰면 그 시각(초)의 모습 · icons() 아이콘을 크기별로
+import * as THREE from 'three';
+import { createHawk, FEATHERS, HAWK_MOTIONS } from '/src/hawk.js';
+const $ = (id) => document.getElementById(id), D = Math.PI / 180;
+const scene = () => { const s = new THREE.Scene(); s.background = new THREE.Color('#cfe9f7'); s.add(new THREE.HemisphereLight('#fff', '#b9c99a', 2)); const l = new THREE.DirectionalLight('#fff', 2); l.position.set(3, 6, 4); s.add(l); return s; };
+const make = (coat) => { const h = createHawk({ coat, outlineScale: 0.65 }); h.root.scale.setScalar(5.2); return h; };
+const look = (cam, rot, pitch, dist) => { const y = rot * D, p = pitch * D; cam.position.set(Math.sin(y) * Math.cos(p) * dist, Math.sin(p) * dist, Math.cos(y) * Math.cos(p) * dist); cam.lookAt(0, 0, 0); };
+
+const W = 250, H = 190, s = scene(), cam = new THREE.PerspectiveCamera(24, W / H, 0.05, 100);
+let R = null;
+window.show = (acts, { rots = [35, 90, 180], pitch = 12, coats = [0, 1, 2], at = 0.25, dist = 2.9, tilt = [0, 0], px = 1 } = {}) => {
+  if (!R) R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  R.setPixelRatio(px); R.setSize(W, H);
+  $('live').style.display = $('bar').style.display = 'none';
+  const c = document.createElement('canvas'); c.width = W * px * rots.length * acts.length; c.height = H * px * coats.length; const g = c.getContext('2d'); g.scale(px, px); g.font = 'bold 14px sans-serif';
+  coats.forEach((k, r) => acts.forEach((a, i) => {
+    const h = make(k); s.add(h.root); const [nm, when = at] = a.split('@'); h.play(nm); h.tilt(...tilt); for (let n = 0; n < when * 60; n++) h.update(1 / 60);
+    rots.forEach((d, q) => { look(cam, d, pitch, dist); R.render(s, cam); const x = (i * rots.length + q) * W; g.drawImage(R.domElement, x, r * H, W, H); g.fillText(a, x + 5, r * H + 16); });
+    s.remove(h.root); h.dispose();
+  }));
+  $('out').src = c.toDataURL(); return 'ok';
+};
+window.icons = async (name = 'hawk') => {
+  const { ICO } = await import('/src/icons.js');
+  $('ico').innerHTML = [110, 64, 42, 28, 20].map((n) => `<span style="font-size:${n}px;line-height:1">${ICO[name]}</span>`).join('');
+  return 'ok';
+};
+
+// ── 움직이는 매 셋 ──
+const LS = scene(), LC = new THREE.PerspectiveCamera(24, 2, 0.05, 100), LR = new THREE.WebGLRenderer({ canvas: $('live'), antialias: true });
+LR.setPixelRatio(devicePixelRatio);
+const birds = FEATHERS.map((f, i) => { const h = make(i), g = new THREE.Group(); g.position.x = (i - 1) * 1.3; g.add(h.root); LS.add(g); return h; });
+let act = '', cyc = 0, rot = 30, pit = 14, dist = 5.6;
+const LIST = { fly: HAWK_MOTIONS.fly.label, flap: HAWK_MOTIONS.flap.label, dive: HAWK_MOTIONS.dive.label, strike: HAWK_MOTIONS.strike.label, hunt: '쫓기 → 꽂기 → 채기' };
+const set = (a) => { act = a; cyc = 0; for (const b of $('bar').querySelectorAll('button')) b.classList.toggle('on', b.dataset.a === a); if (a !== 'hunt') for (const h of birds) { h.play(a); h.tilt(0, 0); } };
+$('bar').innerHTML = Object.entries(LIST).map(([k, v]) => `<button data-a="${k}">${v}</button>`).join('') + '<span>끌면 돌아가고, 굴리면 가까워져요 · 왼쪽부터 ' + FEATHERS.map((f) => f.name).join(' · ') + '</span>';
+$('bar').onclick = (e) => { const a = e.target.dataset?.a; if (a) set(a); };
+$('live').onpointermove = (e) => { if (e.buttons) { rot -= e.movementX * 0.5; pit = Math.max(-85, Math.min(85, pit + e.movementY * 0.4)); } };
+$('live').onpointerdown = (e) => $('live').setPointerCapture(e.pointerId);
+$('live').onwheel = (e) => { e.preventDefault(); dist = Math.max(2, Math.min(16, dist * (1 + e.deltaY * 0.001))); };
+// 게임과 같은 때맞춤 (hunt-hawk.js: 꽂기 0.26초 · 솟기 0.5초)
+const hunt = (dt) => {
+  const a = cyc; cyc += dt; const on = (x) => a <= x && cyc > x;
+  for (const h of birds) {
+    if (on(0)) h.play('flap'); if (on(1.4)) h.play('dive'); if (on(1.66)) h.play('strike');
+    const u = cyc; h.tilt(0, u < 1.4 ? 0 : u < 1.66 ? 1.05 * Math.min(1, (u - 1.4) / 0.09) : 1.05 * Math.exp(-9 * (u - 1.66)) - 0.35 * Math.min(1, (u - 1.66) * 6) * Math.max(0, 1 - (u - 1.66) / 0.5));
+  }
+  if (cyc > 2.16) cyc = 0;
+};
+let last = performance.now();
+const tick = (now) => {
+  requestAnimationFrame(tick);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const w = $('live').clientWidth, h = $('live').clientHeight;
+  if (!w) return;
+  LR.setSize(w, h, false); LC.aspect = w / h; LC.updateProjectionMatrix();
+  if (act === 'hunt') hunt(dt); else if (act === 'strike' && (cyc += dt) > 1) { cyc = 0; for (const b of birds) b.play('strike'); }
+  for (const b of birds) { b.root.rotation.y = rot * D; b.root.parent.rotation.set(0, 0, 0); b.update(dt); }
+  look(LC, 0, pit, dist * Math.max(1, 2 / LC.aspect)); LR.render(LS, LC);
+};
+set('fly'); requestAnimationFrame(tick);
+icons();
+document.head.insertAdjacentHTML('beforeend', '<style>vite-error-overlay{display:none}</style>'); // 매 화면이 다 열린 뒤에는 다른 파일의 오류창이 가리지 않게
+window.ready = true;
+</script></body></html>

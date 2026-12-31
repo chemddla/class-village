@@ -215,6 +215,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
   const walk = []; // update 에서 도는 화살 (list 를 옮겨 둔 것)
 
   function remove(a, pop = true) {
+    a.gone = true;
     a.mesh.removeFromParent(); // 몸에 꽂힌 화살은 그 관절 아래에 있다
     if (a.bolt && pop) { // 볼은 사라지는 자리(화면에 그린 자리)에서 펑
       const at = a.tip ?? a.mesh.position;
@@ -518,6 +519,11 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
           else if (!a.onBody) place(a); // 화면이 움직이면 땅이 내려가는 정도도 바뀌므로 꽂힌 화살도 매번 다시 놓는다 (몸에 꽂힌 것은 관절을 따른다)
           continue;
         }
+        if (a.chain?.on) { // 멀티샷: 한 번 맞은 뒤로는 다음 적을 찾아 꺾어 간다 (multi-shot.js)
+          a.age += dt;
+          if (a.chain.fly(a, dt)) place(a); else remove(a);
+          continue;
+        }
         if (!a.bolt) a.vel.y -= a.gravity * dt;
         if (a.sure) onFly?.(a);
         steer(a, dt);
@@ -540,7 +546,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
           a.tip = (a.tip === a.tips[0] ? a.tips[1] : a.tips[0]).copy(tip).setY(tip.y - curveDrop(tip.x, tip.z)); // 맞았는지는 화면에 그린 자리로 (캐릭터도 내려 그림)
           const flat = a.flat;
           a.flat = (a.flat === a.tips[2] ? a.tips[3] : a.tips[2]).copy(tip);
-          if (hit(a, a.from, a.mine)) { if (a.stickTo) stickBody(a, a.stickTo); else remove(a); done = true; break; }
+          if (hit(a, a.from, a.mine)) { if (a.chain?.start(a)) { done = true; break; } if (a.stickTo) stickBody(a, a.stickTo); else remove(a); done = true; break; }
           const arena = !a.bolt && coverRay && inArena(tip.x, tip.z);
           const into = arena && flat ? coverRay(flat, tip) : null;
           if (into) { // 대결장 엄폐물: 그린 모양에 닿은 자리에 촉이 조금 박힌다
@@ -548,6 +554,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
             done = true;
             break;
           }
+          if (a.burst && (tip.y <= 0.01 || blocked(tip.x, tip.z, tip.y) || a.flown > a.range)) { a.burst(a); remove(a); done = true; break; } // 애로우붐: 땅·나무에 닿거나 다 날아가면 그 자리에서 터진다
           if ((a.bolt || a.wave) && (tip.y <= 0.01 || blocked(tip.x, tip.z, tip.y) || a.flown > (a.wave ? a.range : BOLT.range))) { remove(a); done = true; } // 볼은 펑 사라진다
           else if (tip.y <= 0.01 || blocked(tip.x, tip.z, tip.y, !arena)) { // 평평한 땅 기준이라 땅 높이는 0
             // 땅·나무에 꽂혀 잠시 남는다 (촉이 조금 박히게)

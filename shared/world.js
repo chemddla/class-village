@@ -122,6 +122,9 @@ export const ANIM = {
   CROSS_SHOT: 124, CROSS_SHOT2: 125, CROSS_RELOAD: 126, STREAM_SHOT: 127, // 석궁수: 어깨에 대고 한 발 (SHOT·SHOT2 번갈아: 이어 쏴도 새로 쏜 줄 알게) · 크랭크 장전 · 2차 액티브 '볼트 난사'
   BUCKSHOT: 120, // 석궁수 Lv 35 액티브 '벅샷': 석궁을 허리로 내려 볼트를 한 움큼 얹고, 어깨에 대며 버티고 서서 한 번에 쏜다
   DOG_CALL: 93, // 사냥꾼 Lv 35 액티브 '야성 해방': 손을 입에 대고 휘파람을 불어 사냥개를 깨운다
+  // Lv 40 궁수. 멀티샷(궁사): 기를 모으고(AIM) 놓는다(SHOT) · 애로우붐(사냥꾼): 화살에 폭약을 매달아 당기고(AIM) 놓는다(SHOT) · 퀵로딩(석궁수): 크랭크를 빠르게 감아 건다
+  //   CROSS_LUCKY · CROSS_LUCKY2: 럭샷이 나온 석궁 한 발 (CROSS_SHOT 과 같은 몸짓. 번호가 달라 친구 화면도 두 발인 줄 안다)
+  MULTI_AIM: 161, MULTI_SHOT: 162, BOOM_AIM: 163, BOOM_SHOT: 164, QUICK_LOAD: 165, CROSS_LUCKY: 166, CROSS_LUCKY2: 167,
   SET_TRAP: 154, // 사냥꾼 2차 액티브 '덫 설치': 허리 키트에서 덫을 꺼내 쪼그려 앉아 발 앞에 놓는다
   CHARGE: 121, CHARGE_SHOT: 122, CHARGE_SHOT2: 123, // 궁사 2차 액티브 '차지샷': 누르고 있는 동안 장궁에 기를 모으고(단계가 오름), 떼면 1단계·2단계로 쏜다
   // 건물에서 일하기 (고양이 NPC · client/src/villager/work-actions.js): 다른 동작 번호와 겹치지 않게 200부터 (사냥꾼 등 새 동작이 157부터 늘어도 안 겹치게)
@@ -155,6 +158,9 @@ export const DOG_COATS = 3;
 export const DOG_ON = 8;
 export const dogCoat = (dg) => ((dg ?? 0) & 7) - 1; // -1 = 아직 안 고름
 export const dogOn = (dg) => !!((dg ?? 0) & DOG_ON) && dogCoat(dg) >= 0;
+// 사냥매 (사냥꾼 Lv 40 패시브) 상태 (플레이어 hk): 사냥개 dg 와 같은 꼴로 따로 둔다 — 아래 3비트 = 깃털 색 + 1 (client/src/hawk.js FEATHERS 차례) · DOG_ON 비트 = 켬
+export const HAWK_NAME = { max: DOG_NAME.max, none: '보라매' };
+export const HAWK_COATS = 3;
 // 치유의 오라(사제)·신나는 가락(음유시인)도 같은 dg 에: 비트가 있으면 끔. 전직하면 0 이라 처음에는 켜져 있다
 export const AURA_OFF = 16;
 export const auraOn = (dg) => !((dg ?? 0) & AURA_OFF);
@@ -805,6 +811,19 @@ export const SKILLS = {
   swiftness: { name: '신속', icon: '🌬️', type: 'active', job: 'warrior', j2: 'dual', lv: 40, mp: 40, cool: 60, dur: 30, aspd: 0.3, move: 0.2, key: 'E',
     weapons: { twinSword: ANIM.TWIN_SWIFT },
     desc: '30초 동안 기본 공격 속도 +30%, 이동 속도 +20%' },
+  // ── Lv 40 궁수 ── 멀티샷: gather 초 기를 모아 쏜 화살이 hits 번 꿰뚫는다 (한 번 power 배). 맞은 적에게서 near m 안의 아직 안 맞은 가장 가까운 적으로 꺾어 가고,
+  //   없으면 이미 맞은 적에게 되돌아온다 (client/src/multi-shot.js). 화살 한 개
+  multiShot: { name: '멀티샷', icon: '🏹', type: 'active', job: 'archer', j2: 'long', lv: 40, mp: 50, cool: 15, power: 1.5, hits: 3, near: 8, gather: 1, key: 'E',
+    weapons: { longBow: ANIM.MULTI_AIM },
+    desc: '기를 모아 쏜 화살이 몬스터를 세 번 꿰뚫어요. 가까운 다른 몬스터를 찾아가고, 없으면 같은 몬스터에게 되돌아와요' },
+  // 퀵로딩: dur 초 동안 석궁 기본 공격이 탄창을 쓰지 않는다 (볼트는 쓴다). 끝나면 heat 초 동안 과열되어 스킬까지 볼트를 못 쏜다. 과열이 끝나면 탄창이 가득 (client/src/quick-load.js)
+  quickLoad: { name: '퀵로딩', icon: '⚙️', type: 'active', job: 'archer', j2: 'cross', lv: 40, mp: 40, cool: 45, dur: 20, heat: 3, key: 'E',
+    weapons: { crossbow: ANIM.QUICK_LOAD },
+    desc: '20초 동안 장전하지 않고 계속 쏠 수 있어요. 끝나면 석궁이 뜨거워져서 3초 동안 쏠 수 없어요' },
+  // 애로우붐: gather 초 동안 폭약을 매달고 당겨 쏜다. 곧바로 맞은 적 power 배 · 둘레 radius m 안의 다른 적 splash 배, 바깥으로 push m 밀린다. 막히거나 땅에 닿아도 그 자리에서 터진다. 무속성
+  arrowBoom: { name: '애로우붐', icon: '🧨', type: 'active', job: 'archer', j2: 'hunt', lv: 40, mp: 45, cool: 12, power: 4, splash: 2.5, radius: 3, push: 1, gather: 1.2, key: 'E',
+    weapons: { huntBow: ANIM.BOOM_AIM },
+    desc: '폭약을 매단 화살을 쏴요. 맞으면 터져서 둘레 3m 안의 몬스터까지 다쳐요' },
   // 차지샷: 키를 누르고 있는 동안 기를 모은다. stages[n].at 초를 넘기면 그 단계 (1단계 = 끝까지 당긴 보통 자세, 2단계 = 엉덩이를 더 빼고 더 깊이 앉아 더 세게 당김)
   //   떼면 그 단계로 쏜다 (1단계 전에 떼면 1단계가 될 때 쏜다). power 한 발 배수 · pierce 꿰뚫고 더 맞히는 몬스터 수 · 화살 1개
   charge: { name: '차지샷', icon: '💫', type: 'active', job: 'archer', j2: 'long', lv: 30, mp: 30, cool: 7, key: 'F',
@@ -912,11 +931,11 @@ export const SKILLS = {
     power: 2.0, bind: 3, life: 20, radius: 0.9, ahead: 0.9, max: 2,
     weapons: { huntBow: ANIM.SET_TRAP },
     desc: '쇠 덫을 발 앞에 놓아요 (20초). 밟은 몬스터에게 2배 피해를 주고 3초 묶어요. 2개까지 깔 수 있어요' },
-  // 야성 해방 (사냥개 버프, 이름은 임시): dur 초 동안 사냥개가 size 배로 커지고(무는 거리도) 물기 피해 bite 배 · 무는 빠르기 aspd 배 · 뛰는 빠르기 move 배
-  //   개가 곁에 있어야 쓴다. 물기 초당 0.6 → 1.35배 (JOB2.hunt.dog). 무는 간격이 물기 동작(0.6초 ÷ aspd)보다 길어야 한다
+  // 야성 해방 (사냥개·사냥매 버프): dur 초 동안 사냥개와 사냥매가 붉은 기운을 두르고 size 배로 커지고(무는 거리도) 물기 피해 bite 배 · 무는 빠르기 aspd 배 · 뛰는 빠르기 move 배
+  //   개나 매가 곁에 있어야 쓴다. 물기 초당 0.6 → 1.35배 (JOB2.hunt.dog). 무는 간격이 물기 동작(0.6초 ÷ aspd)보다 길어야 한다
   dogCall: { name: '야성 해방', icon: '🐺', type: 'active', job: 'archer', j2: 'hunt', lv: 35, mp: 40, cool: 60, dur: 30, size: 1.3, bite: 1.5, aspd: 1.5, move: 1.3, key: 'F',
     weapons: { huntBow: ANIM.DOG_CALL },
-    desc: '휘파람으로 사냥개의 야성을 깨워요. 30초 동안 사냥개가 커져서 더 멀리 물고, 1.5배 세게, 1.5배 빠르게 물며, 1.3배 빨리 달려요' },
+    desc: '휘파람으로 사냥개와 사냥매의 야성을 깨워요. 30초 동안 커져서 1.5배 세게, 1.5배 빠르게 공격하고, 1.3배 빨리 움직여요' },
   // 직업 패시브: 직업마다 Lv 15·25 에 하나씩. 전직한 직업으로 그 레벨이 되면 패시브 스킬 퀘스트가 열리고, 깨면 배운다 (abilitiesOf 가 효과를 넣는다, 몬스터와 싸울 때만)
   //   퀘스트는 차례대로: Lv 15 패시브를 배워야 Lv 25 패시브 퀘스트가 열린다 (쌓는 칸 Player.pk 하나를 이어 쓴다)
   // 목표: 직업마다 사냥이 6~15% 쯤 편해지게. 궁수 치명타 +12%p 는 치명타 피해(1.6배쯤)를 생각하면 초당 피해 +7% 쯤
@@ -954,7 +973,18 @@ export const SKILLS = {
   // 흐름: 쌍검으로 맞힐 때마다 한 스택(최대 max), gap 초 안에 또 맞히면 이어지고 끊기면 모두 사라진다. 스택마다 기본 공격 빠르기 +step (client/src/dual.js)
   flow: { name: '흐름', icon: '🌊', type: 'passive', job: 'warrior', j2: 'dual', lv: 40, stack: { step: 0.02, max: 10, gap: 5 }, effect: '맞힐 때마다 공격 속도 +2% (최대 +20%, 5초)',
     desc: '쌍검으로 쉬지 않고 맞힐수록 공격이 빨라져요' },
+  // 빠른 준비: 장궁을 당기고 기를 모으는 시간이 cut 만큼 준다 (기본 공격 · 차지샷 · 멀티샷). 한 발의 세기와 쏜 뒤 다시 메기는 시간은 그대로 (drawRate)
+  quickDraw: { name: '빠른 준비', icon: '⏱️', type: 'passive', job: 'archer', j2: 'long', lv: 40, cut: 0.2, effect: '당기고 모으는 시간 −20%',
+    desc: '장궁을 당기고 기를 모으는 시간이 짧아져요. 기본 공격과 스킬에 모두 들어요' },
+  // 럭샷: 석궁 기본 공격을 쏠 때 chance 확률로 gap 초 뒤 같은 세기의 볼트가 한 발 더 나간다 (볼트·탄창은 한 발 몫만)
+  luckyShot: { name: '럭샷', icon: '🍀', type: 'passive', job: 'archer', j2: 'cross', lv: 40, chance: 0.25, gap: 0.07, effect: '기본 공격 때 25% 확률로 두 발',
+    desc: '석궁 기본 공격을 쏠 때 가끔 볼트가 두 발 나가요. 더 나간 볼트는 공짜예요' },
+  // 사냥매: 사냥활을 들면 머리 위를 맴돌다가, 사냥개와 같은 표적을 every 초마다 내리꽂아 내 공격력의 hit 배로 친다. 나와 chase m 안까지 쫓는다 (client/src/hunt-hawk.js)
+  hawk: { name: '사냥매', icon: '🦅', type: 'passive', job: 'archer', j2: 'hunt', lv: 40, hit: 1, every: 3, chase: 20, effect: '3초마다 화살 한 발만큼 (내 공격력 × 1)',
+    desc: '켜 두고 사냥활을 들면 사냥매가 머리 위를 날아다녀요. 내 화살이 마지막으로 맞힌 몬스터에게 내리꽂아요' },
 };
+// 빠른 준비를 배운 궁사가 활을 당기고 기를 모으는 빠르기 배수 (동작을 이만큼 빨리 돌린다)
+export const drawRate = (knows) => (knows ? 1 / (1 - SKILLS.quickDraw.cut) : 1);
 export const PASSIVE_LV = 15; // 첫 직업 패시브가 열리는 레벨
 // 그 직업의 1차 패시브 스킬 id 들 (Lv 차례, 모험가는 빈 목록 · 2차 직업 패시브는 job2Passives)
 export const passiveIds = (job) => (job ? Object.keys(SKILLS).filter((k) => SKILLS[k].type === 'passive' && SKILLS[k].job === job && !SKILLS[k].j2).sort((a, b) => SKILLS[a].lv - SKILLS[b].lv) : []);

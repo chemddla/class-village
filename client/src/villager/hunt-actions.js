@@ -3,8 +3,9 @@
 // 가슴 앞에서 덫을 한 번 벌려 보고 → 쪼그려 앉아 발 앞 땅에 내려놓고(TRAP_AT: 덫이 땅에 생김) → 톡 눌러 걸고 일어난다
 // 덫이 땅에 생기는 자리·밟기·묶기는 client/src/traps.js · main.js
 import { ACTIONS, POSE, ARM_REST } from './actions.js';
+import { SKILLS } from '../../../shared/world.js';
 
-const { kf, crouch, wideStance } = POSE;
+const { bowPose, kf, crouch, wideStance } = POSE;
 const DUR = 1.5;
 export const TRAP_AT = 0.6; // 덫을 땅에 놓는 때 (동작 비율)
 
@@ -32,6 +33,43 @@ ACTIONS.setTrap = {
     P['spine.ry'] = K([0, 0], [0.12, -0.2], [0.22, -0.18], [0.36, 0], [1, 0]);
     // 다 걸고 일어나며 가볍게 통
     P['root.sy'] = K([0.88, 0], [0.92, -0.04], [0.97, 0.03], [1, 0]);
+  },
+};
+
+// 애로우붐 (Lv 40): 허리 키트에서 폭약을 꺼내(fx.boomHand) → 활 앞으로 가져가 화살에 매달고 → 그대로 끝까지 당긴다(fx.boomTip). 다 당기면 저절로 놓는다 (main.js GATHER_SHOTS)
+export const BOOM_T = { pick: 0.13, tie: 0.5, all: SKILLS.arrowBoom.gather };
+ACTIONS.boomAim = {
+  duration: BOOM_T.all, hold: true, equip: 'bow',
+  fn(u, P, fx, sec) {
+    const { pick, tie, all } = BOOM_T;
+    bowPose(0.6 * Math.min(1, Math.max(0, (sec - tie + 0.12) / (all - tie))), P, fx);
+    const K = (...k) => kf(sec, ...k);
+    const w = K([tie - 0.06, 1], [tie + 0.14, 0]); // 매다는 몸짓에서 당기는 자세로 넘어가는 정도
+    const mixIn = (key, v) => { P[key] = (P[key] ?? 0) * (1 - w) + v * w; };
+    // 오른팔: 허리 키트(~pick) → 활 앞 화살 끝으로 뻗어 → 두 번 돌려 매듭
+    const knot = Math.sin(Math.max(0, sec - 0.32) * Math.PI * 2 / 0.12) * K([0.3, 0], [0.34, 1], [tie - 0.04, 1], [tie, 0]);
+    mixIn('shoulderR.rx', K([0, 0], [pick, 0.22], [0.3, -1.2], [tie, -1.25]));
+    mixIn('shoulderR.rz', K([0, 0], [pick, 0.3], [0.3, 0.3], [tie, 0.28]) + 0.05 * knot);
+    mixIn('elbowR.rx', K([0, 0], [pick, -0.55], [0.3, -0.55], [tie, -0.6]));
+    mixIn('handR.rx', K([0, 0], [pick, -0.25], [0.3, 0]) + 0.35 * knot);
+    // 왼팔: 활을 가슴 앞에 비스듬히 내밀어 받친다
+    mixIn('shoulderL.rx', K([0, 0], [0.26, -1.05], [tie, -1.1]));
+    mixIn('shoulderL.rz', K([0, ARM_REST], [0.26, 0.05]));
+    mixIn('elbowL.rx', K([0, 0], [0.26, -0.55], [tie, -0.45]));
+    mixIn('head.rx', K([0, 0], [pick, 0.32], [0.3, 0.26], [tie, 0.24]));
+    mixIn('head.ry', K([0, 0], [pick, -0.4], [0.28, 0]));
+    mixIn('spine.ry', K([0, 0], [pick, -0.2], [0.3, 0.05]));
+    fx.boomTip = !!fx.arrow;
+    fx.boomHand = sec > pick - 0.02 && !fx.arrow;
+    const k = kf(sec, [all - 0.25, 0], [all, 1]); // 다 당길 무렵 살짝 떤다
+    P['spine.rx'] = (P['spine.rx'] ?? 0) + Math.sin(sec * 61) * 0.005 * k;
+  },
+};
+ACTIONS.boomShot = {
+  duration: 0.55, hitAt: 0.01, equip: 'bow',
+  fn(u, P, fx, sec) {
+    bowPose(0.66 + 0.34 * u, P, fx);
+    P['spine.rx'] = (P['spine.rx'] ?? 0) - kf(sec, [0, 0], [0.08, 0.13], [0.5, 0]); // 묵직한 화살이라 몸이 조금 더 밀린다
   },
 };
 

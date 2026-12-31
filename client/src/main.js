@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
   ANIM, COLORS, TOOLS, STONE_UP, ZAP_UP, weaponAtk, mergeLook, upList, LIFE_SPOTS, WORLD, LIFE_COLLIDERS, PLAYER_RADIUS, WALK_SPEED, RUN_SPEED, resolveMove, isBlocked, inSwing, inThrust, inDive, toCm, fromCm, angleToByte, byteToAngle,
-  WEAPON_KIND, TOOL_KIND, ARROW, BOLTS, AMMO_OLD, DOG_NAME, dogCoat, dogOn, auraOn, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUGS_ALL, FISH_ALL, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, snapGrid, ROCKS_GONE, TREES_DOWN, treeWoodKind, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, WILD_FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, mainGain, mainEndXp, MAIN_STEPS, statsOf, abilitiesOf, defCut, HURT_ALL, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, weaponStat, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, bowSpec, farMult, STATUS, BOSS_KINDS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
+  WEAPON_KIND, TOOL_KIND, ARROW, BOLTS, AMMO_OLD, DOG_NAME, HAWK_NAME, dogCoat, dogOn, auraOn, BOLT, PORTALS, PORTAL, FIELD_DG_GATE, dgGateOf, inField, FIELD_MOBS, FIELD_BOSS, VILLAGE_MOBS, PLAZA_BIRDS, BUGS, BUGS_ALL, FISH_ALL, BUG_BY_ID, NET_CATCH, solidAt, FIELD_SOLIDS, VILLAGE_SOLIDS, WOODS, WOOD_BY_ID, DIG_HOLE, DIG_AHEAD, groundKind, snapGrid, ROCKS_GONE, TREES_DOWN, treeWoodKind, STUMPS_GONE, STUMP_R, STONES, STONE_BY_ID, TOOL_DURABILITY, FRUITS, WILD_FRUITS, FRUIT_NAMES, FRUIT_HEAL, fruitHealText, GRAB_REACH, BALLOON, FISH, FISH_BY_ID, RARITY, waterAt, waterNear, BOB_AHEAD, NOTICE, NIBBLE_MS, levelOf, tutXp, mainGain, mainEndXp, MAIN_STEPS, statsOf, abilitiesOf, defCut, HURT_ALL, resistCut, RESIST_MAX, elemAtkMult, ELEM_ATK_MAX, dmgRoll, MON_CRIT_MULT, elemMult, ELEMENTS, WEAPON_MULT, STAT_NAMES, JOBS, JOB_LEVEL, canWield, WEAPONS, weaponStat, JOB2, JOB2_LEVEL, job2Options, job2Open, jobTitle, swingAs, JOB2_TOOL, bowSpec, farMult, STATUS, BOSS_KINDS, burnRoll, fireRes, freezeRoll, iceRes, shockRoll, elecRes, ZAP,
   SKILLS, SKILL_TYPES, SKILL_QUESTS, strikeStep, PASSIVE_LV, passiveId, passiveIds, job2Passives, skillOf, JOB_STRIKE, inStrike, inWhirl, inGale, knowsSkill as knowsSkillOf, ACTIVE_QUEST, activeStep, FOSSILS, FOSSIL_BY_ID, RELICS, RELIC_BY_ID, FLOWER_ITEMS, FLOWER_BY_ID, MUSHROOMS, MUSH_BY_ID, flowerSpotItem, PICK_FLOWER_REACH, FLOWERS_GONE, SEEDS, SEED_BY_ID, PLANT, plantItem as plantKey, plantKind, inOrchard,
   BUILT_HOOK, SIGNS_GONE, BRIDGE, RIVER_HALF_WIDTH, riverCenterZ, GIFT_TIERS, giftTier, giftHall, PLOTS, PHARM_BENCH, FORGE_BENCH, HOUSE_LOT, inLot, FIELD, MONSTERS, LOOK_BASES, LOOK_HAIRS, LOOK_OUTFITS, LOOK_HATS,
   TELEPORT, canTeleport, PLAYER_STATUS, hitChance, monAvoid, dodgeChance, monAcc,
@@ -35,7 +35,7 @@ import { renderTrainPanel, questName } from './train.js';
 import { SKILL_TALES, JOB2_TALES, taleP } from './skill-tales.js';
 import { TRAIN_LOT, MERC_LOT, MERC_ROOM, visitOpen } from '../../shared/house.js';
 import { createMercRoomView } from './merc-room.js';
-import { CAFE_TERRACE, CAFE_DECK, TRAIN_BENCH, MERC_BENCH, jobActive, job2Active, JOB2_QUESTS, varietyGot, trainQuests, questList, xpPace, paceFreeCh, pacedXp, skillQuestXp, xpAt, mainChDone, MAIN_QUEST } from '../../shared/world.js';
+import { CAFE_TERRACE, CAFE_DECK, drawRate, TRAIN_BENCH, MERC_BENCH, jobActive, job2Active, JOB2_QUESTS, varietyGot, trainQuests, questList, xpPace, paceFreeCh, pacedXp, skillQuestXp, xpAt, mainChDone, MAIN_QUEST } from '../../shared/world.js';
 import { renderCafePanel, createCafeTables, createCafeBar, bookTitle, seatCafe, cafeAnim } from './cafe.js';
 import { CAFE_BY_ID, CAFE_EAT_TIME } from '../../shared/cafe.js';
 import { createGalleryView } from './gallery-room.js';
@@ -75,6 +75,13 @@ import { NINJA_JUMP, NINJA_DIVE, STAR_AIR_HIT, STAR_STORM_T } from './villager/n
 import { createStarStorm } from './star-storm.js';
 import { createExecute } from './execute.js';
 import { createTaunts } from './monsters/taunt.js'; // 기사 도발: 누가 도발당했나 · 머리 위 표시
+import { syncToon } from './villager/toon.js';
+import { arrowTail } from './arrow-tail.js';
+import { createMultiShot, makePierceRing } from './multi-shot.js';
+import { createQuickGlow } from './quick-load.js';
+import { quickOn, heatOn, heatUntil } from './quick-time.js';
+import { tieCharge, fuseAt } from './boom-charge.js';
+import { makeBoom } from './arrow-boom.js';
 import { makeTauntRing, makeCrashRing, makeCrack } from './warrior-fx.js';
 import { makeNovaCharge, makeFireNova, makeBlazeBurst, makeFirePop, makeEmbers } from './fire-nova.js';
 import { makeFrostBloom, makeFrostBits, makeIceShell, makeIceBreak, iceSamples } from './ice-fx.js';
@@ -143,6 +150,9 @@ import { createTalk, OPEN_LABEL } from './talk.js';
 import { askBox } from './ask.js';
 import { renderBoardPanel } from './board.js';
 import { createHuntDogs, askDog, dogUp } from './hunt-dog.js';
+import { createHuntHawks, askHawk } from './hunt-hawk.js';
+import { FEATHERS } from './hawk.js';
+import { createPetAuras } from './pet-aura.js';
 import { COATS } from './dog.js';
 import { createTraps } from './traps.js';
 import { createChulBoss } from './monsters/chul.js';
@@ -496,6 +506,48 @@ function dogBite(mon, tx, tz, dx, dz) {
   reportHit(mon, h, dx, dz, k);
   showDamage(h.dmg, k, h.x, (me?.groundY ?? 0) + h.y + 0.5, h.z, em);
 }
+// 사냥매 (사냥꾼 Lv 40 패시브, hunt-hawk.js): 매가 채는 순간. 화살 한 발 × SKILLS.hawk.hit, 몬스터를 거의 밀지 않는다
+const huntHawks = createHuntHawks(scene, { send: (t, m) => room?.send(t, m), ground: (x, z) => bridgeY(x, z) });
+let myHawk = '';
+let myHk = 0; // 깃털 색·켬 (사냥개 myDg 와 같은 꼴)
+function setHawkOn(on) {
+  if (!on) { room?.send('hawkOn', false); return; }
+  if (dogCoat(myHk) >= 0) { room?.send('hawkOn', true); return; }
+  askHawk({ name: myHawk, first: true }, (coat, name) => { room?.send('hawkSet', [coat, name]); room?.send('hawkOn', true); });
+}
+const editHawk = () => askHawk({ coat: dogCoat(myHk), name: myHawk }, (coat, name) => room?.send('hawkSet', [coat, name]));
+function hawkHit(mon, tx, tz, hx, hz) {
+  if (!hereMonsters().includes(mon)) return;
+  const k = rollHit(true, mon.stats), em = elemOn(mon), y0 = me?.groundY ?? 0;
+  const h = mon.tryHit(hx, hz, (mx, mz) => Math.hypot(mx - tx, mz - tz) < 0.9, true, k * dmgRoll(ab.spread) * atkOf(true, 'huntBow') * SKILLS.hawk.hit * dogUp(me).bite * em, 0.3);
+  if (!h) return;
+  reportHit(mon, h, hx, hz, k);
+  if (k) FX.hitStars(h.x, y0 + h.y, h.z, { crit: k > 1 });
+  showDamage(h.dmg, k, h.x, y0 + h.y + 0.5, h.z, em);
+}
+// 화살에 맞거나 덫에 걸린 몬스터: 사냥개와 사냥매가 함께 노린다
+function petTarget(mon, x, z) { huntDogs.setTarget(mon, x, z); huntHawks.setTarget(mon, x, z); }
+// 지금 매가 나와 있을 사람들 (나는 sid null). 사냥활을 들었을 때만 · 대결장과 건물 안에는 안 데려간다
+function hawkOwners() {
+  const out = [], tool = TOOLS.indexOf('huntBow');
+  if (onArena || inRoom) return out;
+  if (me && knowsSkill('hawk') && dogOn(myHk) && local.tool === tool) out.push({ sid: null, char: me, name: myHawk || HAWK_NAME.none, coat: dogCoat(myHk), up: dogUp(me), move: ab.move * (JOB2_TOOL.huntBow?.move ?? 1) * hasteMove() });
+  for (const [sid, o] of others) if (o.p?.j2 === 'hunt' && dogOn(o.p.hk) && o.char?.tool === tool && o.char.root.visible) out.push({ sid, char: o.char, name: o.p.hw || HAWK_NAME.none, coat: dogCoat(o.p.hk), up: dogUp(o.char), move: 1 });
+  return out;
+}
+// 야성 해방: 켜져 있는 동안 사냥개와 사냥매를 감싸는 붉은 기운 (pet-aura.js)
+const petAuras = createPetAuras(scene);
+function auraStep(dt) {
+  const list = [], now = performance.now();
+  for (const [sid, char] of [[null, me], ...[...others].map(([id, o]) => [id, o.char])]) {
+    const left = ((char?.dogUntil ?? 0) - now) / 1000;
+    if (left <= 0 || !char.root.visible) continue;
+    const d = huntDogs.of(sid)?.v, h = huntHawks.of(sid);
+    if (d) list.push({ key: `d${sid}`, pos: d.g.position.clone().setY(d.g.position.y + 0.42 * d.k), size: 0.78 * d.k, left, floor: d.g.position.y });
+    if (h) list.push({ key: `h${sid}`, pos: h.g.position.clone(), size: 0.62 * h.k, left });
+  }
+  petAuras(list, dt);
+}
 // 사냥꾼 덫 (traps.js): 덫 설치 동작이 땅에 닿을 때 모든 화면이 놓고, 피해·묶기는 놓은 학생 화면만 (trapSnap)
 const traps = createTraps(scene, {
   ground: (x, z) => bridgeY(x, z),
@@ -508,7 +560,7 @@ function trapSnap(mon, tr) {
   const h = mon.tryHit(tr.x, tr.z, (mx, mz) => Math.hypot(mx - tr.x, mz - tr.z) < S.radius, true, k * dmgRoll(ab.spread) * atkOf(true, 'huntBow') * S.power * em, 0);
   if (!h) return false;
   const bd = h.dead ? 0 : S.bind;
-  if (bd) { mon.bind?.(bd); huntDogs.setTarget(mon, h.x, h.z); } // 걸린 몬스터는 사냥개 표적
+  if (bd) { mon.bind?.(bd); petTarget(mon, h.x, h.z); } // 걸린 몬스터는 사냥개·사냥매 표적
   reportHit(mon, h, tr.x, tr.z, k, 0, 0, 'neutral', 0, 0, bd);
   showDamage(h.dmg, k, h.x, tr.g.position.y + h.y + 0.5, h.z, em);
   return true;
@@ -869,7 +921,7 @@ const ATTACKS = new Set([ANIM.SMASH, ANIM.SMASH2, ANIM.SMASH3, ANIM.SMASH4, ANIM
   ANIM.SLASH1, ANIM.SLASH2, ANIM.SLASH3, ANIM.SLASH4, ANIM.SLASH_AIR, ANIM.SLASH_SLAM, ANIM.SLASH_DASH,
   ANIM.BOW_AIR, ANIM.BOW_SLAM, ANIM.BOW_BACK, ANIM.STAFF_CAST, ANIM.STAFF_CHARGE, ANIM.STAFF_FIRE, ANIM.STAFF_BIG, ANIM.STORM_ZAP, // 활 점프·더블 점프·달리기 공격 · 지팡이
   ANIM.DAGGER1, ANIM.DAGGER2, ANIM.DAGGER3, ANIM.DAGGER4, ANIM.DAGGER5, ANIM.DAGGER_AIR, ANIM.DAGGER_SLAM, ANIM.DAGGER_DASH, ANIM.DAGGER_AIR2, ANIM.DAGGER_DASH2, ANIM.STAR_AIR, ANIM.STAR_AIR2, ANIM.NINJA_DIVE, ANIM.ROGUE5, ANIM.ROGUE6, ANIM.ROGUE7, ANIM.ROGUE8, ANIM.ROGUE_GALE, ANIM.STAR1, ANIM.STAR2, ANIM.STAR3, ANIM.NINJA_DASH,
-  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.STREAM_SHOT, ANIM.BUCKSHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.FIREBALL, ANIM.FLAMEBALL, ANIM.FIRE_NOVA, ANIM.ICE_ARROW, ANIM.CHAIN_LIGHTNING, ANIM.DISCHARGE, ANIM.ROGUE_HASTE, ANIM.NINJA_STEALTH, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.KNIGHT_STANCE, ANIM.HEAL_CAST, ANIM.BLESS_CAST, ANIM.PROTECT_CAST, ANIM.HEAL_ALL_CAST, ANIM.BRAVE_SONG, ANIM.SWIFT_SONG, ANIM.MACE_SLAM, ANIM.MACE_RUSH, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, ANIM.SURE_SHOT, ANIM.DOG_CALL, // 차지샷 · 백발백중 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
+  ANIM.STRIKE_CLUB, ANIM.STRIKE_SWORD, ANIM.STRIKE_DAGGER, ANIM.STRIKE_BOW, ANIM.STRIKE_BOW_SHOT, ANIM.STRIKE_STAFF, ANIM.WHIRL, ANIM.VOLLEY, ANIM.STREAM_SHOT, ANIM.BUCKSHOT, ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.FIREBALL, ANIM.FLAMEBALL, ANIM.FIRE_NOVA, ANIM.ICE_ARROW, ANIM.CHAIN_LIGHTNING, ANIM.DISCHARGE, ANIM.ROGUE_HASTE, ANIM.NINJA_STEALTH, ANIM.GALE, ANIM.STRIKE_KNIGHT, ANIM.WHIRL_KNIGHT, ANIM.GUARD_KNIGHT, ANIM.KNIGHT_STANCE, ANIM.HEAL_CAST, ANIM.BLESS_CAST, ANIM.PROTECT_CAST, ANIM.HEAL_ALL_CAST, ANIM.BRAVE_SONG, ANIM.SWIFT_SONG, ANIM.MACE_SLAM, ANIM.MACE_RUSH, ANIM.CHARGE, ANIM.CHARGE_SHOT, ANIM.CHARGE_SHOT2, ANIM.SURE_SHOT, ANIM.DOG_CALL, ANIM.MULTI_AIM, ANIM.MULTI_SHOT, ANIM.BOOM_AIM, ANIM.BOOM_SHOT, ANIM.QUICK_LOAD, ANIM.CROSS_LUCKY, ANIM.CROSS_LUCKY2, // 차지샷 · 백발백중 · 강타 스킬 · 회전베기 · 연사 · 파이어볼 · 질풍베기 · 기사 강베기·회전베기
   ANIM.TWIN1, ANIM.TWIN2, ANIM.TWIN3, ANIM.TWIN_STRIKE, ANIM.TWIN_WHIRL, ANIM.TWIN_AIR, ANIM.TWIN_SLAM, ANIM.TWIN_DASH, ANIM.TWIN_GALE, ANIM.TWIN_FLURRY, ANIM.TWIN_SWIFT, ANIM.TAUNT, ANIM.SET_TRAP]); // 쌍검사 · 기사 도발 · 사냥꾼 덫 설치
 // 강타: 휘두르는 동안 보는 쪽으로 힘차게 나아간다 ([시작, 끝](초), 가장 빠를 때 m/초. 서버 이동 검사 0.1초에 1.3m 안쪽)
 // 몽둥이 0.6m쯤 · 목검 0.65m쯤(숙이며 크게 베어 내린다) · 단검 0.5m쯤(뛰어오르며)
@@ -1181,6 +1233,88 @@ function startSure(char) {
   const bow = char.villager.rig.leftSocket.getWorldPosition(new THREE.Vector3());
   FX.burst('spark', 14, bow.x, bow.y + 0.35, bow.z, { floor: char.groundY, power: 0.7 }); // 치켜든 활이 번뜩
 }
+// 멀티샷 (궁사 Lv 40): 맞은 뒤 다음 적을 찾아 꺾어 가는 화살 (multi-shot.js)
+function multiShot(char) {
+  const a = arrows.shoot(char, char === me, 0, false, 1, { dmg: SKILLS.multiShot.power });
+  a.chain = multiChain();
+  arrows.addBurst(arrowTail(a, { color: '#bfeaff', width: 0.12, life: 0.17 }));
+}
+const multiChain = createMultiShot({
+  monsters: () => hereMonsters(), hit: (a, from, mine) => arrowHit(a, from, mine),
+  pierce: (x, y, z, dir) => { arrows.addBurst(makePierceRing(x, y, z, dir)); FX.burst('sparkle', 5, x, y, z, { power: 0.6 }); },
+});
+// 럭샷 (석궁수 Lv 40): 보통 볼트 하나와, gap 초 뒤 금빛 꼬리를 단 공짜 볼트 하나. 치명타·빗나감은 따로
+function luckyShot(char) {
+  arrows.shoot(char, char === me, 0, false, 1);
+  if (char.root.visible) { const at = char.villager.rig.rightSocket.getWorldPosition(new THREE.Vector3()), r = char.targetRot; FX.burst('spark', 6, at.x + Math.sin(r) * 0.4, at.y + 0.08, at.z + Math.cos(r) * 0.4, { floor: char.groundY, power: 0.5 }); }
+  setTimeout(() => {
+    if (!char.root.parent || TOOLS[char.tool] !== 'crossbow') return;
+    const a = arrows.shoot(char, char === me, 0, false, 1);
+    a.free = true; // 내구도는 앞 발만 닳는다
+    arrows.addBurst(arrowTail(a, { color: '#ffd45a', width: 0.1, life: 0.11 }));
+  }, SKILLS.luckyShot.gap * 1000);
+}
+// 퀵로딩 (석궁수 Lv 40, quick-load.js): 켜지는 순간 탄창이 가득
+function startQuick(char) {
+  char.quickUntil = performance.now() + SKILLS.quickLoad.dur * 1000;
+  if (char === me) local.mag = JOB2.cross.mag;
+  if (!char.root.visible) return;
+  const at = char.villager.rig.rightSocket.getWorldPosition(new THREE.Vector3());
+  FX.burst('spark', 12, at.x, at.y + 0.1, at.z, { floor: char.groundY, power: 0.7 });
+}
+// 애로우붐 (사냥꾼 Lv 40): 폭약을 매단 화살. 몬스터·나무·땅에 닿거나 끝까지 날아가면 그 자리에서 터진다 (모습은 arrow-boom.js)
+const boomV = new THREE.Vector3();
+function boomShot(char) {
+  const a = arrows.shoot(char, char === me, 0, false, 1), charge = tieCharge(a.mesh);
+  syncToon(charge, true, 0.65);
+  a.boom = true;
+  a.burst = () => boomAt(a, null);
+  arrows.addBurst(arrowTail(a, { color: '#ffb45a', width: 0.1, life: 0.12, opacity: 0.6 }));
+  let t = 0;
+  arrows.addBurst({ obj: new THREE.Object3D(), update(dt) { // 심지에서 튀는 불똥
+    if (a.gone) return false;
+    if ((t -= dt) <= 0) { t = 0.025; fuseAt(charge, boomV); FX.burst('spark', 1, boomV.x, boomV.y, boomV.z, { power: 0.35 }); }
+    return true;
+  } });
+}
+// 화살촉에 닿은 몬스터 (닿았는지 묻기만)
+function boomTouch(a) {
+  const { x, z } = a.tip;
+  return hereMonsters().find((mon) => { let on = false; mon.tryHit(x, z, (mx, mz) => { on ||= Math.hypot(mx - x, mz - z) < ARROW_HIT_R; return false; }); return on; }) ?? null;
+}
+function boomAt(a, direct) {
+  const S = SKILLS.arrowBoom, { from, mine } = a, { x, y, z } = a.tip, gy = from.groundY - curveDrop(x, z);
+  arrows.addBurst(makeBoom(new THREE.Vector3(x, y, z), gy, S.radius));
+  if (mine) spookBugs((b) => Math.hypot(b.x - x, b.z - z) < S.radius);
+  let any = false, wore = false;
+  for (const mon of hereMonsters()) {
+    if (!mine && mon.id) continue; // 남의 폭발: 피해는 쏜 학생이 보낸 값으로 (monHit)
+    const k = rollHit(mine, mon.stats), em = elemOn(mon), on = mon === direct, held = mon.hobbled;
+    const m = mon.tryHit(x, z, (mx, mz) => on || Math.hypot(mx - x, mz - z) < S.radius + monRadius(mon) - 0.35, mine, (on ? S.power : S.splash) * k * dmgRoll((mine ? ab : BASE_AB).spread) * atkOf(mine, 'huntBow') * em, 1);
+    if (!m) continue;
+    if (k && !m.dead && !held) mon.shoveBy?.(x, z, S.push); // 덫에 묶인 몬스터는 밀리지 않는다
+    if (mine) { reportHit(mon, m, x, z, k); if (!wore) { wore = true; wearTool('huntBow'); } }
+    any ||= k > 0;
+    if (k) FX.hitStars(m.x, from.groundY + m.y, m.z, { crit: k > 1, power: 1.25 });
+    showDamage(m.dmg, k, m.x, from.groundY + m.y + 0.5, m.z, em);
+    if (mine && on && !m.dead) petTarget(mon, m.x, m.z);
+  }
+  if (mine) FX.hitstop(any ? 0.09 : 0.03);
+}
+// 매 장면: 석궁 빛(퀵로딩·과열) · 폭약 심지 불똥 · 빠른 준비로 빨라진 당기기
+const quickGlow = createQuickGlow(scene);
+let fuseT = 0;
+function archerStep(dt) {
+  const chars = [me, ...[...others.values()].map((o) => o.char)].filter(Boolean);
+  if (onArena && me) me.quickUntil = 0; // 대결장에는 들고 가지 않는다
+  for (const c of chars) if (c.anim === ANIM.FAINT) c.quickUntil = 0;
+  quickGlow(chars, dt);
+  if ((fuseT -= dt) <= 0) {
+    fuseT = 0.04;
+    for (const c of chars) { const b = c.anim === ANIM.BOOM_AIM && c.root.visible && c.villager.rig.tipBoom; if (b?.visible) { fuseAt(b, boomV); FX.burst('spark', 1, boomV.x, boomV.y, boomV.z, { power: 0.3 }); } }
+  }
+}
+const quickDrawOn = (char, p) => (char === me ? knowsSkill('quickDraw') : !!p && knowsSkillOf('quickDraw', p.sk ?? '', p.job, levelOf(p.xp ?? 0).lv, p.j2));
 // 야성 해방 (사냥꾼 Lv 35 액티브, SKILLS.dogCall): 휘파람을 부는 순간 사냥개가 커지고 세진다 (hunt-dog.js dogUp)
 function startDogCall(char) {
   char.dogUntil = performance.now() + SKILLS.dogCall.dur * 1000;
@@ -1188,6 +1322,8 @@ function startDogCall(char) {
   FX.damage('휘익!', char.x, char.groundY + 2.2, char.z, '#ffffff', 0.8);
   const d = huntDogs.of(char === me ? null : sidOf(char));
   if (d) FX.burst('dust', 12, d.x, char.groundY + 0.05, d.z, { floor: char.groundY, ring: true, power: 0.9 }); // 커지는 개 둘레로 먼지
+  const h = huntHawks.of(char === me ? null : sidOf(char));
+  if (h) FX.burst('warp_fire', 10, h.g.position.x, h.g.position.y, h.g.position.z, { power: 0.9 });
 }
 // ── 힐러 (SKILLS.heal · bless): 십자가를 다 든 순간 서버에 알리면, 서버가 누구에게 얼마인지 정해 모두에게 돌려준다 (server/healer.js) ──
 const HEALER_CAST = { healCast: 'heal', blessCast: 'bless', healAllCast: 'healAll', protectCast: 'protect', harpSong: 'braveSong', harpSwift: 'swiftSong' }; // 동작 → 스킬
@@ -1832,7 +1968,7 @@ function loseHp(dmg) {
   local.dodge = Math.min(local.dodge, 0);
   myShield.clear();
   local.stanceUntil = 0;
-  me.sureUntil = me.dogUntil = me.hasteUntil = me.swiftnessUntil = 0;
+  me.sureUntil = me.dogUntil = me.quickUntil = me.hasteUntil = me.swiftnessUntil = 0;
   local.tauntUntil = 0;
   rush.clear(); flow.clear();
   endBless();
@@ -1986,6 +2122,10 @@ function hitFx(char, action, n = 1) {
   if (/^starThrow[123]$/.test(action)) { starThrow(char, Number(action.at(-1)) - 1); return; } // 닌자 표창 (손을 놓는 순간)
   if (action === 'starStorm') { starStorm.throw(char, char === me, n - 1); return; } // 표창 난무: 튕기는 동안 여러 장이 제각각 떠난다 (star-storm.js)
   if (action === 'starAir' || action === 'starAir2') { starThrow(char, 0, STAR_AIR_PITCH[action], Math.PI / 2); return; } // 닌자 점프·2단 도약 공격: 앞 아래로, 표창을 세워서 (땅에 세로로 꽂힌다)
+  if (action === 'crossLucky' || action === 'crossLucky2') { luckyShot(char); return; } // 럭샷: 볼트가 두 발
+  if (action === 'quickLoad') { startQuick(char); return; } // 퀵로딩: 크랭크를 다 감은 순간
+  if (action === 'multiShot') { multiShot(char); return; }
+  if (action === 'boomShot') { boomShot(char); return; }
   if (action === 'crossShot' || action === 'crossShot2') { arrows.shoot(char, char === me, 0, false, 1); return; } // 석궁 한 발 (짧고 빠르게: bowSpec crossbow)
   if (action === 'setTrap') { // 덫 설치: 발 앞 땅에 덫이 생긴다 (모든 화면)
     const r = char.targetRot, A = SKILLS.setTrap.ahead;
@@ -2361,6 +2501,7 @@ function arrowHit(a, from, mine) {
   // 화살·마법 볼이 곤충 곁을 스치면 놀라 날아간다 (곤충은 작아서 화살을 멈추지는 않는다)
   if (mine) spookBugs((b) => Math.hypot(b.x - x, b.y - y, b.z - z) < (a.bolt ? 0.6 : 0.5));
   if (a.bolt) return boltTouches(a, from); // 마법 볼은 닿기만 보고, 맞히는 것은 터질 때 둘레 모두 (boltBurst)
+  if (a.boom) { const mon = boomTouch(a); if (mon) boomAt(a, mon); return !!mon; } // 애로우붐
   const bx = x - a.dir.x; // 날아온 쪽 (맞은 쪽이 그 반대로 밀리고, 그쪽을 돌아본다)
   const bz = z - a.dir.z;
   // 꿰뚫는 화살(활 강타)은 맞힌 대상을 기억해 두고 그대로 날아가, 꿰뚫는 횟수를 다 쓴 다음 대상에서 멈춘다
@@ -2374,7 +2515,7 @@ function arrowHit(a, from, mine) {
   let k = 0;
   let em = 1;
   for (const mon of hereMonsters()) {
-    if (a.struck.has(mon) || a.cast?.full(mon)) continue; // cast: 표창 난무 (한 마리가 맞을 만큼 다 맞았으면 지나친다)
+    if (a.struck.has(mon) || a.cast?.full(mon) || (a.only && mon !== a.only)) continue; // cast: 표창 난무 (한 마리가 맞을 만큼 다 맞았으면 지나친다)
     if (!mine && mon.id) { // 남의 화살이 함께 잡는 몬스터에 닿음: 화살만 멈추고, 피해는 쏜 학생이 보낸 값으로 (monHit)
       let touched = false;
       mon.tryHit(bx, bz, (mx, mz) => { touched ||= Math.hypot(mx - x, mz - z) < R; return false; });
@@ -2385,7 +2526,7 @@ function arrowHit(a, from, mine) {
     em = elemOn(mon); // 화살은 무속성
     const pierceDef = hard ? defCut((mon.stats?.def ?? 0) * (1 - hard.defIgnore)) / defCut(mon.stats?.def ?? 0) : 1; // 방어력을 defIgnore 만큼 덜 받는다
     m = mon.tryHit(bx, bz, (mx, mz) => Math.hypot(mx - x, mz - z) < R, mine, k * dmgRoll((mine ? ab : BASE_AB).spread) * dmg * em * pierceDef, hard ? hard.push : 1);
-    if (m) { a.struck.add(mon); if (mine) { reportHit(mon, m, bx, bz, k); if (a.cast ? a.cast.wear(a) : a.struck.size === 1) wearTool(weapon); if (weapon === 'huntBow' && !m.dead) huntDogs.setTarget(mon, m.x, m.z); } break; } // 꿰뚫는 화살도 한 발에 1만 닳음
+    if (m) { a.struck.add(mon); if (mine) { reportHit(mon, m, bx, bz, k); if (a.cast ? a.cast.wear(a) : a.struck.size === 1 && !a.only && !a.free) wearTool(weapon); if (weapon === 'huntBow' && !m.dead) petTarget(mon, m.x, m.z); } break; } // 꿰뚫는 화살도 한 발에 1만 닳음
   }
   if (!m) return false;
   const hitMon = [...a.struck].at(-1);
@@ -2730,6 +2871,7 @@ function rogueStep(now, dt) {
     char.tempo = char === me ? songTempo() : swift ? 1 + songAdd(char.swiftAtk, SKILLS.swiftSong.song, 'aspd') : 1; // 친구가 가락을 듣는지는 모른다
     if (char === me && !dualOn()) { rush.clear(); flow.clear(); } // 다른 무기를 들면 쌓은 것이 사라진다
     char.aspd = rogueSpeed(char, p ? p.j2 : myJ2, tool, now) * dualSpeed(char, p ? p.j2 : myJ2, tool, now);
+    char.drawK = TOOLS[tool] === 'longBow' && !onArena ? drawRate(quickDrawOn(char, p)) : 1; // 빠른 준비 (궁사 Lv 40)
     const haste = (hasteOn(char) && TOOLS[tool] === 'windDagger') || (swiftnessOn(char) && TOOLS[tool] === 'twinSword'); // 그 무기를 들고 있을 때만 바람 자국
     stealthFade(char, dt);
     const full = char === me && rogueOn() && rogueHasteK(now) >= JOB2.rogue.haste.max - 1e-6;
@@ -3085,7 +3227,7 @@ function takeAmmo(p) {
 const SHURI = TOOLS.indexOf('shuriken');
 const STAR_THROWS = [ANIM.STAR1, ANIM.STAR2, ANIM.STAR3];
 const CROSS = TOOLS.indexOf('crossbow');
-const CROSS_SHOTS = new Set([ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2]);
+const CROSS_SHOTS = new Set([ANIM.CROSS_SHOT, ANIM.CROSS_SHOT2, ANIM.CROSS_LUCKY, ANIM.CROSS_LUCKY2]);
 const BOW = TOOLS.indexOf('bow');
 const isBow = (t) => swingAs(TOOLS[t]) === 'bow'; // 나무 활·장궁 (장궁은 활 동작·화살 그대로, 숫자만 bowSpec)
 const isStaff = (t) => swingAs(TOOLS[t]) === 'staff'; // 나무·돌 지팡이와 나무 스태프 (나무 스태프는 지팡이 동작·마법 볼 그대로, 세기만 JOB2.flame)
@@ -3602,6 +3744,8 @@ const BUFFS = {
   knightStance: () => local.stanceUntil,
   sureShot: () => me.sureUntil,
   dogCall: () => me.dogUntil,
+  quickLoad: () => me.quickUntil,
+  heat: () => heatUntil(me), // 과열: 퀵로딩이 끝난 뒤 볼트를 못 쏘는 동안
   bless: () => myBless?.until,
   braveSong: () => heard.song,
   swiftSong: () => heard.swift,
@@ -5257,12 +5401,14 @@ function useSkill(id) {
   }
   if (!anim) { toast(`${eun(s.name)} ${eul(weaponList(s))} 들어야 쓸 수 있어요`); return; }
   if ((skillCool[id] ?? 0) > 0) { toast(`${s.name}: ${Math.ceil(skillCool[id])}초 뒤에 다시 쓸 수 있어요`); return; }
-  const bow = anim === ANIM.STRIKE_BOW || anim === ANIM.VOLLEY || anim === ANIM.CHARGE;
+  const bow = anim === ANIM.STRIKE_BOW || anim === ANIM.VOLLEY || anim === ANIM.CHARGE || anim === ANIM.MULTI_AIM || anim === ANIM.BOOM_AIM;
   const multi = anim === ANIM.STREAM_SHOT || anim === ANIM.BUCKSHOT; // 석궁 스킬: 볼트를 s.hits 개 쓴다
+  if (multi && heatOn(me)) { toast('석궁이 너무 뜨거워요. 식을 때까지 잠깐 기다려요'); return; }
+  const quickCut = anim === ANIM.QUICK_LOAD && (CROSS_SHOTS.has(local.act) || local.act === ANIM.CROSS_RELOAD); // 퀵로딩: 쏘거나 장전하는 중이라도 끊고 쓴다
   if (multi && (local.actLeft > 0 && !CROSS_SHOTS.has(local.act))) return; // 장전 중에는 못 쓴다 (쏘는 중이면 끊고 쓴다)
   if (multi && local.bolts < s.hits) { toast(`${eun(s.name)} 볼트가 ${s.hits}개 있어야 쓸 수 있어요 (지금 ${local.bolts}개)`); return; }
   const starCut = anim === ANIM.STAR_STORM && STAR_THROWS.includes(local.act); // 표창 난무: 기본 공격을 던지는 중이라도 끊고 바로 쓴다
-  if (local.actLeft > 0 && !starCut && !(multi && CROSS_SHOTS.has(local.act))) {
+  if (local.actLeft > 0 && !starCut && !quickCut && !(multi && CROSS_SHOTS.has(local.act))) {
     // 땅에서 이어 치는 중이면 휘두른 끝(이어지는 때)부터 바로 넘어간다. 그 밖의 동작(점프·구르기·생활 등) 중에는 못 쓴다
     // 활은 조준하는 중(아직 화살을 쓰지 않음)이나 쏜 시위가 다 떨린 뒤에 바로 넘어간다
     const el = actTime(local.act) - local.actLeft;
@@ -5278,7 +5424,7 @@ function useSkill(id) {
   }
   if (bow && local.arrows <= 0) { toast(emptyQuiver()); return; }
   if (anim === ANIM.VOLLEY && local.arrows < s.hits) { toast(`${eun(s.name)} 화살이 ${s.hits}개 있어야 쓸 수 있어요 (지금 ${local.arrows}개)`); return; }
-  if (anim === ANIM.DOG_CALL && !huntDogs.mine) { toast('사냥개가 곁에 있어야 쓸 수 있어요. 스킬 창(K)에서 사냥개를 켜요'); return; }
+  if (anim === ANIM.DOG_CALL && !huntDogs.mine && !huntHawks.of(null)) { toast(`사냥개${knowsSkill('hawk') ? '나 사냥매' : ''}가 곁에 있어야 쓸 수 있어요. 스킬 창(K)에서 켜요`); return; }
   const shadowT = anim === ANIM.KNIFE_SHADOW ? knifeTarget(s.range, 180, true) : null; // 섀도 스텝: 둘레에서 가장 강한 몬스터
   if (anim === ANIM.KNIFE_SHADOW && !shadowT?.to) { toast(shadowT ? '그 몬스터 등 뒤로 갈 수 없어요' : `둘레 ${s.range}m 안에 몬스터가 없어요`); return; }
   const kill = anim === ANIM.KNIFE_EXECUTE ? execute.pick() : null; // 처형: 붉은 눈이 뜬 몬스터 (보스 먼저, 그다음 가까운 것)
@@ -5321,6 +5467,9 @@ const STRIKE_CHARGE = {
   // 차지샷: 1단계(끝까지 당김)부터 2단계가 될 때까지 화살촉으로 모여들고, 2단계가 되면(stage2) 더 멀리서 더 굵고 많이 뗄 때까지 모여든다
   [ANIM.CHARGE]: { at: CHARGE.s1, socket: 'leftSocket', tip: '화살촉', dur: CHARGE.s2 - CHARGE.s1 - 0.13, rate: 90, life: 0.11, radius: [0.45, 0.75],
     stage2: { at: CHARGE.s2, socket: 'leftSocket', tip: '화살촉', dur: 600, rate: 150, life: 0.15, radius: [0.75, 1.1] } },
+  // 멀티샷: 당기기 시작하면서부터 쏘기 직전까지 하늘빛 줄기가 화살촉으로 · 애로우붐: 당기는 동안 주황 불티가 폭약으로
+  [ANIM.MULTI_AIM]: { at: 0.3, socket: 'leftSocket', tip: '화살촉', dur: SKILLS.multiShot.gather - 0.42, rate: 120, life: 0.12, radius: [0.55, 0.95], colors: [0xffffff, 0xbfeaff, 0x7dd6ff] },
+  [ANIM.BOOM_AIM]: { at: 0.85, socket: 'leftSocket', tip: '화살촉', dur: SKILLS.arrowBoom.gather - 0.97, rate: 90, life: 0.1, radius: [0.35, 0.6], colors: [0xfff1b0, 0xffb347, 0xff7a2a] },
   // 지팡이: 자세를 다 잡은 뒤로 모으는 내내 둘레에서 파란 빛줄기가 천천히 지팡이 끝으로 모여든다 (마나 기운)
   // 스트림샷: 어깨에 다 올린 뒤 쏘기 전까지 석궁에 얹힌 볼트 촉으로 하늘빛 빛줄기가 빠르게 모여든다
   [ANIM.STREAM_SHOT]: { at: STREAM_AT.raise - 0.05, tip: '화살촉', dur: STREAM_AT.fire - STREAM_AT.raise - 0.08, rate: 130, life: 0.12, radius: [0.5, 0.85], colors: [0xfff3a0, 0xbfeaff, 0x7dd6ff] },
@@ -5388,7 +5537,7 @@ function chargeFx(char, anim, C = STRIKE_CHARGE[anim]) {
     if (fwd) out.addScaledVector(fwd.set(0, 0, 1).applyQuaternion(char.root.quaternion), C.fwd * char.root.scale.x); // 손 방향과 상관없이 몸 앞쪽으로 (소켓 축은 손목 쪽을 가리켜 off 로는 손목에 모였다)
     return out;
   };
-  FX.gather(at, { dur: C.dur, rate: C.rate, life: C.life ?? 0.13, radius: C.radius ?? [0.9, 1.5], colors: C.colors, alive: () => char.anim === anim });
+  FX.gather(at, { dur: C.dur / swingRate(char, anim), rate: C.rate, life: C.life ?? 0.13, radius: C.radius ?? [0.9, 1.5], colors: C.colors, alive: () => char.anim === anim });
 }
 // 매 장면: 대기 시간을 줄이고, 스킬 칸 버튼마다 남은 시간과 지금 쓸 수 있는지를 보여 준다
 function updateSkills(dt) {
@@ -5399,7 +5548,7 @@ function updateSkills(dt) {
     if (!s || btn.classList.contains('hidden')) continue;
     const left = skillCool[id] ?? 0;
     const anim = s.weapons[TOOLS[local.tool]];
-    const ready = !!anim && left <= 0 && stats.mp >= skillCost(s, anim) && (!isBow(local.tool) || local.arrows >= (anim === ANIM.VOLLEY ? s.hits : 1)) && (local.tool !== CROSS || local.bolts >= (s.hits ?? 1)) && (id !== 'execute' || !!execute.target); // 처형: 대상이 있을 때만
+    const ready = !!anim && left <= 0 && stats.mp >= skillCost(s, anim) && (!isBow(local.tool) || local.arrows >= (anim === ANIM.VOLLEY ? s.hits : 1)) && (local.tool !== CROSS || local.bolts >= (s.hits ?? 1)) && (id !== 'execute' || !!execute.target) && !(heatOn(me) && (anim === ANIM.STREAM_SHOT || anim === ANIM.BUCKSHOT)); // 처형: 대상이 있을 때만
     const state = `${Math.ceil(left * 20)}|${ready}`;
     if (state === skillBtnState[i]) continue;
     skillBtnState[i] = state;
@@ -5469,14 +5618,14 @@ function renderSkills() {
     return `<div class="skill-card${on ? '' : ' locked'}">
       <div class="skill-ico">${skillIco(id, s)}${k ? `<kbd>${k}</kbd>` : ''}</div>
       <div class="skill-body"><div class="skill-name">${s.name}${skillDetail ? ` <small>${s.j2 ? JOB2[s.j2].name : JOBS[s.job].name} · Lv ${s.lv}${on ? ' · 배움' : ''}</small>` : ''}</div>
-        <div class="skill-desc">${skillDetail ? brHtml(s.desc, 30) : s.desc.split('. ')[0]}</div>${skillDetail && meta ? `<div class="skill-meta">${meta}</div>` : ''}${slots}${quest}</div></div>`;
+        <div class="skill-desc">${skillDetail ? brHtml(s.desc, 30) : s.desc.split('. ')[0]}</div>${skillDetail && meta ? `<div class="skill-meta">${meta}</div>` : ''}${slots}${quest}${id === 'hawk' && on ? hawkCard() : ''}</div></div>`;
   };
   // 탭: 모험가(직업 없는 스킬) · 1차 직업 · 2차 직업
   // 1차·2차 직업 탭은 그 차수 전직을 마쳐야 보인다 (전직 전에 그 탭을 보고 있었으면 모험가 탭으로)
   const tabs = { adv: '모험가', ...(myJob && { j1: JOBS[myJob].name }), ...(myJ2 && { j2: JOB2[myJ2].name }) };
   if (!tabs[skillTab]) skillTab = 'adv';
   const tabOf = (k) => SKILLS[k].j2 ? 'j2' : SKILLS[k].job ? 'j1' : 'adv';
-  skillPanel.innerHTML = `${TIP_BTN}<h3>스킬 <small>(K)</small></h3><div class="shop-tabs">${Object.entries(tabs).map(([t, name]) => `<button type="button" data-skill-tab="${t}" class="${skillTab === t ? 'on' : ''}">${name}</button>`).join('')}<button type="button" data-skill-detail class="${skillDetail ? 'on' : ''}">세부정보</button></div><p class="inv-help tip">액티브 스킬은 Q·W·E·R·A·S·D·F 키에 넣어 써요.<br>패시브는 배우면 늘 켜져요 (사냥개·치유의 오라·신나는 가락은 켜고 꺼요).</p>${Object.entries(SKILL_TYPES).map(([type, label]) => {
+  skillPanel.innerHTML = `${TIP_BTN}<h3>스킬 <small>(K)</small></h3><div class="shop-tabs">${Object.entries(tabs).map(([t, name]) => `<button type="button" data-skill-tab="${t}" class="${skillTab === t ? 'on' : ''}">${name}</button>`).join('')}<button type="button" data-skill-detail class="${skillDetail ? 'on' : ''}">세부정보</button></div><p class="inv-help tip">액티브 스킬은 Q·W·E·R·A·S·D·F 키에 넣어 써요.<br>패시브는 배우면 늘 켜져요 (사냥개·사냥매·치유의 오라·신나는 가락은 켜고 꺼요).</p>${Object.entries(SKILL_TYPES).map(([type, label]) => {
     // 직업 스킬(패시브·회전베기)은 전직해야 내 직업 것만 보여 준다 (강타는 늘)
     const list = Object.keys(SKILLS).filter((k) => tabOf(k) === skillTab && SKILLS[k].type === type && !SKILLS[k].later && (SKILLS[k].job === '' || SKILLS[k].job === myJob)
       && (!SKILLS[k].j2 || (myJ2 ? SKILLS[k].j2 === myJ2 : job2Options(myJob).includes(SKILLS[k].j2)))); // 2차 액티브: 내 2차 직업 것만 (아직이면 고를 수 있는 갈래 것)
@@ -5506,6 +5655,14 @@ function dogCard() {
     <div class="skill-slots"><button type="button" data-dog="toggle" class="${on ? 'on' : ''}">${on ? '켜짐 · 끄기' : '꺼짐 · 켜기'}</button>${coat >= 0 ? '<button type="button" data-dog="edit">털색·이름 바꾸기</button>' : ''}</div>`;
 }
 
+// 사냥매 패시브: 사냥개와 같은 꼴 (켜고 끄기 · 깃털 색·이름 · 능력치)
+function hawkCard() {
+  const on = dogOn(myHk), coat = dogCoat(myHk), S = SKILLS.hawk;
+  return `<div class="skill-meta"><span>${coat >= 0 ? `${FEATHERS[coat].name} · ${myHawk || HAWK_NAME.none}` : '아직 안 골랐어요'}</span></div>
+    ${skillDetail ? `<div class="skill-meta"><span>채기 ${Math.round(atkOf(true, 'huntBow') * S.hit)} (내 공격력 × ${S.hit}) · ${S.every}초마다 · 나와 ${S.chase}m 안까지</span></div>` : ''}
+    <div class="skill-slots"><button type="button" data-hawk="toggle" class="${on ? 'on' : ''}">${on ? '켜짐 · 끄기' : '꺼짐 · 켜기'}</button>${coat >= 0 ? '<button type="button" data-hawk="edit">깃털 색·이름 바꾸기</button>' : ''}</div>`;
+}
+
 // 스킬 창의 단축키 단추: 그 칸에 그 스킬을 넣는다 (또 누르면 뺀다)
 skillPanel.addEventListener('click', (e) => {
   const t = e.target.closest('[data-skill-tab]');
@@ -5516,6 +5673,8 @@ skillPanel.addEventListener('click', (e) => {
   if (so) { slotPick = so.dataset.slotOpen; renderSkills(); return; }
   if (b && SKILLS[b.dataset.skill]) slotPick = '', setSlot(Number(b.dataset.slot), b.dataset.skill);
   if (e.target.closest('[data-aura]')) room?.send('auraOn', !auraOn(myDg));
+  const hk = e.target.closest('[data-hawk]');
+  if (hk) { if (hk.dataset.hawk === 'edit') editHawk(); else setHawkOn(!dogOn(myHk)); }
   const dg = e.target.closest('[data-dog]');
   if (dg) { if (dg.dataset.dog === 'edit') editDog(); else setDogOn(!dogOn(myDg)); }
 });
@@ -6773,18 +6932,25 @@ function fpsShoot() {
   room?.send('duelShot', [at.x, at.y, at.z, dir.x, dir.y, dir.z].map((n) => Math.round(n * 1000) / 1000)); // 친구 화면에도 같은 길로
   fpsBow.shot();
 }
+// 정해진 시간만큼 모으면 저절로 쏘는 활 스킬: 동작 → 스킬 · 쏘는 동작 · 그 활 (키를 떼도 끝까지 모은다. 모으는 동안 방향키로 쏠 쪽을 돌린다)
+const GATHER_SHOTS = {
+  [ANIM.MULTI_AIM]: { id: 'multiShot', shot: ANIM.MULTI_SHOT, tool: JOB2.long.tool, draw: 0.6 },
+  [ANIM.BOOM_AIM]: { id: 'arrowBoom', shot: ANIM.BOOM_SHOT, tool: JOB2.hunt.tool, draw: 0.9 }, // draw: 이만큼(gather 의 비율) 지나면 조준선이 보인다
+};
 // 석궁: 한 발 쏜다 (어깨에 대자마자 볼트가 나간다: hitFx crossShot). 공격 키를 누르고 있으면 updateMe 가 rate 초마다 이어서 부른다
 // 탄창(JOB2.cross.mag)을 다 쓰면 장전(CROSS_RELOAD) 동안 못 쏜다 · 볼트가 없으면 못 쏜다
 function crossFire() {
   if (local.hurt > 0) return;
   if (local.actLeft > 0 && !CROSS_SHOTS.has(local.act)) return; // 장전·스킬·점프 중
   if (local.actLeft > 0) return; // 앞 발 동작이 끝나야 (rate 초마다)
+  if (heatOn(me)) { if (local.hotNote !== me.quickUntil) { local.hotNote = me.quickUntil; toast('석궁이 뜨거워졌어요! 식을 때까지 쏠 수 없어요'); } return; } // 퀵로딩이 끝난 뒤 과열
   if (local.mag <= 0) { crossReload(); return; }
   if (local.bolts <= 0) { toast('볼트통이 비었어요. 작업대에서 석궁 볼트를 만들어 봐요'); return; }
   if (local.fishing) stopFishing();
   setBolts(local.bolts - 1);
-  local.mag--;
-  local.act = local.act === ANIM.CROSS_SHOT ? ANIM.CROSS_SHOT2 : ANIM.CROSS_SHOT; // 번갈아: 이어 쏴도 친구 화면에서 새로 쏜 줄 안다
+  if (!quickOn(me)) local.mag--; // 퀵로딩 중에는 탄창이 줄지 않는다
+  const odd = local.act === ANIM.CROSS_SHOT || local.act === ANIM.CROSS_LUCKY, lucky = knowsSkill('luckyShot') && Math.random() < SKILLS.luckyShot.chance;
+  local.act = lucky ? (odd ? ANIM.CROSS_LUCKY2 : ANIM.CROSS_LUCKY) : odd ? ANIM.CROSS_SHOT2 : ANIM.CROSS_SHOT; // 번갈아: 이어 쏴도 친구 화면에서 새로 쏜 줄 안다
   local.actLeft = actTime(local.act);
 }
 function crossReload() {
@@ -8644,6 +8810,12 @@ function attach(r) {
         renderTut(); // 2차 전직이 먼저인 메인 퀘스트 카드
       });
       $(p).listen('dog', (v) => { myDog = v ?? ''; renderSkills(); });
+      $(p).listen('hw', (v) => { myHawk = v ?? ''; renderSkills(); });
+      $(p).listen('hk', (v, prev) => {
+        myHk = v ?? 0;
+        if (prev !== undefined && p.j2 === 'hunt' && dogOn(myHk) !== dogOn(prev)) toast(dogOn(myHk) ? `${iga(myHawk || HAWK_NAME.none)} ${TOOLS[local.tool] === 'huntBow' ? '하늘에서 함께 사냥해요!' : '함께해요! 사냥활을 들면 날아와요'}` : '사냥매 패시브를 껐어요');
+        renderSkills();
+      });
       $(p).listen('dg', (v, prev) => {
         myDg = v ?? 0;
         if (prev !== undefined && dogOn(myDg) !== dogOn(prev)) toast(dogOn(myDg) ? `${myDog || DOG_NAME.none}${TOOLS[local.tool] === 'huntBow' ? '가 함께 사냥해요!' : '가 함께해요! 사냥활을 들면 따라 나와요'}` : '사냥개 패시브를 껐어요');
@@ -8662,7 +8834,7 @@ function attach(r) {
         if (prev === '' && v) taleEnd(v); // 2차 전직을 마친 이야기 (마을회관에서 바꾼 것은 빼고)
         if (prev !== undefined && v === 'hunt') setTimeout(() => toast('스킬 창(K) → 사냥꾼 탭에서 사냥개를 켜면 함께 사냥해요', 6000), prev ? 2600 : 7800); // 전직 소식과 이야기 다음에
         if (prev && prev !== v) dropSlots((s) => s.j2 && s.j2 !== v); // 2차 직업을 바꿈
-        if (prev && prev !== v && me) me.hasteUntil = me.swiftnessUntil = local.tauntUntil = 0; // 2차 직업을 그만두면 쾌속·신속·도발도 끝
+        if (prev && prev !== v && me) me.quickUntil = me.hasteUntil = me.swiftnessUntil = local.tauntUntil = 0; // 2차 직업을 그만두면 쾌속·신속·도발도 끝
         if (prev !== undefined) slotJob2(job2Actives(v).filter((k) => mySkills.includes(k) || (!SKILL_QUESTS[k] && SKILLS[k].lv <= Math.max(JOB2_LEVEL, levelOf(myXp).lv))));
         if (prev !== undefined && v) tellTrain({ j2: prev }); // Lv 35 넘어 2차 직업이 정해지면 스킬 퀘스트가 바로 열린다
         renderInfo();
@@ -9027,6 +9199,7 @@ function attach(r) {
   r.onMessage('catNear', (list) => catNpcs.nearIn(list)); // 고양이 곁에 있지만 이 화면에는 안 보이는 학생 자리 (이 화면이 고양이를 맡았을 때만 옴)
   r.onMessage('catSync', (list) => catNpcs.syncIn(list));
   r.onMessage('dogSync', (d) => huntDogs.syncIn(d, others.get(d[0])?.p?.dog || DOG_NAME.none, Math.max(0, dogCoat(others.get(d[0])?.p?.dg))));
+  r.onMessage('hawkDive', (d) => huntHawks.diveIn(d));
   r.onMessage('catSay', (m) => catNpcs.sayIn(m));
   r.onMessage('catThrow', (m) => catNpcs.throwIn(m));
   r.onMessage('catGreet', (m) => catNpcs.greetIn(m)); // 누가 고양이에게 말을 걸었다·끝냈다 (이 화면이 고양이를 맡았을 때만 옴)
@@ -9937,7 +10110,7 @@ function updateMe(dt) {
     if (local.act === ANIM.CHAIN_LIGHTNING && sec < CHAIN_T.fire) aimTurn(inp, dt, FLAMEBALL_AIM_TURN); // 체인 라이트닝: 모으는 동안 날릴 쪽을 맞춘다
     if (local.act === ANIM.ICE_ARROW && sec < ICE_ARROW_T.fire) aimTurn(inp, dt, FLAMEBALL_AIM_TURN); // 아이스 애로우도 모으는 동안 쏠 쪽을 맞춘다 // 플레임볼: 구체를 모으는 동안(쏘기 전까지) 쏠 쪽을 맞춘다
     if (local.act === ANIM.STAFF_CHARGE || local.act === ANIM.STORM_ZAP || greatThrustAim(local.act, sec)) aimTurn(inp, dt); // 지팡이 기 모으기: 활 조준처럼 방향키로 천천히 돌아선다 · 대검 찌르기: 기를 모으는 동안 찌를 쪽을 맞춘다
-    if (local.act === ANIM.STRIKE_BOW || local.act === ANIM.CHARGE || local.act === ANIM.VOLLEY || local.act === ANIM.STREAM_SHOT || local.act === ANIM.BUCKSHOT || CROSS_SHOTS.has(local.act)) aimTurn(inp, dt); // 활 강타: 기를 모으는 동안 · 연사: 쏘는 동안 쏠 쪽을 맞춘다
+    if (local.act === ANIM.STRIKE_BOW || local.act === ANIM.CHARGE || GATHER_SHOTS[local.act] || local.act === ANIM.VOLLEY || local.act === ANIM.STREAM_SHOT || local.act === ANIM.BUCKSHOT || CROSS_SHOTS.has(local.act)) aimTurn(inp, dt); // 활 강타: 기를 모으는 동안 · 연사: 쏘는 동안 쏠 쪽을 맞춘다
     if (local.act === ANIM.STAR_STORM && sec < STAR_STORM_T.last) aimTurn(inp, dt); // 표창 난무: 마지막 표창이 떠날 때까지 뿌릴 쪽을 튼다
     if (local.act === ANIM.GUARD_KNIGHT) { aimTurn(inp, dt, GUARD_TURN); if (inp.mag > 0) local.guardTurned = true; } // 방패 들기: 버티는 동안 방향키로 막을 쪽을 돌린다 (걷지는 않는다)
     const gale = local.act === ANIM.GALE || local.act === ANIM.TWIN_GALE || local.act === ANIM.ROGUE8 || local.act === ANIM.ROGUE_GALE || local.act === ANIM.NINJA_DASH || local.act === ANIM.MACE_SLAM || local.act === ANIM.GREAT_CRASH; // 몬스터를 뚫고 지나간다
@@ -10141,6 +10314,18 @@ function updateMe(dt) {
         setArrows(local.arrows - 1);
         local.act = el >= CHARGE.s2 ? ANIM.CHARGE_SHOT2 : ANIM.CHARGE_SHOT;
         local.actLeft = actTime(local.act);
+      } else local.actLeft = 0; // 모으는 사이에 화살이 없어졌다
+    }
+  }
+  // 멀티샷 · 애로우붐: 다 모으면 저절로 쏜다. 활을 내려놓으면 그만둔다
+  const G = GATHER_SHOTS[local.act];
+  if (G && local.actLeft > 0) {
+    if (TOOLS[local.tool] !== G.tool) local.actLeft = 0;
+    else if (actTime(local.act) - local.actLeft >= SKILLS[G.id].gather) {
+      if (local.arrows > 0) {
+        setArrows(local.arrows - 1);
+        local.act = G.shot;
+        local.actLeft = actTime(G.shot);
       } else local.actLeft = 0; // 모으는 사이에 화살이 없어졌다
     }
   }
@@ -10387,9 +10572,9 @@ function updateOthers(now) {
     // 강타 기 모으기 연출 (활 강타는 화살이 맞히므로 휘두르기 맞음 검사는 없다)
     // 앞 동작을 이어받았으면(대검 기 모은 3타) 그만큼 이미 흘렀다
     if (STRIKE_CHARGE[char.anim] && char.anim !== prevAnim) {
-      o.chargeAt = now + (STRIKE_CHARGE[char.anim].at - (char.startAt ?? 0)) * 1000; o.chargeAnim = char.anim;
+      o.chargeAt = now + (STRIKE_CHARGE[char.anim].at - (char.startAt ?? 0)) * 1000 / swingRate(char, char.anim); o.chargeAnim = char.anim;
       const C2 = STRIKE_CHARGE[char.anim].stage2;
-      o.charge2At = C2 ? now + (C2.at - (char.startAt ?? 0)) * 1000 : 0;
+      o.charge2At = C2 ? now + (C2.at - (char.startAt ?? 0)) * 1000 / swingRate(char, char.anim) : 0;
     }
     if (o.chargeAt && now >= o.chargeAt) { o.chargeAt = 0; if (char.anim === o.chargeAnim) chargeFx(char, o.chargeAnim); }
     if (o.charge2At && now >= o.charge2At) { o.charge2At = 0; if (char.anim === o.chargeAnim) chargeFx(char, o.chargeAnim, STRIKE_CHARGE[o.chargeAnim].stage2); }
@@ -10398,7 +10583,7 @@ function updateOthers(now) {
 
 // 개발 중 점검용 (그리기 횟수 등 확인)
 // step: 화면이 가려져 그리기가 멈춘 동안에도 내 캐릭터만 정해진 시간만큼 움직여 보는 점검용
-if (import.meta.env.DEV) window.__game = { openShop, openBuild, toast, weather, LAMPS, fpsBow, field, forest, VIEW, viewReach, setCurveCenter, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, huntDogs, traps, setArrows, hereMonsters, fieldMonsters, showMap, stats, catNpcs, mercs, getHit, stunMe, honeySlow, statusMe, bossStatusMe, myStatus, monsterOpts, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
+if (import.meta.env.DEV) window.__game = { openShop, openBuild, toast, weather, LAMPS, fpsBow, field, forest, VIEW, viewReach, setCurveCenter, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, huntDogs, huntHawks, traps, setArrows, hereMonsters, fieldMonsters, showMap, stats, catNpcs, mercs, getHit, stunMe, honeySlow, statusMe, bossStatusMe, myStatus, monsterOpts, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
 
 // ── 매 장면 ──
 const clock = new THREE.Clock();
@@ -10874,6 +11059,7 @@ function frame() {
   shockStep(performance.now());
   zapStep(performance.now() / 1000, performance.now());
   rogueStep(performance.now(), dt);
+  archerStep(dt);
   viewSphere.radius = 3;
   storeChest.root.visible = !onField && storeChest.ready();
   donateBox.root.visible = !onField;
@@ -10893,6 +11079,8 @@ function frame() {
     coat: Math.max(0, dogCoat(myDg)), move: ab.move * (JOB2_TOOL.huntBow?.move ?? 1) * hasteMove(), // 개도 주인 이동 속도(신발·패시브)를 따라 빨라짐
     charOf: (sid) => others.get(sid)?.char, nameOf: (sid) => others.get(sid)?.p?.dog || DOG_NAME.none, coatOf: (sid) => Math.max(0, dogCoat(others.get(sid)?.p?.dg)),
   });
+  huntHawks.update(dt, { owners: hawkOwners(), monsters: hereMonsters(), center: monCenter, strike: hawkHit });
+  auraStep(dt);
   // 활을 당기는 동안: 지금 놓으면 화살이 날아갈 길을 희미하게 보여 준다 (당긴 만큼 길어진다)
   const aiming = me && local.act === ANIM.BOW_AIM && local.actLeft > 0 && me.anim === ANIM.BOW_AIM && me.aimAt != null;
   // 활 강타: 끝까지 당긴 뒤 기를 모으는 동안에도 (끝까지 당긴 길로) 보여 준다
@@ -10900,7 +11088,9 @@ function frame() {
     && actTime(local.act) - local.actLeft >= BOW_STRIKE.draw;
   // 차지샷: 1단계(끝까지 당김)부터 뗄 때까지
   const charging = me && local.act === ANIM.CHARGE && me.anim === ANIM.CHARGE && local.actLeft > 0 && actTime(local.act) - local.actLeft >= CHARGE.s1;
-  arrows.aimGuide(aiming || striking || charging ? me : null, aiming ? bowDrawn((me.time - me.aimAt) / bowSpec(TOOLS[me.tool]).draw) : 1, arrowWouldHit);
+  const G = me && me.anim === local.act && local.actLeft > 0 && GATHER_SHOTS[local.act]; // 멀티샷 · 애로우붐: 다 당긴 뒤부터
+  const gathering = !!G && actTime(local.act) - local.actLeft >= SKILLS[G.id].gather * G.draw;
+  arrows.aimGuide(aiming || striking || charging || gathering ? me : null, aiming ? bowDrawn((me.time - me.aimAt) / bowSpec(TOOLS[me.tool]).draw) : 1, arrowWouldHit);
   FX.cam = camera; // 빛무리가 카메라를 보게
   FX.update(dt);
   HealerFx.update(dt);
