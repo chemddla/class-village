@@ -4,6 +4,13 @@
 import * as THREE from 'three';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const LEG_R = 0.021; // 다리를 흔드는 축(다리 묶음 원점, 몸 속)에서 발까지 (발 자리 y -0.0206)
+const KNEE_Y = -0.0085; // 무릎 높이 (다리 묶음 원점 기준)
+const SIT_TILT = 0.45, SIT_Y = -0.0045; // 앉을 때 몸이 뒤로 기우는 정도 · 몸을 내리는 높이 (엉덩이가 땅에 닿을 만큼)
+// 다리마다 걸음 순서 (반 바퀴 단위, 왼앞·오른앞·왼뒤·오른뒤): [걷기: 한 발씩 네 박자, 총총: 대각선 두 발씩, 달리기: 앞발 둘·뒷발 둘]
+const STEP = [[1, 1, 0], [0, 0, 0.11], [1.5, 2, 2.75], [0.5, 1, 0.86]];
+const LIE_Z = Math.PI / 2 - 0.08; // 옆으로 누운 각 (꼭 90도면 큰 머리가 땅에 묻힘)
+const BELLY = 0.0255; // 배를 깔았을 때 몸통 가운데 높이
+const PAW_H = 0.0072, PAW_L = 0.0114; // 발 높이·길이의 반
 import { createCritter, PI, seg, smooth, wobble, lerp } from './monsters/forestkit.js';
 
 export const DOG_MOTIONS = {
@@ -12,7 +19,7 @@ export const DOG_MOTIONS = {
   sit: { label: '앉기 (꼬리 살랑)', loop: true },
   bite: { label: '물기', dur: 0.6 },
   down: { label: '쓰러짐 (잠듦)', loop: true },
-  up: { label: '일어나기', dur: 0.8 },
+  up: { label: '일어나기', dur: 1.1 },
 };
 export const DOG_BITE_AT = 0.22; // 물기 동작에서 이빨이 닿는 때 (초)
 
@@ -68,7 +75,7 @@ export function createDog({ coat = 0, fxParent = null, onDone = null, outlineSca
   const PAINT = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9, vertexColors: true }); // 꼭짓점마다 털색을 칠한 재질 (몸·다리)
   const LEG_B = new THREE.Color(K.body), LEG_L = new THREE.Color(K.light);
   add(bodyGeo, PAINT, core, '몸');
-  // 다리 넷: 굵고 짧게 · 동그란 발
+  // 다리 넷: 굵고 짧게 · 동그란 발 · 무릎(앞다리는 손목, 뒷다리는 뒤꿈치)에서 둘로 나눠 걸을 때 아랫다리를 접었다 폄 (늑대와 같은 꼴)
   const legs = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([sx, sz], i) => {
     const g = new THREE.Group();
     g.position.set(sx * 0.0125, 0.028, sz > 0 ? 0.01 : -0.029);
@@ -80,28 +87,44 @@ export function createDog({ coat = 0, fxParent = null, onDone = null, outlineSca
       const u = THREE.MathUtils.clamp((0.016 - y) / 0.038, 0, 1); // 0 위 → 1 발
       return sz > 0 ? [sx * 0.0022 * u * u, 0.0022 * u - 0.0012 * Math.sin(PI * u)] : [sx * 0.0022 * u * u, -0.0048 * Math.sin(PI * u * 0.85) + 0.002 * u];
     };
-    const leg = new THREE.LatheGeometry(lp, 14);
-    const pos = leg.attributes.position;
+    const radAt = (y) => { for (let k = 1; k < lp.length; k++) if (y <= lp[k].y) return lerp(lp[k - 1].x, lp[k].x, (y - lp[k - 1].y) / (lp[k].y - lp[k - 1].y)); return 0; };
+    const rk = radAt(KNEE_Y), v2 = (x, y) => new THREE.Vector2(x, y);
+    // 마디 끝은 둥글게 닫아 접혀도 틈이 보이지 않게 (둥근 끝끼리 겹침)
+    const upperP = [v2(0.0001, KNEE_Y - 0.0058), v2(rk * 0.72, KNEE_Y - 0.0038), v2(rk, KNEE_Y), ...lp.filter((p) => p.y > KNEE_Y)];
+    const lowerP = [...lp.filter((p) => p.y < KNEE_Y), v2(rk, KNEE_Y), v2(rk * 0.72, KNEE_Y + 0.0038), v2(0.0001, KNEE_Y + 0.0058)];
     // 다리 색: 앞다리는 앞·안쪽이 가슴털에서 이어 내려오는 밝은 털, 네 다리 모두 발목 아래는 양말처럼 밝게 (몸 무늬와 툭 끊기지 않게 부드럽게 섞음)
-    const col = [], c = new THREE.Color();
-    for (let k = 0; k < pos.count; k++) {
-      const x = pos.getX(k), y = pos.getY(k), z = pos.getZ(k), rr = Math.hypot(x, z) || 1;
-      const fwd = z / rr, inner = -sx * x / rr; // 이 꼭짓점이 앞을 보는 정도 · 몸 안쪽을 보는 정도
-      let m = sz > 0 ? THREE.MathUtils.clamp(0.55 + 0.75 * fwd + 0.45 * inner, 0, 1) : THREE.MathUtils.clamp(0.1 + 0.7 * inner - 0.3 * fwd, 0, 1) * THREE.MathUtils.smoothstep(y, -0.004, 0.012);
-      m = Math.max(m, THREE.MathUtils.smoothstep(-y, 0.006, 0.016)); // 양말
-      c.copy(LEG_B).lerp(LEG_L, m);
-      col.push(c.r, c.g, c.b);
-      const [dx, dz] = bend(y); pos.setX(k, x + dx); pos.setZ(k, z + dz);
-    }
-    leg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    leg.computeVertexNormals();
-    leg.userData.hullKeep = (x, y) => y < -0.003; // 몸에 들어가는 윗부분은 윤곽선을 부풀리지 않음 (다리를 흔들어도 몸과 만나는 곳에 고리 선이 안 생김)
-    add(leg, PAINT, g, '다리');
+    const part = (prof) => {
+      const leg = new THREE.LatheGeometry(prof, 14);
+      const pos = leg.attributes.position, col = [], c = new THREE.Color();
+      for (let k = 0; k < pos.count; k++) {
+        const x = pos.getX(k), y = pos.getY(k), z = pos.getZ(k), rr = Math.hypot(x, z) || 1;
+        const fwd = z / rr, inner = -sx * x / rr; // 이 꼭짓점이 앞을 보는 정도 · 몸 안쪽을 보는 정도
+        let m = sz > 0 ? THREE.MathUtils.clamp(0.55 + 0.75 * fwd + 0.45 * inner, 0, 1) : THREE.MathUtils.clamp(0.1 + 0.7 * inner - 0.3 * fwd, 0, 1) * THREE.MathUtils.smoothstep(y, -0.004, 0.012);
+        m = Math.max(m, THREE.MathUtils.smoothstep(-y, 0.006, 0.016)); // 양말
+        c.copy(LEG_B).lerp(LEG_L, m);
+        col.push(c.r, c.g, c.b);
+        const [dx, dz] = bend(y); pos.setX(k, x + dx); pos.setZ(k, z + dz);
+      }
+      leg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      leg.computeVertexNormals();
+      return leg;
+    };
+    // 윤곽선: 몸에 들어가는 윗부분과 서로 겹치는 둥근 마디 끝은 부풀리지 않음 (몸·무릎과 만나는 곳에 고리 선이 안 생김)
+    const upper = part(upperP);
+    upper.userData.hullKeep = (x, y) => y < -0.003 && y > KNEE_Y - 0.0004;
+    add(upper, PAINT, g, '다리');
+    const [kx, kz] = bend(KNEE_Y);
+    const knee = new THREE.Group();
+    knee.position.set(kx, KNEE_Y, kz);
+    g.add(knee);
+    const lower = part(lowerP).translate(-kx, -KNEE_Y, -kz);
+    lower.userData.hullKeep = (x, y) => y < 0.0004;
+    add(lower, PAINT, knee, '아랫다리');
     const [px, pz] = bend(-0.02);
-    const paw = add(sph(1, 14, 10).scale(0.0098, 0.0072, 0.0114), LIGHT, g, '발');
-    paw.position.set(px, -0.0206, pz + 0.0024);
+    const paw = add(sph(1, 14, 10).scale(0.0098, PAW_H, PAW_L), LIGHT, knee, '발');
+    paw.position.set(px - kx, -0.0206 - KNEE_Y, pz + 0.0024 - kz);
     paw.rotation.y = sx * 0.15; // 발끝도 살짝 바깥을 본다
-    return { g, i, paw, y0: g.position.y, front: sz > 0, diag: (sx > 0) === (sz > 0) ? 0 : 1 };
+    return { g, i, knee, paw, x0: g.position.x, y0: g.position.y, z0: g.position.z, front: sz > 0 };
   });
   // 머리: 크고 동그란 머리 · 양 볼에 복슬한 털 · 짧고 둥근 주둥이 · 반짝이는 큰 코 · 크게 쫑긋 선 세모 귀 (안쪽은 분홍)
   const head = new THREE.Group();
@@ -179,7 +202,7 @@ export function createDog({ coat = 0, fxParent = null, onDone = null, outlineSca
   add(tailGeo, PAINT, tail, '꼬리');
   add(sph(tailR(0), 12, 9), BODY, tail, '꼬리'); // 밑동 (엉덩이에 묻힘)
 
-  hooks.lie = 0.0325;
+  hooks.lie = 0.0352;
   hooks.topY = TOP;
   hooks.sweatAt = [0.03, 0.1, 0.03];
   const fur = sph(0.005, 8, 6);
@@ -188,87 +211,174 @@ export function createDog({ coat = 0, fxParent = null, onDone = null, outlineSca
   const zGeo = new THREE.TorusGeometry(0.006, 0.0018, 6, 12);
   const ZZZ = mat('#cfd8ff', 0.6);
 
-  // P 에 더하는 것: hx·hy 머리 · tw 꼬리 흔들기 · tx 꼬리 들기 · step 걸음 박자(바퀴) · gait 다리 흔드는 정도 · run 뛰는 걸음 섞기 · sit 앉음 · lie 누움 · ear 귀 쫑긋
+  // P 에 더하는 것: hx·hy·hz 머리 숙임·돌림·갸웃 (용수철로 느긋하게) · dx·dy·dz 같은 것을 바로 (걸음·물고 흔들기처럼 빠른 짓) · tw 꼬리 흔들기 · tx 꼬리 들기 · gait 다리 흔드는 정도 · trot·gal 걸음 섞기 (0·0 걷기 → 1·0 총총 → 1·1 달리기)
+  //   amp 다리 흔드는 각 · air 네 발이 다 뜬 높이 (y 는 몸만 오르내리고 발은 땅에 그대로) · ext 몸 늘임(+)·움츠림(-) · lf·lh·kf·kh 앞뒷다리 더 젖히기·무릎 접기
+  //   sit 앉음 · down 누움 · ear 귀 젖힘 · earL·earR 한쪽 귀만 털기
   // 걸음 박자는 동작이 바뀌어도 이어지게 따로 센다 (0 으로 되감으면 넘어가는 동안 다리가 몇 바퀴를 휘저음)
   // 실제로 움직이는 빠르기를 알려 주면(setSpeed, 모델 단위/초) 디딘 발이 땅에 붙어 밀리도록 박자를 맞춘다 (모르면 시안 박자)
-  //   한 바퀴에 몸이 나아가는 거리 = 디딘 동안 발이 쓸고 지나가는 거리 × 2 = 4 · 흔드는 축~발 0.021 · sin(흔드는 각)
-  //   뛰기는 앞발·뒷발이 다 뜬 채 날아가는 거리까지 더해 한 바퀴가 더 길다 (× 1.7). 너무 잦으면 다리가 떨리듯 보여 박자 위를 막는다
-  //   다리가 짧아 발을 땅에 딱 붙이려면 초당 7~9 걸음이 돼 다리가 떨리듯 보인다. 그래서 박자 위를 낮게 막고(걷기 3.6 · 뛰기 4.8),
-  //   느릴 땐 보폭을 줄여 천천히 · 빠를 땐 보폭을 넓혀 성큼성큼. 뛰기는 박자를 빠르기에 따라 조금만 올리고 나머지는 떠서 나아간다
-  let stepPh = 0, speed = 0, hz = 0;
-  const clamp = THREE.MathUtils.clamp;
-  //   빨리 갈수록 다리를 더 크게 뻗어 보폭을 넓힌다 (walkAmp·runAmp: 걷기·뛰기 흔드는 각)
-  const walkAmp = () => (speed > 0 ? clamp(0.28 + speed * 1.6, 0.28, 0.6) : 0.42);
-  const runAmp = () => (speed > 0 ? clamp(0.62 + (speed - 0.6) * 0.5, 0.62, 0.85) : 0.62);
-  const hzOf = (gait) => {
-    if (!(speed > 0)) return gait === 'run' ? 5.2 : 3.4; // 빠르기를 모름: 시안 박자
-    if (gait === 'run') return clamp(3 + speed * 1.6, 3, 4.8);
-    return clamp(speed / (4 * LEG_R * Math.sin(walkAmp())), 0.8, 3.6);
+  //   한 바퀴에 몸이 나아가는 거리 = 디딘 동안 발이 쓸고 지나가는 거리 × 2 = 4 · (흔드는 축~발 0.021 · sin(흔드는 각) + 엉덩이가 앞뒤로 미는 HIP)
+  //   다리가 짧아 발을 땅에 딱 붙이려면 초당 7~9 걸음이 돼 다리가 떨리듯 보인다. 그래서 박자 위를 낮게 막고(걷기 3.4 · 총총 4.3 · 달리기 4.4),
+  //   느릴 땐 보폭을 줄여 천천히 · 빠를 땐 보폭을 넓혀 성큼성큼. 총총·달리기는 네 발이 뜬 동안 나머지를 나아간다
+  const { clamp } = THREE.MathUtils;
+  const HIP = 0.004; // 걸을 때 다리 묶음이 앞뒤로 더 나가는 거리 (어깨·엉덩이가 미는 몫)
+  const GALLOP = 0.72, GALLOP_OFF = 0.62; // 이보다 빠르면 총총걸음에서 달리기로 (모델 단위/초: 마을에서 초당 4.0m · 3.5m. 주인이 걸으면 총총, 뛰면 달림)
+  let stepPh = 0, speed = null, hz = 0, gal = 0, galOn = false; // speed: null 이면 빠르기를 모름 (시안 화면)
+  let turn = 0, turnS = 0, acc = 0, lastV = 0; // 도는 빠르기(라디안/초) · 부드럽게 한 것 · 앞으로 붙는 빠르기
+  let look = null; // 바라볼 곳 [좌우, 위아래] (몸 기준 라디안). 없으면 제멋대로 두리번
+  const ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+  // 용수철: 귀·꼬리가 몸보다 한 박자 늦게 따라와 출렁
+  const spring = (w, z) => {
+    let x = 0, v = 0;
+    return (to, dt) => {
+      for (let n = Math.ceil(dt / 0.012), h = dt / n; n > 0; n--) { v += ((to - x) * w * w - 2 * z * w * v) * h; x += v * h; }
+      return x;
+    };
   };
+  const earSp = spring(26, 0.35), tailSwing = spring(30, 0.5), tailLift = spring(18, 0.45), headYaw = spring(13, 0.85), headPitch = spring(14, 0.8), headTilt = spring(12, 0.75);
+  // 부르르 털기: 0 에서 시작해 커졌다 잦아듦. 머리가 먼저, 몸·꼬리가 뒤따라 비틀림 (r 0~1)
+  const shake = (P, r) => {
+    if (r <= 0 || r >= 1) return;
+    const k = Math.sin(PI * Math.min(1, r * 1.15)) ** 2, a = r * PI * 2 * 5;
+    P.dz += 0.34 * k * Math.sin(a);
+    P.rz += 0.09 * k * Math.sin(a - 0.9);
+    P.tw += 0.5 * k * Math.sin(a - 1.8);
+    P.eyes = k > 0.25 ? 'closed' : P.eyes;
+    P.ear -= 0.25 * k;
+  };
+  // 가만히 있을 때 하는 짓: 차례로 되풀이하지 않고 아무 때나 하나씩 (두리번 · 귀 털기 · 갸웃 · 킁킁 · 기지개 · 부르르)
+  const DUR = { gaze: 1.8, ear: 0.35, tilt: 1.6, sniff: 1.7, stretch: 2.0, shake: 0.9 };
+  const STAND = ['gaze', 'gaze', 'gaze', 'ear', 'ear', 'tilt', 'sniff', 'sniff', 'stretch', 'shake'], SEATED = ['gaze', 'gaze', 'ear', 'ear', 'tilt', 'tilt'];
+  let act = null, actU = 0, rest = 1.2, side = 1, wag = 1, wagTo = 1, wagPh = 0;
+  const fidget = (P, dt, seated) => {
+    if (!act) {
+      rest -= dt;
+      if (rest <= 0) {
+        const list = seated ? SEATED : STAND;
+        act = list[Math.floor(Math.random() * list.length)];
+        actU = 0; side = Math.random() < 0.5 ? -1 : 1; wagTo = 0.35 + Math.random() * 0.9;
+      }
+    } else actU += dt;
+    if (!act) return;
+    const r = actU / DUR[act], hold = smooth(seg(r, 0, 0.2)) * (1 - smooth(seg(r, 0.8, 1)));
+    if (act === 'gaze') { P.hy = lerp(P.hy, side * 0.6, hold); P.hx = lerp(P.hx, -0.04, hold); }
+    else if (act === 'ear') P[side < 0 ? 'earL' : 'earR'] = Math.sin(r * PI * 4) * Math.sin(r * PI) * 0.45;
+    else if (act === 'tilt') { P.hz += side * 0.3 * hold; P.ear += 0.12 * hold; }
+    else if (act === 'sniff') { // 킁킁: 고개를 땅으로 내리고 잘게 끄덕
+      P.hx = lerp(P.hx, 0.5 + 0.035 * Math.sin(actU * 26), hold); P.hy = lerp(P.hy, side * 0.25 * Math.sin(r * PI * 2), hold);
+      P.rx += 0.2 * hold; P.y -= 0.0055 * hold; P.lf = -0.3 * hold; P.ear -= 0.3 * hold; P.tx -= 0.03 * hold;
+    } else if (act === 'stretch') { // 기지개: 앞발을 뻗고 가슴을 낮춰 엉덩이를 치켜듦
+      P.rx += 0.36 * hold; P.y -= 0.0085 * hold; P.z -= 0.008 * hold; P.lf = -1.25 * hold; P.lh = -0.3 * hold; P.hx = lerp(P.hx, -0.5, hold); P.ear -= 0.2 * hold;
+      P.tx -= 0.03 * hold; P.eyes = hold > 0.6 ? 'happy' : P.eyes;
+    } else if (act === 'shake') shake(P, r);
+    if (r >= 1) { act = null; rest = 0.8 + Math.random() * 2.8; }
+  };
+  const SOFT = { sit: 0.42, bite: 0.09, hit: 0.06 }; // 새 동작으로 섞어 넘어가는 시간 (초)
+  hooks.blend = (from, to) => SOFT[to] ?? (from === 'sit' ? 0.32 : from === 'bite' ? 0.18 : 0.26);
+
   hooks.pose = (P, { state, u, t, dt, once }) => {
-    const gait = state === 'run' || state === 'walk' ? state : null;
-    if (gait) {
-      const want = hzOf(gait);
-      hz = hz > 0 ? hz + (want - hz) * Math.min(1, dt * 8) : want; // 박자가 툭 바뀌지 않게 부드럽게
-      stepPh += dt * hz;
-    } else hz = 0;
-    P.hx = 0; P.hy = 0; P.tw = Math.sin(t * 9) * 0.35; P.tx = 0.06; P.step = stepPh; P.gait = 0; P.run = 0; P.ramp = 0.62; P.wamp = walkAmp(); P.sit = 0; P.down = 0; P.ear = 0;
+    const going = state === 'run' || state === 'walk', v = speed ?? (state === 'run' ? 0.85 : state === 'walk' ? 0.22 : 0);
+    // 몸이 겪는 힘: 도는 빠르기 · 빨라지고 느려지는 정도
+    turnS = ease(turnS, turn, 10, dt);
+    acc = ease(acc, clamp((v - lastV) / Math.max(dt, 1e-3), -6, 6), 9, dt);
+    lastV = v;
+    // 걸음: 달리기로 넘어가는 빠르기에 틈을 두고(왔다 갔다 하지 않게) 부드럽게 섞음
+    galOn = state === 'run' && v > (galOn ? GALLOP_OFF : GALLOP);
+    gal = ease(gal, galOn ? 1 : 0, 7, dt);
+    const spin = going || state === 'bite' || state === 'down' || state === 'up' ? 0 : clamp((Math.abs(turnS) - 0.25) / 1.2, 0, 1); // 제자리에서 돌 때도 발을 옮겨 디딤 (팽이처럼 미끄러지지 않게)
+    const walkAmp = clamp(0.26 + v * 1.5, 0.26, 0.6);
+    P.amp = !going ? 0.24 : state === 'walk' ? walkAmp : lerp(clamp(0.5 + v * 0.35, 0.5, 0.74), clamp(0.52 + v * 0.26, 0.6, 0.82), gal);
+    const foot = Math.max(v, Math.abs(turnS) * 0.03); // 발이 땅을 미는 빠르기 (돌 때는 몸 반지름만큼)
+    const fit = foot / (4 * (LEG_R * Math.sin(P.amp) + HIP));
+    const want = state === 'walk' ? clamp(fit, 0.9, 3.4) : state === 'run' ? lerp(clamp(fit, 2.4, 4.3), clamp(2.5 + v * 1.6, 3.2, 4.4), gal) : spin > 0 ? clamp(fit, 1.6, 3) : 0;
+    hz = want > 0 && hz < 0.3 ? want : ease(hz, want, want > 0 ? 8 : 5, dt); // 멈출 땐 박자가 잦아들며 발을 내려놓음
+    stepPh += dt * hz;
+    const ph = stepPh * PI * 2;
+
+    P.hx = 0; P.hy = 0; P.hz = 0; P.dx = 0; P.dy = 0; P.dz = 0; P.tw = 0; P.tx = 0.06; P.gait = spin; P.trot = 0; P.gal = 0; P.air = 0; P.ext = 0; P.lf = 0; P.lh = 0; P.kf = 0; P.kh = 0;
+    P.sit = 0; P.down = 0; P.ear = 0; P.earL = 0; P.earR = 0;
+    // 꼬리: 신나는 정도가 천천히 오르내림 (늘 같은 박자로 흔들지 않게)
+    wag = ease(wag, wagTo, 1.5, dt);
+    wagPh += dt * (6 + 5 * wag);
+    const wagS = Math.sin(wagPh);
+    if (going && act) { act = null; rest = 1; }
+
     if (state === 'idle') {
-      const c = t % 5;
-      P.hy = c > 2.5 && c < 4 ? 0.45 * Math.sin(seg(c, 2.5, 4) * PI * 2) : 0; // 두리번
-      P.hx = Math.sin(t * 0.8) * 0.05;
-      P.mouth = 'smile';
+      if (look) { P.hy = look[0]; P.hx = look[1]; }
+      P.hx += Math.sin(t * 0.8) * 0.025;
+      P.rz = Math.sin(t * 0.55) * 0.012; // 무게를 이쪽저쪽 발로
+      P.tw = wagS * (0.14 + 0.26 * wag);
+      fidget(P, dt, false);
+      P.hy += clamp(turnS * 0.1, -0.35, 0.35);
       return false;
     }
-    if (state === 'walk') {
+    if (going) {
       P.gait = 1;
-      // 걷기는 몸을 띄우지 않는다 (몸이 뜨면 디딘 발까지 땅에서 떠 미끄러지듯 보임)
-      P.hx = Math.sin(stepPh * PI * 2) * 0.04;
-      P.tw = Math.sin(u * 12) * 0.45;
+      P.trot = state === 'run' ? 1 : 0;
+      P.gal = gal;
+      const T = P.trot * (1 - gal), W = 1 - P.trot, c2 = Math.cos(ph * 2);
+      // 걷기: 한 바퀴에 두 번 살짝 오르내리고 몸이 좌우로 흔들 · 총총: 두 번 가볍게 튀어 오름
+      // 달리기: 뒷발로 박차 몸을 쭉 펴며 앞발로 딛고, 앞발을 밀어 낸 뒤 네 발을 모은 채 떠서 나아감
+      const hop = Math.max(0, Math.sin(ph - 0.45)), quick = clamp(v / 1.1, 0.4, 1.1);
+      P.y = -0.0009 * c2 * W - 0.0012 * c2 * T - 0.0024 * Math.max(0, Math.cos(ph)) * gal;
+      P.air = 0.0032 * (0.5 - 0.5 * c2) * T + 0.0125 * quick * hop * gal;
+      P.rx = 0.012 * Math.sin(ph * 2) * (1 - gal) + 0.125 * Math.cos(ph - 0.25) * gal;
+      P.rz = 0.028 * Math.sin(ph) * W + 0.018 * Math.sin(ph) * T;
+      P.ry = 0.045 * Math.cos(ph) * W + 0.03 * Math.cos(ph) * T;
+      P.ext = 0.055 * Math.cos(ph + 1.15) * gal;
+      // 머리는 몸이 흔들려도 앞을 보려 하고, 걸음에 맞춰 조금만 끄덕
+      P.dx = 0.03 * Math.sin(ph * 2 - 0.8) * (1 - gal) - 0.085 * Math.cos(ph - 0.6) * gal - 0.05 * gal;
+      P.dy = -0.6 * P.ry;
+      P.dz = -0.7 * P.rz;
+      P.tw = wagS * lerp(0.3, 0.1, gal);
+      P.tx = lerp(0.08, 0.34 + 0.12 * Math.sin(ph - 1.2), gal);
+      P.ear = -0.1 * T - (0.36 + 0.12 * Math.sin(ph - 0.9)) * gal;
       P.mouth = 'wide';
-      return true;
-    }
-    if (state === 'run') {
-      // 뛰기: 앞발 둘·뒷발 둘이 함께 (깡충깡충), 몸이 앞뒤로 출렁
-      P.gait = 1;
-      P.run = 1;
-      P.ramp = runAmp();
-      const ph = stepPh * PI * 2;
-      P.y = Math.max(0, Math.sin(ph - 0.5)) * (speed > 0 ? clamp(0.005 + speed * 0.005, 0.005, 0.01) : 0.007); // 디딜 때는 땅에 닿고, 박차고 나간 뒤에만 살짝 뜸 (빠를수록 더 멀리 뛰니 조금 더 높이)
-      P.rx = Math.sin(ph + 0.6) * 0.08;
-      P.hx = -Math.sin(ph) * 0.08;
-      P.tw = Math.sin(u * 16) * 0.3;
-      P.tx = 0;
-      P.ear = -0.5;
-      P.mouth = 'wide';
+      // 도는 쪽을 먼저 보고 안쪽으로 기울임 · 출발할 땐 앞이 들리고 멈출 땐 앞으로 쏠림
+      P.hy += clamp(turnS * 0.12, -0.5, 0.5);
+      P.rz -= clamp(turnS * v * 0.09, -0.2, 0.2);
+      P.rx += clamp(-acc * 0.022, -0.1, 0.1);
       return true;
     }
     if (state === 'sit') {
       // 엉덩이를 깔고 앉아 꼬리를 바닥에서 살랑 · 가끔 고개를 갸웃
       P.sit = 1;
-      P.y = 0.0045; // 다리가 짧아 조금만 띄워도 앞발이 뜬다 (엉덩이가 땅에 닿을 만큼만)
-      P.tw = Math.sin(t * 7) * 0.5;
-      const c = t % 7;
-      P.hy = c > 4 && c < 5.5 ? 0.25 * Math.sin(seg(c, 4, 5.5) * PI) : 0;
+      P.y = SIT_Y;
+      P.tw = wagS * (0.22 + 0.34 * wag);
       P.hx = -0.1;
+      if (look) { P.hy = look[0]; P.hx += look[1] * 0.8; }
+      P.hx += Math.sin(t * 0.9) * 0.02;
+      fidget(P, dt, true);
       P.mouth = 'wide';
       return true;
     }
     if (state === 'bite') {
-      // 몸을 낮췄다가 앞으로 콱 (DOG_BITE_AT 에 닿음) → 고개를 흔들고 물러남
-      const low = smooth(seg(u, 0, 0.09));
+      // 뒤로 살짝 물러앉으며 힘을 모음 → 뒷발로 차고 앞발을 뻗어 콱 (DOG_BITE_AT 에 닿음) → 물고 고개를 휘젓고 → 종종 물러남
+      const low = smooth(seg(u, 0, 0.09)) * (1 - smooth(seg(u, 0.09, 0.16)));
       const lunge = smooth(seg(u, 0.08, DOG_BITE_AT));
-      const back = smooth(seg(u, 0.32, 0.6));
-      P.sy *= 1 - 0.1 * low * (1 - lunge);
-      P.rx = 0.1 * low * (1 - lunge) - 0.12 * lunge * (1 - back);
-      P.z = lerp(0.05 * lunge * lunge, 0, back);
-      P.y = Math.sin(lunge * PI) * 0.012;
-      P.hx = 0.12 * low - 0.25 * lunge * (1 - back);
-      P.hy = Math.sin(PI * seg(u, DOG_BITE_AT, 0.42)) * Math.sin((u - DOG_BITE_AT) * 45) * 0.22; // 흔들기는 0 에서 부드럽게 커졌다 잦아듦
+      const back = smooth(seg(u, 0.36, 0.6));
+      const fly = Math.sin(PI * seg(u, 0.09, DOG_BITE_AT + 0.03));
+      const hold = lunge * (1 - back);
+      const tug = Math.sin(PI * seg(u, DOG_BITE_AT, 0.44)), tw = Math.sin((u - DOG_BITE_AT) * 48);
+      P.y = -0.006 * low - 0.003 * tug;
+      P.air = 0.011 * fly;
+      P.z = -0.012 * low + 0.05 * hold;
+      P.rx = 0.1 * low - 0.15 * fly + 0.08 * tug;
+      P.ext = 0.07 * fly - 0.04 * low;
+      P.lf = -0.75 * fly + 0.15 * low - 0.25 * tug; // 물고 버틸 땐 앞발로 버팀
+      P.lh = 0.7 * fly - 0.2 * low + 0.2 * tug;
+      P.kf = 0.5 * Math.sin(PI * seg(u, 0.09, 0.17));
+      P.dx = 0.16 * low + 0.06 * fly + 0.12 * tug; // 덤비는 동안에도 얼굴은 앞을 봄 (몸이 들리는 만큼 고개를 숙임)
+      P.dy = tug * tw * 0.26;
+      P.dz = tug * Math.sin((u - DOG_BITE_AT) * 48 - 0.7) * 0.2;
+      P.rz = -tug * Math.sin((u - DOG_BITE_AT) * 48 - 1.4) * 0.04;
+      P.gait = 0.8 * Math.sin(PI * seg(u, 0.36, 0.6)); // 물러날 때 발을 옮김 (땅에서 미끄러지지 않게)
+      P.amp = 0.35;
+      if (u > 0.36) stepPh -= dt * 3.4;
       P.eyes = 'angry';
-      P.mouth = u > DOG_BITE_AT - 0.05 && u < 0.4 ? 'grit' : 'wide';
-      P.tx = 0.3;
-      P.ear = -0.4 * low;
+      P.mouth = u > DOG_BITE_AT - 0.02 && u < 0.44 ? 'grit' : u > 0.1 && u < 0.3 ? 'o' : 'wide'; // 입을 벌리고 덤벼 콱 다묾
+      P.tx = 0.12 + 0.25 * fly;
+      P.tw = -P.dy * 0.8;
+      P.ear = -0.28 * smooth(seg(u, 0, 0.09)) * (1 - back);
       return true;
     }
     if (state === 'hit') {
@@ -289,8 +399,8 @@ export function createDog({ coat = 0, fxParent = null, onDone = null, outlineSca
     }
     if (state === 'down') {
       // 옆으로 누워 어질어질 · 머리 위로 Z 가 둥실
-      P.rz = PI / 2;
-      P.y = hooks.lie;
+      P.rz = LIE_Z;
+      P.y = hooks.lie - BY * Math.cos(LIE_Z);
       P.down = 1;
       P.eyes = 'dead';
       P.mouth = 'wavy';
@@ -300,46 +410,75 @@ export function createDog({ coat = 0, fxParent = null, onDone = null, outlineSca
       return true;
     }
     if (state === 'up') {
-      // 누운 채로 → 몸을 굴려 일어나 부르르
-      const k = smooth(seg(u, 0, 0.5));
-      P.rz = (PI / 2) * (1 - k);
-      P.y = hooks.lie * (1 - k) + Math.sin(k * PI) * 0.01;
-      P.limp = 1 - k;
-      const w = Math.sin((u - 0.48) * 32) * Math.exp(-5 * Math.max(0, u - 0.48)) * seg(u, 0.48, 0.54); // 부르르: 0 에서 시작해 잦아듦 (한 번에 툭 기울지 않게)
-      P.rz += 0.08 * w; P.sxz *= 1 + 0.05 * w;
+      // 누운 채로 → 땅에 붙은 채 굴러 배를 깔고 엎드림 → 다리로 밀어 일어섬 → 부르르
+      const k = smooth(seg(u, 0, 0.32)), rise = smooth(seg(u, 0.27, 0.56)), prone = smooth(seg(u, 0.04, 0.2)) * (1 - rise);
+      P.rz = LIE_Z * (1 - k);
+      P.y = lerp(lerp(hooks.lie, BELLY, k) - BY * Math.cos(P.rz), 0, rise); // 몸통 가운데가 늘 배 두께만큼 떠 있게 (공중에서 돌지 않게)
+      P.limp = 1 - smooth(seg(u, 0.02, 0.16));
+      P.lf = -1.25 * prone; P.lh = -1.1 * prone;
+      P.rx = 0.1 * Math.sin(PI * seg(u, 0.27, 0.56)); // 엉덩이부터 들고 앞다리를 폄
+      P.hx = -0.12 * prone;
+      shake(P, seg(u, 0.5, 1.05)); // 부르르
       return true;
     }
     return false;
   };
 
-  hooks.apply = (P) => {
-    head.rotation.set(P.hx + 0.38 * P.sit, P.hy, 0); // 앉으면 몸이 뒤로 기우니 고개는 앞으로 숙여 앞을 본다
-    core.rotation.x += -0.45 * P.sit;
-    if (!P.sit && !P.down && !P.limp) body.position.y += 0.03 * Math.abs(Math.sin(P.rx)); // 몸을 기울이면 바닥 가운데를 축으로 돌아 앞발·뒷발 한쪽이 땅에 파묻히니 그만큼 들어 올림
-    tail.rotation.set(-P.tx - 0.7 * P.limp - 1.0 * P.sit, 0, P.tw); // + 는 꼬리가 앞(몸 쪽)으로 꺾여 몸을 뚫으니, 앉으면 뒤로 땅에 눕히고 쓰러지면 뒤로 축 처지게
-    for (const { g, s } of ears) g.rotation.set(P.ear, 0, s * (0.15 + 0.2 * P.limp));
-    // 걷기·뛰기 다리: 엉덩이를 축으로 흔들되, 디딘 발은 땅에 붙어 뒤로 밀리고(다리 높이를 내려 원호만큼 들리지 않게),
-    // 앞으로 내딛는 발은 들어 올려 호를 그린다. 발바닥은 땅과 평평히, 차고 나갈 때만 발끝을 살짝 꺾음
+  let lastY = 0;
+  hooks.apply = (P, { dt }) => {
+    const limp = Math.min(1, P.limp + P.down), awake = 1 - limp;
+    body.position.y += P.air;
+    // 몸이 위아래로 움직이면 귀·꼬리가 거꾸로 늦게 따라옴
+    const vy = clamp((body.position.y - lastY) / Math.max(dt, 1e-3), -0.3, 0.3) * awake;
+    lastY = body.position.y;
+    head.rotation.set(headPitch(P.hx, dt) + P.dx + 0.38 * P.sit, headYaw(P.hy, dt) + P.dy, headTilt(P.hz, dt) + P.dz); // 앉으면 몸이 뒤로 기우니 고개는 앞으로 숙여 앞을 본다
+    core.rotation.x += -SIT_TILT * P.sit;
+    core.scale.set(1 - 0.4 * P.ext, 1 - 0.4 * P.ext, 1 + P.ext); // 달릴 때 등을 폈다 움츠림
+    head.scale.set(1 / core.scale.x, 1 / core.scale.y, 1 / core.scale.z); // 머리 크기는 그대로
+    tail.rotation.set(-Math.max(-0.05, tailLift(P.tx - vy * 0.9, dt)) - 0.7 * P.limp - 1.12 * P.sit, 0, tailSwing(P.tw - clamp(turnS * 0.07, -0.3, 0.3) * awake, dt)); // + 는 꼬리가 앞(몸 쪽)으로 꺾여 몸을 뚫으니, 앉으면 뒤로 땅에 눕히고 쓰러지면 뒤로 축 처지게
+    const flop = earSp(P.ear - vy * 0.9, dt);
+    for (const { g, s } of ears) g.rotation.set(flop + (s < 0 ? P.earL : P.earR), 0, s * (0.15 + 0.2 * P.limp));
+    // 다리: 엉덩이를 축으로 흔들되 무릎이 접혔다 펴진다. 디딘 발은 땅에 붙어 뒤로 밀리고, 뗀 발은 접어 올려 앞으로 가져와 내딛기 직전에 폄
     // rotation.x 가 + 면 발이 뒤로 → 각도가 줄어드는 동안(cos φ < 0)이 앞으로 내딛는 때
-    for (const { g, i, paw, y0, front, diag } of legs) {
-      let a = 0, lift = 0, kick = 0;
+    const { x: rx, z: rz } = core.rotation, sinX = Math.sin(rx), cosX = Math.cos(rx), sinZ = Math.sin(rz), cosZ = Math.cos(rz), ph0 = stepPh * PI * 2;
+    const upright = smooth(clamp(cosZ * 3 - 0.3, 0, 1)) * awake; // 옆으로 누운 동안에는 발을 땅에 맞추지 않음
+    const part = lerp(0.1, 0.24, P.gal) * P.gait, lane = lerp(0.5, 1, Math.max(P.trot, P.gal)) * P.gait;
+    for (const { g, i, knee, paw, x0, y0, z0, front } of legs) {
+      let a = 0, fold = 0, kick = 0, swing = 0, hip = 0;
       if (P.gait > 0.001) {
-        // 걷기는 대각선 두 발씩 번갈아, 뛰기는 앞발 둘·뒷발 둘이 함께 (조금씩 어긋나게) — 둘 사이도 섞어서 넘어감
-        const ph = P.step * PI * 2 + lerp(diag * PI, (front ? 0 : PI * 0.75) + (i % 2) * 0.35, P.run);
-        const amp = lerp(P.wamp ?? 0.42, P.ramp, P.run) * P.gait, up = lerp(0.0065, 0.011, P.run) * P.gait;
-        a = Math.sin(ph) * amp;
-        const swing = Math.max(0, -Math.cos(ph)); // 0 디딤 → 1 한창 내딛는 중
-        lift = up * swing * swing;
-        kick = Math.max(0, Math.sin(ph)) * Math.max(0, Math.cos(ph)) * 2 * P.gait; // 뒤로 다 밀고 떼는 순간 발끝을 꺾음
+        const [w, tr, ga] = STEP[i], ph = ph0 + PI * lerp(lerp(w, tr, P.trot), ga, P.gal);
+        a = Math.sin(ph) * P.amp * P.gait * (1 + (front ? 0.08 : 0.2) * Math.max(0, Math.sin(ph))); // 뒷다리는 뒤로 더 차 냄
+        hip = -Math.sin(ph) * HIP * (1 + 0.8 * P.gal) * P.gait;
+        const sw = ((((ph - PI / 2) % (PI * 2)) + PI * 2) % (PI * 2)) / PI; // 0~1 이면 다리를 앞으로 옮기는 중
+        swing = sw < 1 ? Math.sin(PI * Math.pow(sw, 0.75)) * P.gait : 0; // 발을 뗀 직후 가장 많이 접힘
+        fold = swing * lerp(lerp(0.75, 1.0, P.trot), front ? 1.5 : 1.25, P.gal);
+        kick = sw > 1.72 ? Math.sin((PI * (sw - 1.72)) / 0.28) * P.gait : 0; // 땅을 밀고 떼기 직전 발끝을 세움
       }
-      const L = LEG_R; // 흔들 때 원호만큼 발이 뜨는 것을 메우는 양 = 흔드는 축(다리 묶음 원점)~발 거리
-      g.rotation.x = a + (i < 2 ? 0.45 * P.sit : -1.2 * P.sit);
+      a += front ? -part : part; // 앞다리는 조금 앞에서, 뒷다리는 조금 뒤에서 흔들어 발을 모을 때 서로 파고들지 않게
+      a += (front ? P.lf : P.lh) * awake;
+      fold += (front ? P.kf : P.kh) * awake;
+      g.rotation.x = a + (front ? SIT_TILT : -0.68) * P.sit; // 앞다리는 몸이 기운 만큼 되돌려 곧게 섬 · 뒷다리는 땅에 거의 눕힘 (더 눕히면 땅에 묻힘)
       g.rotation.z = (i % 2 ? -1 : 1) * 0.4 * P.limp;
-      g.position.y = y0 - L * (1 - Math.cos(a)) + lift + 0.006 * kick; // 발끝을 꺾을 때는 그만큼 들어 발끝이 땅에 묻히지 않게
-      paw.rotation.x = -a * (1 - P.limp) + 0.9 * kick;
+      g.position.z = z0 + hip * (front === hip > 0 ? 1 : 0.4);
+      g.position.x = x0 * (1 + (front ? -0.12 : 0.3) * lane); // 뒷발은 앞발 바깥쪽으로 지나감
+      knee.rotation.x = fold; // + 면 발이 뒤로 접힘
+      const flat = -(rx + g.rotation.x + fold); // 발바닥이 땅과 나란해지는 각
+      paw.rotation.x = lerp(flat * (1 - 0.6 * Math.min(1, fold)) + 0.75 * kick, 0, limp);
+      // 발 높이 맞추기: 몸이 기울고 오르내려도 디딘 발바닥은 땅에 딱 닿게 다리 묶음을 올리고 내린다 (짧은 다리라 조금만 어긋나도 묻히거나 떠 보임)
+      const h = g.rotation.x, k = h + fold, p = paw.position;
+      const fy = y0 + knee.position.y * Math.cos(h) - knee.position.z * Math.sin(h) + p.y * Math.cos(k) - p.z * Math.sin(k);
+      const fz = g.position.z + knee.position.y * Math.sin(h) + knee.position.z * Math.cos(h) + p.y * Math.sin(k) + p.z * Math.cos(k);
+      const sole = Math.hypot(PAW_H * Math.cos(rx + k + paw.rotation.x), PAW_L * Math.sin(rx + k + paw.rotation.x)); // 기운 발의 바닥까지 거리
+      const x = g.position.x + knee.position.x + p.x;
+      const now = body.position.y + ((x * sinZ + fy * cosZ) * core.scale.y * cosX - fz * core.scale.z * sinX) * body.scale.y;
+      let need = sole + P.air + 0.004 * swing * (1 + P.gal) - now;
+      if (need < 0) need *= 1 - Math.min(1, swing); // 들어 올린 발은 억지로 내리지 않음
+      g.position.y = y0 + clamp(need / (core.scale.y * body.scale.y * cosX * cosZ || 1), -0.009, 0.013) * upright;
     }
   };
 
   C.api.setSpeed = (v) => { speed = v; };
+  C.api.setTurn = (w) => { turn = w; }; // 도는 빠르기 (라디안/초, 왼쪽이 +)
+  C.api.setLook = (yaw = null, pitch = 0) => { look = yaw === null ? null : [yaw, pitch]; }; // 서거나 앉아 있을 때 바라볼 쪽 (몸 기준, 왼쪽·아래가 +)
   return C.api;
 }

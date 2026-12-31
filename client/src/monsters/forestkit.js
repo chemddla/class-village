@@ -468,14 +468,14 @@ export function createCritter({ name, motions, top, fxParent = null, onDone = nu
   function play(nm) {
     if (!MOTIONS[nm] && nm !== 'gone') return;
     fromP = lastP && state !== 'gone' && nm !== 'gone' && nm !== 'spawn' ? lastP : null;
-    blendDur = nm === 'hit' || nm === 'die' ? 0.06 : 0.2;
+    blendDur = hooks.blend?.(state, nm) ?? (nm === 'hit' || nm === 'die' ? 0.06 : 0.2);
     state = nm;
     u = 0;
     fired.clear();
   }
 
   // 몬스터 파일이 채우는 것: pose(P, ctx) 저만의 동작 (처리했으면 true) · apply(P) 부품 움직임 · onHit/onDie 맞을 때·쓰러질 때 효과
-  const hooks = { pose: () => false, apply: () => {}, hitFx: () => {}, dieFx: () => {}, breath: 2.4, topY: top, bangX: 0.04, angerX: -0.045, markZ: 0, dust: null }; // markZ: 느낌표·화남 표시를 머리 쪽으로 (몸이 긴 몬스터) · dust: 쓰러질 때 펑 먼지 색 (poof.js DUSTS)
+  const hooks = { pose: () => false, apply: () => {}, hitFx: () => {}, dieFx: () => {}, breath: 2.4, topY: top, bangX: 0.04, angerX: -0.045, markZ: 0, dust: null, blend: null }; // markZ: 느낌표·화남 표시를 머리 쪽으로 (몸이 긴 몬스터) · dust: 쓰러질 때 펑 먼지 색 (poof.js DUSTS) · blend(앞 동작, 새 동작): 섞어 넘어가는 시간(초), 없거나 undefined 면 공통 시간
 
   // 여러 몬스터가 똑같이 하는 동작
   function commonPose(P) {

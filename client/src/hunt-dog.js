@@ -27,6 +27,10 @@ const TROT_OFF = 0.9;
 const STALE = 2.5; // 친구 개 소식이 이만큼 끊기면 치운다 (초)
 const BEAT = 1; // 가만히 있어도 이만큼마다 한 번은 알린다 (초): 안 알리면 친구 화면에서 멈춘 개가 치워진다
 const LABEL_Y = 0.95;
+const PI_2 = Math.PI / 2;
+const ACCEL = 13, BRAKE = 20; // 출발할 때 빨라지는 정도 · 멈출 때 느려지는 정도 (초당 m/s): 툭 튀어 나가거나 뚝 서지 않게
+const TURN_AT = 0.75, TURN_DONE = 0.12; // 쉴 때 이만큼(라디안) 넘게 비껴 있어야 몸을 돌리고, 그 안이면 고개만 돌려 바라봄
+const LOOK_MAX = 0.85, LOOK_FAR = 6; // 고개를 돌리는 한계 · 이보다 먼 것은 쳐다보지 않음 (m)
 
 // 털색: 주인이 고른 것 (플레이어 dg, shared/world.js dogCoat)
 // 발밑 그림자 (몬스터 그림자와 같은 꼴): 개와 함께 돌고, 앞뒤로 긴 몸에 맞게 조금 길쭉하게
@@ -57,6 +61,12 @@ function grow(v, size, dt) {
 }
 const play = (v, anim) => { if (v.anim !== anim) { v.anim = anim; v.dog.play(anim); } };
 const angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+// 고개를 돌려 (tx, tz) 의 높이 h 를 바라봄 (o: 개 자리·방향)
+function gaze(v, o, tx, tz, h) {
+  const d = Math.hypot(tx - o.x, tz - o.z), yaw = angleTo(o.rot, Math.atan2(tx - o.x, tz - o.z));
+  if (d > LOOK_FAR || d < 0.2 || Math.abs(yaw) > 2) v.dog.setLook(); // 멀거나 등 뒤: 제멋대로 두리번
+  else v.dog.setLook(Math.max(-LOOK_MAX, Math.min(LOOK_MAX, yaw)), -Math.min(0.4, Math.max(0, Math.atan2(h - 0.5, d))));
+}
 
 // ctx (매 장면 update 에 넘김): me (내 캐릭터) · active (사냥 활을 들었고 패시브를 켜서 개가 나올 곳) · name·coat (개 이름·털색) · move (주인 이동 속도 배수: 개도 같이 빨라짐)
 //   monsters (지금 맵 몬스터들) · bite(mon, x, z, dogX, dogZ) → 물기 피해 (main.js) · charOf(sid) 친구 캐릭터 · nameOf·coatOf(sid) 친구 개 이름·털색
@@ -91,7 +101,7 @@ export function createHuntDogs(scene, { send, ground = () => 0 }) {
     if (!mine) {
       const r = me.targetRot;
       const x = me.x + Math.cos(r) * SIDE[0] + Math.sin(r) * SIDE[1], z = me.z - Math.sin(r) * SIDE[0] + Math.cos(r) * SIDE[1];
-      mine = { v: makeDogView(scene, ctx.coat, ctx.name), x, z, rot: r, mode: 'follow', target: null, biteCd: 0, biting: 0, still: 0, sendT: 0, last: null, ox: me.x, oz: me.z };
+      mine = { v: makeDogView(scene, ctx.coat, ctx.name), x, z, rot: r, mode: 'follow', target: null, biteCd: 0, biting: 0, still: 0, sendT: 0, last: null, ox: me.x, oz: me.z, v0: 0, w: 0, spd: 0, turning: false }; // v0: 지금 내는 빠르기 · w: 도는 빠르기
       mine.v.dog.play('up');
       mine.v.anim = 'up';
     }
@@ -124,8 +134,8 @@ export function createHuntDogs(scene, { send, ground = () => 0 }) {
       const { x: tx, z: tz } = m.target;
       const d = Math.hypot(tx - m.x, tz - m.z);
       face = Math.atan2(tx - m.x, tz - m.z);
-      if (d > reach) { gx = tx - ((tx - m.x) / d) * reach * 0.7; gz = tz - ((tz - m.z) / d) * reach * 0.7; speed = RUN_SPEED * 1.15 * mv; }
-      else if (m.biteCd <= 0 && m.biting <= 0) { m.biting = DOG_MOTIONS_BITE; m.bit = false; m.biteCd = D.every / up.aspd; }
+      if (d > reach) { gx = tx - ((tx - m.x) / d) * reach * 0.7; gz = tz - ((tz - m.z) / d) * reach * 0.7; speed = Math.min(RUN_SPEED * 1.15 * mv, Math.sqrt(2 * BRAKE * Math.max(0, d - reach * 0.95)) + 0.8); }
+      else if (m.biteCd <= 0 && m.biting <= 0 && Math.abs(angleTo(m.rot, face)) < 0.9) { m.biting = DOG_MOTIONS_BITE; m.bit = false; m.biteCd = D.every / up.aspd; }
     } else {
       // 나에게서 멀어지면(FAR) 다가오기 시작해 NEAR 까지 와서 멈춤 · 그 사이에선 그 자리에서 나를 바라봄
       //   주인이 움직이는 동안엔 멈췄다 갔다 하지 않고 주인 빠르기에 맞춰 붙어 따라감 (멀수록 조금 더 빨리)
@@ -145,23 +155,37 @@ export function createHuntDogs(scene, { send, ground = () => 0 }) {
       speed = 0;
       if (!m.bit && DOG_MOTIONS_BITE - m.biting >= DOG_BITE_AT && m.target) { m.bit = true; ctx.bite(m.target.mon, m.target.x, m.target.z, m.x, m.z); }
     }
-    let moved = 0; // 이번 장면에 실제로 간 거리 (다 왔거나 벽에 막히면 내려던 빠르기보다 느리다)
-    if (speed > 0 && gx !== undefined) {
-      const d = Math.hypot(gx - m.x, gz - m.z);
-      const step = Math.min(d, speed * dt);
-      const [nx, nz] = resolveMove(m.x, m.z, m.x + ((gx - m.x) / d) * step, m.z + ((gz - m.z) / d) * step);
-      face = Math.atan2(gx - m.x, gz - m.z);
+    // 빠르기: 서서히 붙고 서서히 줄어듦. 갈 곳이 등 쪽이면 먼저 돌아서느라 천천히
+    const near = gx === undefined ? 0 : Math.hypot(gx - m.x, gz - m.z);
+    if (near > 1e-3) face = Math.atan2(gx - m.x, gz - m.z);
+    const off = face === null ? 0 : angleTo(m.rot, face);
+    const wantV = near > 1e-3 ? speed * Math.max(0.15, Math.cos(Math.min(PI_2, Math.abs(off)))) : 0;
+    m.v0 = wantV > m.v0 ? Math.min(wantV, m.v0 + ACCEL * mv * dt) : Math.max(wantV, m.v0 - (m.biting > 0 || (!m.target && dOwner < NEAR) ? 2 : 1) * BRAKE * mv * dt);
+    let moved = 0; // 이번 장면에 실제로 간 거리 (벽에 막히면 내려던 빠르기보다 느리다)
+    if (m.v0 > 0.02) {
+      // 몸이 보는 쪽으로 나아가 둥글게 돌아감 (옆걸음으로 미끄러지지 않게). 거의 다 왔으면 그 자리로 바로
+      const step = m.v0 * dt, dir = near > 1e-3 && near < 0.35 ? face : m.rot, go = near > 1e-3 && near < 0.35 ? Math.min(step, near) : step;
+      const [nx, nz] = resolveMove(m.x, m.z, m.x + Math.sin(dir) * go, m.z + Math.cos(dir) * go);
       moved = Math.hypot(nx - m.x, nz - m.z);
       m.x = nx; m.z = nz;
     }
-    if (face !== null) m.rot += angleTo(m.rot, face) * Math.min(1, dt * 10);
+    // 방향: 가는 중이면 바로, 쉴 때는 많이 비껴 있을 때만 발을 옮겨 돌아섬 (작게 비끼면 고개만)
+    if (near > 1e-3 || m.target) m.turning = true;
+    else if (Math.abs(off) > TURN_AT) m.turning = true;
+    else if (Math.abs(off) < TURN_DONE) m.turning = false;
+    const moving = m.v0 > 0.15, top = moving || m.target ? 11 : 4.5;
+    const wantW = m.turning ? Math.max(-top, Math.min(top, off * (moving || m.target ? 9 : 5))) : 0;
+    m.w += (wantW - m.w) * (1 - Math.exp(-dt * 22));
+    m.rot += m.w * dt;
     // 다리 박자는 실제로 움직인 빠르기에 맞춘다 (부드럽게 따라가게)
-    m.spd = speed > 0 ? (m.spd ?? 0) + (moved / Math.max(dt, 1e-3) - (m.spd ?? 0)) * Math.min(1, dt * 10) : 0;
+    m.spd = moving ? m.spd + (moved / Math.max(dt, 1e-3) - m.spd) * Math.min(1, dt * 14) : 0;
     // 동작
-    m.trot = speed > 0 && (m.spd > TROT || (m.trot && m.spd > TROT_OFF));
-    const anim = m.biting > 0 ? 'bite' : m.trot ? 'run' : speed > 0 ? 'walk' : m.still > D.sitAfter && !m.target ? 'sit' : 'idle';
+    m.trot = moving && (m.spd > TROT || (m.trot && m.spd > TROT_OFF));
+    const anim = m.biting > 0 ? 'bite' : m.trot ? 'run' : moving ? 'walk' : m.still > D.sitAfter && !m.target && !m.turning ? 'sit' : 'idle';
     if (!(m.v.anim === 'up' && m.v.dog.state === 'up')) play(m.v, anim);
-    m.v.dog.setSpeed(Math.max(m.spd, speed > 0 ? 0.05 : 0) / (SCALE * m.v.k)); // 움직이는 빠르기에 맞춰 다리 박자
+    m.v.dog.setSpeed(Math.max(m.spd, moving ? 0.05 : 0) / (SCALE * m.v.k)); // 움직이는 빠르기에 맞춰 다리 박자
+    m.v.dog.setTurn(m.w);
+    if (m.target) gaze(m.v, m, m.target.x, m.target.z, 0.5); else gaze(m.v, m, me.x, me.z, 1.3); // 표적이 있으면 표적을, 없으면 주인 얼굴을
     m.v.dog.update(anim === 'bite' ? dt * up.aspd : dt);
     place(m.v, m.x, m.z, m.rot);
     mark.visible = !!m.target;
@@ -189,10 +213,14 @@ export function createHuntDogs(scene, { send, ground = () => 0 }) {
       const up = dogUp(owner);
       grow(o.v, up.size, dt);
       o.v.dog.setSpeed(o.spd / (SCALE * o.v.k));
-      o.rot += angleTo(o.rot, o.trot) * k;
+      const dr = angleTo(o.rot, o.trot) * k;
+      o.rot += dr;
+      o.w = (o.w ?? 0) + (dr / Math.max(dt, 1e-3) - (o.w ?? 0)) * Math.min(1, dt * 10); // 도는 빠르기 (고개·기울기·발 옮기기)
       const coat = ctx.coatOf(sid);
       if (coat !== o.v.coat) { scene.remove(o.v.g); const a = o.v.anim; o.v = makeDogView(scene, coat, ctx.nameOf(sid)); play(o.v, a); }
       o.v.label.userData.setText(ctx.nameOf(sid));
+      o.v.dog.setTurn(o.w);
+      gaze(o.v, o, owner.x, owner.z, 1.3);
       o.v.dog.update(o.v.anim === 'bite' ? dt * up.aspd : dt);
       place(o.v, o.x, o.z, o.rot);
     }
