@@ -37,7 +37,7 @@ import { setupOasis, cleanOasis } from './oasis.js';
 import { cleanDaily } from '../shared/daily.js';
 import { cleanStore } from '../shared/store.js';
 import { feastXp } from '../shared/donate.js';
-import { setupShop, hasTool, TUT_MAX, MQ_MAX, questKill, questHit, questSlots, questStrike, questRun, questMana, questDie, questClearAll, skillList, takeAllQuests } from './shop.js';
+import { setupShop, hasTool, TUT_MAX, MQ_MAX, questKill, questHit, questSlots, questStrike, questRun, questMana, questDie, questClearAll, learnAll, skillList, takeAllQuests } from './shop.js';
 import { setupParty } from './party.js';
 import { setupTrade } from './trade.js';
 import { setupJobChange } from './jobchange.js';
@@ -1559,8 +1559,10 @@ class VillageRoom extends Room {
       };
       // 전직 명령을 마치면 그 직업의 기본 무기(2차면 2차 무기, 아직 없으면 1차 무기)를 손에 쥐게 화면에 알린다 (활이면 화살통도 가득)
       const giveJobWeapon = () => { const w = JOB2[p.j2]?.tool || JOBS[p.job]?.weapon; if (w) client.send('jobGive', w); };
+      // 전직 명령은 그 직업 스킬도 모두 가르친다 (메시지가 상태보다 먼저 가서, 화면이 퀘스트로 배운 것과 구별한다)
+      const learnJobSkills = () => { const ids = learnAll(p); if (ids.length) client.send('skillsAll', ids); };
       const jobCmd = FREE_LOOK && Object.hasOwn(JOB_CMD, t) && JOB_CMD[t];
-      if (jobCmd) { becomeJob(jobCmd); giveJobWeapon(); return; }
+      if (jobCmd) { becomeJob(jobCmd); learnJobSkills(); giveJobWeapon(); return; }
       if (FREE_LOOK && t === '/bear') { // 곰 무기 시험: 내 직업 무기를 곰발톱 것으로 (직업이 없으면 그대로)
         const w = JOBS[p.job]?.weapon;
         if (w && STONE_UP[w]) { p.own = ownText([...new Set([...ownList(p.own), w])]); p.up = [...new Set([...upList(p.up), w])].join(','); client.send('jobGive', w); }
@@ -1575,6 +1577,7 @@ class VillageRoom extends Room {
         giveJob2Tool(p); // 무기 단계를 건너뛰었으니 2차 무기를 넣어 준다 (job2Complete 가 이미 넣었으면 그대로)
         if (JOB2[p.j2]?.tool) client.send('job2Tool', JOB2[p.j2].tool); // 화면이 새 무기 내구도를 새것으로
         p.own = ownText([...new Set([...ownList(p.own), JOBS[p.job].weapon])]); // 1차 무기도 (2차 무기가 아직 없는 갈래는 이것을 쥔다)
+        learnJobSkills();
         giveJobWeapon();
         return;
       }

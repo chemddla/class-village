@@ -991,6 +991,7 @@ let myJs = 0;
 let myJn = 0;
 let myJv = ''; // 종류마다 잡은 수 (사냥꾼 1단계, shared/world.js varietyGot)
 let job2QuitAsk = false; // 퀘스트 창에서 '포기하기'를 한 번 눌러 되묻는 중
+let taught = []; // 테스트 서버 전직 명령으로 한꺼번에 배우는 스킬 id (곧 올 sk 소식을 퀘스트로 배운 것과 구별)
 let mySkills = []; // 배운 스킬 id (서버 Player.sk: 스킬 퀘스트를 깨면 생기고, 모험가 스킬은 전직하면 사라짐)
 let myQuestHits = 0; // 강타 스킬 퀘스트: 몽둥이로 몬스터를 맞힌 수, 배운 뒤에는 단계 (Player.qk)
 let myActiveKills = 0; // Lv 20 직업 액티브 스킬 퀘스트: 1단계에 쓰러뜨린 수 (Player.aq, 다 차면 2단계 필드보스)
@@ -8533,14 +8534,19 @@ function attach(r) {
         const was = String(prev ?? '').split(',');
         mySkills = String(v ?? '').split(',').filter((k) => SKILLS[k]);
         const got = prev === undefined ? null : mySkills.find((k) => !was.includes(k));
-        if (got) tellTrain({ sk: was });
+        const all = got && taught.includes(got) ? taught : null; // 전직 명령으로 한꺼번에 배움
+        taught = [];
+        if (got && !all) tellTrain({ sk: was });
         myQuestHits = p.qk ?? 0; // 강타를 배우는 순간 단계(qk)도 함께 바뀐다
         const strikeQ = got === 'strike' && strikeNow() === 2;
-        if (prev !== undefined) slotJob2(mySkills.filter((k) => !was.includes(k) && SKILLS[k].j2 === p.j2)); // 퀘스트로 배운 2차 액티브는 빈 칸에 (2차가 아닌 스킬은 j2 가 없어 안 걸린다)
+        if (prev !== undefined) slotJob2(mySkills.filter((k) => !was.includes(k) && SKILLS[k].type === 'active' && SKILLS[k].j2 === p.j2)); // 퀘스트로 배운 2차 액티브는 빈 칸에 (2차가 아닌 스킬은 j2 가 없어 안 걸린다)
         if (got === 'strike' && !strikeQ && !skillSlots.includes('strike')) { const e = skillSlots.findIndex((id) => !id); if (e >= 0) { skillSlots[e] = 'strike'; if (slotsChosen) saveSlots(); } } // 시험 명령으로 퀘스트를 한꺼번에 마침
-        if (strikeQ) toast(`${eul(SKILLS.strike.name)} 배웠어요! 이제 스킬 창(K)에서 단축키에 넣어 봐요`);
+        if (all) { // 액티브는 빈 스킬 칸에 넣고, 퀘스트 완료 알림과 이야기는 건너뛴다
+          slotJob2(all.filter((k) => SKILLS[k].type === 'active' && SKILLS[k].job));
+          toast(`스킬을 모두 배웠어요: ${all.map((k) => SKILLS[k].name).join(' · ')}`, 5000);
+        } else if (strikeQ) toast(`${eul(SKILLS.strike.name)} 배웠어요! 이제 스킬 창(K)에서 단축키에 넣어 봐요`);
         else if (got) toast(SKILLS[got].type === 'passive' ? `스킬 퀘스트 완료!${SKILL_QUESTS[got] ? ` 경험치 +${skillQuestXp(got).toLocaleString()} ·` : ''} ${SKILLS[got].name} 스킬을 배웠어요 (${SKILLS[got].effect})` : `스킬 퀘스트 완료!${SKILL_QUESTS[got] ? ` 경험치 +${skillQuestXp(got).toLocaleString()} ·` : ''} ${eul(mySkill(got).name)} 배웠어요${slotKey(got) ? ` (${slotKey(got)} 키)` : ''}`);
-        if (got && got !== 'strike') taleEnd(got);
+        if (got && !all && got !== 'strike') taleEnd(got);
         calcAb();
         renderInfo();
         renderQuests();
@@ -8658,7 +8664,7 @@ function attach(r) {
         if (prev !== undefined && v === 'hunt') setTimeout(() => toast('스킬 창(K) → 사냥꾼 탭에서 사냥개를 켜면 함께 사냥해요', 6000), prev ? 2600 : 7800); // 전직 소식과 이야기 다음에
         if (prev && prev !== v) dropSlots((s) => s.j2 && s.j2 !== v); // 2차 직업을 바꿈
         if (prev && prev !== v && me) me.hasteUntil = me.swiftnessUntil = local.tauntUntil = 0; // 2차 직업을 그만두면 쾌속·신속·도발도 끝
-        if (prev !== undefined) slotJob2(job2Actives(v).filter((k) => (SKILL_QUESTS[k] ? mySkills.includes(k) : SKILLS[k].lv <= Math.max(JOB2_LEVEL, levelOf(myXp).lv))));
+        if (prev !== undefined) slotJob2(job2Actives(v).filter((k) => mySkills.includes(k) || (!SKILL_QUESTS[k] && SKILLS[k].lv <= Math.max(JOB2_LEVEL, levelOf(myXp).lv))));
         if (prev !== undefined && v) tellTrain({ j2: prev }); // Lv 35 넘어 2차 직업이 정해지면 스킬 퀘스트가 바로 열린다
         renderInfo();
         renderQuests();
@@ -9294,6 +9300,10 @@ function attach(r) {
   r.onMessage('skillStep', ([id, at] = []) => { // Lv 35 스킬 퀘스트 한 단계를 마침 (마지막 단계는 스킬을 배웠다는 알림이 대신한다)
     const st = JOB2_QUESTS[id]?.steps[at];
     if (st) toast(`${SKILLS[id].name} 퀘스트 ${at}단계 완료! 다음: ${st.what}`);
+  });
+  r.onMessage('skillsAll', (ids) => { // 테스트 서버 전직 명령: 그 직업 스킬을 모두 배움. 직업(job·j2) 소식이 sk 보다 먼저 와도 '새 스킬 퀘스트' 알림이 뜨지 않게 미리 넣어 둔다
+    taught = ids.filter((k) => SKILLS[k]);
+    mySkills = [...new Set([...mySkills, ...taught])];
   });
   r.onMessage('questAll', ({ done = [], bad } = {}) => { // 테스트 서버 /quest
     toast(bad ? `'${bad}'는 없는 직업이에요. /quest warrior · archer · wizard · thief`

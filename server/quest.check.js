@@ -1,6 +1,6 @@
 // 강타 스킬 퀘스트 검사: node server/quest.check.js
 import assert from 'node:assert/strict';
-import { questKill, questHit, questSlots, questStrike, questRun, questMana, questDie, checkQuest, questClearAll, tutTo, mainTo, mainTold, setupShop } from './shop.js';
+import { questKill, questHit, questSlots, questStrike, questRun, questMana, questDie, checkQuest, questClearAll, tutTo, mainTo, mainTold, setupShop, learnAll } from './shop.js';
 import { levelOf, SKILL_QUESTS, STRIKE_QK, strikeStep, trainQuests as openQuests, skillQuestXp as questXp, PASSIVE_QUESTS, TUT_STEPS, TUT_REWARDS, MAIN_QUEST, MAIN_ALL, DESERT_CH, MAIN_STEPS, mainFirst, skillOf, MQ_VER, MQ_INSERTS, mqMigrate, mainTalk, mainTalked, mainXp, toCm } from '../shared/world.js';
 import { cannotMake, RECIPE_BY_ID } from '../shared/shop.js';
 import { DESERT_READY } from '../shared/dungeon.js';
@@ -150,6 +150,23 @@ assert.ok(levelOf(qb.xp).lv >= 30, '레벨이 넉넉하면 내리지 않음 (2�
 assert.equal(qb.job, 'archer');
 const qc = { xp: xpAt(12), job: 'thief', own: '', sk: '', qk: 0, pk: 0, tut: TUT_STEPS };
 assert.deepEqual(questClearAll(qc, become(qc)).slice(0, 5), ['Lv 35', '강타 스킬', '바람 걸음 스킬', '그림자 몸놀림 스킬', '질풍베기 스킬'], '전직한 도적: 강타 → 패시브 둘 → 질풍베기 (올려베기는 전직하면 저절로)');
+// 테스트 서버 전직 명령(/warrior · /knight …): 레벨과 상관없이 그 직업 스킬을 모두 배운다
+{
+  const { knowsSkill, SKILLS: S, JOB2: J2 } = await import('../shared/world.js');
+  for (const [job, j2] of [...['warrior', 'archer', 'mage', 'thief', 'healer'].map((j) => [j, '']), ...Object.keys(J2).map((k) => [J2[k].base, k])]) {
+    const x = { xp: 0, job, j2, own: '', sk: '', qk: 3, pk: 5, js: 1, jn: 4 };
+    learnAll(x);
+    const sk = x.sk.split(',');
+    for (const k of Object.keys(S)) {
+      const mine = (!S[k].job || S[k].job === job) && (!S[k].j2 || S[k].j2 === j2) && !S[k].later;
+      assert.equal(sk.includes(k), mine, `${job}/${j2}: ${k}`);
+      if (mine) assert.ok(knowsSkill(k, sk, job, 1, j2), `${k} 를 쓸 수 있음`);
+    }
+    assert.deepEqual([x.qk, x.pk, x.xp], [STRIKE_QK.done, 0, 0], '강타 퀘스트는 끝, 경험치는 없음');
+    assert.deepEqual(learnAll(x), [], '다시 하면 배울 것이 없음');
+    assert.equal(new Set(x.sk.split(',')).size, sk.length, '겹치지 않음');
+  }
+}
 // Lv 20 직업 액티브 스킬 퀘스트 (2단계): 저절로 배우지 않고, 1단계 Lv 16~22 몬스터 → 2단계 필드보스
 {
   const { ACTIVE_QUEST, FIELD_BOSS, knowsSkill } = await import('../shared/world.js');

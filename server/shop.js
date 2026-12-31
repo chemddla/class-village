@@ -125,6 +125,19 @@ export function questDie(p) {
   if (openPassive(p)?.by === 'streak') { p.pk = 0; crumbs.delete(p); }
 }
 
+// 테스트 서버 전직 명령(/warrior · /knight …): 지금 직업(1차 · 2차)의 스킬을 레벨·퀘스트와 상관없이 모두 배운다 (강타도). 하던 스킬 퀘스트는 끝난 것으로, 경험치는 없다
+// 돌려줌: 새로 배운 스킬 id 들
+export function learnAll(p) {
+  const had = skillList(p.sk);
+  const ids = Object.keys(SKILLS).filter((k) => { const s = SKILLS[k]; return !had.includes(k) && !s.later && (!s.job || s.job === p.job) && (!s.j2 || s.j2 === p.j2); });
+  if (ids.includes('strike')) p.qk = STRIKE_QK.done; // 단축키에 넣기 · 써 보기 단계 없이
+  p.pk = 0;
+  crumbs.delete(p);
+  if (p.j2) { p.js = 0; p.jn = 0; p.jv = ''; } // 하던 Lv 35 스킬 퀘스트
+  if (ids.length) p.sk = [...had, ...ids].join(',');
+  return ids;
+}
+
 // 테스트 서버 /quest: 레벨이 모자라면 올려서 퀘스트를 모두 깬다 (튜토리얼 · 강타 · 전직 · 직업 패시브 · 2차 전직 · Lv 35 스킬)
 // becomeJob(job): 전직 (index.js 의 바로 전직과 같게) · pickJob: 아직 모험가로 Lv10 이 넘었을 때 고를 직업
 // 돌려줌: 깬 퀘스트 이름들
