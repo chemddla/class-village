@@ -13,7 +13,7 @@ import {
   PORTALS, PORTAL, portalArrive, portalDest, HUNT_AREAS, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, shareBonus, levelOf, xpAt, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, hadZap, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
   ELEMENTS, TELEPORT, canTeleport, PLAYER_STATUS,
   MQ_VER, mqMigrate, mainTalked, mainHunt, huntGot, huntText, varietyGot, varietySum, jobActive, job2Active, JOB2_QUESTS, questList, MAIN_QUEST, TUT_VER, tutMigrate,
-  DOG_NAME, DOG_COATS, DOG_ON, dogCoat, dogOn, HAWK_NAME, HAWK_COATS, knowsSkill, FREEZE_MAX, AURA_OFF,
+  DOG_NAME, DOG_COATS, DOG_ON, dogCoat, dogOn, HAWK_NAME, HAWK_COATS, knowsSkill, FREEZE_MAX, AURA_OFF, hasAuraSwitch,
   huntXp,
 } from '../shared/world.js';
 // 11-30 꽃 키우기 전 꺾은 꽃 이름 → 지금 이름 (보라 장미는 없어서 보라 튤립)
@@ -2343,7 +2343,7 @@ class VillageRoom extends Room {
     p.dog = p.j2 === 'hunt' && typeof save.dog === 'string' ? cleanDog(save.dog) : '';
     p.hw = p.j2 === 'hunt' && typeof save.hw === 'string' ? cleanDog(save.hw, HAWK_NAME) : '';
     p.hk = p.j2 === 'hunt' && dogCoat(n(save.hk, 15)) < HAWK_COATS ? n(save.hk, 15) : 0;
-    p.dg = p.j2 === 'hunt' && dogCoat(n(save.dg, 15)) < DOG_COATS ? n(save.dg, 15) : JOB2[p.j2]?.aura ? n(save.dg, 255) & AURA_OFF : 0;
+    p.dg = p.j2 === 'hunt' && dogCoat(n(save.dg, 15)) < DOG_COATS ? n(save.dg, 15) : hasAuraSwitch(p.j2) ? n(save.dg, 255) & AURA_OFF : 0;
     p.jq = !p.j2 && j2ok(save.jq) ? save.jq : '';
     const sid = job2Active(p.j2); // Lv 35 스킬 퀘스트 (js·jn 을 이어 쓴다)
     p.js = p.jq ? Math.max(1, Math.min(JOB2[p.jq].steps.length, n(save.js, 255))) : sid ? n(save.js, JOB2_QUESTS[sid].steps.length) : 0;

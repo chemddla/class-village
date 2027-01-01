@@ -38,7 +38,8 @@ assert.ok(knowsSkill('heal', [], 'healer', 10) && !knowsSkill('bless', [], 'heal
 // ── 방 흉내 ──
 let t = 1e6;
 const handlers = {}, sent = [], auras = [];
-let auraTick, auraMs, tuneTick;
+let auraTick, auraMs, tuneTick, regenTick;
+const ticks = [];
 const P = (name, x, o = {}) => ({ name, x: toCm(FIELD.x + x), z: toCm(FIELD.z), t: 0, xp: xpAt(20), job: '', j2: '', sk: '', up: '', en: '', pk: 0, aq: 0, qk: 0, own: '', ...o });
 const players = new Map([
   ['h', P('힐러', 0, { job: 'healer', sk: 'bless', t: TOOLS.indexOf('woodCross') })],
@@ -46,7 +47,7 @@ const players = new Map([
 ]);
 const team = ['h', 'a', 'b', 'c'], hp = { a: 90, b: 40, c: 5 };
 const room = {
-  clients: [...players.keys()].map((sessionId) => ({ sessionId, send: (k, n) => auras.push([sessionId, k, n]) })), clock: { setInterval: (f, ms) => { if (auraTick) { tuneTick = f; return; } auraTick = f; auraMs = ms; } },
+  clients: [...players.keys()].map((sessionId) => ({ sessionId, send: (k, n) => auras.push([sessionId, k, n]) })), clock: { setInterval: (f, ms) => { ticks.push(f); if (ticks.length === 1) { auraTick = f; auraMs = ms; } else if (ticks.length === 2) tuneTick = f; else regenTick = f; } }, // 차례: 치유의 오라 · 신나는 가락 · 치유의 노래
   state: { players }, onMessage: (k, f) => { handlers[k] = f; }, broadcast: (k, m) => sent.push([k, m]),
   party: { mates: (s) => (team.includes(s) ? team.filter((o) => o !== s) : []), hp: (s) => hp[s] ?? 100 },
 };

@@ -78,6 +78,28 @@ ACTIONS.harpSwift = {
   },
 };
 
+// 치유의 노래 (Lv 40): 고개를 살짝 숙이고 몸을 좌우로 천천히 흔들며 줄을 길게 두 번 쓸어내린다. 두 번째에 노래가 퍼진다 (hitAt)
+const HEAL = { sec: 1.5, sweeps: [0.36, 0.9], hit: 0.9, end: 1.22 };
+ACTIONS.harpHeal = {
+  duration: HEAL.sec, hitAt: HEAL.hit / HEAL.sec, equip: 'woodCross', rate: 35, blendOut: 1,
+  fn(u, P, fx) {
+    const s = u * HEAL.sec, ease = (a, b) => { const k = Math.min(1, Math.max(0, (s - a) / (b - a))); return k * k * (3 - 2 * k); };
+    ACTIONS.idle(0, P, fx);
+    const back = 1 - ease(HEAL.end, HEAL.sec), on = ease(0, 0.25) * back;
+    const sway = Math.sin(s * 3.5) * on; // 좌우로 천천히 (한 번 쓸 때 한 번)
+    crouch(P, (0.22 + 0.12 * sway * sway) * on);
+    Object.assign(P, HARP_HAND);
+    let k = 0;
+    for (const t of HEAL.sweeps) k += (ease(t - 0.3, t - 0.13) * -1.2 + ease(t - 0.13, t + 0.15) * 2.8) * (1 - ease(t + 0.15, t + 0.3)); // 안쪽으로 당겼다가 → 바깥으로 길게
+    sweep(P, k * back);
+    P['spine.rz'] = (P['spine.rz'] ?? 0) + 0.09 * sway;
+    P['pelvis.rz'] = (P['pelvis.rz'] ?? 0) - 0.03 * sway;
+    P['spine.rx'] = (P['spine.rx'] ?? 0) + 0.07 * on;
+    P['head.rx'] = (P['head.rx'] ?? 0) + 0.18 * on; // 눈을 감듯 숙인다
+    P['head.rz'] = (P['head.rz'] ?? 0) + 0.12 * sway;
+  },
+};
+
 // 용기의 노래: 몸을 낮췄다가 고개를 들고 일어서며 줄을 크게 세 번 훑는다. 세 번째에 노래가 퍼진다 (hitAt)
 const SONG = { sec: 1.4, sweeps: [0.2, 0.5, 0.85], hit: 0.85, end: 1.15 };
 ACTIONS.harpSong = {

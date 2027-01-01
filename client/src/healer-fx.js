@@ -15,6 +15,12 @@ const C = {
   song: { main: '#86d6ff' }, // 신나는 가락
   brave: { main: '#ff7a6b' }, // 용기의 노래
   swift: { main: '#56d8c0' }, // 신속의 노래
+  // Lv 40: 축원은 옅은 금빛 반짝이 · 풍요의 오라는 파란 방울 · 치유의 노래는 초록 음표 · 성령 축복은 흰 금빛 반짝이
+  wish: { main: '#ffe27a' },
+  mana: { main: '#6fbdec' },
+  hsong: { main: '#5fdc78' },
+  holy: { main: '#fff1b8' },
+  beam: { main: '#fffdf0' }, // 내려오는 빛줄기: 모래·풀 위에서도 보이게 거의 흰빛
 };
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const out3 = (x) => 1 - (1 - clamp(x)) ** 3;
@@ -72,6 +78,24 @@ const DRAW = {
       g.fillStyle = f; g.fillRect(-R, -R, R * 2, R * 2);
     }
   }),
+  // 반짝이: 네 갈래로 뾰족한 빛
+  spark: (k) => picture(64, (g, R) => {
+    g.beginPath();
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * PI * 2 - PI / 2, r = R * (i % 2 ? 0.2 : 0.74); g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    g.closePath();
+    g.lineWidth = 9; g.strokeStyle = k.main; g.stroke();
+    g.fillStyle = k.main; g.fill();
+  }),
+  // 방울: 위가 뾰족하고 아래가 둥글다
+  drop: (k) => picture(64, (g, R) => {
+    const r = R * 0.5;
+    g.beginPath();
+    g.moveTo(0, -R * 0.72); g.bezierCurveTo(r * 0.5, -R * 0.2, r, R * 0.05, r, R * 0.3);
+    g.arc(0, R * 0.3, r, 0, PI); g.bezierCurveTo(-r, R * 0.05, -r * 0.5, -R * 0.2, 0, -R * 0.72);
+    g.closePath();
+    g.lineWidth = 9; g.strokeStyle = k.main; g.stroke();
+    g.fillStyle = k.main; g.fill();
+  }),
   plus: (k) => picture(64, (g, R) => {
     const r = R * 0.7, w = R * 0.25;
     g.beginPath();
@@ -86,7 +110,7 @@ const DRAW = {
 let scene = null;
 const live = [], spare = {}, tex = {};
 const PLANE = new THREE.PlaneGeometry(1, 1);
-const BIT = { heal: 'plus', bless: 'star', protect: 'shield', song: 'note', brave: 'note', swift: 'note' }; // 흩날리는 조각: 힐은 더하기, 축복은 별, 보호는 방패
+const BIT = { heal: 'plus', bless: 'star', protect: 'shield', song: 'note', brave: 'note', swift: 'note', wish: 'spark', mana: 'drop', hsong: 'note', holy: 'spark' }; // 흩날리는 조각: 힐은 더하기, 축복은 별, 보호는 방패
 function piece(shape, kind, life, fn, wait = 0) { // fn(m, k): k = 0 → 1
   if (!scene || live.length > 120) return; // 여럿이 한꺼번에 써도 그리기가 끝없이 늘지 않게
   const id = `${shape}_${kind}`;
@@ -136,6 +160,8 @@ export const GATHER = {
   heal: { at: 0.03, tip: '초록구슬', dur: 0.24, rate: 32, life: 0.15, radius: [0.25, 0.45], colors: [0xffffff, 0x9ff0ac, 0x4fd06a] },
   bless: { at: 0.03, tip: '초록구슬', dur: 0.34, rate: 32, life: 0.17, radius: [0.3, 0.5], colors: [0xffffff, 0xffe58a, 0xffc02e] },
   protect: { at: 0.03, tip: '초록구슬', dur: 0.3, rate: 32, life: 0.16, radius: [0.3, 0.5], colors: [0xffffff, 0xbfe8ff, 0x5fb8f0] },
+  wish: { at: 0.03, tip: '초록구슬', dur: 0.4, rate: 40, life: 0.18, radius: [0.35, 0.6], colors: [0xffffff, 0xfff0a8, 0xffcf40] }, // 축원: 더 넓게, 더 오래 모인다
+  holy: { at: 0.03, tip: '속대끝', dur: 0.3, rate: 36, life: 0.16, radius: [0.3, 0.55], colors: [0xffffff, 0xfff6cf, 0xffd86a] }, // 성령 축복: 메이스를 쥔 손으로
 };
 // 다 든 순간: 십자가 뒤에서 둥근 빛이 부풀고, 작은 조각이 사방으로 톡 퍼진다
 export function release(char, kind) {
@@ -164,6 +190,8 @@ const waves = [];
 // 고리 모양: in 안쪽 반지름 (바깥은 1) · color(u) 안쪽 0 → 바깥 1 의 [r, g, b, a]
 const WAVE = { in: 0.8, color: (u) => [0.05 + 0.3 * u, 0.45 + 0.3 * u, 0.95, u ** 2.2], geo: null, spare: [] };
 const SOUND = { in: 0.93, color: (u) => [0.55, 0.86, 1, Math.sin(PI * u) ** 1.5], geo: null, spare: [] }; // 가는 줄: 안팎이 모두 부드럽게 녹는다
+const GOLD = { in: 0.7, color: (u) => [1, 0.66 + 0.33 * u * u, 0.08 + 0.8 * u ** 3, u ** 1.3], geo: null, spare: [] }; // 축원: 금빛 고리 (보호보다 두껍게). 안쪽은 짙은 금빛, 바깥 끝은 밝은 흰 금빛이라 모래 위에서도 보인다
+const CHIME = { in: 0.9, color: (u) => [0.42, 0.93, 0.5, Math.sin(PI * u) ** 1.5], geo: null, spare: [] }; // 치유의 노래: 초록 음파
 // 치유의 오라 안개: 땅과 똑같은 그물(같은 칸·같은 꼭짓점 자리)에 그림만 돌리고 키운다. 그물이 어긋나면 설산처럼 급히 꺾이는 땅에서 군데군데 묻혀 구멍이 난다
 const FOG_HALF = 12; // m: 그물의 반 너비. 오라 10m + 꼭짓점 자리에 맞추며 밀리는 만큼 (2의 배수)
 const fogGeos = {};
@@ -208,6 +236,37 @@ export function wave(char, radius) {
   ring(WAVE, char, WAVE_T, (m, k) => {
     m.scale.setScalar(Math.max(0.05, radius * out3(k / 0.75)));
     m.material.opacity = 0.9 * (1 - smooth((k - 0.45) / 0.55));
+  });
+}
+// 축원: 십장을 다 든 순간 금빛 고리가 발밑에서 radius m 까지 퍼진다
+export function bloom(char, radius) {
+  ring(GOLD, char, 0.95, (m, k) => {
+    m.scale.setScalar(Math.max(0.05, radius * out3(k / 0.8)));
+    m.material.opacity = 0.95 * (1 - smooth((k - 0.5) / 0.5));
+  });
+}
+// 치유의 노래: 초록 음파 고리 둘이 잇달아 radius m 까지 번진다
+export function chime(char, radius) {
+  for (const wait of [0, 0.32]) ring(CHIME, char, 1.3 + wait, (m, k0) => {
+    const k = Math.max(0, (k0 * (1.3 + wait) - wait) / 1.3);
+    m.scale.setScalar(Math.max(0.05, radius * (1 - (1 - k) ** 1.6)));
+    m.material.opacity = k > 0 ? 0.85 * smooth(k / 0.12) * (1 - k) ** 1.2 : 0;
+  });
+}
+// 축원·성령 축복을 받은 사람: 머리 위에서 빛줄기가 한 번 내려온다 (세로로 길게 늘인 둥근 빛)
+export function beam(char, kind) {
+  if (!seen(char)) return;
+  piece('glow', 'beam', 0.8, (m, k) => {
+    const p = char.root.position, down = out3(k / 0.4);
+    m.position.set(p.x, p.y + 3.6 - 2 * down, p.z);
+    m.scale.set(0.6 - 0.25 * k, 4 * (0.3 + 0.7 * down), 1);
+    m.material.opacity = 0.8 * smooth(k / 0.1) * (1 - smooth((k - 0.45) / 0.55));
+  });
+  piece('glow', kind, 0.8, (m, k) => { // 그 둘레에 번지는 금빛
+    const p = char.root.position, down = out3(k / 0.4);
+    m.position.set(p.x, p.y + 3.6 - 2 * down, p.z);
+    m.scale.set(1.25 - 0.4 * k, 4.4 * (0.3 + 0.7 * down), 1);
+    m.material.opacity = 0.4 * smooth(k / 0.1) * (1 - smooth((k - 0.45) / 0.55));
   });
 }
 // 신나는 가락: 들려줄 때마다 음유시인 발밑에서 가는 음파 고리 하나가 radius m (닿는 넓이)까지 번지며 멀어질수록 옅어진다
@@ -259,6 +318,8 @@ const FLOAT = {
   brave: { on: new Map(), mesh: null, spin: -0.75, r: 0.68, y: 0.6, size: 0.16 },
   swift: { on: new Map(), mesh: null, spin: 2.4, r: 0.56, y: 0.2, size: 0.14 }, // 다리 높이에서 빠르게
   protect: { on: new Map(), mesh: null, spin: 0.6, r: 0.66, y: 0.4, size: 0.24, wait: (char, now) => char.shieldUntil > now }, // wait: 이러는 동안은 나오지 않는다
+  wish: { on: new Map(), mesh: null, spin: -0.45, r: 0.74, y: 0.85, size: 0.17 }, // 축원: 가슴 높이에서 천천히 도는 금빛 반짝이
+  hsong: { on: new Map(), mesh: null, spin: 0.55, r: 0.62, y: 0.3, size: 0.15 }, // 치유의 노래: 초록 음표
 };
 let time = 0;
 const m4 = new THREE.Matrix4(), pos = new THREE.Vector3(), size = new THREE.Vector3(), flat = new THREE.Quaternion();

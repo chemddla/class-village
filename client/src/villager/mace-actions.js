@@ -2,7 +2,7 @@
 // 방향은 몸 기준: x+ 왼쪽 · y+ 위 · z+ 앞 (healer-actions.js 와 같은 한 손 쥐기 키)
 import * as THREE from 'three';
 import { ACTIONS, ARM_REST, POSE } from './actions.js';
-import { READY, CARRY, SLAM_UP, SLAM_SPIN, swingCross, flipSlam } from './healer-actions.js';
+import { READY, CARRY, SLAM_UP, SLAM_SPIN, swingCross, flipSlam, pray } from './healer-actions.js';
 
 const { kf, mix, unit, crouch, wideStance, legs, sm, key, swordLeftArm } = POSE;
 
@@ -159,6 +159,8 @@ MACE.forEach((T, i) => {
 });
 
 ACTIONS.maceFlip = flipSlam(DOWN, AFTER); // 더블 점프 공격 (equipment.js acts)
+// 성령 축복 (성전사 Lv 40): 웅크렸다가 메이스를 하늘로 곧게 치켜들고 왼 주먹을 가슴 앞에 쥔다. 다 든 순간(hitAt) 빛이 내려와 메이스가 커진다 (main.js startHoly)
+ACTIONS.maceHoly = pray({ sec: 1.05, gather: 0.24, raise: 0.46, hold: 0.8, arm: [-0.35, 1, 0.12], tilt: [-0.05, 1, 0.05], bend: 0.85, left: [0.1, 0.4, -1.55], open: 0.8, hop: 0.06, turn: 0, rest: REST[2] });
 
 // 심판의 일격 (성전사): 웅크렸다가 앞으로 뛰어오르며 메이스를 머리 뒤로 젖히고, 내려앉는 순간 땅을 쾅 찍는다 (나아가는 것은 main.js MACE_LEAP)
 export const MACE_LEAP = [0.12, 0.62]; // 발이 떠 있는 동안 (초)

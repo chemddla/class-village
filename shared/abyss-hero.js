@@ -28,10 +28,11 @@ export const abyssDeck = (st) => ({ pool: abyssSkills(st.job, st.j2).filter((k) 
 
 // 지하 캐릭터 능력치: abilitiesOf 와 같은 모양 + aspd 보통 공격 빠르기 배수 · skillDmg/skillCool { 액티브 id: 배수 } · relics
 // 능력치 카드는 곱해서 쌓인다 (치명타만 더하기). 최대 체력·기력·이동·치명타는 방어구 효과가 드는 자리(arm)로 넣는다
-export function abyssHero(job, lv, picks = []) {
+// add: 버프로 스탯 넷에 더해진 수 (축원 · 성령 축복, shared/healer.js addStats 와 같은 셈)
+export function abyssHero(job, lv, picks = [], add = 0) {
   const st = abyssState(job, picks);
   const mul = (key) => ABYSS_STATS.reduce((a, s) => a * (s[key] ?? 1) ** (st.stats[s.id] ?? 0), 1);
-  const s = statsOf(lv, job);
+  const s0 = statsOf(lv, job), s = add ? Object.fromEntries(Object.entries(s0).map(([k, v]) => [k, v + add])) : s0;
   const base = abilitiesOf(s, lv, job, st.sk, st.j2);
   const arm = {
     hp: Math.round(base.hpMax * (mul('hp') - 1)),

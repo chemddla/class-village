@@ -633,7 +633,7 @@ export function createAbyss({ scene, send, toast, mob, boss, forget, onHero, hea
     heroOf(id) { const t = shown && st?.team.find(([o]) => o === id); return t ? { lv: st.lv, job: t[2] } : null; },
     get relics() { return relics; }, // 가진 유물 (main.js: 두 번째 숨 · 흡혈 이빨 · 가시 갑옷)
     // 지하 캐릭터 능력치 (main.js calcAb · abyssHeroSet): 하는 판이 없으면 null
-    ab: () => (st ? abyssHero(hero.job, st.lv, hero.picks) : null),
+    ab: (add = 0) => (st ? abyssHero(hero.job, st.lv, hero.picks, add) : null), // add: 버프로 스탯 넷에 더해진 수 (축원 · 성령 축복)
     // 층에 내려선 자리에서 바라볼 쪽 (main.js 'fix')
     arriveRot: () => (st && D ? abyssArrive(st.k, D).rot : 0),
     openMenu: () => { menu.classList.remove('hidden'); renderRank(); send('abRank'); },

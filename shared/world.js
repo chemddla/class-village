@@ -133,6 +133,7 @@ export const ANIM = {
   FLARE: 168, ICE_NEEDLE: 169, TESLA_BALL: 170,
   // Lv 40 도적. 난도질(로그): 제자리에서 앞쪽을 스무 번 마구 긋는다 · 분신(닌자): 인을 맺어 그림자 분신을 부른다 · 급소 간파(어쌔신): 나이프를 눈앞에 세웠다 옆으로 그어 내린다
   ROGUE_HACK: 172, NINJA_CLONE: 173, KNIFE_INSIGHT: 174,
+  WISH_CAST: 175, HEAL_SONG: 176, MACE_HOLY: 177, // Lv 40 힐러: 축원(사제, 십장을 두 손으로 머리 위에) · 치유의 노래(음유시인, 하프를 천천히 쓸어내림) · 성령 축복(성전사, 메이스를 하늘로 치켜듦)
   SET_TRAP: 154, // 사냥꾼 2차 액티브 '덫 설치': 허리 키트에서 덫을 꺼내 쪼그려 앉아 발 앞에 놓는다
   CHARGE: 121, CHARGE_SHOT: 122, CHARGE_SHOT2: 123, // 궁사 2차 액티브 '차지샷': 누르고 있는 동안 장궁에 기를 모으고(단계가 오름), 떼면 1단계·2단계로 쏜다
   // 건물에서 일하기 (고양이 NPC · client/src/villager/work-actions.js): 다른 동작 번호와 겹치지 않게 200부터 (사냥꾼 등 새 동작이 157부터 늘어도 안 겹치게)
@@ -172,6 +173,8 @@ export const HAWK_COATS = 3;
 // 치유의 오라(사제)·신나는 가락(음유시인)도 같은 dg 에: 비트가 있으면 끔. 전직하면 0 이라 처음에는 켜져 있다
 export const AURA_OFF = 16;
 export const auraOn = (dg) => !((dg ?? 0) & AURA_OFF);
+// 같은 스위치를 쓰는 2차 직업: 오라가 있는 사제·음유시인 + 빛의 기운(Lv 40 패시브)의 성전사
+export const hasAuraSwitch = (j2) => !!JOB2[j2]?.aura || j2 === 'exorcist';
 export const ARROW = { max: 999, speed: 24, range: 20, test: 999 }; // test: 테스트 서버 궁수 전직 명령(/archer · /long)으로 넣어 주는 수 · 서버 저장 한도 (서버 q·ar 는 uint16, AMMO_OLD 보다 작게)
 // 마법 지팡이: 에너지 볼 한 발에 드는 마나 · 날아가는 빠르기(m/초) · 날아가는 거리(m)
 // 전격술사 기본 공격 '전격' (나무 팔찌): 앞쪽 가장 가까운 몬스터에게 번개를 잇고, 이어진 동안 tick 초마다 다단히트 (전기 속성)
@@ -780,6 +783,11 @@ export const SKILLS = {
   protect: { name: '보호', icon: '🛡️', type: 'active', job: 'healer', j2: 'priest', lv: 35, mp: 50, cool: 40, dur: 20, range: 10, barrier: 2, buff: { hp: 1, def: 0.2 }, key: 'F',
     weapons: { crossStaff: ANIM.PROTECT_CAST },
     desc: '20초 동안 나와 10m 안의 파티 친구들에게 보호막을 씌우고 체력·방어력을 올려요. 보호막은 체력보다 먼저 깎여요. 십장 공격력이 셀수록 많이 올라요' },
+  // 축원 (사제 Lv 40 액티브, docs/Lv40_스킬_설계.md 13장): dur 초 동안 나와 range m 안의 파티 친구 모두의 스탯 넷을 십장 공격력 × stat 만큼 올리고 (Lv 40 에 +12), 치명타 확률 +crit · 모든 속성 내성 +resist
+  //   스탯이 오르면 공격력·최대 체력·최대 마나·명중·회피가 함께 오른다. 축복·보호·노래와 함께 듣고, 사제가 여럿이면 센 쪽만 (server/healer.js)
+  wish: { name: '축원', icon: '🙏', type: 'active', job: 'healer', j2: 'priest', lv: 40, mp: 50, cool: 60, dur: 30, range: 10, stat: 0.15, crit: 0.05, resist: 0.1, key: 'E',
+    weapons: { crossStaff: ANIM.WISH_CAST },
+    desc: '30초 동안 나와 10m 안의 파티 친구들의 힘·민첩·지능·행운을 모두 올려요. 치명타 확률과 속성 내성도 올라요. 십장 공격력이 셀수록 많이 올라요' },
   // 용기의 노래 (음유시인 Lv 30 액티브): dur 초 동안 나와 range m 안의 파티 친구 모두에게 음유시인의 하프 공격력 × song 만큼 더한다 (shared/healer.js songAdd): atk 공격력 · elemAtk 모든 속성 공격력 (둘 다 비율이 아니라 더하는 수치. elemAtk 는 무속성이 아닌 공격의 공격력에)
   //   Lv 30 이면 공격력 +11.5 · 속성 공격력 +9.6. 음유시인이 여럿이어도 쌓이지 않고 센 쪽만, 시간은 새로 센다. 축복·신나는 가락과는 함께 듣는다
   braveSong: { name: '용기의 노래', icon: '🎶', type: 'active', job: 'healer', j2: 'bard', lv: 30, mp: 40, cool: 30, dur: 20, range: 10, song: { atk: 0.18, elemAtk: 0.15 }, key: 'D',
@@ -791,6 +799,11 @@ export const SKILLS = {
   swiftSong: { name: '신속의 노래', icon: '🎼', type: 'active', job: 'healer', j2: 'bard', lv: 35, mp: 40, cool: 30, dur: 20, range: 10, song: { aspd: 0.0028, move: 0.0021, max: { aspd: 0.3, move: 0.2 } }, key: 'F',
     weapons: { woodHarp: ANIM.SWIFT_SONG },
     desc: '20초 동안 나와 10m 안의 파티 친구들의 공격 속도와 이동 속도를 올려요. 하프 공격력이 셀수록 많이 올라요. 공격 속도는 땅에서 하는 기본 공격에 들어요' },
+  // 치유의 노래 (음유시인 Lv 40 액티브, 14장): 노래할 때 range m 안에 있던 나와 파티 친구 모두에게 dur 초 동안 tick 초마다 하프 공격력 × regen 만큼 체력이 찬다 (Lv 40 에 1초 16, 합 320)
+  //   버프는 받은 사람에게 붙어 멀어져도 이어진다. 음유시인이 여럿이면 센 쪽만, 시간은 새로 센다 (server/healer.js)
+  healSong: { name: '치유의 노래', icon: '🎵', type: 'active', job: 'healer', j2: 'bard', lv: 40, mp: 40, cool: 30, dur: 20, range: 10, regen: 0.2, tick: 1, key: 'E',
+    weapons: { woodHarp: ANIM.HEAL_SONG },
+    desc: '20초 동안 나와 10m 안의 파티 친구들의 체력이 1초마다 조금씩 차요. 노래를 들은 뒤에는 멀어져도 이어져요. 하프 공격력이 셀수록 많이 차요' },
   // 심판의 일격 (성전사 Lv 30 액티브): 앞으로 dist m 뛰어올라 땅을 내려찍어, 찍은 자리 둘레 radius m 의 몬스터를 모두 치고 stun 초 동안 기절시킨다. 뛰는 동안은 맞아도 끊기지 않는다
   maceSlam: { name: '심판의 일격', icon: '🔨', type: 'active', job: 'healer', j2: 'exorcist', lv: 30, mp: 35, cool: 9, power: 3.2, dist: 3.5, radius: 2.6, stun: 1, key: 'D',
     weapons: { woodMace: ANIM.MACE_SLAM },
@@ -800,6 +813,10 @@ export const SKILLS = {
   maceRush: { name: '응징의 돌격', icon: '💢', type: 'active', job: 'healer', j2: 'exorcist', lv: 35, mp: 45, cool: 12, power: 0.8, hits: 6, dist: 6, push: 1, last: 2, key: 'F',
     weapons: { woodMace: ANIM.MACE_RUSH },
     desc: '메이스를 마구잡이로 휘두르며 앞으로 돌격해요. 앞쪽 몬스터를 밀어붙이며 6번 때리고, 때린 만큼 체력이 차요. 달리는 동안은 맞아도 끊기지 않아요' },
+  // 성령 축복 (성전사 Lv 40 액티브, 15장): dur 초 동안 메이스가 big 배로 커지고, 메이스로 하는 모든 공격이 reach 배 멀리 닿고, 스탯 넷이 메이스 공격력 × stat 만큼 오른다 (Lv 40 에 +16). 나만 받는다
+  holyBless: { name: '성령 축복', icon: '✝️', type: 'active', job: 'healer', j2: 'exorcist', lv: 40, mp: 40, cool: 60, dur: 30, stat: 0.2, big: 1.5, reach: 1.3, key: 'E',
+    weapons: { woodMace: ANIM.MACE_HOLY },
+    desc: '30초 동안 메이스가 커져서 더 멀리 닿고, 힘·민첩·지능·행운이 모두 올라요. 메이스 공격력이 셀수록 많이 올라요' },
   // 연사: 0.8초 동안 화살 hits 발을 잇달아 쏜다 (한 발에 끝까지 당긴 화살의 power 배, 화살도 hits 개 든다)
   //   다 맞으면 2.55배: 활 강타(2.2배, 1초 모아 쏨)보다 조금 세고 빠르지만, 멀리서 안전한 궁수라 회전베기(3.75배)보다는 약하게
   volley: { name: '연사', icon: '🎯', type: 'active', job: 'archer', lv: 20, mp: 25, cool: 6, power: 0.85, hits: 3, key: 'S',
@@ -1094,6 +1111,16 @@ export const SKILLS = {
   //   한 겹 = tick 초마다 공격력 × bleed (배우기 전 출혈은 STATUS.bleed.dmg). 쌓일 때마다 남은 시간을 새로 세고, 다 지나면 모든 겹이 사라진다
   temper: { name: '연단', icon: '🩸', type: 'passive', job: 'thief', j2: 'assassin', lv: 40, odds: 0.3, stacks: 5, bleed: 0.2, effect: '맞히면 30% 확률로 출혈 · 출혈이 5겹까지 쌓임',
     desc: '찌를 때마다 가끔 출혈이 걸리고, 출혈이 다섯 겹까지 겹쳐 쌓여요' },
+  // Lv 40 힐러 패시브 (docs/Lv40_스킬_설계.md 13~15장)
+  // 풍요의 오라 (사제): 치유의 오라가 올 때마다 (JOB2.priest.aura: 5초 · 10m) 마나도 십장 공격력 × mana 만큼 찬다 (Lv 40 에 12). 자연 회복이 멈추는 동안에는 안 찬다
+  plenty: { name: '풍요의 오라', icon: '💧', type: 'passive', job: 'healer', j2: 'priest', lv: 40, mana: 0.15, effect: '5초마다 나와 10m 안 파티 친구의 마나 회복',
+    desc: '5초마다 나와 10m 안의 파티 친구들의 마나가 차요. 치유의 오라와 함께 와요. 십장 공격력이 셀수록 많이 차요' },
+  // 연주 숙련 (음유시인): 내가 거는 버프(용기·신속·치유의 노래 · 신나는 가락 · 축복)를 하프 공격력이 amp 배인 것처럼 셈한다. 속도 한도(max)는 그대로 (server/healer.js buffAtk)
+  songMastery: { name: '연주 숙련', icon: '🎼', type: 'passive', job: 'healer', j2: 'bard', lv: 40, amp: 1.3, effect: '내가 거는 버프의 양 +30%',
+    desc: '내가 거는 노래와 축복의 효과가 30% 커져요. 신나는 가락도 커져요. 속도는 정해진 한도까지만 올라요' },
+  // 빛의 기운 (성전사): 켜 두면 (auraOn 스위치) 메이스가 빛 속성이 된다. 룬으로 부여한 속성보다 앞서고, 끄면 그 속성으로 돌아간다. 빛 속성 공격력은 늘 +elemAtk
+  lightAura: { name: '빛의 기운', icon: '🌞', type: 'passive', job: 'healer', j2: 'exorcist', lv: 40, elemAtk: { light: 0.15 }, effect: '메이스에 빛 속성 · 빛 속성 공격력 +15%',
+    desc: '메이스에 빛 속성을 씌워요. 전기·용·어둠 몬스터에게 두 배로 아프고, 불·빛 몬스터에게는 절반이에요. 약한 상대를 만나면 꺼 둘 수 있어요' },
 };
 // 관성: 공격 속도가 오른 몫(0.35 = +35%) → 공격력에 더해지는 몫
 export const inertiaOf = (up) => Math.min(SKILLS.inertia.top, Math.max(0, up) * SKILLS.inertia.per);

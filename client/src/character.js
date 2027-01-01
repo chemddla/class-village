@@ -175,6 +175,7 @@ const ACTS = {
   [ANIM.ROGUE_HASTE]: 'rogueHaste', // 쾌속 (로그 2차 액티브)
   [ANIM.ROGUE_HACK]: 'daggerHack', // 난도질 (로그 Lv 40)
   [ANIM.KNIFE_INSIGHT]: 'knifeInsight', // 급소 간파 (어쌔신 Lv 40, assassin-actions.js)
+  [ANIM.WISH_CAST]: 'wishCast', [ANIM.HEAL_SONG]: 'harpHeal', [ANIM.MACE_HOLY]: 'maceHoly', // Lv 40 힐러: 축원 (healer-actions.js) · 치유의 노래 (harp-actions.js) · 성령 축복 (mace-actions.js)
   [ANIM.NINJA_CLONE]: 'ninjaClone', // 분신 (닌자 Lv 40, ninja-actions.js)
   [ANIM.DISCHARGE]: 'bandDischarge', // 방전 (전격술사 Lv 35, storm-actions.js)
   [ANIM.CHAIN_LIGHTNING]: 'bandChain', // 체인 라이트닝 (전격술사 2차 액티브)
@@ -252,6 +253,7 @@ export class Character {
     this.villager.onChange = () => this.toon();
     // body: 주민 모델을 한 겹 감싸 탄성(늘어남·눌림)·기울기·흔들림을 애니메이션과 따로 얹는다 (발바닥이 축)
     this.mg = {}; // 무기에 부여한 속성 (setMagic)
+    this.lightAura = false; // 빛의 기운 (성전사 Lv 40)을 켜 두었는지: 메이스가 빛 속성 색을 띤다 (main.js rogueStep 이 정한다)
     this.aura = createEnhAura(this.root);
     this.shieldGlow = createShieldGlow(this.root); // 보호막이 있는 동안 몸을 감싸는 둥근 막 (main.js 가 shieldUntil 을 정한다)
     this.shieldUntil = 0; // 보호막이 끝나는 때 (performance.now() ms)
@@ -528,7 +530,8 @@ export class Character {
     this.updateCamel(dt);
     this.updateSled(dt);
     this.villager.update(this.time, dt);
-    this.aura.update(this.villager.rig, weaponMagic(this.mg, this.villager.state.equipment), this.time); // 속성을 부여한 무기의 색 (client/src/enh-aura.js)
+    const inHand = this.villager.state.equipment, magic = weaponMagic(this.mg, inHand);
+    this.aura.update(this.villager.rig, this.lightAura && inHand === 'woodMace' ? { el: 'light', n: magic?.el === 'light' ? magic.n ?? 0 : 0 } : magic, this.time); // 속성을 부여한 무기의 색 (client/src/enh-aura.js) · 빛의 기운은 부여한 속성보다 앞선다 (빛 룬으로 강화한 단계는 그대로)
     this.body.scale.copy(this.sq);
     this.body.updateMatrixWorld(true);
     // 발밑에 딱 맞는 크기로, 뛰어오르면 작아져 높이가 읽힌다

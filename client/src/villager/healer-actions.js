@@ -174,7 +174,7 @@ ACTIONS.healDash = {
 // 축복: 더 깊이 웅크렸다가 두 팔을 머리 양옆 위로 번쩍 들고 가슴을 편다
 // hop: 들어 올리며 폴짝 뜨는 높이 · turn: 십자가 든 어깨를 앞으로 내미는 만큼
 // rest: 끝날 때 무기가 향하는 쪽 (들고 다니는 방향과 다르면 놓는 순간 무기가 까딱 넘어졌다 선다: 긴 지팡이)
-function pray({ sec, gather, raise, hold, arm, tilt, bend, left, open, hop, turn, rest: end }) {
+export function pray({ sec, gather, raise, hold, arm, tilt, bend, left, open, hop, turn, rest: end }) {
   const U = (s) => s / sec;
   const near = [[0.28, -0.62, 0.85], 0.17, [0.05, 0.8, 0.75], [-0.8, -0.6, -0.1]]; // 가슴 앞 (곰발톱 끝이 턱에 닿지 않게 앞으로 눕힌다)
   const far = [arm, 0.205, tilt, [-0.9, -0.35, 0]];
@@ -214,3 +214,5 @@ ACTIONS.blessCast = pray({ sec: 1.25, gather: 0.3, raise: 0.56, hold: 0.95, arm:
 ACTIONS.protectCast = pray({ sec: 1.1, gather: 0.25, raise: 0.48, hold: 0.8, arm: [-0.45, 0.2, 1], tilt: [-0.1, 1, 0.1], bend: 0.7, left: [-1.35, 0.35, -0.2], open: 0.5, hop: 0.04, turn: 0, rest: STAFF_REST });
 // 다수 회복 (사제): 깊이 웅크렸다가 지팡이를 머리 위로 번쩍 들고 왼팔도 활짝 편다
 ACTIONS.healAllCast = pray({ sec: 1.15, gather: 0.27, raise: 0.5, hold: 0.85, arm: [-0.85, 0.9, 0.6], tilt: [-0.4, 1, 0.3], bend: 0.9, left: [-2.2, 1.15, -0.05], open: 1, hop: 0.07, turn: 0, rest: STAFF_REST });
+// 축원 (사제 Lv 40): 깊이 웅크렸다가 십장을 머리 위로 곧게 세워 높이 들고, 왼손도 십장 곁으로 높이 올린다 (두 손으로 받쳐 올리듯). 다른 시전보다 길게 버틴다
+ACTIONS.wishCast = pray({ sec: 1.35, gather: 0.32, raise: 0.62, hold: 1.05, arm: [-0.4, 1, 0.35], tilt: [-0.05, 1, 0.1], bend: 1, left: [-2.75, 0.4, -0.12], open: 1, hop: 0.09, turn: 0, rest: STAFF_REST });
