@@ -9062,6 +9062,9 @@ function warmCompile(root) {
 // 예전에는 옷마다 몸을 하나만 골라 이 조합이 빠졌고, 그런 학생이 들어오면 로딩 뒤에 셰이더를 새로 만들었다 (2026-12-01 로컬 점검)
 // 준비가 끝날 때까지 들고 있다가 버린다 (warmStep): 셰이더는 pinPrograms 가 붙잡는다
 const warmChars = [];
+// 견본 몸의 곡면 칸 수 배율: 셰이더는 모양이 얼마나 촘촘한지와 상관없어서 성글게 만든다 (견본 18명 만들기 이 PC 1.9초 → 줄어듦, 2027-01-01).
+// 준비되는 셰이더 목록이 0.5 일 때와 똑같은지 확인했다
+const WARM_SEG = 0.2;
 const WARM_LOOKS = LOOK_OUTFITS.flatMap((outfit, i) => LOOK_BASES.map((base, b) => {
   const j = i * LOOK_BASES.length + b;
   // print: 눈사람 티처럼 가슴 그림이 있는 옷은 그 그림 재질의 셰이더가 따로다 (2026-12-14 옷 782가지를 하나씩 만들어 본 결과 빠진 것은 이것뿐)
@@ -9069,7 +9072,7 @@ const WARM_LOOKS = LOOK_OUTFITS.flatMap((outfit, i) => LOOK_BASES.map((base, b) 
 }));
 const warmJobs = [
   ...WARM_LOOKS.map((look) => () => {
-    const c = new Character('', 0, look);
+    const c = new Character('', 0, look, { seg: WARM_SEG });
     warmChars.push(c);
     warmCompile(c.root);
   }),
