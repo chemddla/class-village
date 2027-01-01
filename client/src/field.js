@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { FIELD, FIELD_MAP, FIELD_POND, FIELD_MONSTERS, PORTALS, fieldEdge } from '../../shared/world.js';
 import { propParts } from './props.js';
 import { toon, windToon, swayToon, hangToon, reedToon, noSnow, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, farLines, LOD_NEAR, LOD_FAR, LINES, cullMesh } from './materials.js';
-import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, FAR_SEG, VERY_FAR_SEG, reedClump, seasonLeaves, snowGround, edgeLayer } from './village.js';
+import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, FAR_SEG, VERY_FAR_SEG, reedClump, seasonLeaves, snowGround, edgeLayer, glintMaterial } from './village.js';
 import { buildPortal } from './portal.js';
 
 const MEADOW_A = new THREE.Color(0xbfe08a); // 햇볕 드는 연두 풀밭 (마을보다 밝고 노르스름)
@@ -69,6 +69,10 @@ function buildPond(group) {
     noSnow(toon(0x7fcfe6, { transparent: true, opacity: 0.88 })));
   water.position.set(p.x, -0.07, p.z);
   group.add(water);
+  // 윤슬: 못 위에서 반짝이는 햇빛 (village.js glintMaterial)
+  const glint = new THREE.Mesh(new THREE.CircleGeometry(p.r + 0.15, 24).rotateX(-Math.PI / 2), glintMaterial('pond-glint', (p.r + 0.15) * 2 * 1.3, (p.r + 0.15) * 2 * 1.3, 0, 'disc'));
+  glint.position.set(p.x, -0.06, p.z);
+  group.add(glint);
   // 연잎 몇 장과 물가 갈대
   const rand = seeded(77);
   const pads = [];

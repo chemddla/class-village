@@ -18,7 +18,7 @@ import { buildPortal } from './portal.js';
 import { drawFossil } from './fossil-art.js';
 import { tossedGeometry, tossedPet, slim, lowered, faceWarmer } from './ground-items.js';
 import {
-  LOD_NEAR, toon, windToon, swayToon, hangToon, reedToon, buryToon, noSnow, basic, paint, vertexColorToon, vertexColorToonMany, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, gridGeometry, indexedNormals, curveDrop, TREE_TALL, CURVE, VIEW,
+  LOD_NEAR, toon, windToon, swayToon, hangToon, reedToon, buryToon, noSnow, basic, paint, vertexColorToon, vertexColorToonMany, addOutline, TIME, CLOUD_SHADE, instancedCells, cullCells, cullMesh, tiled, gridGeometry, indexedNormals, curveDrop, TREE_TALL, CURVE, VIEW,
   LINES,
 } from './materials.js';
 import { propParts, stoneGeometry, shadeFacets } from './props.js';
@@ -323,6 +323,9 @@ function buildRiver() {
   group.add(new THREE.Mesh(riverStrip(-w, w, -0.055, 9), flowMat(slow, 0.45)));
   const fast = flowTexture(9, 26);
   group.add(new THREE.Mesh(riverStrip(-w * 0.55, w * 0.55, -0.05, 6), flowMat(fast, 0.55)));
+  // 윤슬 (glintMaterial): 물살을 따라 흐른다
+  const glintMat = glintMaterial('river-glint', 1.3, w * 2 * 1.3, 0.08, 'band');
+  group.add(new THREE.Mesh(riverStrip(-w, w, -0.045, 1), glintMat));
   const decor = buildRiverDecor(group);
   const update = (t) => {
     slow.offset.set(t * 0.05, Math.sin(t * 0.4) * 0.02);
@@ -3471,6 +3474,29 @@ function seaShader(key, body) {
   return m;
 }
 
+// 윤슬: 햇빛이 물 위에서 반짝이는 작은 별빛. 하나씩 깜빡인다 (그림 없이 셰이더로, 물 한 곳에 그리기 1번)
+// sx·sy: 도형 uv 한 칸에 별빛 칸이 몇 개 들어가나 (별빛 칸 하나가 약 0.8m 가 되게) · flow: 물살 따라 흐르는 빠르기
+// fade: 가장자리에서 옅어지는 꼴 ('band' 띠의 양쪽 가 · 'shore' 바닷가에서 먼바다로 · 'disc' 둥근 못의 둘레)
+// 밝기는 햇빛을 따라간다 (CLOUD_SHADE: 맑은 낮 1 · 흐린 날·밤 0 에 가깝게): 마을 update 가 장면마다 맞춘다
+const GLINTS = [];
+export function glintMaterial(key, sx, sy, flow = 0, fade = 'band') {
+  const edge = fade === 'disc' ? '1.0 - smoothstep(0.36, 0.47, length(vMapUv - 0.5))'
+    : fade === 'shore' ? 'smoothstep(0.0, 0.12, vMapUv.y) * (1.0 - smoothstep(0.55, 1.0, vMapUv.y))'
+      : 'smoothstep(0.0, 0.18, vMapUv.y) * smoothstep(1.0, 0.82, vMapUv.y)';
+  const m = seaShader(key, `
+    vec2 gp = vec2(vMapUv.x * ${sx.toFixed(2)} - uTime * ${flow.toFixed(2)}, vMapUv.y * ${sy.toFixed(2)});
+    vec2 gi = floor(gp);
+    float gh = seaHash(gi);
+    vec2 gq = fract(gp) - 0.5 - (vec2(seaHash(gi + 1.7), seaHash(gi + 3.1)) - 0.5) * 0.5;
+    float gOn = smoothstep(0.1, 0.9, sin(uTime * (1.6 + gh * 2.4) + gh * 40.0)) * step(0.45, seaHash(gi + 7.3));
+    float gStar = (1.0 - smoothstep(0.0, 0.01, abs(gq.x * gq.y))) * smoothstep(0.34, 0.04, length(gq)) + smoothstep(0.13, 0.05, length(gq));
+    float gEdge = ${edge};
+    diffuseColor = vec4(1.0, 0.98, 0.9, clamp(gStar, 0.0, 1.0) * gOn * gEdge * diffuseColor.a);
+  `);
+  GLINTS.push(m);
+  return m;
+}
+
 function buildSea(group) {
   // 바닷물: 해안선 가까이는 맑은 청록, 멀어질수록 짙은 파랑. 해안선 조금 안쪽(모래 밑)에서 시작해 수평선까지
   const SHALLOW = new THREE.Color(0x7fd8d0);
@@ -3532,7 +3558,9 @@ function buildSea(group) {
     float a = clamp(foam + sheet, 0.0, 0.92) * (1.0 - smoothstep(1.4, ${S1.toFixed(1)}, d));
     diffuseColor = vec4(col, a * diffuseColor.a);
   `)];
-  addShore(group, [shine, waves, surf]);
+  // 윤슬: 바닷가 가까운 물 위 (12m 까지)
+  const stars = [shoreStrip([0.3, 5, 12], SEA_Y + 0.006, 1), glintMaterial('sea-glint', 0.9, 10.5, 0, 'shore')];
+  addShore(group, [shine, waves, surf, stars]);
   return (t) => {
     glint.offset.set(t * 0.02, t * 0.015);
   };
@@ -4133,6 +4161,7 @@ export function buildVillage(scene, { low = false } = {}) {
     // 매 장면: 시간(풀잎·구름·물결), 강물 흐름, 맞은 나무·바위 흔들림
     update(dt, t, frustum) {
       TIME.value = t;
+      for (const m of GLINTS) m.opacity = CLOUD_SHADE.value * 0.9; // 윤슬 밝기
       cullCells();
       if (group.visible) { // 마을 땅에 붙은 것(강·바다·포탈)은 마을에 있을 때만 (들판·던전에서도 매 장면 돌았다)
         river.update(t);

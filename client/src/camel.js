@@ -2,7 +2,7 @@
 // 앞이 +z. 몸·머리·다리·꼬리 네 가지 모양을 한 번만 만들어 돌려쓴다
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { paint, vertexColorToon, addOutline, blobGeometry, basic } from './materials.js';
+import { paint, vertexColorToon, addOutline, blobGeometry, basic, footShadow } from './materials.js';
 import { addOutline as bodyOutline } from './villager/toon.js';
 
 const FUR = 0xd9a766, DARK = 0xb57f45, LIGHT = 0xf3dcae, CLOTH = 0xc8433a, TRIM = 0xf6c94c, TEAL = 0x2f8f8a, INK = 0x3a2a20;
@@ -62,7 +62,7 @@ const tailParts = () => [
 ];
 let GEO = null;
 const SHADE = { transparent: true, opacity: 0.2, depthWrite: false };
-const shadowMat = (ridden) => (ridden ? GEO.shade ??= new THREE.MeshBasicMaterial({ color: 0x000000, ...SHADE }) : GEO.shadow ??= basic(0x000000, SHADE));
+const shadowMat = (ridden) => (ridden ? GEO.shade ??= footShadow(new THREE.MeshBasicMaterial({ color: 0x000000, ...SHADE })) : GEO.shadow ??= footShadow(basic(0x000000, SHADE)));
 
 // 돌려주는 것: { group, step(빠르기, dt) 걸음을 옮긴다 · k 0~1 · ph 걸음 }
 // ridden: 학생이 타는 낙타. 캐릭터 몸에 붙어 땅 높이만큼 통째로 올라가므로, 땅을 따라 스스로 휘는 재질(materials.js)을 쓰면 언덕에서 두 배로 떠오른다

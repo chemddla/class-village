@@ -143,6 +143,7 @@ import { createBurger } from './burger.js';
 import { createFpsBow } from './fps-bow.js';
 import { createClouds } from './clouds.js';
 import { createWeather } from './weather.js';
+import { createSunShadow } from './sun-shadow.js';
 import { createSnow } from './snow.js';
 import { SNOW, SNOW_GOOD_BY_ID } from '../../shared/snow.js';
 import { phaseOf, WEATHER_BY_ID } from '../../shared/weather.js';
@@ -159,7 +160,7 @@ import { GREAT_TOOL, GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_FLINCH, GREAT_CRA
 import { createInput, keyLabel, onBindsChange, BIND_ACTIONS } from './input.js';
 import { createKeyset, watchKeyText } from './keyset.js';
 import { fossilIconHtml } from './fossil-art.js';
-import { updateShown, setTerrain, setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines, setObjSnow, LAMPS, litToon, vertexColorToon, addOutline } from './materials.js';
+import { updateShown, setTerrain, setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines, setObjSnow, LAMPS, litToon, vertexColorToon, addOutline, setFootShadow } from './materials.js';
 import { FX } from './fx.js';
 import * as HealerFx from './healer-fx.js';
 import { canvasTexture, setMaxAnisotropy } from './villager/textures.js';
@@ -290,6 +291,10 @@ sun.position.set(8, 15, 6);
 scene.add(sun);
 // 하루 시간(새벽·낮·해질녘·밤)과 날씨(비·눈·벚꽃잎·낙엽): 하늘·빛·안개·구름 색을 바꾸고 흩날리는 것을 그린다 (client/src/weather.js)
 const weather = createWeather(scene, { hemi, sun, clouds });
+// 햇빛 그림자 (client/src/sun-shadow.js): 고화질에서만. ?shadow=0 이거나 이 탭에서 느려서 끈 적이 있으면 꺼 둔 채로 시작한다
+const sunShadow = createSunShadow(renderer, scene, sun, { on: !LOW });
+if (params.get('shadow') === '0' || store.get(sessionStorage, 'noShadow') === '1') sunShadow.setOn(false);
+let shadowCut = false; // 자동 화질이 그림자를 껐나 ('화질 되돌리기'를 보인다)
 const snowView = createSnow(scene); // 눈사람 · 굴리는 눈덩이 (client/src/snow.js)
 const snowBalls = new Map(); // 땅에 놓인 눈덩이: 번호 → 서버 Snowball (G로 잡는다)
 const snowBallNear = (x, z) => [...snowBalls.values()].some((b) => Math.hypot(b.x / 100 - x, b.z / 100 - z) - b.d / 200 < SNOW.grab); // 서버는 0.3m 더 봐준다
@@ -11302,7 +11307,7 @@ function updateOthers(now) {
 
 // 개발 중 점검용 (그리기 횟수 등 확인)
 // step: 화면이 가려져 그리기가 멈춘 동안에도 내 캐릭터만 정해진 시간만큼 움직여 보는 점검용
-if (import.meta.env.DEV) window.__game = { openShop, openBuild, toast, weather, LAMPS, fpsBow, field, forest, VIEW, viewReach, setCurveCenter, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, huntDogs, huntHawks, traps, flares, needles, teslaBalls, zaps, isShocked, spreadShock, setArrows, hereMonsters, fieldMonsters, showMap, stats, catNpcs, mercs, getHit, stunMe, honeySlow, statusMe, bossStatusMe, myStatus, monsterOpts, abyss, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
+if (import.meta.env.DEV) window.__game = { openShop, openBuild, toast, weather, sunShadow, LAMPS, fpsBow, field, forest, VIEW, viewReach, setCurveCenter, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, huntDogs, huntHawks, traps, flares, needles, teslaBalls, zaps, isShocked, spreadShock, setArrows, hereMonsters, fieldMonsters, showMap, stats, catNpcs, mercs, getHit, stunMe, honeySlow, statusMe, bossStatusMe, myStatus, monsterOpts, abyss, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
 
 // ── 매 장면 ──
 const clock = new THREE.Clock();
@@ -11451,8 +11456,9 @@ let noLines = NO_LINES; // 다른 학생의 외곽선을 끈 상태인지 (자�
 ui.fps.classList.toggle('hidden', !new URLSearchParams(location.search).has('fps'));
 document.body.classList.toggle('keys', !navigator.maxTouchPoints && matchMedia('(pointer: fine)').matches); // 손가락으로 누를 수 없는 컴퓨터: 자판으로만 하는 단추는 감춘다 (style.css body.keys)
 $id('quality-btn').onclick = async () => {
-  if (!(qStep || AUTO_LOW) || !(await askBox('화질을 처음대로 되돌릴까요?\n화면이 한 번 새로 열려요.', { title: '화질 되돌리기', yes: '되돌리기', no: '그대로 두기' }))) return;
+  if (!(qStep || AUTO_LOW || shadowCut) || !(await askBox('화질을 처음대로 되돌릴까요?\n화면이 한 번 새로 열려요.', { title: '화질 되돌리기', yes: '되돌리기', no: '그대로 두기' }))) return;
   store.del(sessionStorage, 'autoLow');
+  store.del(sessionStorage, 'noShadow');
   byeWhy = 'reset';
   location.reload();
 };
@@ -11462,6 +11468,7 @@ let fpsTime = 0;
 function goLow() {
   LOW = AUTO_LOW = true;
   store.set(sessionStorage, 'autoLow', '1');
+  sunShadow.setOn(false);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 0.75));
   setLines(false);
   setMaxAnisotropy(LOW_ANISO, false); // 앞으로 만들 그림만 (이미 올린 것을 다시 올리면 멈춘다)
@@ -11904,6 +11911,8 @@ function frame() {
   buildSites.setLights(weather.tod, weather.dark, realDt); // 밤에 건물 창 불 (영업시간이 끝나면 꺼짐)
   homes.setLights(weather.tod, weather.dark, realDt); // 집 창 불 (늦은 밤엔 꺼짐)
   weather.update(realDt, now / 1000, dungeon.cave || onAbyss ? 0.35 : (room?.state.tod ?? 3500) / 10000, (onMount ? 'snow' : onRace || onDesert || onAbyss || dungeon.cave ? 'clear' : room?.state.wx) || 'clear', me, camera, inRoom !== 0, room?.state.day ?? 0); // 굴 속은 늘 낮 밝기 (밤이면 보스와 바닥 표시가 안 보였다) · 경주장·사막은 날씨 없이 늘 맑음
+  sunShadow.update(realDt, camera, camTarget, 14 + 9 * cam.zoom * camScale, inRoom === 0); // 건물 안은 벽이 방을 가려 어두워지므로 끈다
+  setFootShadow(1 - sunShadow.k); // 햇빛 그림자가 있으면 캐릭터·몬스터·동물 발밑 둥근 그림자는 뺀다
   showSky();
   SEASON.mode.value = weather.trees.mode; SEASON.k.value = weather.trees.k; SEASON.snow.value = weather.trees.snow; SEASON.ground.value = weather.trees.ground;
   setObjSnow(inRoom !== 0 ? 0 : weather.trees.ground); // 집 안 가구에는 눈이 안 쌓인다
@@ -11971,7 +11980,7 @@ function frame() {
   fpsTime += realDt;
   if (fpsTime >= 0.5) {
     ui.fps.textContent = `${Math.round(fpsFrames / fpsTime)} FPS${AUTO_LOW ? ' · 가벼운' : ''}${qStep ? ` · 화질 -${qStep}` : ''}`;
-    $id('quality-btn').classList.toggle('hidden', !(qStep || AUTO_LOW));
+    $id('quality-btn').classList.toggle('hidden', !(qStep || AUTO_LOW || shadowCut));
     // 자동 화질: 2초 넘게 27fps 에 못 미치면 한 단계씩 낮춘다. 고화질이면 먼저 가벼운 모드로 (풀·나무 수와 안티에일리어싱은
     // 처음 만들 때 정해져 화면을 새로 고쳐 바꾼다, 이 탭에 기억) → 다른 학생 외곽선 끄기 → 해상도 0.5배까지(20%씩)
     // 해상도는 화면 전체가 흐려져 가장 티가 나므로 맨 나중에 (외곽선은 그리기 횟수가, 해상도는 화면 칠하기가 벅찬 기기에 듣는다)
@@ -11983,7 +11992,12 @@ function frame() {
     const prTop = Math.min(devicePixelRatio, LOW ? 0.75 : 1);
     slowFrames = slowTime = 0;
     // 가벼운 모드는 10초 넘게 느릴 때만: 2초로 하니 잘 돌던 태블릿(직전 1분 평균 53fps)도 잠깐 느린 탓에 내려가 수업 기기 88%가 가벼운 모드였다 (2026-12-21 기록)
-    if (slowFor >= 20 && !LOW && params.get('q') !== 'high') { // ?q=high 는 새로 고쳐도 고화질이라 되풀이되므로 아래 단계로
+    if (slowFor >= 6 && sunShadow.on) { // 가장 먼저 햇빛 그림자를 끈다 (3초 넘게 느리면): 꺼도 나머지 모습은 그대로라 티가 가장 덜 난다
+      sunShadow.setOn(false);
+      shadowCut = true;
+      store.set(sessionStorage, 'noShadow', '1');
+      slowFor = -4;
+    } else if (slowFor >= 20 && !LOW && params.get('q') !== 'high') { // ?q=high 는 새로 고쳐도 고화질이라 되풀이되므로 아래 단계로
       // 예전에는 새로 고쳐 바꿨다: 그때마다 마을을 다시 만드느라 3~4초 멈췄다 (2026-12-01 수업: 3시간에 27번)
       goLow();
       slowFor = -4; // 낮춘 효과가 보일 때까지 잠깐 기다린다

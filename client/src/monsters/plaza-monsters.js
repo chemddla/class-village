@@ -4,7 +4,7 @@
 // (서버가 따로 몬스터를 관리하지 않는 맛보기용. 가까이 다가가면 내 화면에서만 깜짝 놀란다)
 import { PLAZA, PLAZA_PAVED, WORLD, FIELD_MAP, monsterStats, defCut, STATUS } from '../../../shared/world.js';
 import * as THREE from 'three';
-import { curveDrop, blobGeometry } from '../materials.js';
+import { curveDrop, blobGeometry, footShadow } from '../materials.js';
 import { createNalgaekong } from './nalgaekong.js';
 import { createMongdang } from './mongdang.js';
 import { createBanjjok } from './banjjok.js';
@@ -265,12 +265,12 @@ const questionMark = () => {
   return q;
 };
 // 발밑 그림자: 주민(character.js)과 같은 반투명 동그라미. 땅에 바짝 붙이고 겹침 깜빡임은 polygonOffset으로
-const SHADOW_MAT = new THREE.MeshBasicMaterial({
+const SHADOW_MAT = footShadow(new THREE.MeshBasicMaterial({
   color: 0x2a3b1a, transparent: true, opacity: 0.24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-});
-const SAND_SHADOW = SHADOW_MAT.clone(); // 사막 몬스터: 풀밭용 초록빛 그림자 대신 갈색
+}));
+const SAND_SHADOW = footShadow(SHADOW_MAT.clone()); // 사막 몬스터: 풀밭용 초록빛 그림자 대신 갈색
 SAND_SHADOW.color.set(0x5a3c18);
-const SNOW_SHADOW = SHADOW_MAT.clone(); // 설산 몬스터: 눈 위에서는 푸르스름한 그림자
+const SNOW_SHADOW = footShadow(SHADOW_MAT.clone()); // 설산 몬스터: 눈 위에서는 푸르스름한 그림자
 SNOW_SHADOW.color.set(0x3a5670);
 const SNOW_KINDS = new Set(['tokki', 'bunpil', 'alpaka', 'dambi', 'penggwin', 'bada', 'wonsung', 'durumi', 'yakeu', 'pyobeom', 'agiyong', 'seorin']);
 const SAND_KINDS = new Set(['yeou', 'jeongal', 'seonin', 'ttat', 'domabaem', 'sapo', 'doksuri', 'sanyang', 'kobeura', 'soettong', 'jakal', 'mira']);

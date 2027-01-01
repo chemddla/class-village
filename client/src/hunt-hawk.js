@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { createHawk, FEATHERS } from './hawk.js';
 import { makeLabel } from './label.js';
-import { curveDrop, blobGeometry } from './materials.js';
+import { curveDrop, blobGeometry, footShadow } from './materials.js';
 import { disposeTree } from './villager/textures.js';
 import { ICO } from './icons.js';
 import { SKILLS, HAWK_NAME, toCm, fromCm } from '../../shared/world.js';
@@ -19,7 +19,7 @@ const DIVE = 0.26, RISE = 0.5; // 내리꽂는 시간 · 다시 솟는 시간 (�
 const LABEL_Y = 0.78; // 이름표 높이: 치켜든 날개 끝(약 0.7m)보다 위 (m)
 const CLAW = 0.12; // 몸 가운데보다 이만큼 위에서 발톱이 닿는다 (m)
 const LOST = 26; // 주인과 이보다 멀면 곁으로 (맵을 옮겼을 때)
-const SHADOW = new THREE.MeshBasicMaterial({ color: 0x2a3b1a, transparent: true, opacity: 0.16, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const SHADOW = footShadow(new THREE.MeshBasicMaterial({ color: 0x2a3b1a, transparent: true, opacity: 0.16, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
 const angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const ease = (k, dt) => 1 - Math.exp(-k * dt);
 

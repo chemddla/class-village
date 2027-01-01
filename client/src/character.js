@@ -1,7 +1,7 @@
 // 마을 캐릭터: 쇼룸과 같은 주민 모델(createVillager)을 마을 이동·애니메이션에 연결한다
 import * as THREE from 'three';
 import { ANIM, COLORS, TOOLS, WORLD, WALK_SPEED, RUN_SPEED, bowSpec } from '../../shared/world.js';
-import { blobGeometry, curveDrop } from './materials.js';
+import { blobGeometry, curveDrop, footShadow } from './materials.js';
 import { makeLabel, makeBubble } from './label.js';
 import { createVillager, PRESETS } from './villager/villager.js';
 import { ACTIONS, SHAKE, BOBBER, MOVE, bowDrawn, DIVE, EAT_MOUTH, eatReach } from './villager/actions.js';
@@ -123,9 +123,9 @@ export function lookFor(colorIndex, look = {}) {
 
 // 발밑 그림자: 몸 전체를 둥근 지평선만큼 내리므로, 셰이더로 한 번 더 내리지 않는 재질을 쓴다
 // 땅에 바짝 붙인다: 높이 띄우면 그림자가 신발 밑창을 덮어 발이 땅에 묻힌 것처럼 보인다 (겹침 깜빡임은 polygonOffset으로)
-const shadowMat = new THREE.MeshBasicMaterial({
+const shadowMat = footShadow(new THREE.MeshBasicMaterial({
   color: 0x2a3b1a, transparent: true, opacity: 0.24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-});
+}));
 
 function lerpAngle(a, b, t) {
   let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
