@@ -7,8 +7,9 @@ import {
   mountEdge, mountPathDist, mountZone, cliffZ, lakeIn, crevasseIn, driftIn,
 } from '../../shared/mountain.js';
 import { PORTALS, terrainH } from '../../shared/world.js';
-import { GLOWS, basic, toon, swayToon, windToon, vertexColorToon, vertexColorToonMany, addOutline, instancedCells, tiled, paint, cullMesh } from './materials.js';
+import { GLOWS, basic, toon, noSnow, swayToon, windToon, vertexColorToon, vertexColorToonMany, addOutline, instancedCells, tiled, paint, cullMesh } from './materials.js';
 import { snowGround, edgeLayer } from './village.js';
+import { grassTuft, bladed } from './grass.js';
 import { makeFx } from './build.js';
 import { buildPortal } from './portal.js';
 import { buildMountStops } from './sled.js';
@@ -114,12 +115,27 @@ function flagGeometry() {
   parts.push(paint(new THREE.SphereGeometry(0.3, 6, 4).scale(1, 0.35, 1).translate(0, 0.26, 0), WHITE));
   return merge(parts);
 }
+// 눈 위로 나온 마른 잔가지: 가는 줄기 넷이 꺾여 올라가며 곁가지를 하나씩 낸다 (곧은 고깔을 꽂으면 송곳처럼 보였다)
+function twigGeometry() {
+  const parts = [], UP = new THREE.Vector3(0, 1, 0);
+  const stick = (a, b, r0, r1, c) => { // a 에서 b 로 가늘어지는 막대 (끝은 막지 않는다)
+    const v = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)), len = v.length();
+    parts.push(paint(new THREE.CylinderGeometry(r1, r0, len, 3, 1, true).translate(0, len / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, v.normalize())).translate(...a), c));
+  };
+  for (const [a, h, out, c] of [[0.2, 0.74, 0.24, 0x86705c], [1.9, 0.52, 0.34, 0x6b5646], [3.4, 0.64, 0.28, 0x7a6350], [5.0, 0.42, 0.36, 0x6b5646]]) {
+    const at = (t, y, da = 0) => [Math.cos(a + da) * out * t, h * y, Math.sin(a + da) * out * t], mid = at(0.42, 0.52);
+    stick(at(0.05, -0.04), mid, 0.02, 0.014, c);
+    stick(mid, at(1, 1, 0.3), 0.014, 0.004, c);
+    stick(mid, at(1.15, 0.8, -0.65), 0.011, 0.003, c);
+  }
+  return merge(parts);
+}
 // 길가 잔것 (무릎 아래 크기라 외곽선 없이 가볍게)
 const BIT_GEO = {
   mound: () => merge([paint(new THREE.SphereGeometry(0.62, 8, 5).scale(1.35, 0.4, 1).translate(0, 0.04, 0), 0xf3f8fe), paint(new THREE.SphereGeometry(0.36, 7, 4).scale(1.2, 0.42, 1).translate(0.55, 0.02, 0.2), 0xe9f1fa)]),
-  twig: () => merge(Array.from({ length: 7 }, (_, i) => paint(new THREE.ConeGeometry(0.03, 0.6 + (i % 3) * 0.18, 4, 1, true).translate(0, 0.32, 0).rotateZ(0.35 + (i % 2) * 0.3).rotateY(i * 0.9), i % 2 ? 0x6b5646 : 0x86705c))),
+  twig: () => twigGeometry(),
   stones: () => merge([[0, 0, 0.26, 0], [0.44, 0.12, 0.17, 1], [-0.22, 0.36, 0.14, 2]].flatMap(([x, z, r, k]) => [paint(new THREE.DodecahedronGeometry(r).scale(1.15, 0.7, 1).rotateY(k * 1.3).translate(x, r * 0.35, z), k % 2 ? STONE : STONE_D), paint(new THREE.SphereGeometry(r * 0.8, 6, 4).scale(1.1, 0.35, 1).translate(x, r * 0.62, z), WHITE)])),
-  tuft: () => merge(Array.from({ length: 8 }, (_, i) => paint(new THREE.ConeGeometry(0.035, 0.46 + (i % 3) * 0.14, 3, 2).translate(0, 0.26, 0).rotateZ(0.2 + (i % 3) * 0.2).rotateY(i * 0.8), [0xcdbf8a, 0xb7a873, 0xe0d4a6][i % 3]))),
+  tuft: (far) => grassTuft('snow', far), // 마른 풀 (grass.js)
 };
 // 하나씩 있는 큰 것: 자리에 맞춰 놓은 조각들을 한 메시로 (멀거나 화면 밖이면 cullMesh 가 뺀다)
 function putOne(group, parts, tall, line = 0.04) {
@@ -319,8 +335,8 @@ export function buildMount(scene, { low = false } = {}) {
   many(firs, firGeometry(), vertexColorToonMany, (o) => [o.s * 0.8], { tall: 6, lo: firGeometry(6) });
   many(spikes, spikeGeometry(), vertexColorToonMany, (o) => [o.s], { tall: 4 });
   many(flags, flagGeometry(), swayToon(0xffffff, { vertexColors: true }), () => [1], { tall: 4, thin: () => {} });
-  const thinned = [], bitMat = toon(0xffffff, { vertexColors: true }), bitWind = windToon(0xffffff, { vertexColors: true });
-  for (const [kind, make] of Object.entries(BIT_GEO)) many(bits.filter((o) => o.kind === kind), make(), kind === 'twig' || kind === 'tuft' ? bitWind : bitMat, (o) => [o.s * (kind === 'mound' ? 1.3 : 1.15)], { tall: 1.5, thin: (mesh) => thinned.push(mesh) });
+  const thinned = [], bitMat = toon(0xffffff, { vertexColors: true }), dry = () => windToon(0xffffff, { vertexColors: true, bury: false }), bitWind = dry(), bitGrass = bladed(noSnow(dry())); // 눈 위로 나온 잔가지·마른 풀 (풀잎은 면이 하늘을 봐서 눈을 칠하면 새하얘진다)
+  for (const [kind, make] of Object.entries(BIT_GEO)) many(bits.filter((o) => o.kind === kind), make(), kind === 'tuft' ? bitGrass : kind === 'twig' ? bitWind : bitMat, (o) => [o.s * (kind === 'mound' ? 1.3 : 1.15)], { tall: 1.5, lo: kind === 'tuft' ? make(true) : undefined, thin: (mesh) => thinned.push(mesh) });
   putOne(group, lodgeParts(), 8);
   putOne(group, millParts(), 8);
   putOne(group, towerParts(), 5, 0.03);

@@ -69,6 +69,16 @@ export function openness(lx, lz, D = DUNGEONS[0], bridges = true) {
   return { open: Math.max(best, path), path };
 }
 
+// 빈터 바닥 풀빛 (lx, lz: 칸 가운데에서 잰 자리). 풀포기도 이 색에서 자란다 (dungeon-decor.js)
+function grassAt(D, x, z, lx, lz, c) {
+  const { grassA, grassB, sun, tint } = lookOf(D), b = blot(x, z);
+  c.copy(grassA).lerp(grassB, noise(x, z));
+  if (b > 0) c.lerp(sun, b * 0.35); else c.lerp(grassB, -b * 0.4); // 해 드는 곳·그늘진 곳이 크게 얼룩지게
+  c.offsetHSL(0, 0, jit(x, z) * 0.025); // 칸마다 아주 조금씩 달라 판판해 보이지 않게
+  D.zones.forEach((zn, g) => { if (tint[g]) c.lerp(tint[g], smooth(zn.r + 1 - Math.hypot(lx - zn.dx, lz - zn.dz), 0, 4) * 0.5); });
+  return c;
+}
+
 function buildGround(sx, D) {
   const W = 2 * DG.half + 30;
   const H = DG_LONG.z1 - DG_LONG.z0 + 30;
@@ -81,18 +91,14 @@ function buildGround(sx, D) {
   const road = edgeLayer(geo, 'aPath'), pc = new THREE.Color();
   const water = D.water && edgeLayer(geo, 'aWater');
   const cave = D.zones.at(-1);
-  const { grassA: GRASS_A, grassB: GRASS_B, forest: FOREST, dirt: DIRT, sun: GRASS_SUN, cave: CAVE, tint: ZONE_TINT } = lookOf(D);
+  const { forest: FOREST, dirt: DIRT, cave: CAVE } = lookOf(D);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
     const lx = x - sx;
     const lz = z - DG.z;
     const { open, path } = openness(lx, lz, D, !D.water);
-    c.copy(GRASS_A).lerp(GRASS_B, noise(x, z));
-    const b = blot(x, z);
-    if (b > 0) c.lerp(GRASS_SUN, b * 0.35); else c.lerp(GRASS_B, -b * 0.4); // 해 드는 곳·그늘진 곳이 크게 얼룩지게
-    c.offsetHSL(0, 0, jit(x, z) * 0.025); // 칸마다 아주 조금씩 달라 판판해 보이지 않게
-    D.zones.forEach((zn, g) => { if (ZONE_TINT[g]) c.lerp(ZONE_TINT[g], smooth(zn.r + 1 - Math.hypot(lx - zn.dx, lz - zn.dz), 0, 4) * 0.5); });
+    grassAt(D, x, z, lx, lz, c);
     if (water) { // 섬: 물가는 젖은 흙 · 진흙 땅 · 둘레는 모두 깊은 물
       c.lerp(MUD, smooth(1.4 - open, 0, 1) * 0.6);
       road(i, MUD, dgMudDepth(D, lx, lz));
@@ -480,7 +486,7 @@ function* buildSlot(group, k, kind) {
   if (D.rock) (D.tomb ? buildTombDecor : buildCaveDecor)(group, sx, D, open);
   yield;
   const traps = createTraps(group, sx, D);
-  if (D.key === 'aegom') yield* buildDecor(group, sx, (lx, lz) => openness(lx, lz, D));
+  if (D.key === 'aegom') yield* buildDecor(group, sx, (lx, lz) => openness(lx, lz, D), (x, z, c) => grassAt(D, x, z, x - sx, z - DG.z, c));
   if (D.key === 'eomgom') buildForestDecor(group, sx, D, { cap: [0x7fe3e0, 0x7fe3e0, 0xa6f0c8, 0x7fe3e0, 0x9ad0ff], back: 'cave', glow: true });
   yield;
   const clues = D.links.filter((L) => D.ways.includes(L.b)).map((L) => buildClue(L, sx));

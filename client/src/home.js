@@ -14,6 +14,7 @@ import { HOME_HOURS, openAt } from '../../shared/weather.js';
 import { makeFx } from './build.js';
 import { askBox } from './ask.js';
 import { plushParts } from './plush.js';
+import { grassBlade } from './grass.js';
 import { ro } from '../../shared/josa.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1229,7 +1230,7 @@ export function roomGeometry(lot, h) {
     parts.push(box(W, 0.1, D, ox, 0.05, oz, DIRT));
     for (let n = Math.round(W * D * 0.5); n > 0; n--) parts.push(paint(new THREE.CircleGeometry(0.1 + rand() * 0.22, 7).rotateX(-Math.PI / 2).scale(1, 1, 0.6 + rand() * 0.6).translate(ox + (rand() - 0.5) * (W - 0.6), 0.101, oz + (rand() - 0.5) * (D - 0.6)), rand() < 0.5 ? dark(DIRT, 0.92) : mix(DIRT, 0xe8d2a8, 0.15)));
     for (let n = Math.round(W * D * 0.4); n > 0; n--) parts.push(rock(0.03 + rand() * 0.04, ox + (rand() - 0.5) * (W - 0.4), 0.11, oz + (rand() - 0.5) * (D - 0.4), STONES3[Math.floor(rand() * 4)], rand));
-    for (let n = 10; n > 0; n--) { const e = rand() < 0.5, t = rand() - 0.5, sd = rand() < 0.5 ? -1 : 1; const [gx, gz] = e ? [ox + t * (W - 0.6), oz - D / 2 + 0.18] : [ox + sd * (W / 2 - 0.18), oz + t * (D - 1.2)]; for (let k = 0; k < 4; k++) parts.push(paint(new THREE.ConeGeometry(0.025, 0.14 + rand() * 0.08, 3).rotateZ((rand() - 0.5) * 0.7).translate(gx + (rand() - 0.5) * 0.1, 0.17, gz + (rand() - 0.5) * 0.1), k % 2 ? LEAF : 0x7fc45a)); }
+    for (let n = 10; n > 0; n--) { const e = rand() < 0.5, t = rand() - 0.5, sd = rand() < 0.5 ? -1 : 1; const [gx, gz] = e ? [ox + t * (W - 0.6), oz - D / 2 + 0.18] : [ox + sd * (W / 2 - 0.18), oz + t * (D - 1.2)]; for (let k = 0; k < 4; k++) parts.push(grassBlade({ h: 0.16 + rand() * 0.12, w: 0.04, a: k * 1.57 + rand(), lean: 0.1 + rand() * 0.25, curl: 0.2 + rand() * 0.3, x: gx, z: gz, color: k % 2 ? LEAF : 0x7fc45a }).translate(0, 0.1, 0)); }
   } else if (skin.floor) parts.push(...tileParts(skin.floor, ox, oz, W, D, well, rand));
   // 마루: 줄마다 길이가 다른 널빤지 (이음매가 엇갈림) + 나무 결
   else {

@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DG, DG_ZONES, DG_LINKS, DG_MOBS, DG_BOSS, DG_EXIT, DG_DEN, inDen, DG_CREEK, creekWave, creekHalf, dungeonBlocked } from '../../shared/dungeon.js';
-import { paint, vertexColorToon, addOutline } from './materials.js';
+import { paint, vertexColorToon, addOutline, windToon, instancedCells } from './materials.js';
+import { grassTuft, grassTint, bladed } from './grass.js';
 import { propParts, stoneGeometry, shadeFacets } from './props.js';
 
 const ni = (g) => (g.index ? g.toNonIndexed() : g);
@@ -19,11 +20,11 @@ function seeded(seed) {
   };
 }
 const ROCKS = [0xb3ab9c, 0xa39b8b, 0xc2bba9];
-const GRASS = [0x6fa44a, 0x7fb556, 0x5f9640];
 const FLOWERS = [0xffffff, 0xfff1a0, 0xffc2d4, 0xd9c6ff];
 const MOSS = [0x7fae5a, 0x6f9e4f];
 
-export function* buildDecor(group, sx, openness) {
+// floorAt(x, z, c): 그 자리 땅 색을 c 에 담는다 (dungeon.js)
+export function* buildDecor(group, sx, openness, floorAt) {
   const rand = seeded(1205);
   const props = [];
   const parts = [];
@@ -34,12 +35,8 @@ export function* buildDecor(group, sx, openness) {
   const walkNear = (lx, lz, r) => !dungeonBlocked(sx + lx, DG.z + lz, r); // 이만큼 둘레에 다니는 곳이 있음
   const onPath = (lx, lz, m = 1) => openness(lx, lz).path > -m; // 흙길(길목·빈터를 지나는 길) 가까이
   const nearSpot = (lx, lz) => Math.hypot(lx - DG_EXIT.dx, lz - DG_EXIT.dz) < 3 || Math.hypot(lx - DG_MOBS[DG_BOSS].dx, lz - DG_MOBS[DG_BOSS].dz) < 2;
-  const tuft = (lx, lz, s = 1, c = GRASS[Math.floor(rand() * 3)]) => { // 풀 한 포기: 가는 잎 셋
-    for (let k = 0; k < 3; k++) {
-      const a = k * 2.1 + rand();
-      put(new THREE.ConeGeometry(0.045 * s, 0.32 * s, 4).rotateZ(0.35).rotateY(a), lx + Math.cos(a) * 0.04 * s, 0.14 * s, lz + Math.sin(a) * 0.04 * s, c, false);
-    }
-  };
+  const tufts = []; // 풀포기: 모았다가 끝에서 한꺼번에 심는다 (grass.js · 바람에 살랑인다)
+  const tuft = (lx, lz, s = 1) => tufts.push({ x: sx + lx, z: DG.z + lz, hue: rand(), s: s * (0.9 + rand() * 0.2), rot: rand() * 6.28, tall: 0.85 + rand() * 0.4 });
   const pickFlower = () => FLOWERS[Math.floor(rand() * FLOWERS.length)];
   const flower = (lx, lz, c = pickFlower()) => {
     const h = 0.12 + rand() * 0.08;
@@ -257,12 +254,19 @@ export function* buildDecor(group, sx, openness) {
       flowerPatch(tx + Math.sin(a) * d, tz + Math.cos(a) * d, 0.45 + rand() * 0.35, 5 + Math.floor(rand() * 5));
     }
   }
-  buildCave(parts, sx, small);
+  buildCave(parts, sx, small, tufts);
   yield;
   if (props.length) group.add(addOutline(new THREE.Mesh(mergeGeometries(props.flatMap(propParts)), vertexColorToon), 0.02));
   yield;
   group.add(addOutline(new THREE.Mesh(mergeGeometries(parts.map(ni)), vertexColorToon), 0.02));
   group.add(new THREE.Mesh(mergeGeometries(small.map(ni)), vertexColorToon));
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+  const geo = grassTuft('low'), mat = bladed(windToon(0xffffff, { vertexColors: true }));
+  instancedCells(group, tufts, (n) => new THREE.InstancedMesh(geo, mat, n), (mesh, j, i) => {
+    const t = tufts[i];
+    mesh.setMatrixAt(j, m.compose(p.set(t.x, 0, t.z), q.setFromAxisAngle(Y, t.rot), s.set(t.s, t.s * t.tall, t.s)));
+    mesh.setColorAt(j, grassTint(floorAt(t.x, t.z, col), t.hue));
+  }, { tall: 0, lo: grassTuft('low', true), near: 8 });
 }
 
 // 울퉁불퉁한 바위 덩어리: 깎은 면이 보이는 둥근 돌 (같은 자리 꼭짓점은 같이 움직여 면이 벌어지지 않는다)
@@ -280,7 +284,7 @@ function lump(r, seed, detail = 1, rough = 0.16) {
 }
 // 곰굴: 보스방 북쪽 끝의 이끼 낀 바위 언덕을 파고든 굴 입구 (양옆·처마 바위). 입구 앞에 쓰러진 꿀단지 하나, 애기곰이 자는 자리에 짚 둥지
 // 싸움터(곰굴 빈터, 반지름 r) 안쪽은 비워 둔다: 언덕 앞면은 빈터 가장자리 쯤, 둥지는 납작해 밟고 지나간다
-function buildCave(parts, sx, small) {
+function buildCave(parts, sx, small, tufts) {
   const cave = DG_ZONES.at(-1);
   const X = sx + cave.dx, Z = DG.z + cave.dz; // 곰굴 빈터 가운데
   const ROCK = [0xa39582, 0x958771, 0xb2a58e, 0x8c7f6b];
@@ -402,7 +406,7 @@ function buildCave(parts, sx, small) {
     const x = Math.sin(a) * (cave.r + 0.6), z = -Math.cos(a) * (cave.r + 0.6) * 0.95;
     if (Math.abs(x) < 3.4) continue; // 굴 입구 앞은 비움
     put(lump(0.28 + (i % 3) * 0.1, 70 + i, 0, 0.2).scale(1, 0.6, 1), x, 0.1, z, ROCK[i % 4]);
-    put(new THREE.ConeGeometry(0.12, 0.35, 5), x + 0.4, 0.17, z + 0.3, MOSS[i % 3]); // 풀 한 포기
+    tufts.push({ x: X + x + 0.4, z: Z + z + 0.3, s: 1.2, hue: (i * 0.37) % 1, rot: i * 2.1, tall: 1 }); // 풀 한 포기
   }
 }
 

@@ -7,6 +7,7 @@ import { TERRAIN } from '../../shared/world.js';
 import { ARENA, CAVE, CAVE_ROOFS, COVERS, mapCovers, duelCovers, SLOT_MAP, DUEL_MAPS, duelYaw, DUEL_SLOT_X, DUEL_TEAM_MAX, DUEL_KINDS, DUEL_TDM, duelTeamOk, DUEL_WIN, DUEL_AMMO, DUEL_PRIZE, DUEL_HP, TEAM, duelSlot } from '../../shared/duel.js';
 import { paint, vertexColorToon, addOutline, windToon, basic } from './materials.js';
 import { stoneGeometry, shadeFacets } from './props.js';
+import { grassTuft, grassTint, bladed } from './grass.js';
 import { ICO } from './icons.js';
 
 // 게임 방식 설명 (방 목록 · 대기 창)
@@ -673,24 +674,12 @@ export function buildArenas() {
   return { ground, slots, ensure };
 }
 
-// 대결장 바닥 풀포기: 잎 다섯 가닥짜리 포기를 한 InstancedMesh 로 (바람에 흔들림, 외곽선 없음). 엄폐물 자리는 비운다
+// 대결장 바닥 풀포기: 성긴 포기(grass.js)를 한 InstancedMesh 로 (바람에 흔들림, 외곽선 없음). 엄폐물 자리는 비운다
 function buildGrass(cx, k, covers) {
   const { hx, hz, z } = ARENA;
-  const blades = [];
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2;
-    const bh = 0.3 + (i % 3) * 0.1;
-    blades.push(new THREE.ConeGeometry(0.06, bh, 3, 1, true).translate(0, bh / 2, 0).rotateZ(0.3).rotateY(a).translate(Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05));
-  }
-  // 뿌리는 어둡고 끝은 밝게: 땅색과 섞여 흐린 얼룩(곰팡이)처럼 보이지 않고 풀잎으로 읽힌다
-  const geo = mergeGeometries(blades);
-  const pos = geo.attributes.position;
-  const shade = new Float32Array(pos.count * 3);
-  for (let i = 0; i < pos.count; i++) shade.fill(THREE.MathUtils.lerp(0.55, 1.15, Math.min(1, pos.getY(i) / 0.45)), i * 3, i * 3 + 3);
-  geo.setAttribute('color', new THREE.BufferAttribute(shade, 3));
   const spots = [];
   {
-    // 1600포기 (한 번에 그리는 InstancedMesh 하나 · 약 2.4만 삼각형, 내가 있는 대결장만 그린다). 반은 고르게, 반은 덤불처럼 몇 포기씩 모여 난다
+    // 1600포기 (한 번에 그리는 InstancedMesh 하나 · 약 1.9만 삼각형, 내가 있는 대결장만 그린다). 반은 고르게, 반은 덤불처럼 몇 포기씩 모여 난다
     for (let i = 0, n = 0; n < 1600 && i < 8000; i++) {
       const s = 9000 + k * 9000 + i;
       const g = 50000 + k * 9000 + Math.floor(i / 6); // 모여 나는 무리 (6번씩 같은 가운데)
@@ -703,14 +692,14 @@ function buildGrass(cx, k, covers) {
       n++;
     }
   }
-  const mesh = new THREE.InstancedMesh(geo, windToon(0xffffff, { vertexColors: true }), spots.length);
+  const mesh = new THREE.InstancedMesh(grassTuft('meadow', true), bladed(windToon(0xffffff, { vertexColors: true })), spots.length);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const col = new THREE.Color();
   spots.forEach(([x, zz, s], i) => {
     const sc = 0.8 + rnd(s + 1) * 0.7;
     mesh.setMatrixAt(i, m.compose(new THREE.Vector3(x, 0, zz), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd(s + 2) * 6.28), new THREE.Vector3(sc, sc * (0.9 + rnd(s + 3) * 0.5), sc)));
-    mesh.setColorAt(i, col.setHSL(0.27 + rnd(s + 4) * 0.04, 0.62, 0.34 + rnd(s + 5) * 0.06));
+    mesh.setColorAt(i, grassTint(col.set(0x9dd17c), rnd(s + 4)));
   });
   return mesh;
 }

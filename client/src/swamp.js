@@ -4,8 +4,9 @@
 import * as THREE from 'three';
 import { SWAMP, SWAMP_EDGE, SWAMP_MID, SWAMP_MAP, SWAMP_RINGS, SWAMP_ENTRY, SWAMP_NEST, NEST_WATER, SWAMP_POND, POND_WATER, swampEdge, swampDepth, swampPathDist, SWAMP_PATH_HALF, swampMudAt, inSwampRing } from '../../shared/swamp.js';
 import { PORTALS } from '../../shared/world.js';
-import { toon, reedToon, basic, vertexColorToon, addOutline, instancedCells, tiled, paint } from './materials.js';
+import { toon, noSnow, reedToon, basic, vertexColorToon, addOutline, instancedCells, tiled, paint } from './materials.js';
 import { snowGround, edgeLayer, trailIn, willowCanopy, deadCanopy, swampTrunk } from './village.js';
+import { grassTuft, bladed } from './grass.js';
 import { instancedTrees } from './field.js';
 import { buildPortal } from './portal.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -176,18 +177,12 @@ function buildBridges() {
 export function putReeds(group, reeds, thin = (mesh) => mesh) {
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
   const col = new THREE.Color();
-  const blades = [];
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2, h = 0.9 + (i % 3) * 0.3;
-    blades.push(new THREE.ConeGeometry(0.035, h, 4, 1, true).translate(0, h / 2, 0).rotateZ(0.12).rotateY(a).translate(Math.cos(a) * 0.08, 0, Math.sin(a) * 0.08));
-  }
-  const reedGeo = mergeGeometries(blades);
-  const reedMat = reedToon(0xffffff); // 키 큰 갈대: 풀잎 바람(windToon, 높이²)은 땅에 눕혀 버려서 통째로 살짝 기우는 바람으로
+  const reedGeo = grassTuft('reed'), reedMat = bladed(noSnow(reedToon(0xffffff, { vertexColors: true }))); // 잎 면이 하늘을 봐서 눈을 칠하면 통째로 하얘진다 · 키 큰 갈대: 풀잎 바람(windToon, 높이²)은 땅에 눕혀 버려서 통째로 살짝 기우는 바람으로
   instancedCells(group, reeds, (n) => thin(new THREE.InstancedMesh(reedGeo, reedMat, n)), (mesh, j, i) => {
     const t = reeds[i];
     mesh.setMatrixAt(j, m.compose(p.set(t.x, 0, t.z), q.setFromEuler(e.set(0, t.rot, 0)), s.setScalar(t.s)));
     mesh.setColorAt(j, col.setHSL(t.hue, 0.45, t.light));
-  }, { tall: 0 });
+  }, { tall: 0, lo: grassTuft('reed', true), near: 8 });
 }
 export function putPads(group, pads) {
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();

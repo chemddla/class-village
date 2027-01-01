@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { FOREST, FOREST_EDGE, FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestDepth, forestPathDist, FOREST_PATH_HALF, FOREST_ENTRY, FOREST_POND, POND_R, FOREST_OLD_TREE, FOREST_SPRINGS } from '../../shared/forest.js';
 import { PORTALS, FOREST_GATHER } from '../../shared/world.js';
 import { toon, windToon, basic, vertexColorToon, vertexColorToonMany, addOutline, instancedCells, tiled, paint, gridGeometry, indexedNormals } from './materials.js';
+import { grassTuft, grassTint, bladed } from './grass.js';
 import { snowGround, edgeLayer, trailIn } from './village.js';
 import { treeSteps } from './field.js';
 import { propParts } from './props.js';
@@ -53,6 +54,8 @@ const smooth = THREE.MathUtils.smoothstep;
 // 깊이 0~2 (구역 사이는 부드럽게): 어귀 0 · 골짜기 1 · 반딧불 2
 const depthOf = (x, z) => { const d = forestDepth(x, z); return smooth(d, W1 - 6, W1 + 6) + smooth(d, W2 - 6, W2 + 6); };
 const mix3 = (list, t, out) => (t < 1 ? out.copy(list[0]).lerp(list[1], t) : out.copy(list[1]).lerp(list[2], t - 1));
+const floorMix = new THREE.Color();
+const floorAt = (x, z, t, out) => mix3(FLOOR, t, out).lerp(mix3(FLOOR_B, t, floorMix), noise(x, z)); // 숲 바닥 색 (풀포기도 이 색에서 자란다)
 const inThicket = (x, z, pad = 0) => FOREST_MAP.thickets.some((t) => (x - t.x) ** 2 + (z - t.z) ** 2 < (t.r + pad) ** 2);
 
 function* buildGround(low) {
@@ -68,9 +71,7 @@ function* buildGround(low) {
     if (i % 1000 === 999) yield;
     const x = pos.getX(i), z = pos.getZ(i);
     const t = depthOf(x, z);
-    mix3(FLOOR, t, a);
-    mix3(FLOOR_B, t, b);
-    c.copy(a).lerp(b, noise(x, z));
+    floorAt(x, z, t, c);
     c.lerp(OUTSIDE, smooth(-forestEdge(x, z), -1.5, 3));
     if (inThicket(x, z, 1.2)) c.lerp(THICK, 0.7);
     let road = trailIn(FOREST_PATH_HALF, forestPathDist(x, z)), wet = -Infinity; // 길·물 가장자리에서 안으로 들어온 거리
@@ -178,12 +179,7 @@ function* buildGlow(group, low, thin) {
   const rand = seeded(20261211);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
   const col = new THREE.Color();
-  // n: 풀잎 수 · r: 풀잎 굵기 · seg: 풀잎 둘레 칸
-  const tuft = (n, r, seg) => mergeGeometries(Array.from({ length: n }, (_, i) => {
-    const a = (i / n) * Math.PI * 2, h = 0.3 + (i % 3) * 0.1;
-    return new THREE.ConeGeometry(r, h, seg, 1, true).translate(0, h / 2, 0).rotateZ(0.3).rotateY(a).translate(Math.cos(a) * 0.06, 0, Math.sin(a) * 0.06);
-  }));
-  const tuftGeo = tuft(6, 0.05, 4);
+  const tuftGeo = grassTuft('meadow', false, 8);
   const tufts = [];
   const want = low ? 2000 : 4000;
   for (let i = 0; tufts.length < want && i < 60000; i++) {
@@ -191,15 +187,15 @@ function* buildGlow(group, low, thin) {
     const x = FOREST.x0 + rand() * (FOREST.x1 - FOREST.x0), z = FOREST.z0 + rand() * (FOREST.z1 - FOREST.z0);
     const dk = depthOf(x, z) / 2;
     if (noise(x * 1.6, z * 1.6) < 0.45 + dk * 0.2 || forestEdge(x, z) < 0.5 || forestPathDist(x, z) < FOREST_PATH_HALF + 0.4 || inThicket(x, z, 0.3)) continue;
-    tufts.push({ x, z, s: 0.8 + rand() * 0.7, rot: rand() * 6.28, tall: 0.9 + rand() * 0.5, hue: 0.27 + rand() * 0.06 + dk * 0.05, light: (0.4 + rand() * 0.1) * (1 - dk * 0.4) });
+    tufts.push({ x, z, s: 0.8 + rand() * 0.7, rot: rand() * 6.28, tall: 0.85 + rand() * 0.4, hue: rand(), light: 1.18 + rand() * 0.14 }); // light: 어두운 숲 바닥보다 조금 밝게
   }
   yield;
-  const tuftMat = windToon(0xffffff);
+  const tuftMat = bladed(windToon(0xffffff, { vertexColors: true }));
   instancedCells(group, tufts, (n) => thin(new THREE.InstancedMesh(tuftGeo, tuftMat, n)), (mesh, j, i) => {
     const t = tufts[i];
     mesh.setMatrixAt(j, m.compose(p.set(t.x, 0, t.z), q.setFromEuler(e.set(0, t.rot, 0)), s.set(t.s, t.s * t.tall, t.s)));
-    mesh.setColorAt(j, col.setHSL(t.hue, 0.45, t.light));
-  }, { tall: 0, lo: tuft(5, 0.055, 3), near: 8 });
+    mesh.setColorAt(j, grassTint(floorAt(t.x, t.z, depthOf(t.x, t.z), col), t.hue).multiplyScalar(t.light));
+  }, { tall: 0, lo: grassTuft('meadow', true, 8), near: 8 });
   yield;
   // 빛나는 버섯: 반딧불 숲속에만 (빛 받지 않는 재질이라 어두운 땅에서 환하게 보인다)
   const cap = new THREE.SphereGeometry(0.16, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.7, 1).translate(0, 0.22, 0);

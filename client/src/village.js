@@ -22,6 +22,7 @@ import {
   LINES,
 } from './materials.js';
 import { propParts, stoneGeometry, shadeFacets } from './props.js';
+import { grassBlade } from './grass.js';
 import { makeLabel } from './label.js';
 import { anisoAt } from './villager/textures.js';
 
@@ -1390,9 +1391,7 @@ export function reedClump(rand, x, z, h, out) {
   const n = 4 + Math.floor(rand() * 3);
   for (let k = 0; k < n; k++) {
     const lh = h * (0.5 + rand() * 0.5);
-    out.push(paint(new THREE.ConeGeometry(0.065, lh, 3).scale(1, 1, 0.3).translate(0, lh / 2, 0)
-      .rotateZ(0.1 + rand() * 0.35).rotateY(rand() * Math.PI * 2)
-      .translate(x + (rand() - 0.5) * 0.12, 0, z + (rand() - 0.5) * 0.12), k % 2 ? 0x7da653 : 0x93bd5f));
+    out.push(grassBlade({ h: lh, w: 0.1, lean: 0.08 + rand() * 0.2, curl: 0.3, a: rand() * Math.PI * 2, x: x + (rand() - 0.5) * 0.12, z: z + (rand() - 0.5) * 0.12, color: k % 2 ? 0x7da653 : 0x93bd5f }));
   }
   if (rand() < 0.5) {
     const sh = h * 1.15;
@@ -1437,7 +1436,7 @@ function buildLakes(group) {
     }
   }
   group.add(new THREE.Mesh(mergeGeometries(pads.map((g) => g.toNonIndexed())), vertexColorToon));
-  group.add(new THREE.Mesh(mergeGeometries(reeds.map((g) => g.toNonIndexed())), reedToon(0xffffff, { vertexColors: true })));
+  group.add(new THREE.Mesh(mergeGeometries(reeds.map((g) => g.toNonIndexed())), noSnow(reedToon(0xffffff, { vertexColors: true }))));
 }
 
 // 숲 곳곳의 지형지물 (들판과 같은 모양): 40m 칸마다 한 덩어리로 묶어 화면 밖·지평선 너머 칸은 안 그린다

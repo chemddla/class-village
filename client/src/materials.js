@@ -194,8 +194,7 @@ vec3 wDir = vec3(1.0, 0.0, 0.45) * wGust * wH * wH * 1.6;
 wDir = transpose(mat3(instanceMatrix)) * wDir / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz);
 #endif
 transformed += wDir;
-transformed.y -= wGust * wGust * wH * wH * 0.25;
-${BURY_GLSL}`;
+transformed.y -= wGust * wGust * wH * wH * 0.25;`;
 
 // 나무 흔들림: 잎 덩어리가 줄기 위(1m)부터 높이에 비례해 살짝 기울었다 돌아옴. 자리마다 박자가 달라 숲이 물결치듯
 // 꼭대기에서도 몇 cm 정도만 움직여 자연스럽게. 외곽선도 같은 식으로 움직여야 어긋나지 않는다
@@ -312,9 +311,10 @@ export function toon(color, opts = {}) {
 }
 
 // 바람에 살랑이는 툰 재질 (풀잎·들꽃). 도형은 뿌리가 y=0, 위로 자라게 만든다
-export function windToon(color, opts = {}) {
-  const m = addCurve(new THREE.MeshToonMaterial({ color, gradientMap: gradient, ...opts }), WIND_GLSL, 'curved-wind', { clouds: true });
-  buryMats.add(m);
+// bury: false 면 눈이 쌓여도 묻히지 않는다 (설산의 마른 풀·잔가지: 늘 눈이 가득이라 묻히게 두면 아예 안 보인다)
+export function windToon(color, { bury = true, ...opts } = {}) {
+  const m = addCurve(new THREE.MeshToonMaterial({ color, gradientMap: gradient, ...opts }), bury ? `${WIND_GLSL}\n${BURY_GLSL}` : WIND_GLSL, bury ? 'curved-wind' : 'curved-wind-dry', { clouds: true });
+  if (bury) buryMats.add(m);
   return m;
 }
 

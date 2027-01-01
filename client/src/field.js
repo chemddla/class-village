@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { FIELD, FIELD_MAP, FIELD_POND, FIELD_MONSTERS, PORTALS, fieldEdge } from '../../shared/world.js';
 import { propParts } from './props.js';
 import { toon, windToon, swayToon, hangToon, reedToon, noSnow, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, farLines, LOD_NEAR, LOD_FAR, LINES, cullMesh } from './materials.js';
+import { grassTuft, grassTint, bladed } from './grass.js';
 import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, FAR_SEG, VERY_FAR_SEG, reedClump, seasonLeaves, snowGround, edgeLayer, glintMaterial } from './village.js';
 import { buildPortal } from './portal.js';
 
@@ -31,6 +32,7 @@ const noise = (x, z) => (Math.sin(x * 0.31) * Math.cos(z * 0.27) + Math.sin((x -
 const smooth = THREE.MathUtils.smoothstep;
 // 들판 가운데에서 잰 거리와 가장자리까지 남은 거리 (숲 쪽은 음수)
 const toEdge = (x, z) => fieldEdge(x, z) - Math.hypot(x - FIELD.x, z - FIELD.z);
+const meadowAt = (x, z, c) => c.copy(MEADOW_A).lerp(MEADOW_B, noise(x, z)); // 풀밭 땅 색 (풀포기도 이 색에서 자란다)
 // 흙길: 포탈에서 가운데 공터까지 살짝 굽이치는 길 + 가운데 둥근 공터
 const pathX = (z) => FIELD.x + 0.9 * Math.sin((z - FIELD.z) * 0.25);
 function dirt(x, z) {
@@ -50,7 +52,7 @@ function buildGround() {
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
-    c.copy(MEADOW_A).lerp(MEADOW_B, noise(x, z));
+    meadowAt(x, z, c);
     c.lerp(FOREST, smooth(-toEdge(x, z), -1.5, 3)); // 가장자리부터 숲 바닥색
     const dp = Math.hypot(x - FIELD_POND.x, z - FIELD_POND.z) - FIELD_POND.r;
     path(i, DIRT, Math.min(dirt(x, z), dp - 0.7));
@@ -89,7 +91,7 @@ function buildPond(group) {
     const d = p.r + 0.1 + rand() * 0.5;
     reedClump(rand, p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, 0.6 + rand() * 0.5, reeds);
   }
-  group.add(new THREE.Mesh(mergeGeometries(reeds.map((g) => g.toNonIndexed())), reedToon(0xffffff, { vertexColors: true })));
+  group.add(new THREE.Mesh(mergeGeometries(reeds.map((g) => g.toNonIndexed())), noSnow(reedToon(0xffffff, { vertexColors: true }))));
 }
 
 const TREE_CELL = 20;
@@ -239,7 +241,7 @@ function grassy(x, z) {
   return true;
 }
 
-// 키 큰 풀숲(뾰족한 풀잎 다발)과 들꽃. 풀숲은 무리 지어 자라 사이사이로 길이 난 것처럼 보인다
+// 키 큰 풀숲(휘어진 풀잎 다발, grass.js)과 들꽃. 풀숲은 무리 지어 자라 사이사이로 길이 난 것처럼 보인다
 function buildMeadow(group, low, thin) {
   const rand = seeded(20261125);
   const m = new THREE.Matrix4();
@@ -247,30 +249,25 @@ function buildMeadow(group, low, thin) {
   const s = new THREE.Vector3();
   const p = new THREE.Vector3();
   const e = new THREE.Euler();
-  // n: 풀잎 수 · r: 풀잎 굵기 · seg: 풀잎 둘레 칸
-  const tuft = (n, r, seg) => mergeGeometries(Array.from({ length: n }, (_, i) => {
-    const a = (i / n) * Math.PI * 2;
-    const h = 0.35 + (i % 3) * 0.12;
-    return new THREE.ConeGeometry(r, h, seg, 1, true).translate(0, h / 2, 0).rotateZ(0.25).rotateY(a).translate(Math.cos(a) * 0.06, 0, Math.sin(a) * 0.06);
-  }));
   const FAR = 8; // m: 칸 가장자리가 이보다 멀면 거친 풀·꽃 (한 뼘도 안 되는 것이 들판 삼각형의 3분의 1이었다)
-  const tuftGeo = tuft(7, 0.05, 4);
+  const tuftGeo = grassTuft('meadow');
   const tufts = [];
   const want = low ? 2285 : 4570; // 넓이에 맞춰 (반지름 80)
   for (let tries = 0; tufts.length < want && tries < 53000; tries++) {
     const x = FIELD.x + (rand() * 2 - 1) * FIELD.r;
     const z = FIELD.z + (rand() * 2 - 1) * FIELD.r;
-    if (noise(x * 1.7, z * 1.7) < 0.5 || !grassy(x, z)) continue; // 무리 지어
-    tufts.push({ x, z, s: 0.8 + rand() * 0.8 });
+    const thick = noise(x * 1.7, z * 1.7);
+    if (thick < 0.5 || !grassy(x, z)) continue; // 무리 지어
+    tufts.push({ x, z, s: 0.6 + 0.35 * smooth(thick, 0.5, 0.9) + rand() * 0.65 }); // 무리 가운데는 크고 가장자리로 갈수록 작게
   }
-  const tuftMat = windToon(0xffffff);
+  const tuftMat = bladed(windToon(0xffffff, { vertexColors: true }));
   const col = new THREE.Color();
-  for (const t of tufts) Object.assign(t, { rot: rand() * Math.PI * 2, tall: 0.9 + rand() * 0.5, hue: 0.24 + rand() * 0.06, light: 0.42 + rand() * 0.1 }); // 칸 순서와 상관없이 늘 같은 모양
+  for (const t of tufts) Object.assign(t, { rot: rand() * Math.PI * 2, tall: 0.85 + rand() * 0.4, hue: rand(), light: rand() }); // 칸 순서와 상관없이 늘 같은 모양
   instancedCells(group, tufts, (n) => thin(new THREE.InstancedMesh(tuftGeo, tuftMat, n)), (mesh, j, i) => {
     const t = tufts[i];
     mesh.setMatrixAt(j, m.compose(p.set(t.x, 0, t.z), q.setFromEuler(e.set(0, t.rot, 0)), s.set(t.s, t.s * t.tall, t.s)));
-    mesh.setColorAt(j, col.setHSL(t.hue, 0.5, t.light));
-  }, { tall: 0, lo: tuft(5, 0.06, 3), near: FAR });
+    mesh.setColorAt(j, grassTint(meadowAt(t.x, t.z, col), t.hue).multiplyScalar(0.94 + t.light * 0.1));
+  }, { tall: 0, lo: grassTuft('meadow', true), near: FAR });
 
   // 들꽃: 노랑·하양·주홍 (마을보다 들판다운 색)
   const palette = [0xfff08a, 0xffffff, 0xffbe94, 0xffd35c].map((c) => new THREE.Color(c));

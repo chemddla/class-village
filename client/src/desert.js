@@ -10,6 +10,7 @@ import {
 import { PORTALS, terrainH } from '../../shared/world.js';
 import { GLOWS, basic, toon, swayToon, windToon, vertexColorToon, vertexColorToonMany, addOutline, instancedCells, tiled, paint, cullMesh } from './materials.js';
 import { snowGround, edgeLayer } from './village.js';
+import { grassTuft, bladed } from './grass.js';
 import { makeFx } from './build.js';
 import { FX } from './fx.js';
 import { buildPortal } from './portal.js';
@@ -377,7 +378,7 @@ function buildTumble(group, count) {
 // ── 길가 소품 ── (무릎 아래 크기라 외곽선 없이 가볍게. 부딪히는 것만 외곽선)
 const BIT_GEO = {
   stones: () => merge([[0, 0, 0.24, 0], [0.42, 0.12, 0.16, 1], [-0.2, 0.36, 0.13, 2], [0.16, -0.36, 0.1, 3]].map(([x, z, r, k]) => paint(new THREE.DodecahedronGeometry(r).scale(1.15, 0.7, 1).rotateY(k * 1.3).translate(x, r * 0.35, z), [0xe9d3a4, 0xd4b98a, 0xf3e2bb, 0xc9ab7c][k]))),
-  tuft: () => merge(Array.from({ length: 9 }, (_, i) => paint(new THREE.ConeGeometry(0.035, 0.42 + (i % 3) * 0.14, 3, 2).translate(0, 0.24, 0).rotateZ(0.2 + (i % 3) * 0.2).rotateY(i * 0.75), [0xb9b45e, 0x9fa84f, 0xd0c070][i % 3]))),
+  tuft: (far) => grassTuft('sand', far), // 마른 풀 (grass.js)
   bloom: (petal) => merge([
     ...Array.from({ length: 8 }, (_, i) => paint(new THREE.SphereGeometry(0.2, 5, 4).scale(1, 0.28, 0.42).translate(0.17, 0, 0).rotateZ(0.45).rotateY(i * 0.785).translate(0, 0.06, 0), i % 2 ? 0x7fae78 : 0x95c08a)),
     ...[[0, 0.36, 0], [0.2, 0.24, 0.1], [-0.16, 0.27, 0.12]].flatMap(([x, y, z]) => [paint(new THREE.CylinderGeometry(0.012, 0.016, y, 3).translate(x, y / 2, z), 0x7fae78), ...Array.from({ length: 5 }, (_, k) => paint(new THREE.SphereGeometry(0.07, 5, 4).scale(1.2, 0.5, 0.8).translate(0.08, 0, 0).rotateY(k * 1.257).translate(x, y, z), petal)), paint(new THREE.SphereGeometry(0.045, 5, 4).translate(x, y + 0.02, z), 0xf6cf54)]),
@@ -600,12 +601,12 @@ export function buildDesert(scene, { low = false } = {}) {
   many(reeds, reedGeometry(), swayToon(0xffffff, { vertexColors: true }), (o) => [o.s], { tall: 2, thin: () => {} });
   many(flags, flagGeometry(), swayToon(0xffffff, { vertexColors: true }), () => [1], { tall: 4, thin: () => {} });
   const RED = C(0xf3b591), PLAIN = C(0xffffff);
-  const bitMat = toon(0xffffff, { vertexColors: true }), bitWind = windToon(0xffffff, { vertexColors: true });
+  const bitMat = toon(0xffffff, { vertexColors: true }), bitWind = windToon(0xffffff, { vertexColors: true }), bitGrass = bladed(windToon(0xffffff, { vertexColors: true }));
   const kinds = Object.entries(BIT_GEO).flatMap(([kind, make]) => (kind === 'bloom' ? BLOOMS.map((c, i) => [kind, () => make(c), i]) : [[kind, make, -1]]));
   for (const [kind, make, k] of kinds) {
     const list = bits.filter((o) => o.kind === kind && (k < 0 || Math.floor(o.rot * 10) % BLOOMS.length === k)), hard = kind === 'pear' || kind === 'drum' || kind === 'cairn', soft = kind === 'tuft' || kind === 'bloom';
-    many(list, make(), soft ? bitWind : bitMat, (o) => [o.s * (kind === 'tuft' ? 1.45 : kind === 'bloom' ? 1.25 : 1)], {
-      tall: 1.5, line: 0.02, thin: hard ? undefined : (mesh) => { if (soft || kind === 'stones') thinned.push(mesh); }, // 가벼운 모드에서는 풀·꽃·잔돌을 반으로
+    many(list, make(), kind === 'tuft' ? bitGrass : soft ? bitWind : bitMat, (o) => [o.s * (kind === 'tuft' ? 1.45 : kind === 'bloom' ? 1.25 : 1)], {
+      tall: 1.5, lo: kind === 'tuft' ? make(true) : undefined, line: 0.02, thin: hard ? undefined : (mesh) => { if (soft || kind === 'stones') thinned.push(mesh); }, // 가벼운 모드에서는 풀·꽃·잔돌을 반으로
       tint: kind === 'stones' || kind === 'cairn' ? (o) => (desertZone(o.x, o.z) === 1 ? RED : PLAIN) : undefined,
     });
   }
