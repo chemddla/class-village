@@ -11447,9 +11447,11 @@ const BODY_FAR = 16; // 내게서 이보다 먼 몬스터는 가벼운 몸으로
 const FRIEND_FINE = 8;
 const FINE_MAX = 5; // 이보다 많이 모이면 고운 몸으로 그리는 거리를 좁힌다: 레이드에 스무 명이 붙어 서면 학생들만 삼각형 29만이었다
 let fineNear = 0; // 지난 장면에 FRIEND_FINE 안에 보이던 친구 수
+const CHAR_FAR = 24; // m: 카메라에서 이보다 먼 고양이 주민은 더 성긴 모양으로 (character.js farLod). 나란히 놓고 보니 22~25m 에서는 지금 가벼운 모양과 구별이 안 되고 18m 에서는 얼굴 무늬가 가늘어졌다
 const lodLv = (char, fine = false) => {
   const d = Math.hypot(char.x - camera.position.x, camera.position.y - 0.7, char.z - camera.position.z);
-  return !fine && d > 10 - (char.lodLv === 2 ? 1 : 0) ? 2 : d > 7 - (char.lodLv ? 1 : 0) ? 1 : 0;
+  if (!fine && char.farLod && d > CHAR_FAR - (char.lodLv === 3 ? 2 : 0)) return 3;
+  return !fine && d > 10 - (char.lodLv >= 2 ? 1 : 0) ? 2 : d > 7 - (char.lodLv ? 1 : 0) ? 1 : 0;
 };
 const shownMon = { far: 0 }; // showMon 이 잰 거리 (매 장면 새로 만들지 않게)
 const LINE_FAR = 12; // 내게서 이보다 먼 학생·고양이·몬스터는 외곽선을 끈다 (예전 18m: 외곽선이 고양이 한 마리 삼각형의 60%라 줄임): 손톱만 해 티가 덜 나는데, 외곽선은 캐릭터를 한 번 더 그리는 것이라 여럿이면 크다

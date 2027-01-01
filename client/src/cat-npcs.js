@@ -541,7 +541,7 @@ function atlasParts(root, skipUnder) {
 }
 
 // 고양이 뼈대 (몸은 makeCatSteps 가 만든다) · 곡면 칸 수: 학생보다 한 단계 낮게 (늘 몇 m 떨어져 보이고 10마리가 함께 보인다. 0.5 → 0.35 → 0.28)
-const catChar = (def) => new Character(def.name, 0, {}, { deferToon: true, seg: 0.28, lazy: true });
+const catChar = (def) => new Character(def.name, 0, {}, { deferToon: true, seg: 0.28, lazy: true, farLod: true });
 // def.dress: 앞치마 대신 입힐 것 (용병 mercs.js)
 export function makeCat(def) { const it = makeCatSteps(def); for (;;) { const r = it.next(); if (r.done) return r.value; } }
 // 조각내어 만들기 (next() 한 번에 한 조각, 마지막에 고양이를 돌려준다): 용병은 노는 중에 만들어서, 한꺼번에 만들면 사냥터에 들어설 때 학생 기기가 1초 넘게 멈췄다

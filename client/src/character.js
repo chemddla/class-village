@@ -238,10 +238,11 @@ export class Character {
   static rainOut = false;
   // deferToon: 툰·외곽선은 부르는 쪽이 다음 장면에 toon() 으로 (다른 학생 캐릭터를 여러 장면에 나눠 만들 때)
   // seg: 곡면 칸 수 배율 (다른 학생은 늘 몇 m 떨어져 보이므로 더 낮게: 삼각형이 배율의 제곱만큼 준다)
-  constructor(name, colorIndex, look = {}, { deferToon = false, seg = 0.5, lazy = false } = {}) { // lazy: 몸은 villager.buildSteps() 로 나눠 만든다 (deferToon 과 함께)
+  constructor(name, colorIndex, look = {}, { deferToon = false, seg = 0.5, lazy = false, farLod = false } = {}) { // lazy: 몸은 villager.buildSteps() 로 나눠 만든다 (deferToon 과 함께)
     this.root = new THREE.Group();
     this.root.userData.whole = true; // 숨긴 부품 아래의 뼈도 쓰인다 (materials.js updateShown)
     this.colorIndex = colorIndex;
+    this.farLod = farLod; // 아주 먼 거리용 모양도 만든다 (lodSteps · 고양이 주민: cat-npcs.js)
     // 여러 명이 함께 보이므로 표정 텍스처는 1/4 해상도, 머리·몸 곡면도 가볍게 (hairSegs 는 segScale 이 한 번 더 줄인다)
     this.villager = createVillager(lookFor(colorIndex, look), { texScale: 0.25, hairSegs: 320, segScale: seg, lazy });
     this.villager.root.scale.setScalar(SCALE);
@@ -368,7 +369,7 @@ export class Character {
   // 조각내어 만들기: 메시 하나에 한 조각 (큰 몸 메시 하나가 이 PC 에서 몇 ms 라, 아직 장면에 없는 학생은 장면마다 나눠 만든다)
   *lodSteps() {
     const { rig } = this.villager;
-    this.lods = (this.lods ?? []).filter(([, , lo, , of]) => of === rig || (lo.dispose(), false));
+    this.lods = (this.lods ?? []).filter(([, , lo, , of, far]) => of === rig || (lo.dispose(), far?.dispose(), false));
     const { rightSocket, leftSocket } = rig;
     const todo = [];
     const walk = (o) => {
@@ -384,15 +385,17 @@ export class Character {
       // 캐릭터 재질은 그림이 없어도 uv 로 명암·무늬를 그려서 늘 uv 조각을 나눈다. 외곽선은 몸을 감싼 얇은 껍데기라 칸을 더 작게 (몸과 어긋나 끊기지 않게)
       // 외곽선이 잘게는 안 줄면(고양이 머리·몸 외곽선: 먼 고양이 한 마리에 7천 삼각형이 그대로였다, 2026-12-18) 몸과 같은 칸으로 한 번 더
       const lo = lodGeometry(o.geometry, 0.4, true, line ? 1 / 30 : 1 / 15, line) ?? (line ? lodGeometry(o.geometry, 0.4, true, 1 / 15, true) : null);
-      if (lo) { this.lods.push([o, o.geometry, lo, line, rig]); if ((this.lodLv ?? 0) >= (line ? 1 : 2)) o.geometry = lo; }
+      // 아주 먼 거리용 (farLod: 고양이 주민): 가벼운 모양을 한 번 더 줄인다. 가벼운 모양이 하나뿐일 때는 카메라 25m 밖 고양이도 한 마리 2만 삼각형이라, 셋이 보이면 광장 장면의 1/4 이었다 (2027-01-01)
+      const far = lo && this.farLod ? lodGeometry(lo, 0.4, true, line ? 1 / 15 : 1 / 8, line) ?? lodGeometry(lo, 0.4, true, 1 / 4, line) : null;
+      if (lo) { this.lods.push([o, o.geometry, lo, line, rig, far]); const lv = this.lodLv ?? 0; if (lv >= (line ? 1 : 2)) o.geometry = lv >= 3 && far ? far : lo; }
       yield;
     }
   }
-  // lv: 0 원래대로 · 1 외곽선만 가볍게 · 2 몸도 가볍게 (main.js 가 내게서 떨어진 거리로 정한다)
+  // lv: 0 원래대로 · 1 외곽선만 가볍게 · 2 몸도 가볍게 · 3 더 성긴 모양 (farLod 일 때만 있다) (main.js 가 카메라에서 떨어진 거리로 정한다)
   setLod(lv) {
     if (lv === (this.lodLv ?? 0)) return;
     this.lodLv = lv;
-    for (const [m, hi, lo, line] of this.lods ?? []) m.geometry = lv >= (line ? 1 : 2) ? lo : hi;
+    for (const [m, hi, lo, line, , far] of this.lods ?? []) m.geometry = lv >= 3 && far ? far : lv >= (line ? 1 : 2) ? lo : hi;
   }
 
   // 외곽선 켜고 끄기 (느린 기기용): 외곽선은 캐릭터를 한 번 더 그리는 것이라, 끄면 그리기 횟수와 삼각형이 거의 절반이 된다
@@ -813,7 +816,7 @@ export class Character {
     this.unsay();
     for (const k in this.trails) this.trails[k].dispose();
     this.villager.dispose();
-    for (const [, , lo] of this.lods ?? []) lo.dispose(); // 가벼운 모양의 index (속성은 원래 모양 것이라 위에서 함께 치워졌다)
+    for (const [, , lo, , , far] of this.lods ?? []) { lo.dispose(); far?.dispose(); } // 가벼운 모양의 index (속성은 원래 모양 것이라 위에서 함께 치워졌다)
     this.label.material.map.dispose();
     this.label.material.dispose();
     this.titleLabel?.material.map.dispose();
