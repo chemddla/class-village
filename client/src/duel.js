@@ -8,6 +8,7 @@ import { ARENA, CAVE, CAVE_ROOFS, COVERS, mapCovers, duelCovers, SLOT_MAP, DUEL_
 import { paint, vertexColorToon, addOutline, windToon, basic } from './materials.js';
 import { stoneGeometry, shadeFacets } from './props.js';
 import { grassTuft, grassTint, bladed } from './grass.js';
+import { turfToon } from './ground-tex.js';
 import { ICO } from './icons.js';
 
 // 게임 방식 설명 (방 목록 · 대기 창)
@@ -466,7 +467,7 @@ export function coverRay(a, b) {
   return best?.point ?? null;
 }
 
-// 대결장 6곳을 한 덩어리로: 풀밭 바닥 (깨끗한 한 빛깔. 얼룩·풀포기·꽃 점은 지저분해 보여 뺐다) · 팀 쪽 끝 색 풀밭 · 둘레 나무 울타리 · 엄폐물
+// 대결장 6곳을 한 덩어리로: 풀밭 바닥 (한 빛깔에 짧은 풀 결만. 얼룩·꽃 점은 지저분해 보여 뺐다) · 팀 쪽 끝 색 풀밭 · 둘레 나무 울타리 · 엄폐물
 // 대결장 그림: 밑 풀밭 한 장 + 대결장마다 한 덩어리 (slots[k]). 내가 있는 대결장만 그리려고 나눈다 (넷을 합치면 늘 넷 다 그렸다)
 // 대결장 하나를 한 번에 만들면 태블릿이 0.5초 멈췄다 (2026-12-22 테스트 서버 기록): 조각을 만들며 자주 yield 하고, ensure 가 장면마다 BUILD_MS 만큼만 이어 만든다
 const BUILD_MS = 8;
@@ -478,7 +479,7 @@ export function buildArenas() {
   // 북쪽 끝은 언덕 높이 지도(TERRAIN, z > -136) 밖에서 멈춘다: 모서리 꼭짓점 하나가 그 안에 들어가면 셰이더가 그 점만 언덕만큼 올려
   // 큰 삼각형이 통째로 기울어 대결장 바닥 위로 군데군데 솟았다 (친구 발이 바닥에 묻혀 보이던 것)
   const gz0 = z - hz - 60, gz1 = TERRAIN.z0 - 1;
-  const ground = new THREE.Mesh(mergeGeometries([-1, 1].map((sx) => box(300, 0.1, gz1 - gz0, sx * 190, -0.08, (gz0 + gz1) / 2, 0x8cc46c).toNonIndexed())), vertexColorToon);
+  const ground = new THREE.Mesh(mergeGeometries([-1, 1].map((sx) => box(300, 0.1, gz1 - gz0, sx * 190, -0.08, (gz0 + gz1) / 2, 0x8cc46c).toNonIndexed())), turfToon());
   const slots = DUEL_SLOT_X.map(() => new THREE.Group()); // 대결장마다 고른 맵 그림 하나 (ensure 가 채운다)
   const built = new Map(); // `${k}:${맵}` → 그림 (맵을 다시 고르면 그대로 쓴다)
   // 대결장 k 를 지금 맵(SLOT_MAP)으로: 처음이면 ms 만큼씩 이어 만든다 (내가 들어간 대결장만 불린다). 다 만들었으면 true
@@ -505,8 +506,9 @@ export function buildArenas() {
     const parts = [];
     // 바닥 윗면은 0 (발바닥 높이): 2~3cm 위에 깔면 모두 발이 바닥에 묻혀 보였다
     parts.push(box(hx * 2 + 1.2, 0.6, hz * 2 + 1.2, cx, -0.32, z, 0x8a6a48)); // 흙 가장자리
-    parts.push(box(hx * 2 + 1, 0.02, hz * 2 + 1, cx, -0.01, z, 0x9dd17c));
-    TEAM.forEach((t, i) => parts.push(box(hx * 2, 0.02, 3, cx, 0, z + (i ? 1 : -1) * (hz - 1.5), i ? 0xa9d6c4 : 0xd8d78a))); // 팀 쪽 끝: 빨강은 노란 풀, 파랑은 푸른 풀 (바닥보다 1cm 위)
+    const turf = [box(hx * 2 + 1, 0.02, hz * 2 + 1, cx, -0.01, z, 0x9dd17c)]; // 풀밭은 짧은 풀 결이 있는 재질로 따로 (ground-tex.js)
+    TEAM.forEach((t, i) => turf.push(box(hx * 2, 0.02, 3, cx, 0, z + (i ? 1 : -1) * (hz - 1.5), i ? 0xa9d6c4 : 0xd8d78a))); // 팀 쪽 끝: 빨강은 노란 풀, 파랑은 푸른 풀 (바닥보다 1cm 위)
+    slot.add(new THREE.Mesh(mergeGeometries(turf), turfToon()));
     // 둘레: 나무 울타리 (기둥 + 가로대 두 줄)
     const fence = (x0, z0, len, alongX) => {
       const rail = (y) => (alongX ? box(len, 0.1, 0.07, x0, y, z0, 0xb58352) : box(0.07, 0.1, len, x0, y, z0, 0xb58352));

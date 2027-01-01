@@ -4,6 +4,7 @@
 // 칸마다 평균을 0.5 로 맞춘다: 멀리서는 작은 그림(밉맵)으로 바뀌며 저절로 옅어져 땅이 예전 색 그대로 보이고 자글거리지 않는다
 // 어느 결을 입힐지는 그 자리 땅 색으로 고른다 (초록이면 풀, 푸른 흰빛이면 눈, 나머지는 흙) → 지역마다 따로 적을 것이 없다
 import * as THREE from 'three';
+import { toon } from './materials.js';
 
 const N = 512; // 그림 한 변 (점)
 const TILE = 4; // m: 그림 한 장이 덮는 땅 (한 점이 0.8cm)
@@ -103,6 +104,7 @@ export function groundTex() {
   return tex;
 }
 
+const GRASS_TINT = 'vec3(1.15, 0.95, 0.7)'; // 잎 끝은 노르스름, 뿌리는 푸르게
 // groundTexel: 그 자리의 결 (-0.5~0.5) · greenOf: 풀밭인 정도 0~1
 // groundDetail: base 그 자리 땅 색 · t 결 · p 땅 자리(m) · full 1 이면 넓은 얼룩까지, 0(가벼운 모드)이면 그림을 한 번만 읽는다
 export const GROUND_GLSL = `
@@ -113,7 +115,24 @@ vec3 groundDetail(vec3 base, vec4 t, vec2 p, float full) {
   float wide = full > 0.0 ? texture2D(uGroundTex, vec2(p.x * 0.8 + p.y * 0.6, p.y * 0.8 - p.x * 0.6) * 0.041).a - 0.5 : 0.0;
   float green = greenOf(base);
   float cold = smoothstep(0.0, 0.06, base.b - base.r);
-  vec3 grass = (t.r * (1.0 + wide * 1.4)) * vec3(1.15, 0.95, 0.7) + wide * vec3(0.34, 0.2, 0.1); // 잎 끝은 노르스름, 뿌리는 푸르게
+  vec3 grass = (t.r * (1.0 + wide * 1.4)) * ${GRASS_TINT} + wide * vec3(0.34, 0.2, 0.1);
   vec3 bare = vec3(mix(t.g * 0.62, t.b * 0.3, cold) + wide * 0.12);
   return base * (1.0 + mix(bare, grass, green));
 }`;
+
+// 짧은 풀만 깔린 판 (대결장 풀밭): 꼭짓점 색에 풀 결만 입힌다. 어느 색이든 풀로 본다 · 그림은 한 번만 읽는다 (재질 하나를 나눠 쓴다)
+let turf = null;
+export function turfToon() {
+  if (turf) return turf;
+  turf = toon(0xffffff, { vertexColors: true });
+  const base = turf.onBeforeCompile;
+  turf.onBeforeCompile = (shader, r) => {
+    base(shader, r);
+    shader.uniforms.uGroundTex = { value: groundTex() };
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uGroundTex;')
+      .replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb *= 1.0 + (texture2D(uGroundTex, vCvWorld * ${(1 / TILE).toFixed(4)}).r - 0.5) * ${GRASS_TINT};`);
+  };
+  turf.customProgramCacheKey = () => 'curved-toon-turf';
+  return turf;
+}
