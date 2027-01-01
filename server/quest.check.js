@@ -1,9 +1,9 @@
 // 강타 스킬 퀘스트 검사: node server/quest.check.js
 import assert from 'node:assert/strict';
 import { questKill, questHit, questSlots, questStrike, questRun, questMana, questDie, checkQuest, questClearAll, tutTo, mainTo, mainTold, setupShop, learnAll } from './shop.js';
-import { levelOf, SKILL_QUESTS, STRIKE_QK, strikeStep, trainQuests as openQuests, skillQuestXp as questXp, PASSIVE_QUESTS, TUT_STEPS, TUT_REWARDS, MAIN_QUEST, MAIN_ALL, DESERT_CH, MAIN_STEPS, mainFirst, skillOf, MQ_VER, MQ_INSERTS, mqMigrate, mainTalk, mainTalked, mainXp, toCm } from '../shared/world.js';
+import { levelOf, SKILL_QUESTS, STRIKE_QK, strikeStep, trainQuests as openQuests, skillQuestXp as questXp, PASSIVE_QUESTS, TUT_STEPS, TUT_REWARDS, MAIN_QUEST, MAIN_ALL, DESERT_CH, MOUNT_CH, MAIN_STEPS, mainFirst, skillOf, MQ_VER, MQ_INSERTS, mqMigrate, mainTalk, mainTalked, mainXp, toCm } from '../shared/world.js';
 import { cannotMake, RECIPE_BY_ID } from '../shared/shop.js';
-import { DESERT_READY } from '../shared/dungeon.js';
+import { DESERT_READY, MOUNT_READY } from '../shared/dungeon.js';
 
 const xpAt = (lv) => { let x = 0; while (levelOf(x).lv < lv) x += 10; return x; };
 const q = SKILL_QUESTS.strike;
@@ -202,7 +202,7 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
 // 메인 퀘스트: 장마다 열리는 레벨이 있고, Lv10 장은 전직 · Lv30 장은 2차 전직을 마쳐야 열린다
 {
   assert.ok(MAIN_ALL.every((c, k) => !k || c.lv >= MAIN_ALL[k - 1].lv), '장 레벨은 차례대로 높아짐');
-  assert.equal(MAIN_QUEST.length, DESERT_READY ? MAIN_ALL.length : DESERT_CH, '사막이 닫혀 있으면 14장부터는 안 나온다');
+  assert.equal(MAIN_QUEST.length, !DESERT_READY ? DESERT_CH : MOUNT_READY ? MAIN_ALL.length : MOUNT_CH, '사막이 닫혀 있으면 14장부터, 설산이 닫혀 있으면 17장부터는 안 나온다');
   const ch10 = MAIN_QUEST.findIndex((c) => c.lv === 10);
   const ch30 = MAIN_QUEST.findIndex((c) => c.lv === 30);
   assert.equal(MAIN_QUEST[ch10].need, 'job');
@@ -242,7 +242,8 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
     const nx = MAIN_ALL[k + 1];
     if (!nx) continue;
     const share = c.xp.reduce((a, b) => a + b, 0) / (cum(nx.lv) - cum(c.lv));
-    assert.ok(share <= (k === DESERT_CH - 1 ? 0.75 : c.lv >= 22 ? 0.4 : 0.3), `${k + 1}장 경험치가 다음 장까지의 ${Math.round(share * 100)}%`);
+    // 16장도 같다: 마지막 장일 때 정한 몫이 17장(Lv52)까지의 89% 다 (설산은 사막 던전 둘을 깨면 바로 가 볼 만하다)
+    assert.ok(share <= (k === DESERT_CH - 1 ? 0.75 : k === MOUNT_CH - 1 ? 0.9 : c.lv >= 22 ? 0.4 : 0.3), `${k + 1}장 경험치가 다음 장까지의 ${Math.round(share * 100)}%`);
   }
   console.log(`메인 퀘스트 ${MAIN_QUEST.length}장 ${MAIN_STEPS.length}단계`);
 }
@@ -380,7 +381,8 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   const { FOREST_MOBS, FOREST_BOSSES } = await import('../shared/forest.js');
   const { SWAMP_MOBS, SWAMP_BOSSES } = await import('../shared/swamp.js');
   const { DESERT_MOBS, DESERT_BOSSES } = await import('../shared/desert.js');
-  const live = [...FIELD_MOBS, ...FOREST_MOBS, ...SWAMP_MOBS, ...DESERT_MOBS], seen = new Set();
+  const { MOUNT_MOBS, MOUNT_BOSSES } = await import('../shared/mountain.js');
+  const live = [...FIELD_MOBS, ...FOREST_MOBS, ...SWAMP_MOBS, ...DESERT_MOBS, ...MOUNT_MOBS], seen = new Set();
   let n = 0;
   for (const [k, c] of MAIN_ALL.entries()) for (const [i, h] of Object.entries(c.hunt ?? {})) {
     n++;
@@ -393,7 +395,7 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
     }
   }
   assert.deepEqual([...new Set(live.map((x) => x.kind))].filter((x) => !seen.has(x)), [], '사냥터에 사는 몬스터는 모두 메인 퀘스트에서 한 번은 잡는다');
-  assert.equal([...FOREST_BOSSES, ...SWAMP_BOSSES, ...DESERT_BOSSES].length, 7); // 필드보스를 더하면 shop.js 메인 퀘스트에도 넣는다
+  assert.equal([...FOREST_BOSSES, ...SWAMP_BOSSES, ...DESERT_BOSSES, ...MOUNT_BOSSES].length, 10); // 필드보스를 더하면 shop.js 메인 퀘스트에도 넣는다
   assert.deepEqual(huntGot('mongdang:99,haak:3,banjjok:x,__proto__:1', { mongdang: 4, banjjok: 4 }), { mongdang: 4, banjjok: 0 });
   assert.equal(huntText({ mongdang: 4, banjjok: 0 }), 'mongdang:4');
   console.log(`사냥 단계 ${n} · 몬스터 ${seen.size}종`);

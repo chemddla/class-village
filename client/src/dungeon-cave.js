@@ -77,6 +77,17 @@ export function buildRockBlock(x, z, r) {
   return m;
 }
 
+// 부딪히는 얼음 기둥 (바람 끝 둥지에서 바람을 막아 주는 것): 여섯 모 기둥에 눈이 얹힘
+export function buildIcePillar(x, z, r) {
+  const H = 2.2;
+  const a = paint(flat(new THREE.CylinderGeometry(r * 0.78, r * 1.0, H, 6).translate(0, H / 2, 0)), 0x9fd2ee);
+  const b = paint(flat(new THREE.ConeGeometry(r * 0.78, 0.7, 6).translate(0, H + 0.35, 0)), 0xbfe6f8);
+  const c = paint(flat(new THREE.SphereGeometry(r * 1.15, 10, 6).scale(1, 0.28, 1).translate(0, 0.1, 0)), 0xf4f8fd);
+  const m = merge([a, b, c], 0.03);
+  m.position.set(x, 0, z);
+  return m;
+}
+
 // 구역 꾸밈 (보이기만): 항아리 · 돌기둥 · 모래 무더기 · 등불
 export function buildCaveDecor(group, sx, D, open) {
   const ICY = { 0xc56b45: 0xb98552, 0x4e9fae: 0xa87444, 0xd99a4a: 0xc9975e, 0xf0d59a: 0xffffff, 0xb88a5c: 0xd8f1fb, 0xa87a4e: 0xc4e6f5 }; // 온천 굴: 나무 물통 · 얼음 기둥 · 눈 무더기

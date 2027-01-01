@@ -37,7 +37,7 @@ const hits = (el) => el === 'neutral' || Object.values(MON_SKILLS).some((s) => s
 const partOf = (el) => (l) => l.mon && !l.boss && (monEls(l.mon).includes(el) || MON_SKILLS[l.mon]?.el === el);
 export const RESIST_PARTS = Object.fromEntries(Object.keys(MAGIC_OPEN).map((el) => [el, hits(el) ? LOOT.filter(partOf(el)).map((l) => l.id) : []]));
 export const RESIST_ELS = Object.keys(MAGIC_OPEN).filter((el) => RESIST_PARTS[el].length);
-const PART_N = { wood: 6, field: 8, bear: 10, forest: 12, swamp: 15, desert: 20 };
+const PART_N = { wood: 6, field: 8, bear: 10, forest: 12, swamp: 15, desert: 20, mount: 25 };
 export const partCount = (bag, el) => RESIST_PARTS[el].reduce((n, id) => n + (bag?.get(id) ?? 0), 0);
 // 무엇을 몇 개씩 낼까: 많이 가진 것부터 [[부산물 id, 개수], …] (모자라면 있는 만큼)
 export function pickParts(bag, el, n) {

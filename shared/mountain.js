@@ -72,10 +72,12 @@ export const SUMMIT_FLAG = { x: -894, z: 166 }; // 꼭대기 깃발 (눈밭 북�
 export const MILL = { x: -800, z: 540, r: 8 }; // 얼어붙은 물레방아
 export const TOWERS = { x: -900, z: 490, r: 8 }; // 눈 덮인 돌탑 무리
 export const FISH_HUT = { x: -818, z: 396, r: 5 }; // 호숫가 얼음낚시 천막
-export const FISH_HOLES = [{ x: -832, z: 388 }, { x: -838, z: 402 }, { x: -846, z: 380 }]; // 얼음낚시 구멍 (장식)
+export const FISH_HOLES = [{ x: -832, z: 388 }, { x: -842, z: 398 }, { x: -846, z: 380 }, { x: -872, z: 412 }, { x: -900, z: 402 }]; // 얼음낚시 구멍: 여기서만 낚시한다 (shared/world.js waterNear 'ice')
+export const FISH_HOLE_R = 1.4; // 구멍 반지름 (m)
 export const FALLS = { x: -1074, z: cliffZ(1, -1074) + 2, r: 7 }; // 얼어붙은 폭포: 서쪽 끝 절벽에 붙어 있다
 export const BIG_BONES = { x: -1058, z: 250, r: 12, rot: 0.5 }; // 얼음에 갇힌 큰 뼈
-export const ICE_GATE = { x: -738, z: 184, r: 7, rot: 0 }; // 둥지로 가는 얼음 문 (던전 '바람 끝 둥지' 자리, 아직 없음). 남쪽을 바라봄
+export const ICE_GATE = { x: -738, z: 184, r: 7, rot: 0 }; // 둥지로 가는 얼음 문. 남쪽을 바라봄
+export const NEST_GATE = { x: ICE_GATE.x, z: ICE_GATE.z + 3.2, rot: 0 }; // 얼음 문 앞: 던전 '바람 끝 둥지' 포탈 (shared/dungeon.js DUNGEONS[6])
 // 얼음 골짜기: 동쪽 봉우리 어귀를 가로지르는 깊은 틈. 출렁다리로만 건넌다
 export const CREVASSE = { x0: -836, x1: -712, z: 263, half: 3.4 };
 export const BRIDGE = { x: -772, half: 2.6 }; // 다리 가운데 x 와 걸을 수 있는 반폭
@@ -408,4 +410,6 @@ function placeMountMonsters() {
   return herds;
 }
 export const MOUNT_MONSTERS = placeMountMonsters();
+// 메인 퀘스트에서 찾아가는 곳 (client/src/main.js mountSee · tutFlags snow_*): 이 둘레 안에 들어서면 찾은 것으로 친다
+export const MOUNT_SPOTS = { mill: { x: MILL.x, z: MILL.z, r: MILL.r + 5 }, hut: { x: FISH_HUT.x, z: FISH_HUT.z, r: FISH_HUT.r + 5 }, bones: { x: BIG_BONES.x, z: BIG_BONES.z, r: BIG_BONES.r + 5 }, gate: { x: ICE_GATE.x, z: ICE_GATE.z + 6, r: ICE_GATE.r + 6 } };
 export const MOUNT_MOBS = MOUNT_MONSTERS.flatMap((h) => h.mobs); // 몬스터 한 마리씩 (번호는 'i' + 이 순서)

@@ -27,6 +27,11 @@ const HINT = {
   hot: '뜨거운 김으로 앞이 흐려요! 고드름 발판에 서면 고드름이 떨어져 김이 걷혀요',
   swing: '온도계를 읽어요! 뜨거움이면 고드름, 차가움이면 화로 발판을 밟아요',
   wind: '휘파람 소리가 나면 큰 바위 뒤로 숨어요! 바람에 밀려나요',
+  gale: '깃발이 날리는 쪽으로 바람이 불어요! 숫자가 끝나기 전에 얼음 기둥 뒤에 숨어요',
+  galeTurn: '깃발이 도중에 한 번 돌아요! 다시 읽고 기둥을 바꿔 숨어요',
+  galeIce: '바닥이 얼음인데 바람도 불어요! 미끄러지며 얼음 기둥 뒤에 숨어요',
+  reel: '바람이 불어오는 쪽(깃발이 날리는 반대쪽) 얼레 발판에 서서 연을 띄워요. 몬스터가 올려다봐요',
+  eaves: '머리 위 눈처마가 무너져요! 바닥에 그려진 절반을 피해 반대쪽으로 가요',
 };
 const flowHint = (n) => `모래가 가운데로 흘러요! 모래시계 ${n > 1 ? `${n}개를 모두` : '앞에 서서'} 뒤집으면 멈춰요`;
 const mirrorHint = (n) => `거울${n > 1 ? ` ${n}개를 모두` : ' 앞 발판에 서서'} 돌리면 빛이 비쳐 몬스터가 눈부셔 멈춰요`;
@@ -239,6 +244,52 @@ export function createTraps(group, sx, D, oz = DG.z) { // oz: 칸 가운데 z (�
     group.add(line.mesh);
     return { line, hole, sid: null, x: 0, z: 0, t: 0, sunk: -1, seen: 0 };
   }) : [];
+  // 네 방향 바람 (바람 끝 둥지 gale): 깃대와 깃발 · 바닥 화살표 · 바람 줄 · (reel) 얼레 발판 넷과 연. 방향은 시계로 정해 모든 화면이 같다
+  const DIRS = [['북', PI], ['동', PI / 2], ['남', 0], ['서', -PI / 2]]; // 바람이 불어 가는 쪽 (큰 지도와 같게: 북은 -z)
+  const galeDir = (q, n) => Math.floor(rnd(n * 7.3 + q.i * 3.1) * 4) % 4;
+  const galeNow = (q, sec) => { // 지금 바람 방향 · turn 방은 예고 절반에서 한 번 돈다
+    const n = Math.floor(sec / q.T.every), u = sec % q.T.every, d0 = galeDir(q, n);
+    return { n, u, dir: q.T.turn && u >= q.T.warn * 0.5 ? (d0 + 1 + Math.floor(rnd(n * 3.7 + 1.9) * 3)) % 4 : d0, turned: !!q.T.turn && u >= q.T.warn * 0.5 };
+  };
+  const ARROW = [[[-0.16, 0], [0.16, 0], [-0.16, 0.6], [0.16, 0.6], [-0.46, 0.6], [0.46, 0.6], [0, 1]], [0, 2, 1, 1, 2, 3, 4, 6, 5]];
+  for (const q of Z) if (q.T.kind === 'gale') {
+    const pole = new THREE.Group(), cloth = new THREE.Group();
+    const stick = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 4.4, 8).translate(0, 2.2, 0), noSnow(toon(0x8a6238))), 0.02);
+    const flag = addOutline(new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.8, 6, 1).translate(0.8, 0, 0), noSnow(toon(0xe8453f, { side: THREE.DoubleSide }))), 0.02);
+    cloth.position.y = 3.9; cloth.add(flag);
+    pole.add(stick, cloth);
+    pole.position.set(q.x, 0, q.z - (q.T.reel ? 0 : q.zn.r - 1.2)); // 얼레 방은 한가운데, 다른 방은 북쪽 벽 앞
+    for (const m of [stick, flag]) m.frustumCulled = false;
+    group.add(pole);
+    Object.assign(q, { pole, cloth, flag, a: 0, blew: -1, done: -1, wrong: -1, kiteT: 9,
+      arrows: Array.from({ length: 6 }, () => { const m = groundMark(ARROW[0], ARROW[1], new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })); group.add(m.mesh); return m; }),
+      gusts: Array.from({ length: 12 }, (_, i) => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(1.8 + rnd(i) * 1.6, 0.07).rotateX(-0.6), basic(0xffffff, { transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+        m.frustumCulled = false; m.visible = false; group.add(m);
+        return { m, z: (rnd(i + 40) - 0.5) * 2, y: 0.5 + rnd(i + 60) * 1.9, p: rnd(i + 80) };
+      }) });
+    if (q.T.icy) q.floor = mark('disc', '#d9f3ff', 0);
+    if (q.T.reel) { // 얼레 발판 넷 (DIRS 차례: 북 · 동 · 남 · 서 쪽 끝) · 떠오르는 연
+      q.reels = DIRS.map(([, a]) => {
+        const x = q.x + Math.sin(a) * q.T.reel, z = q.z + Math.cos(a) * q.T.reel, g = new THREE.Group();
+        const drum = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.7, 12).rotateZ(PI / 2), noSnow(toon(0xf4f1ea))), 0.02);
+        drum.position.y = 0.75; // 제자리에서 돌도록 자리는 mesh 에 준다
+        const legs = addOutline(new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.75, 0.16).translate(0, 0.375, 0), noSnow(toon(0x8a6238))), 0.02);
+        g.add(drum, legs); g.rotation.y = a; g.position.set(x + Math.sin(a) * 1.7, 0, z + Math.cos(a) * 1.7);
+        for (const m of [drum, legs]) m.frustumCulled = false;
+        group.add(g);
+        return { x, z, drum, stay: 0, rim: mark('ring', '#ffe37a', 0.8, { inner: 0.84 }), fill: mark('disc', '#7be08a', 0.55) };
+      });
+      q.kite = addOutline(new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3).rotateZ(PI / 4).scale(0.8, 1, 1), noSnow(toon(0xffffff, { side: THREE.DoubleSide }))), 0.03);
+      q.kite.frustumCulled = false; q.kite.visible = false;
+      group.add(q.kite);
+    }
+  }
+  // 기둥 뒤(바람이 불어 가는 쪽)에 숨었는지
+  const galeSafe = (q, p, dir) => { const a = DIRS[dir][1], wx = Math.sin(a), wz = Math.cos(a); return (q.T.pillars ?? []).some((k) => { const b = D.blocks[k], dx = p.x - (sx + b.dx), dz = p.z - (oz + b.dz), along = dx * wx + dz * wz; return along > 0 && along < 4.5 && Math.abs(dx * wz - dz * wx) < b.r + 0.45; }); };
+  // 눈처마 (eaves): 눈이 쏟아질 절반을 알리는 반원
+  for (const q of Z) if (q.T.kind === 'eaves') { q.half = warning('fan', { half: PI / 2 }); for (const m of q.half.meshes) group.add(m); q.snow = mark('fan', '#ffffff', 0, { half: PI / 2 }); q.fell = -1; q.snowT = 9; }
+
   // 바람: 동쪽으로 흐르는 흰 줄
   const windZ = Z.find((q) => q.T.kind === 'wind');
   const gusts = windZ ? Array.from({ length: 16 }, (_, i) => {
@@ -254,16 +305,16 @@ export function createTraps(group, sx, D, oz = DG.z) { // oz: 칸 가운데 z (�
   const sheltered = (p) => { const dx = p.x - (sx + block.dx), dz = p.z - (oz + block.dz); return dx > 0 && dx < 4.5 && Math.abs(dz) < block.r + 0.35; };
 
   return {
-    zones: Z, sheltered, sunAt, // (점검용)
+    zones: Z, sheltered, sunAt, galeNow, galeSafe, // (점검용)
     // 얼음 바닥 방(ice)의 미끄러운 자리인지 (산 몬스터가 있는 동안 · 화로로 녹은 둘레는 빼고)
-    iceAt(x, z) { return Z.some((q) => q.T.kind === 'ice' && q.k > 0.5 && Math.hypot(x - q.x, z - q.z) < q.zn.r + 0.5 && !(q.melt > 0 && Math.hypot(x - q.pads[0].x, z - q.pads[0].z) < q.T.melt)); },
+    iceAt(x, z) { return Z.some((q) => q.T.icy && q.k > 0.5 && Math.hypot(x - q.x, z - q.z) < q.zn.r + 0.5) || Z.some((q) => q.T.kind === 'ice' && q.k > 0.5 && Math.hypot(x - q.x, z - q.z) < q.zn.r + 0.5 && !(q.melt > 0 && Math.hypot(x - q.pads[0].x, z - q.pads[0].z) < q.T.melt)); },
     // live(구역): 산 몬스터가 있고 길이 열렸는지 · left(구역): 남은 몬스터 수 · here: 내가 있는 구역 · C: { me, sid, people, monsters, lvOf(종류 → 레벨), onAttack, onSlow, onPush, onDrag, onHint, onQuake }
     update(dt, { live, left = () => 0, here, me, sid, people = [], monsters = [], lv = 45, onAttack, onSlow, onPush, onDrag, onHint, onQuake }) {
       const sec = Date.now() / 1000;
       let flowing = false, text = null;
       for (const q of Z) {
         const T = q.T, on = live(q.i), mine = !!me && here === q.i && Math.hypot(me.x - q.x, me.z - q.z) < q.zn.r + 1;
-        if (on && mine && !q.hinted) { q.hinted = true; onHint?.(T.kind === 'flow' ? flowHint(T.pads.length) : T.kind === 'mirror' ? mirrorHint(T.pads.length) : HINT[T.kind === 'sun' && T.pads ? 'sunMirror' : T.kind === 'rocks' && T.ice ? 'icicle' : T.kind === 'temp' ? T.at : T.kind]); }
+        if (on && mine && !q.hinted) { q.hinted = true; onHint?.(T.kind === 'flow' ? flowHint(T.pads.length) : T.kind === 'mirror' ? mirrorHint(T.pads.length) : HINT[T.kind === 'sun' && T.pads ? 'sunMirror' : T.kind === 'rocks' && T.ice ? 'icicle' : T.kind === 'temp' ? T.at : T.kind === 'gale' ? (T.reel ? 'reel' : T.turn ? 'galeTurn' : T.icy ? 'galeIce' : 'gale') : T.kind]); }
         q.k = Math.max(0, Math.min(1, q.k + (on ? dt : -dt) * 1.5)); // 살아 있는 정도 (멈출 때 스르르)
 
         if (T.kind === 'flow') {
@@ -447,6 +498,81 @@ export function createTraps(group, sx, D, oz = DG.z) { // oz: 칸 가운데 z (�
             c.hole.mesh.visible = c.sunk >= 0;
             if (c.sunk >= 0) { c.hole.place(c.x, c.z, 0, 0.75 * Math.min(1, c.sunk / 0.12)); c.hole.fit(0.045); c.hole.mesh.material.opacity = 0.75 * fade; }
           }
+        } else if (T.kind === 'gale') { // 네 방향 바람: 깃발과 화살표를 읽고, 예고가 끝나기 전에 기둥 뒤로 (reel 방은 바람이 불어오는 쪽 얼레를 감는다)
+          const { n, u, dir, turned } = galeNow(q, sec), a = DIRS[dir][1], wx = Math.sin(a), wz = Math.cos(a);
+          const blowing = T.dist > 0 ? u >= T.warn && u < T.warn + 0.7 : true, warn = T.dist > 0 && u < T.warn, show = q.k > 0.05 && here === q.i;
+          q.pole.visible = q.k > 0.02;
+          q.a += Math.atan2(Math.sin(a - q.a), Math.cos(a - q.a)) * Math.min(1, dt * 6);
+          q.cloth.rotation.y = q.a - PI / 2 + 0.25 * Math.sin(sec * (blowing ? 14 : 5)); // 깃발은 바람이 불어 가는 쪽으로 날린다
+          q.flag.scale.y = 1 + 0.12 * Math.sin(sec * 9);
+          const strong = T.dist > 0 ? (blowing ? 1 : warn ? 0.25 + 0.5 * (u / T.warn) : 0.12) : 0.6;
+          q.arrows.forEach((m, i) => {
+            m.mesh.visible = show;
+            if (!show) return;
+            const p = (sec * (0.12 + 0.3 * strong) + i / 6) % 1, side = ((i * 2 + 1) / 12 - 0.5) * 2 * q.zn.r * 0.75, along = (p * 2 - 1) * q.zn.r * 0.8;
+            m.place(q.x + wx * along + wz * side, q.z + wz * along - wx * side, a, 1.5); m.fit(0.05);
+            m.mesh.material.opacity = q.k * Math.sin(PI * p) * (0.35 + 0.5 * strong);
+          });
+          for (const g of q.gusts) {
+            g.m.visible = show && strong > 0.2;
+            if (!g.m.visible) continue;
+            g.p = (g.p + dt * (blowing && T.dist > 0 ? 1.9 : 0.4)) % 1;
+            const along = (g.p * 2 - 1) * (q.zn.r + 2), side = g.z * q.zn.r * 0.9;
+            g.m.position.set(q.x + wx * along + wz * side, g.y, q.z + wz * along - wx * side);
+            g.m.rotation.y = a - PI / 2;
+            g.m.scale.x = blowing && T.dist > 0 ? 2.2 : 0.8;
+            g.m.material.opacity = Math.sin(PI * g.p) * (blowing && T.dist > 0 ? 0.85 : 0.5 * strong);
+          }
+          if (q.floor) { q.floor.mesh.visible = q.k > 0.02; if (q.floor.mesh.visible) { q.floor.place(q.x, q.z, 0, q.zn.r + 0.6); q.floor.fit(0.035); q.floor.mesh.material.opacity = 0.42 * q.k; } }
+          if (T.dist > 0) {
+            if (on && mine && warn) { const ok = galeSafe(q, me, dir); text = [q.pole.position.x, 5.3, q.pole.position.z, ok ? '좋아요!' : `${DIRS[dir][0]}쪽으로 불어요! 기둥 뒤로 ${Math.ceil(T.warn - u)}`, ok ? '#8df09a' : turned ? '#ffb08a' : '#ffe37a', 0.9]; }
+            if (on && u >= T.warn && q.blew !== n) {
+              q.blew = n;
+              if (u < T.warn + 0.6 && mine && !galeSafe(q, me, dir)) onPush?.(me.x - wx * 20, me.z - wz * 20, T.dist, '휘이잉! 바람에 밀려나요');
+            }
+          }
+          if (q.reels) { // 바람이 불어오는 쪽(깃발이 날리는 반대쪽) 얼레: DIRS 에서 마주 보는 번호
+            const up = (dir + 2) % 4;
+            q.kiteT += dt;
+            q.reels.forEach((p, i) => {
+              const step = on && q.done !== n && people.some((e) => Math.hypot(e.x - p.x, e.z - p.z) < 1.35);
+              p.stay = step ? p.stay + dt : Math.max(0, p.stay - dt * 2);
+              if (step) p.drum.rotation.x += dt * (i === up ? 9 : 2); // 맞는 얼레는 팽팽하게 감기고, 다른 얼레는 헛돈다
+              if (p.stay >= T.stay) {
+                p.stay = 0;
+                if (i === up) {
+                  q.done = n; q.kiteT = 0;
+                  for (const m of monsters) if (m.stun && m.kind !== 'yeonyong' && Math.hypot(m.root.position.x - q.x, m.root.position.z - q.z) < q.zn.r + 1.5) m.stun(T.stun);
+                  const gy = -curveDrop(p.x, p.z); FX.burst('star', 12, p.x, gy + 1, p.z, { floor: gy, power: 0.9, ring: true });
+                  if (mine) onHint?.('연이 떠올랐어요! 몬스터가 올려다봐요');
+                } else if (q.wrong !== n) { q.wrong = n; if (mine) onHint?.('바람을 등지면 연이 안 떠요. 깃발이 날리는 반대쪽 얼레예요'); }
+              }
+              p.rim.mesh.visible = q.k > 0.05;
+              if (p.rim.mesh.visible) { p.rim.place(p.x, p.z, 0, 1.35); p.rim.fit(0.05); p.rim.mesh.material.opacity = q.k * (q.done === n ? 0.3 : 0.6 + 0.25 * Math.sin(sec * 4 + i)); }
+              const f = p.stay / T.stay;
+              p.fill.mesh.visible = q.k > 0.05 && f > 0.02;
+              if (p.fill.mesh.visible) { p.fill.place(p.x, p.z, 0, 1.15 * f); p.fill.fit(0.045); }
+            });
+            q.kite.visible = q.kiteT < T.stun;
+            if (q.kite.visible) { const k = Math.min(1, q.kiteT / 0.8); q.kite.position.set(q.x - wx * 3 * (1 - k), 2 + 5 * k + 0.3 * Math.sin(sec * 3), q.z - wz * 3 * (1 - k)); q.kite.rotation.set(-0.5, a, 0.15 * Math.sin(sec * 4)); }
+            if (on && mine && q.done !== n) text = [q.x, 5.3, q.z, '바람이 불어오는 쪽 얼레!', '#ffe37a', 0.85];
+          }
+        } else if (T.kind === 'eaves') { // 눈처마: every 초마다 방의 절반(북·동·남·서 쪽)에 눈이 쏟아진다
+          const n = Math.floor(sec / T.every), u = sec % T.every, dir = Math.floor(rnd(n * 5.1 + q.i * 2.3) * 4) % 4, a = DIRS[dir][1];
+          const inHalf = (p) => Math.hypot(p.x - q.x, p.z - q.z) < q.zn.r + 0.5 && (p.x - q.x) * Math.sin(a) + (p.z - q.z) * Math.cos(a) > 0;
+          if (on && here === q.i && u < T.warn) q.half.show(q.x, q.z, a, q.zn.r, q.zn.r, Math.max(0.02, u / T.warn)); else q.half.hide();
+          if (on && mine && u < T.warn) text = [q.x, 3.2, q.z, inHalf(me) ? `${DIRS[dir][0]}쪽에 눈! 반대쪽으로 ${Math.ceil(T.warn - u)}` : '좋아요!', inHalf(me) ? '#ffe37a' : '#8df09a', 0.9];
+          if (on && u >= T.warn && q.fell !== n) {
+            q.fell = n; q.snowT = 0; q.snowA = a;
+            if (u < T.warn + 0.6) {
+              if (here === q.i) for (let i = 0; i < 14; i++) { const r = q.zn.r * Math.sqrt(rnd(n + i * 1.7)), b = a + (rnd(n * 3 + i) - 0.5) * PI * 0.95, x = q.x + Math.sin(b) * r, z = q.z + Math.cos(b) * r, gy = -curveDrop(x, z); FX.burst('snowpuff', 8, x, gy + 0.4, z, { floor: gy, power: 1.2, ring: true }); }
+              onQuake?.(q.x, q.z, 0.6, 12);
+              if (mine && inHalf(me)) { const s = monsterStats('seorin', lv); onAttack?.(q.x, q.z, { ...s, atk: Math.round(s.atk * T.mul) }, null); onSlow?.(T.slow, '눈에 파묻혔어요! 잠깐 느려져요'); }
+            }
+          }
+          q.snowT += dt;
+          q.snow.mesh.visible = q.snowT < 2.5 && here === q.i;
+          if (q.snow.mesh.visible) { q.snow.place(q.x, q.z, q.snowA, q.zn.r); q.snow.fit(0.05); q.snow.mesh.material.opacity = 0.75 * (1 - q.snowT / 2.5); }
         } else if (T.kind === 'wind') {
           const n = Math.floor(sec / T.every), u = sec % T.every, gust = u >= T.warn && u < T.warn + 0.7, show = on && here === q.i && u < T.warn + 0.9;
           for (const g of gusts) {
@@ -471,6 +597,7 @@ export function createTraps(group, sx, D, oz = DG.z) { // oz: 칸 가운데 z (�
     reset() {
       for (const q of Z) { q.hinted = false; q.k = 0; q.off = 0; for (const p of q.pads ?? []) Object.assign(p, q.T.kind === 'flow' ? { on: 0, stay: 0, flip: 9 } : { on: false, stay: 0, drop: 9, k: 0 }); q.good = q.clear = q.melt = 0; if (q.mirrors) { setMirrors(q, false); q.shot = 9; q.lk = null; } for (const c of q.torch ?? []) c.k = 0; }
       for (const c of cracks) { c.sid = null; c.sunk = -1; c.t = 0; c.seen = 0; }
+      for (const q of Z) if (q.T.kind === 'gale') { q.blew = q.done = q.wrong = -1; q.kiteT = 9; for (const p of q.reels ?? []) p.stay = 0; } else if (q.T.kind === 'eaves') { q.fell = -1; q.snowT = 9; }
     },
   };
 }

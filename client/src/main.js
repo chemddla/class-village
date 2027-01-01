@@ -51,7 +51,7 @@ let museumWas = -1; // 박물관 기증 단계 (커지면 알림, 처음 받을 
 import { createClothesView, renderMannequin, renderFitting, renderWardrobe, renderAccShop } from './clothes.js';
 import { createSalonView, createSalonQuiz } from './salon.js';
 import { TITLES, TITLE_CATS, titleOk, titleName, titleUntil, titleFxText, titleProg, withTitle } from '../../shared/title.js';
-import { armorList, wornList, armorBonus, wornBySlot, betterArmor, ARMOR_BY_ID, ARMOR_TIERS, ARMOR_SLOTS, armorText } from '../../shared/armor.js';
+import { armorList, wornList, armorBonus, wornBySlot, betterArmor, ARMOR_BY_ID, ARMOR_TIERS, ARMOR_SLOTS, armorText, iceGrip } from '../../shared/armor.js';
 import { enhOf, enhAtk } from '../../shared/forge.js';
 import { magicOf, baseEl, magicResist, magicLabel, weaponMagic, weaponEl, withWeaponUp } from '../../shared/magic.js';
 import { RUNES, RUNE_BY_ID, RUNE_BY_EL } from '../../shared/runes.js';
@@ -68,7 +68,7 @@ import { buildSwamp } from './swamp.js';
 import { buildRaid } from './raid.js';
 import { buildDesert } from './desert.js';
 import { buildMount } from './mountain.js';
-import { inMount, mountZone, cliffZ, MOUNT_ZONES, MOUNT_MOBS, mountDriftAt, MOUNT_DRIFT_SLOW, byFire, FIRE_WARM, MOUNT_BOSSES, sledSpeed, RESTS, MOUNT_ICE, mountIceAt } from '../../shared/mountain.js';
+import { inMount, mountZone, cliffZ, MOUNT_ZONES, MOUNT_MOBS, mountDriftAt, MOUNT_DRIFT_SLOW, byFire, FIRE_WARM, MOUNT_BOSSES, sledSpeed, RESTS, MOUNT_ICE, mountIceAt, MOUNT_SPOTS } from '../../shared/mountain.js';
 import { STOPS, CAMEL, stopNear, stopMenu } from './oasis.js';
 import { MOUNT_STOPS, mstopNear, mstopMenu } from './sled.js';
 import { inDesert, DESERT_ZONES, zoneDepth, DESERT_MOBS, DESERT_BOSSES, DESERT_SPOTS, DESERT_MAP, FIND_NEAR, OASES } from '../../shared/desert.js';
@@ -2715,7 +2715,7 @@ function hitFx(char, action, n = 1) {
         if (bagRoom(bag, it.id, myBl) <= 0) toast(fullText(bag, it.id, it.name));
         else {
           room?.send('pickFlower', i); toast(MUSH_BY_ID[id] ? `${eul(it.name)} 땄어요!` : `${eul(it.name)} 꺾었어요!`);
-          if (!MUSH_BY_ID[id]?.desert) tutFlags[MUSH_BY_ID[id] ? (MUSH_BY_ID[id].swamp ? 'reed' : 'mush') : 'flower'] = true; // 메인 퀘스트: 꽃 꺾기 · 숲 버섯 · 늪 풀 (선인장 열매는 따로 세지 않는다)
+          if (!MUSH_BY_ID[id]?.desert && !MUSH_BY_ID[id]?.mount) tutFlags[MUSH_BY_ID[id] ? (MUSH_BY_ID[id].swamp ? 'reed' : 'mush') : 'flower'] = true; // 메인 퀘스트: 꽃 꺾기 · 숲 버섯 · 늪 풀 (선인장 열매는 따로 세지 않는다)
           renderTut();
         }
       }
@@ -4234,7 +4234,7 @@ function iceStep(dt) {
   const wx = (me.x - ice.px) / dt, wz = (me.z - ice.pz) / dt, jump = Math.hypot(wx, wz) > 16; // 순간 이동·밀려남은 빠르기로 치지 않는다
   const icy = !jump && !local.push && !local.slip && !local.sled && !isDown() && !local.cuffed && (onDungeon ? dungeon.iceAt(me.x, me.z) : (onMount && mountIceAt(me.x, me.z)) || hasStatus('slip')); // 설산 호수 · 온천 굴 얼음방 · 미끄러짐 상태
   if (!icy) { ice.vx = jump ? 0 : wx; ice.vz = jump ? 0 : wz; ice.on = false; ice.px = me.x; ice.pz = me.z; return; }
-  const k = Math.min(1, dt / MOUNT_ICE.grip);
+  const k = Math.min(1, dt / (MOUNT_ICE.grip * iceGrip(myWorn))); // 눈표범 장화: 절반만 밀린다
   ice.vx += (wx * MOUNT_ICE.fast - ice.vx) * k;
   ice.vz += (wz * MOUNT_ICE.fast - ice.vz) * k;
   ice.on = true;
@@ -4748,6 +4748,7 @@ function showMap(f) {
   village.forestPart.visible = f && onForest && !onDungeon; // 숲 채집 나무·바위
   village.swampPart.visible = f && onSwamp && !onDungeon; // 늪 채집 나무·바위·풀
   village.desertPart.visible = f && onDesert && !onDungeon; // 사막 채집 나무·바위·선인장 열매
+  village.mountPart.visible = f && onMount && !onDungeon; // 설산 채집 나무·바위·겨울딸기
   field.group.visible = fieldShown();
   forest.group.visible = f && onForest;
   swamp.group.visible = f && onSwamp;
@@ -4814,8 +4815,15 @@ function showMount(on) {
   setTerrain(on ? 'mount' : onDesert);
   showMap(onField);
 }
+// 메인 퀘스트에서 찾아가는 설산의 곳에 왔나: 물레방아 · 얼음낚시 천막 · 큰 뼈 · 얼음 문 (shared/mountain.js MOUNT_SPOTS · tutFlags snow_*)
+function mountSee() {
+  const fresh = Object.keys(MOUNT_SPOTS).filter((k) => !tutFlags[`snow_${k}`] && Math.hypot(MOUNT_SPOTS[k].x - me.x, MOUNT_SPOTS[k].z - me.z) < MOUNT_SPOTS[k].r);
+  for (const k of fresh) tutFlags[`snow_${k}`] = true;
+  if (fresh.length) renderTut();
+}
 // 설산의 단이 바뀌면 이름과 알맞은 레벨을 알린다. 절벽 줄에서 8m 넘게 벗어나야 바뀐 것으로 친다
 function mountPlace(c) {
+  if (!inMount(c.x, c.z)) return; // 마을로 막 나온 순간: 설산 밖 자리를 봉우리로 세지 않게
   const z = mountZone(c.x, c.z);
   if (z === mountAt || Math.abs(c.z - cliffZ(Math.min(z, mountAt), c.x)) < 8) return;
   mountAt = z;
@@ -4997,7 +5005,7 @@ function useItem(key) {
   }
   const mu = MUSHROOMS.find((x) => x.id === id);
   if (!mu || !FRUIT_HEAL[id]) return null; // 먹을 수 있는 늪 풀(연근)만
-  return { id, name: mu.name, icon: itemSvg(id), color: `#${mu.color.toString(16).padStart(6, '0')}`, use: () => eatHeal({ id, name: mu.name, icon: mu.desert ? '🍓' : '🪷', ...FRUIT_HEAL[id], verb: '먹었어요', note: `먹으면 ${fruitHealText(id)}` }) };
+  return { id, name: mu.name, icon: itemSvg(id), color: `#${mu.color.toString(16).padStart(6, '0')}`, use: () => eatHeal({ id, name: mu.name, icon: mu.desert || mu.mount ? '🍓' : '🪷', ...FRUIT_HEAL[id], verb: '먹었어요', note: `먹으면 ${fruitHealText(id)}` }) };
 }
 const readUse = (v) => Array.from({ length: USE_SLOTS }, (_, i) => (Array.isArray(v) && useItem(v[i]) ? v[i] : null));
 // 서버가 알려 준 무기 칸·생활 도구 칸으로 (qs: 고른 적 없으면 null → 처음 칸). 예전 저장이라 서버가 모르면(old) 이 브라우저에 남은 칸을 한 번 옮겨 온다
@@ -5418,12 +5426,12 @@ function renderInv() {
   for (const mu of MUSHROOMS.filter((x) => bag.get(x.id) > 0)) { // 깊은 숲 버섯 · 안개 늪 풀
     if (FRUIT_HEAL[mu.id]) { // 연근: 누르면 먹는다
       const b = cell(itemSvg(mu.id), { count: bag.get(mu.id), title: `${mu.name} ×${bag.get(mu.id)}`, color: `#${mu.color.toString(16).padStart(6, '0')}` });
-      b.onclick = () => { invInfo = eatHeal({ id: mu.id, name: mu.name, icon: mu.desert ? '🍓' : '🪷', ...FRUIT_HEAL[mu.id], verb: '먹었어요', note: `누르면 먹고 ${fruitHealText(mu.id)}. 상점에 팔 수도 있어요` }); renderInv(); };
+      b.onclick = () => { invInfo = eatHeal({ id: mu.id, name: mu.name, icon: mu.desert || mu.mount ? '🍓' : '🪷', ...FRUIT_HEAL[mu.id], verb: '먹었어요', note: `누르면 먹고 ${fruitHealText(mu.id)}. 상점에 팔 수도 있어요` }); renderInv(); };
       add(`mush:${mu.id}`, b);
       continue;
     }
     add(`mush:${mu.id}`, info(cell(itemSvg(mu.id), { count: bag.get(mu.id), title: `${mu.name} ×${bag.get(mu.id)}`, color: `#${mu.color.toString(16).padStart(6, '0')}` }),
-      `${mu.name} ×${bag.get(mu.id)}: ${mu.swamp ? '안개 늪에서 딴 늪 풀' : mu.desert ? '사막 선인장에서 딴 열매' : '깊은 숲에서 딴 버섯'}이에요. 상점에 팔 수 있어요`));
+      `${mu.name} ×${bag.get(mu.id)}: ${mu.swamp ? '안개 늪에서 딴 늪 풀' : mu.desert ? '사막 선인장에서 딴 열매' : mu.mount ? '설산 눈밭에서 딴 열매' : '깊은 숲에서 딴 버섯'}이에요. 상점에 팔 수 있어요`));
   }
   for (const sd of SEEDS.filter((x) => bag.get(x.id) > 0)) {
     add(`seed:${sd.id}`, plantable(cell(itemSvg(sd.id), { count: bag.get(sd.id), title: `${sd.name} ×${bag.get(sd.id)}`, color: `#${sd.color.toString(16).padStart(6, '0')}` }), sd.id, sd.name,
@@ -5443,7 +5451,7 @@ function renderInv() {
   }
   for (const fo of RELICS.filter((x) => bag.get(x.id) > 0)) {
     add(`relic:${fo.id}`, info(cell(itemSvg(fo.id), { count: bag.get(fo.id), title: `${fo.name} ×${bag.get(fo.id)}`, color: hex(fo.color) }),
-      `${fo.name} ×${bag.get(fo.id)} (${RARITY[fo.rarity].name}): 사막 모래에서 파낸 유물이에요. 상점에서 ${fo.price.toLocaleString()}원에 팔아요`));
+      `${fo.name} ×${bag.get(fo.id)} (${RARITY[fo.rarity].name}): ${fo.mount ? '설산 얼음 속에서 파낸 보물' : '사막 모래에서 파낸 유물'}이에요. 상점에서 ${fo.price.toLocaleString()}원에 팔아요`));
   }
   for (const f of FISH_ALL.filter((x) => bag.get(x.id) > 0)) {
     const color = `#${f.color.toString(16).padStart(6, '0')}`;
@@ -6014,6 +6022,7 @@ function tutCtx() {
   if (onForest) tutFlags.forest = true;
   if (onSwamp) tutFlags.swamp = true;
   if (onDesert) tutFlags.desert = true;
+  if (onMount) tutFlags.mount = true;
   return { bag, money, bl: myBl, own: ownTools, up: myUp, dex, lv: levelOf(myXp).lv, job: myJob, j2: myJ2, dc: myDc, mt: mtSaved, mk: myHunt, mercOk: mercs.today() > 0, worn: myWorn, armors: myArmors, skills: mySkills, training: trainOn(), toTrain: trainOn() && (notTaken('job') || notTaken('job2') || needPick('job') || needPick('job2')), flags: tutFlags, shopLv: buildLevel(villageBuild, 'shop'), smithLv: buildLevel(villageBuild, 'smithy'), hallLv: buildLevel(villageBuild, 'townhall'), workLv: buildLevel(villageBuild, 'workshop'), forgeLv: buildLevel(villageBuild, 'forge'), en: myEn, storeLv: villageBuild?.store?.lv ?? 0, hasDoor: !!myHome()?.at, hasKit: !!myHome()?.kit, houseLv: myHome()?.lv ?? 0, debt: myHome()?.debt ?? 0, furnN: myHome()?.furn?.length ?? 0, yardN: myHome()?.yard?.length ?? 0,
     seedLv: buildLevel(villageBuild, 'seed'), cafeLv: buildLevel(villageBuild, 'cafe'), pharmLv: buildLevel(villageBuild, 'pharmacy'), forgeWait: siteOpen('forge') ? '' : builtAge(villageBuild, 'forge') >= BUILDINGS.forge.ages.length ? '제련소는 벌써 끝까지 다 지었어요.' : waitText(villageBuild, 'forge'), site: ['townhall', ...Object.keys(BUILDINGS).filter((id) => !BRIDGE_PLOTS.includes(id)), ...BRIDGE_PLOTS].find(siteOpen) ?? '' }; // site: 지금 재료를 낼 수 있는 공사 하나
 }
@@ -6084,8 +6093,8 @@ function renderDex() {
   p.textContent = `${got} / ${list.length} 종류를 ${dexTab === 'doll' ? '뽑았어요 (가차샵 인형뽑기)' : '잡았어요'}`;
   dexPanel.appendChild(p);
   const groups = dexTab === 'doll' ? Object.entries(DOLL_RARITY).map(([r, R]) => [R.name, DOLLS.filter((x) => x.rarity === r)]) : dexTab === 'fish'
-    ? [['river', '강'], ['sea', '바다'], ['creek', '깊은 숲 샘'], ['swamp', '안개 늪'], ['oasis', '사막 오아시스']].map(([w, t]) => [t, FISH.filter((x) => x.where === w)])
-    : [...BUG_PLACE.map(([mv, t]) => [t, BUGS.filter((x) => x.move === mv && !x.forest && !x.desert)]), ['깊은 숲', BUGS.filter((x) => x.forest && !x.swamp)], ['안개 늪', BUGS.filter((x) => x.swamp)], ['모래바람 사막', BUGS.filter((x) => x.desert)]].filter(([, l]) => l.length); // 사막이 닫혀 있으면 사막 칸은 안 보인다
+    ? [['river', '강'], ['sea', '바다'], ['creek', '깊은 숲 샘'], ['swamp', '안개 늪'], ['oasis', '사막 오아시스'], ['ice', '설산 얼음 구멍']].map(([w, t]) => [t, FISH.filter((x) => x.where === w)])
+    : [...BUG_PLACE.map(([mv, t]) => [t, BUGS.filter((x) => x.move === mv && !x.forest && !x.desert && !x.mount)]), ['깊은 숲', BUGS.filter((x) => x.forest && !x.swamp)], ['안개 늪', BUGS.filter((x) => x.swamp)], ['모래바람 사막', BUGS.filter((x) => x.desert)], ['눈꽃 설산', BUGS.filter((x) => x.mount)]].filter(([, l]) => l.length); // 사막이 닫혀 있으면 사막 칸은 안 보인다
   for (const [title, items] of groups) {
     if (!items.length) continue;
     const h = document.createElement('h4');
@@ -7066,7 +7075,7 @@ function nearest(list, ok = () => true) {
 }
 const ALL_MOBS = [...VILLAGE_MOBS, ...FIELD_MOBS];
 const FAR_MOBS = [...FOREST_MOBS, ...SWAMP_MOBS]; // 깊은 숲·안개 늪 (애기곰의 숲길 매우 어려움을 깨야 들어간다)
-const nearMob = (lo = 1, hi = 99) => nearest([...ALL_MOBS, ...(forestOpen(myDc) ? FAR_MOBS : []), ...(desertOpen(myDc) ? DESERT_MOBS : [])], (m) => m.lv >= lo && m.lv <= hi);
+const nearMob = (lo = 1, hi = 99) => nearest([...ALL_MOBS, ...(forestOpen(myDc) ? FAR_MOBS : []), ...(desertOpen(myDc) ? DESERT_MOBS : []), ...(mountOpen(myDc) ? MOUNT_MOBS : [])], (m) => m.lv >= lo && m.lv <= hi);
 function lotDoor() {
   const d = myHome() && doors(myLot, myHome())[0];
   return d && { x: d.out[0], z: d.out[1] };
@@ -7099,20 +7108,21 @@ function guidePlace(key) {
   if (key === 'furnBench') return buildLevel(villageBuild, 'workshop') >= 1 ? insidePlace('workshop') : guidePlace('sign:workshop'); // 가구 공방 큰 문 → 안 공방 작업대
   if (key === 'tree') return nearest(WORLD.trees, (t, i) => !TREES_DOWN.has(i));
   if (key === 'oak') return nearest(WORLD.trees, (t, i) => treeWoodKind(i) === 'oak' && !TREES_DOWN.has(i)); // 참나무
-  if (key.startsWith('mob:')) return nearest([...FIELD_MOBS, ...FAR_MOBS, ...DESERT_MOBS], (m) => m.kind === key.slice(4)); // 그 몬스터가 사는 곳 (사냥 단계 · 심부름 재료). 마을 둘레의 약한 것은 가리키지 않는다
+  if (key.startsWith('mob:')) return nearest([...FIELD_MOBS, ...FAR_MOBS, ...DESERT_MOBS, ...MOUNT_MOBS], (m) => m.kind === key.slice(4)); // 그 몬스터가 사는 곳 (사냥 단계 · 심부름 재료). 마을 둘레의 약한 것은 가리키지 않는다
   if (key === 'rock') return nearest(WORLD.rocks, (r, i) => !ROCKS_GONE.has(i));
   // 채집 자리 (WORLD.flowers: 꽃 · m 이 붙은 숲 버섯 · 늪 풀). 꺾여서 다시 피기를 기다리는 자리는 뺀다
   if (key === 'flower') return nearest(WORLD.flowers, (f, i) => !f.m && !FLOWERS_GONE.has(i));
-  if (key === 'mushroom') return nearest(WORLD.flowers, (f, i) => !!f.m && !MUSH_BY_ID[f.m]?.swamp && !MUSH_BY_ID[f.m]?.desert && !FLOWERS_GONE.has(i));
+  if (key === 'mushroom') return nearest(WORLD.flowers, (f, i) => !!f.m && !MUSH_BY_ID[f.m]?.swamp && !MUSH_BY_ID[f.m]?.desert && !MUSH_BY_ID[f.m]?.mount && !FLOWERS_GONE.has(i));
   if (key.startsWith('mush:')) return nearest(WORLD.flowers, (f, i) => f.m === key.slice(5) && !FLOWERS_GONE.has(i)); // 그 버섯만 (심부름)
   if (key === 'reed') return nearest(WORLD.flowers, (f, i) => !!MUSH_BY_ID[f.m]?.swamp && !FLOWERS_GONE.has(i));
-  if (key === 'fossil') return room ? nearest([...room.state.fossils.values()].map((f) => ({ x: fromCm(f.x), z: fromCm(f.z) })).filter((f) => !inDesert(f.x, f.z))) : null; // 땅의 콩 모양 자국
+  if (key === 'fossil') return room ? nearest([...room.state.fossils.values()].map((f) => ({ x: fromCm(f.x), z: fromCm(f.z) })).filter((f) => !inDesert(f.x, f.z) && !inMount(f.x, f.z))) : null; // 땅의 콩 모양 자국
   if (key === 'monster') { const lv = levelOf(myXp).lv; return nearMob(1, Math.max(3, lv + 2)); }
   if (key === 'hunt') { const lv = levelOf(myXp).lv; return nearMob(Math.max(1, lv - 2), Math.max(3, lv + 2)); } // 'Lv N 되기': 내 레벨 둘레 몬스터
   if (key === 'boss') return { x: FIELD_BOSS.x, z: FIELD_BOSS.z };
   if (key.startsWith('boss:')) { const b = [...FOREST_BOSSES, ...SWAMP_BOSSES, ...DESERT_BOSSES, ...MOUNT_BOSSES].find((x) => x.id === key.slice(5)); return b && { x: b.x, z: b.z }; } // 숲·늪 필드보스
   if (key.startsWith('dgGate:')) { const k = Number(key.slice(7)); return (k > 0 && !forestOpen(myDc)) || (DUNGEONS[k].gate.map === 'desert' && !desertOpen(myDc)) || (DUNGEONS[k].gate.map === 'mount' && !mountOpen(myDc)) ? null : { x: dgGateOf(k).x, z: dgGateOf(k).z }; } // 던전 포탈 (숲·늪 던전은 숲이 열려야)
-  if (key === 'forestGate' || key === 'swampGate' || key === 'desertGate') return { x: PORTALS[0].x, z: PORTALS[0].z }; // 마을 사냥터 포탈에서 고른다
+  if (key === 'forestGate' || key === 'swampGate' || key === 'desertGate' || key === 'mountGate') return { x: PORTALS[0].x, z: PORTALS[0].z }; // 마을 사냥터 포탈에서 고른다
+  if (key.startsWith('snow:')) { const s = MOUNT_SPOTS[key.slice(5)]; return { x: s.x, z: s.z }; } // 설산에서 찾아가는 곳
   if (key.startsWith('sand:')) { const s = DESERT_SPOTS[key.slice(5)]; return { x: s.x, z: s.z }; } // 사막에서 찾아가는 곳
   if (key === 'friend') return nearest([...others.values()].map((o) => o.char).filter((c) => !inDungeon(c.x, c.z)));
   if (key === 'myDoor') return myLot ? lotDoor() : null;
@@ -7127,7 +7137,7 @@ function talePlace(t) {
   if (taleNow(t) !== 'do') return questCatAt(taleCat(t));
   const st = t.steps[myTales.q[t.id][0]];
   if (st.meet) return questCatAt(CATS.findIndex((c) => c.coat === st.meet));
-  const mob = (kinds) => nearest([...ALL_MOBS, ...FAR_MOBS, ...DESERT_MOBS], (m) => kinds.includes(m.kind) && (!st.g || GROUNDS[st.g].in(m.x, m.z)));
+  const mob = (kinds) => nearest([...ALL_MOBS, ...FAR_MOBS, ...DESERT_MOBS, ...MOUNT_MOBS], (m) => kinds.includes(m.kind) && (!st.g || GROUNDS[st.g].in(m.x, m.z)));
   if (st.go) return { x: st.go[0], z: st.go[1] };
   if (st.kinds) return mob(st.kinds);
   if (st.give) { // 아직 모자란 것: 부산물은 그 몬스터, 과일은 과일나무
@@ -9863,7 +9873,7 @@ function attach(r) {
         const dd = Math.hypot(h.x - x, h.z - z);
         if (dd < best) { best = dd; from = [h.x, 0.05, h.z]; }
       }
-      if (me && Math.hypot(me.x - x, me.z - z) < 3) toast(`${RELIC_BY_ID[d.f] ? '모래' : '흙'} 속에서 무언가 나왔어요! 주워 보세요`);
+      if (me && Math.hypot(me.x - x, me.z - z) < 3) toast(`${RELIC_BY_ID[d.f]?.mount ? '얼음' : RELIC_BY_ID[d.f] ? '모래' : '흙'} 속에서 무언가 나왔어요! 주워 보세요`);
     }
     const gift = giftTier(d.f) >= 0;
     if (gift && dropsReady) from = [x, BALLOON.height - 1.4, z]; // 터진 풍선에서 선물 상자가 툭 떨어진다
@@ -11425,8 +11435,9 @@ function updateMe(dt) {
   }
   local.gate = gate;
   // 던전 포탈: 들판의 '애기곰의 숲길'에 들어서면 난이도 고르기 창(멀어지면 닫힘) · 던전 입구 구역의 '들판'은 나가기
-  // 지금 맵(들판·깊은 숲)에 들어가는 포탈이 있는 던전 하나 (던전마다 맵이 달라 맵 하나에 포탈 하나)
-  const dgKind = onDungeon ? -1 : DUNGEONS.findIndex((D) => D.gate.map === (onForest ? 'forest' : onSwamp ? 'swamp' : onDesert ? 'desert' : onMount ? 'mount' : onField ? 'field' : ''));
+  // 지금 맵에 들어가는 포탈이 있는 던전 가운데 가장 가까운 것 (사막·설산은 맵 하나에 포탈이 둘)
+  const dgMap = onForest ? 'forest' : onSwamp ? 'swamp' : onDesert ? 'desert' : onMount ? 'mount' : onField ? 'field' : '';
+  const dgKind = onDungeon ? -1 : DUNGEONS.reduce((best, D, k) => { if (D.gate.map !== dgMap) return best; const g = dgGateOf(k), d = Math.hypot(me.x - g.x, me.z - g.z); return best < 0 || d < Math.hypot(me.x - dgGateOf(best).x, me.z - dgGateOf(best).z) ? k : best; }, -1);
   const dgP = onDungeon ? dgExitPortal(dungeon.slot) : dgKind >= 0 ? dgGateOf(dgKind) : null;
   const dgD = dgP ? Math.hypot(me.x - dgP.x, me.z - dgP.z) : 99;
   const dgC = onDungeon ? dungeon.clearPortal : null; // 애기곰을 쓰러뜨리면 곰굴에 열리는 탈출 포탈
@@ -11822,7 +11833,7 @@ function frame() {
   weather.sand = onDesert ? 1 : 0;
   mount?.update(now / 1000, me, weather.dark, others);
   weather.frost = onMount ? 0.25 + 0.75 * mount.storm : 0; // 눈안개 빛깔: 평소에도 하늘가는 희고, 눈보라 때는 온통 희다
-  if (onMount && me) mountPlace(me);
+  if (onMount && me) { mountPlace(me); mountSee(); }
   if (onDesert && me) desertPlace(me);
   raidMap.update(now / 1000);
   if (forestBossQueue.length) forestMonsters.push(forestBoss(forestBossQueue.shift()));
@@ -11982,7 +11993,7 @@ function frame() {
   const fineR = FRIEND_FINE * Math.min(1, Math.sqrt(FINE_MAX / Math.max(1, fineNear)));
   fineNear = 0;
   for (const [sid, { char }] of others) {
-    viewSphere.center.set(char.x, 1, char.z);
+    viewSphere.center.set(char.x, char.root.position.y + 1, char.z); // 높이도 넣는다: 설산처럼 땅이 높은 곳에서는 y 1 에 둔 공이 화면 밖이라 친구가 안 보였다 (2027-01-02)
     char.root.visible = viewFrustum.intersectsSphere(viewSphere) && !hidesTalk(char);
     char.lag = (char.lag ?? 0) + (dt + rawDt - realDt) * mudK(char); // 진흙물에 선 친구도 동작이 느리게 (내 화면과 맞게) · 느린 기기(초당 20장 아래)에서도 실제 시간대로: 0.05초로 막힌 만큼 느려지면 다음 동작이 먼저 와서 구르기가 거꾸로 선 채 끊긴다
     if (!char.root.visible && char.actLeft <= 0) continue;
@@ -12002,7 +12013,7 @@ function frame() {
     // 고양이도 학생처럼: 화면 밖이면 안 그리고, 멀면 외곽선을 뺀다 (고양이 5마리가 그리기 횟수의 1/3이었다).
     // 움직임은 화면 밖이어도 계속 계산한다: 일하는 동작의 시간(actLeft)이 char.update 에서 흐른다
     for (const list of CAT_LISTS) for (const { char } of list) {
-      viewSphere.center.set(char.x, 1, char.z);
+      viewSphere.center.set(char.x, char.root.position.y + 1, char.z);
       char.root.visible = !!char.root.parent?.visible && viewFrustum.intersectsSphere(viewSphere) && !hidesTalk(char);
       const far = Math.hypot(char.x - camTarget.x, char.z - camTarget.z);
       char.resting = !char.root.visible && (far > VIEW.reach + 5 || !char.root.parent?.visible); // 돌아봐도 안 보일 만큼 멀거나 다른 맵: 자세 계산을 쉰다 (character.js rest)

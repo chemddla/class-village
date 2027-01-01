@@ -1,4 +1,4 @@
-// 고양이 용병단 시안 (mercs.html): 사막까지 열 마리를 나란히 · ?id=captain 이나 단추로 한 마리를 앞·옆·뒤로. 게임에는 아직 안 쓴다
+// 고양이 용병단 시안 (mercs.html): 사막·설산까지 열두 마리를 나란히 · ?id=captain 이나 단추로 한 마리를 앞·옆·뒤로. 게임에는 아직 안 쓴다
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';

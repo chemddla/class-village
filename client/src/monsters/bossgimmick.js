@@ -10,6 +10,7 @@
 //   lure 금 간 얼음으로 끌어들이기 (설산 압정 일각고래): 잠수한 보스가 금 간 얼음판 밑에서 솟게 함
 //   echo 메아리 따라 밟기 (설산 실로폰 큰사슴): 보스가 울린 건반 차례대로 둘레의 발판을 밟음 · 틀리면 처음부터
 //   crystal 눈 결정 완성하기 (설산 눈꽃 매머드): 빈 가지 끝 발판 둘 가운데 마주 보는 가지와 같은 모양을 밟음
+//   reel 바람을 마주 보고 감기 (바람 끝 둥지 연 꼬리 용): 하늘로 떠오른 보스를 바람이 불어오는 쪽 얼레로 감아 내림
 //   riddle 수수께끼 (스핑크스): 앞쪽 발판 셋에 답이 뜸 → time 초 뒤 맞는 발판에 선 학생은 안 맞고, 절반 이상 맞히면 풀림. 맞힌 문제마다 돌이 하나 떨어짐 (broken)
 // 새 기믹은 PUZZLES 에 하나 더하면 된다 (시작·판정·그림·숫자로 묶기만 다르고 문턱·무너짐·고리·글자판은 같이 씀)
 import * as THREE from 'three';
@@ -604,6 +605,113 @@ PUZZLES.crystal = ({ G, E, label, idx }) => {
       fill = f;
     },
     dispose() { for (const m of all) { m.mesh.removeFromParent(); m.mesh.geometry.dispose(); m.mesh.material.dispose(); } },
+  };
+};
+
+// 바람을 마주 보고 감기 (바람 끝 둥지 연 꼬리 용 · docs/설산_사냥터_설계.md 5-2): 용이 하늘로 떠올라 아무도 때릴 수 없다
+// 방 가운데 깃대의 깃발이 바람이 불어 가는 쪽으로 날린다. **바람이 불어오는 쪽**(깃발이 날리는 반대쪽) 얼레 발판에 stay 초 서면 줄이 감긴다
+// need 번(쉬움 1 · 그 밖 2) 감으면 용이 끌려 내려와 무너진다. 한 번 감으면 바람이 바뀐다. 다른 얼레는 헛돌 뿐 벌은 없다. 매우 어려움은 바닥 화살표가 없어 깃발만 보고 읽는다
+// 얼레 자리는 보스가 아니라 방 가운데(E.x, E.z)의 북·동·남·서 padR m 라 모든 화면이 같다
+const WINDS = DIRS.map(([name, a]) => ({ name, a })); // 바람이 불어 가는 쪽
+const WIND_ARROW = [[[-0.16, 0], [0.16, 0], [-0.16, 0.6], [0.16, 0.6], [-0.46, 0.6], [0.46, 0.6], [0, 1]], [0, 2, 1, 1, 2, 3, 4, 6, 5]];
+PUZZLES.reel = ({ G, E, label }) => {
+  const need = G.need[Math.min(E.diff ?? 0, G.need.length - 1)];
+  let seed = 0, wound = 0, bad = 0, dirs = [0, 2], T = 0, badT = 9, doneT = 9, flagA = 0;
+  const stay = [0, 0, 0, 0], held = new Set();
+  const make = () => {
+    let v = seed * 7919 + 17;
+    const rnd = (n) => { v = (v * 16807) % 2147483647; return v % n; };
+    for (let i = 0; i < 4; i++) rnd(2);
+    const d0 = rnd(4);
+    dirs = [d0, (d0 + 1 + rnd(3)) % 4, (d0 + 2) % 4];
+  };
+  const dir = () => dirs[Math.min(wound, dirs.length - 1)], up = () => (dir() + 2) % 4;
+  const spot = (i, r = G.padR) => [E.x + Math.sin(WINDS[i].a) * r, E.z + Math.cos(WINDS[i].a) * r];
+  const mat = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+  const mark = (loc, ix, color, opacity) => { const m = groundMark(loc, ix, mat(color, opacity)); m.mesh.visible = false; E.scene.add(m.mesh); return m; };
+  const solid = (geo, color) => { const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide })); m.frustumCulled = false; return m; };
+  // 깃대와 깃발 (방 가운데) · 얼레 넷
+  const pole = new THREE.Group(), cloth = new THREE.Group();
+  cloth.add(solid(new THREE.PlaneGeometry(2.2, 1.2).translate(1.15, 0, 0), '#e8453f'));
+  cloth.position.y = 6.2;
+  pole.add(solid(new THREE.CylinderGeometry(0.1, 0.13, 7, 8).translate(0, 3.5, 0), '#8a6238'), cloth);
+  pole.visible = false;
+  E.scene.add(pole);
+  const reels = WINDS.map((w, i) => {
+    const [dl, di] = shape('disc'), [rl, ri] = shape('ring', { inner: 0.86 }), g = new THREE.Group();
+    const drum = solid(new THREE.CylinderGeometry(0.42, 0.42, 0.9, 12).rotateZ(PI / 2), '#f4f1ea');
+    drum.position.y = 0.95; // 제자리에서 돌도록 자리는 mesh 에 준다
+    g.add(drum, solid(new THREE.BoxGeometry(1.3, 0.95, 0.2).translate(0, 0.475, 0), '#8a6238'));
+    g.rotation.y = w.a; g.visible = false;
+    E.scene.add(g);
+    return { g, drum, disc: mark(dl, di, '#4f8fd8', 0.45), rim: mark(rl, ri, '#ffffff', 0.95), tag: floatText(E.scene, 2.2), i };
+  });
+  const arrows = Array.from({ length: 8 }, () => mark(WIND_ARROW[0], WIND_ARROW[1], '#ffffff', 0));
+  const off = () => { pole.visible = false; for (const r of reels) { r.g.visible = r.disc.mesh.visible = r.rim.mesh.visible = false; r.tag.hide(); } for (const a of arrows) a.mesh.visible = false; };
+  return {
+    motion: 'soar',
+    get dirNow() { return dir(); }, // (점검용)
+    get wound() { return wound; },
+    need, spot,
+    begin() { seed = 1 + Math.floor(Math.random() * 120); },
+    enter() { wound = bad = 0; T = 0; badT = doneT = 9; stay.fill(0); held.clear(); make(); flagA = WINDS[dir()].a; },
+    step(dt, V, own) {
+      T += dt; badT += dt; doneT += dt;
+      const people = [...V.people, ...(V.me ? [V.me] : [])];
+      for (let i = 0; i < 4; i++) {
+        const [x, z] = spot(i), on = people.some((p) => Math.hypot(p.x - x, p.z - z) < G.r);
+        if (!on) { stay[i] = Math.max(0, stay[i] - dt * 2); held.delete(i); continue; }
+        if (held.has(i)) continue; // 헛돈 얼레: 내려섰다 다시 올라야 또 센다
+        stay[i] += dt;
+        if (!own || stay[i] < G.stay) continue;
+        stay[i] = 0;
+        if (i === up()) { wound++; doneT = 0; stay.fill(0); for (let k = 0; k < 4; k++) held.add(k); const y = -curveDrop(x, z); FX.burst('star', 12, x, y + 1, z, { floor: y, power: 1, ring: true }); if (wound >= need) return true; }
+        else { held.add(i); bad++; badT = 0; }
+      }
+      return false;
+    },
+    hit: () => false,
+    right: () => false,
+    draw(V, t) {
+      const grow = outBack(t / 0.6), w = WINDS[dir()], cy = -curveDrop(E.x, E.z);
+      pole.visible = true;
+      pole.position.set(E.x, cy - 7 * (1 - Math.min(1, t / 0.6)), E.z);
+      flagA += Math.atan2(Math.sin(w.a - flagA), Math.cos(w.a - flagA)) * Math.min(1, V.dt * 6);
+      cloth.rotation.y = flagA - PI / 2 + 0.25 * Math.sin(T * 12);
+      label.show(E.x, cy + 8.4, E.z, badT < 1.6 ? '바람을 등지면\n연이 안 떠요' : doneT < 1.6 ? '바람이 바뀌었어요!' : '바람이 불어오는 쪽\n얼레를 감아요!', badT < 1.6 ? '#ffb0a0' : '#dff3ff', [wound, need], 1.1);
+      reels.forEach((r, i) => {
+        const [x, z] = spot(i), [gx, gz] = spot(i, G.padR + G.r + 0.9), k = Math.max(0.01, G.r * grow), on = stay[i] > 0 && !held.has(i);
+        r.g.visible = r.disc.mesh.visible = r.rim.mesh.visible = true;
+        r.g.position.set(gx, -curveDrop(gx, gz), gz);
+        r.g.scale.setScalar(Math.max(0.01, grow));
+        if (on) r.drum.rotation.x += V.dt * (i === up() ? 10 : 2.5); // 맞는 얼레는 팽팽하게 감기고, 다른 얼레는 헛돈다
+        r.disc.place(x, z, 0, k); r.disc.fit(0.05); r.disc.mesh.material.opacity = held.has(i) ? 0.2 : 0.4 + 0.5 * Math.min(1, stay[i] / G.stay);
+        r.rim.place(x, z, 0, k); r.rim.fit(0.07);
+        r.tag.show(gx, -curveDrop(gx, gz) + 2.6, gz, `${WINDS[i].name}쪽 얼레`, '#fff6e2', null, 0.9 * Math.min(1, t / 0.4));
+      });
+      arrows.forEach((m, i) => { // 바닥 화살표: 바람이 불어 가는 쪽으로 흐른다 (매우 어려움은 없음)
+        m.mesh.visible = (E.diff ?? 0) < 3;
+        if (!m.mesh.visible) return;
+        const p = (T * 0.35 + i / 8) % 1, side = ((i * 2 + 1) / 16 - 0.5) * 2 * E.r * 0.7, along = (p * 2 - 1) * E.r * 0.75, wx = Math.sin(w.a), wz = Math.cos(w.a);
+        m.place(E.x + wx * along + wz * side, E.z + wz * along - wx * side, w.a, 1.8); m.fit(0.05);
+        m.mesh.material.opacity = 0.75 * Math.sin(PI * p);
+      });
+    },
+    hide() { off(); },
+    get key() { return `${seed},${wound},${bad}`; },
+    pack() { return seed | wound << 7 | (bad & 7) << 9; }, // 씨앗(7비트) · 감은 수(2) · 헛돈 횟수(3)
+    unpack(n, sec, fresh) {
+      const s = n & 127, wv = n >> 7 & 3, b = n >> 9 & 7;
+      if (s !== seed || fresh) { seed = s; make(); }
+      if (b !== (bad & 7)) { bad = b; badT = 0; }
+      if (wv > wound) { doneT = 0; stay.fill(0); }
+      wound = wv;
+    },
+    dispose() {
+      for (const m of [...arrows, ...reels.flatMap((r) => [r.disc, r.rim])]) { m.mesh.removeFromParent(); m.mesh.geometry.dispose(); m.mesh.material.dispose(); }
+      for (const r of reels) { r.tag.dispose(); r.g.removeFromParent(); r.g.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); }
+      pole.removeFromParent(); pole.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+    },
   };
 };
 

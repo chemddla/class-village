@@ -20,7 +20,7 @@ export const ageOf = (n) => AGES[n - 1];
 // 들판 전용 단풍나무 목재는 '목재'에 안 들어간다 (단풍나무에서 나온 단단한 원목·고목은 마을 것과 같은 물건이다)
 // 깊은 숲 목재(숲 참나무·전나무, forest)는 '목재'·'단단한 원목'·'고목' 어디에도 안 들어간다: 시설 Lv6~10 에 종류 이름으로만 쓴다
 const FOREST_LOOT = new Set(['dotori', 'gosum', 'beoseot', 'ikki', 'gaeguri', 'bueong', 'bandi', 'saseum', 'neukdae', 'mulgam', 'udu', 'daram', 'eomgom', 'somgeum', 'ureong', 'mulpul', 'gamul', 'waegari', 'meok', 'jangeo', 'geobuk', 'geomi', 'manyeon', 'dukkeobi', 'akeo', 'yeou', 'jeongal', 'seonin', 'ttat', 'domabaem', 'sapo', 'doksuri', 'sanyang', 'kobeura', 'soettong', 'jakal', 'mira', 'sphinx', 'sorage', 'julja', 'gaemi', 'parao']); // 깊은 숲·안개 늪 몬스터·보스 (부산물이 age 2)
-const wood = (rarity) => (id) => WOOD_BY_ID[id]?.rarity === rarity && id !== 'branch' && !WOOD_BY_ID[id].forest && !WOOD_BY_ID[id].desert && !(rarity === 'common' && WOOD_BY_ID[id].field);
+const wood = (rarity) => (id) => WOOD_BY_ID[id]?.rarity === rarity && id !== 'branch' && !WOOD_BY_ID[id].forest && !WOOD_BY_ID[id].desert && !WOOD_BY_ID[id].mount && !(rarity === 'common' && WOOD_BY_ID[id].field);
 export const MATS = {
   branch: { name: '나뭇가지', age: 1, has: (id) => id === 'branch' },
   wood: { name: '목재', age: 1, has: wood('common') }, // 참나무·소나무·복숭아나무 목재 (자작나무·단풍나무는 들판 전용이라 빠짐)
@@ -28,10 +28,10 @@ export const MATS = {
   oldwood: { name: '고목', age: 1, has: wood('rare') },
   goldwood: { name: '황금 나무', age: 1, has: (id) => id === 'goldwood' },
   // 나무 종류마다 (참나무 oak · 소나무 pine · 복숭아나무 peachwood · 들판 전용 단풍나무 maple·자작나무 birch): 건물·도구마다 다른 나무를 쓴다 (들판 것은 Lv2 공사부터, 30개까지)
-  ...Object.fromEntries(WOODS.filter((w) => w.rarity === 'common' && w.tree).map((w) => [w.id, { name: w.name, age: w.desert ? 3 : w.forest ? 2 : 1, has: (id) => id === w.id }])), // 숲 참나무 foak · 전나무 fir 는 2
-  stone: { name: '돌멩이', age: 1, has: (id) => STONE_BY_ID[id]?.rarity === 'common' && !STONE_BY_ID[id].field && !STONE_BY_ID[id].forest && !STONE_BY_ID[id].desert }, // 회색·붉은·검은 돌멩이 아무거나 (들판 부싯돌·숲 돌은 빼고)
+  ...Object.fromEntries(WOODS.filter((w) => w.rarity === 'common' && w.tree).map((w) => [w.id, { name: w.name, age: w.desert || w.mount ? 3 : w.forest ? 2 : 1, has: (id) => id === w.id }])), // 숲 참나무 foak · 전나무 fir 는 2
+  stone: { name: '돌멩이', age: 1, has: (id) => STONE_BY_ID[id]?.rarity === 'common' && !STONE_BY_ID[id].field && !STONE_BY_ID[id].forest && !STONE_BY_ID[id].desert && !STONE_BY_ID[id].mount }, // 회색·붉은·검은 돌멩이 아무거나 (들판 부싯돌·숲 돌은 빼고)
   // 돌멩이 종류마다 (graystone · redstone · darkstone · 들판 전용 부싯돌 flint). 회색 돌멩이의 물건 id 는 예전 그대로 'stone'
-  ...Object.fromEntries(STONES.filter((t) => t.rarity === 'common').map((t) => [t.id === 'stone' ? 'graystone' : t.id, { name: t.name, age: t.desert ? 3 : t.forest ? 2 : 1, has: (id) => id === t.id }])), // 이끼 돌 mossstone · 푸른 빛돌 glowstone 은 2
+  ...Object.fromEntries(STONES.filter((t) => t.rarity === 'common').map((t) => [t.id === 'stone' ? 'graystone' : t.id, { name: t.name, age: t.desert || t.mount ? 3 : t.forest ? 2 : 1, has: (id) => id === t.id }])), // 이끼 돌 mossstone · 푸른 빛돌 glowstone 은 2
   shinystone: { name: '반짝이는 돌', age: 1, has: (id) => id === 'shinystone' },
   // 곡괭이로 바위를 찍으면 가끔 나오는 광석 (shared/world.js ORE_ODDS): 제련소에서 무기·방어구를 강화하는 재료 (shared/forge.js)
   ironore: { name: '철광석', age: 1, has: (id) => id === 'ironore' },
@@ -40,7 +40,7 @@ export const MATS = {
   fruit: { name: '과일', age: 1, has: (id) => FRUITS.includes(id) },
   // 낚시·곤충 채집·화석 캐기로 얻는 것 (아무 종류나). 도구가 작업장 레벨 따라 열리므로 그 뒤 레벨 공사에만 쓴다 (MAT_FROM)
   fish: { name: '물고기', age: 1, has: (id) => ['river', 'sea'].includes(FISH_BY_ID[id]?.where) }, // 숲 샘 계곡·늪·오아시스 물고기는 빼고
-  bug: { name: '곤충', age: 1, has: (id) => !!BUG_BY_ID[id] && !BUG_BY_ID[id].forest && !BUG_BY_ID[id].desert }, // 숲·사막 곤충은 빼고
+  bug: { name: '곤충', age: 1, has: (id) => !!BUG_BY_ID[id] && !BUG_BY_ID[id].forest && !BUG_BY_ID[id].desert && !BUG_BY_ID[id].mount }, // 숲·사막·설산 곤충은 빼고
   fossil: { name: '화석', age: 1, has: (id) => !!FOSSIL_BY_ID[id] },
   // 몬스터 부산물 (shared/loot.js): 깃털 세 가지는 '깃털' 하나로, 나머지는 몬스터마다 하나씩
   feather: { name: '깃털', age: 1, has: (id) => LOOT.some((l) => l.mat === 'feather' && l.id === id) },
@@ -51,7 +51,7 @@ export const MATS = {
   fold: { name: '숲 고목', age: 2, has: (id) => WOOD_BY_ID[id]?.forest && WOOD_BY_ID[id].rarity === 'rare' },
   fstone: { name: '숲 돌', age: 2, has: (id) => !!STONE_BY_ID[id]?.forest }, // 이끼 돌·푸른 빛돌 (돌블록을 다듬는 재료)
   acorn: { name: '도토리', age: 2, has: (id) => id === FOREST_FRUIT },
-  mush: { name: '버섯', age: 2, has: (id) => !!MUSH_BY_ID[id] && !MUSH_BY_ID[id].glow && !MUSH_BY_ID[id].swamp && !MUSH_BY_ID[id].desert }, // 느타리·표고·싸리버섯
+  mush: { name: '버섯', age: 2, has: (id) => !!MUSH_BY_ID[id] && !MUSH_BY_ID[id].glow && !MUSH_BY_ID[id].swamp && !MUSH_BY_ID[id].desert && !MUSH_BY_ID[id].mount }, // 느타리·표고·싸리버섯
   reed: { name: '늪 풀', age: 2, has: (id) => !!MUSH_BY_ID[id]?.swamp }, // 부들·연꽃·연근 (안개 늪): 상점 Lv7 · 마을회관 Lv7 · 가구 공방 Lv8 공사
   glowmush: { name: '빛버섯', age: 2, has: (id) => !!MUSH_BY_ID[id]?.glow }, // 반딧불 숲속에만
   fbug: { name: '숲 곤충', age: 2, has: (id) => !!BUG_BY_ID[id]?.forest },
@@ -65,9 +65,18 @@ export const MATS = {
   dold: { name: '사막 고목', age: 3, has: (id) => id === 'dold' },
   dstone: { name: '사막 돌', age: 3, has: (id) => !!STONE_BY_ID[id]?.desert }, // 사암·노을 돌
   cactus: { name: '선인장 열매', age: 3, has: (id) => id === 'cactus_fruit' }, // 선인장 가시(몬스터 부산물)는 spine
-  relic: { name: '유물 조각', age: 3, has: (id) => !!RELIC_BY_ID[id] },
+  relic: { name: '유물 조각', age: 3, has: (id) => !!RELIC_BY_ID[id]?.desert },
   dbug: { name: '사막 곤충', age: 3, has: (id) => !!BUG_BY_ID[id]?.desert },
   ofish: { name: '오아시스 물고기', age: 3, has: (id) => FISH_BY_ID[id]?.where === 'oasis' },
+  // ── 눈꽃 설산 재료 (age 3: 사막 재료와 같은 시대. 방어구 '설산' 등급이 쓴다) ──
+  mwood: { name: '설산 목재', age: 3, has: (id) => !!WOOD_BY_ID[id]?.mount && WOOD_BY_ID[id].rarity === 'common' }, // 눈 자작나무·눈잣나무 목재
+  mhard: { name: '단단한 설산 원목', age: 3, has: (id) => id === 'mhard' },
+  mold: { name: '설산 고목', age: 3, has: (id) => id === 'mold' },
+  mstone: { name: '얼음돌', age: 3, has: (id) => !!STONE_BY_ID[id]?.mount }, // 흰 얼음돌·푸른 얼음돌
+  berry: { name: '겨울딸기', age: 3, has: (id) => id === 'winter_berry' },
+  icefind: { name: '얼음 속 보물', age: 3, has: (id) => !!RELIC_BY_ID[id]?.mount },
+  mbug: { name: '설산 곤충', age: 3, has: (id) => !!BUG_BY_ID[id]?.mount },
+  ifish: { name: '얼음 구멍 물고기', age: 3, has: (id) => FISH_BY_ID[id]?.where === 'ice' },
   // 돈 (가방이 아니라 Player.c 에서 낸다): 상점이 서면 공사 단계마다 함께 낸다 (siteStep)
   coin: { name: '돈', age: 1, has: () => false },
 };

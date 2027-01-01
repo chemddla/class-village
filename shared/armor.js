@@ -26,9 +26,10 @@ export const ARMOR_TIERS = {
   forest: { name: '숲', color: '#3f8a4e', minLv: 24, set: { def: 2, hp: 30, resist: { grass: 0.05, ground: 0.05 } } },
   swamp: { name: '늪', color: '#4f9a9a', minLv: 34, set: { def: 4, hp: 30, resist: { water: 0.05, electric: 0.05 } } }, // Lv34: 바위 거북·찌릿 장어(Lv33~40)
   desert: { name: '사막', color: '#d9824a', minLv: 46, set: { def: 5, hp: 35, resist: { fire: 0.05, ground: 0.05 } } }, // Lv46: 색종이 도마뱀(Lv44~)·각도기 산양(47)·지우개 쇠똥구리(48~)
+  mount: { name: '설산', color: '#7fb6e8', minLv: 56, set: { def: 6, hp: 40, resist: { ice: 0.05, water: 0.05 } } }, // Lv56: 말굽자석 바다코끼리(Lv55~)·걸레 야크(57)·형광펜 눈표범(58)
 };
 
-// 방어구 하나: def 방어력 · hp 최대 체력 더하기 · move 걷는 빠르기 배수 · acc 명중치 더하기 · avoid 회피치 더하기 · resist { 속성: 비율 } 내성 더하기
+// 방어구 하나: def 방어력 · hp 최대 체력 더하기 · move 걷는 빠르기 배수 · acc 명중치 더하기 · avoid 회피치 더하기 · resist { 속성: 비율 } 내성 더하기 · ice 얼음판에서 밀리는 정도 배수 (iceGrip)
 // cost 는 shared/ages.js MATS 묶음 (작업대 제작법과 같은 모양) · price 는 작업대에서 함께 내는 돈(원)
 export const ARMORS = [
   // ── 나무 (Lv3, 마을·들판 입구 재료) ──
@@ -55,7 +56,13 @@ export const ARMORS = [
   { id: 'desertHelm', tier: 'desert', slot: 'head', name: '산양 뿔 투구', def: 8, resist: { fire: 0.07, ground: 0.07 }, price: 2400, cost: { thornwood: 6, duskstone: 6, goathorn: 4, spine: 3 } },
   { id: 'desertMail', tier: 'desert', slot: 'body', name: '딱정벌레 껍질 갑옷', def: 16, hp: 85, price: 3500, cost: { palmwood: 10, sandstone: 8, scarab: 5, sandpaper: 4 } },
   { id: 'desertShoes', tier: 'desert', slot: 'feet', name: '도마뱀 장화', def: 8, move: 1.05, avoid: 20, price: 2900, cost: { palmwood: 6, frill: 5, foxear: 3 } },
+  // ── 설산 (Lv56, 호수·봉우리 재료: 말굽자석 바다코끼리 Lv55~ · 걸레 야크 57 · 형광펜 눈표범 58. 펭귄 실내화·털실 뭉치·수정테이프 바퀴는 눈밭·호수 어귀) ── (docs/설산_사냥터_설계.md 7장)
+  { id: 'mountHelm', tier: 'mount', slot: 'head', name: '엄니 투구', def: 10, resist: { ice: 0.08, water: 0.08 }, price: 3600, cost: { snowpine: 6, blueice: 6, magnet: 4, slipper: 3 } },
+  { id: 'mountMail', tier: 'mount', slot: 'body', name: '야크 털 갑옷', def: 20, hp: 100, price: 5200, cost: { sbirch: 10, whiteice: 8, yakhair: 5, yarn: 4 } },
+  { id: 'mountShoes', tier: 'mount', slot: 'feet', name: '눈표범 장화', def: 10, move: 1.05, avoid: 24, ice: 0.5, price: 4300, cost: { sbirch: 6, pawfur: 5, tapewheel: 3 } }, // 얼음판에서 밀림이 절반
 ];
+// 얼음판에서 밀리는 정도 (1 이 보통 · 눈표범 장화를 신으면 절반): client/src/main.js iceStep
+export const iceGrip = (worn = []) => worn.reduce((k, id) => k * (ARMOR_BY_ID[id]?.ice ?? 1), 1);
 export const ARMOR_BY_ID = Object.fromEntries(ARMORS.map((a) => [a.id, a]));
 
 // 가진 방어구 (Player.ao): 쉼표로 이은 id → 목록 (모르는 id·겹친 id 는 뺀다)
@@ -116,6 +123,7 @@ export function armorText(a) {
     a.move && a.move !== 1 && `빠르기 +${Math.round((a.move - 1) * 100)}%`,
     a.acc && `명중치 +${a.acc}`,
     a.avoid && `회피치 +${a.avoid}`,
+    a.ice && `얼음판에서 밀림 ${Math.round(a.ice * 100)}%`,
     ...Object.entries(a.resist ?? {}).map(([e, v]) => `${el[e] ?? e} 내성 +${Math.round(v * 100)}%`),
   ].filter(Boolean).join(' · ');
 }

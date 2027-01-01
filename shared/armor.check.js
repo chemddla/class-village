@@ -1,6 +1,6 @@
 // 방어구 자가 점검: node shared/armor.check.js
 import assert from 'node:assert/strict';
-import { ARMORS, ARMOR_BY_ID, ARMOR_SLOTS, ARMOR_TIERS, armorList, wornList, toggleWear, setTier, armorBonus, betterArmor } from './armor.js';
+import { ARMORS, ARMOR_BY_ID, ARMOR_SLOTS, ARMOR_TIERS, armorList, wornList, toggleWear, setTier, armorBonus, betterArmor, iceGrip } from './armor.js';
 import { MATS } from './ages.js';
 import { RECIPE_BY_ID, cannotMake } from './shop.js';
 import { abilitiesOf, statsOf, ELEMENTS, RESIST_MAX } from './world.js';
@@ -8,6 +8,7 @@ import { LOOT } from './loot.js';
 import { FOREST_MOBS } from './forest.js';
 import { SWAMP_MOBS } from './swamp.js';
 import { DESERT_MOBS } from './desert.js';
+import { MOUNT_MOBS } from './mountain.js';
 
 // 등급마다 세 부위가 하나씩, 재료는 모두 있는 묶음, 속성 이름도 있는 것
 for (const t of Object.keys(ARMOR_TIERS)) assert.deepEqual(ARMORS.filter((a) => a.tier === t).map((a) => a.slot).sort(), Object.keys(ARMOR_SLOTS).sort(), `${t} 세 부위`);
@@ -28,7 +29,7 @@ const setHp = order.map((t) => ARMORS.filter((a) => a.tier === t).reduce((n, a) 
 assert.ok(setHp.every((h, i) => i === 0 || h > setHp[i - 1]), `세트 체력이 등급 따라 오름 ${setHp}`);
 // 숲·늪·사막 몬스터 재료는 열리는 레벨쯤(+2 까지)에 나오는 몬스터 것이어야 한다 (열려도 한참 뒤에야 만들 수 있으면 안 된다)
 const lowest = {};
-for (const m of [...FOREST_MOBS, ...SWAMP_MOBS, ...DESERT_MOBS]) lowest[m.kind] = Math.min(lowest[m.kind] ?? Infinity, m.lv);
+for (const m of [...FOREST_MOBS, ...SWAMP_MOBS, ...DESERT_MOBS, ...MOUNT_MOBS]) lowest[m.kind] = Math.min(lowest[m.kind] ?? Infinity, m.lv);
 for (const a of ARMORS) for (const mat of Object.keys(a.cost)) {
   const l = LOOT.find((x) => x.mat === mat);
   if (!l || lowest[l.mon] === undefined) continue;
@@ -58,6 +59,10 @@ assert.ok(Math.abs(swamp.resist.water - 0.11) < 1e-9);
 const desert = armorBonus(['desertHelm', 'desertMail', 'desertShoes']);
 assert.ok(desert.def >= 34 && desert.def <= 40 && desert.hp === 120, `사막 세트 방어력 ${desert.def} · 체력 ${desert.hp}`);
 assert.ok(Math.abs(desert.resist.fire - 0.12) < 1e-9 && Math.abs(desert.resist.ground - 0.12) < 1e-9);
+const mount = armorBonus(['mountHelm', 'mountMail', 'mountShoes']);
+assert.ok(mount.def === 46 && mount.hp === 140, `설산 세트 방어력 ${mount.def} · 체력 ${mount.hp}`);
+assert.ok(Math.abs(mount.resist.ice - 0.13) < 1e-9 && Math.abs(mount.resist.water - 0.13) < 1e-9);
+assert.equal(iceGrip(['mountShoes', 'woodHelm']), 0.5); assert.equal(iceGrip([]), 1);
 assert.deepEqual(armorBonus([]), { def: 0, hp: 0, move: 1, acc: 0, avoid: 0, resist: {}, set: '' });
 // 새로 만든 것을 저절로 입을까
 assert.ok(betterArmor([], 'woodHelm'));

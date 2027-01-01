@@ -75,6 +75,8 @@ const MUSH = {
   mush_glow: (c) => [P('M5 12a7 6.5 0 0 1 14 0z', { wash: c }), P('M10 12v6.5a2 2 0 0 0 4 0V12', { wash: '#eefcf8' }), dot(9, 9), dot(14, 8), dot(12, 10.5),
     P('M3 6l1.5 1M21 6l-1.5 1M12 2v1.6M4.5 2.8l1 1.2M19.5 2.8l-1 1.2', NO)],
   cactus_fruit: (c) => [P('M12 6c4 0 6.8 3.4 6.8 7.8S16 21.8 12 21.8s-6.8-3.6-6.8-8S8 6 12 6z', { wash: c }), P('M6.5 7.2C7 3.6 9 2.2 12 2.2s5 1.4 5.5 5c-3 2-8 2-11 0z', { wash: LEAF }), ...DOTS([[9, 12.6], [15, 12.6], [12, 15.6], [9.2, 18.3], [14.8, 18.3]], '#ffe9a8', 1.1)],
+  // 겨울딸기: 눈을 인 잎 위에 빨간 열매 셋
+  winter_berry: (c) => [P('M3 14.5c1.5-4.5 5-6.5 9-6.5s7.5 2 9 6.5c-3 1.8-15 1.8-18 0z', { wash: '#ffffff' }), C(7.6, 16.6, 3.6, { wash: c }), C(16.4, 16.6, 3.6, { wash: c }), C(12, 12.4, 3.6, { wash: c }), P('M12 8V3.5M12 5.5 15 3', NO)],
   reed_cattail: (c) => [P('M10.5 22v-6M10.5 3.5V1.6', NO), P('M7.2 6.8a3.3 3.3 0 0 1 6.6 0v5.9a3.3 3.3 0 0 1-6.6 0z', { wash: c }), P('M11 21.8c.2-5 3.4-9 10-10.3.3 6.3-3.6 10.2-10 10.3z', { wash: LEAF })],
   reed_lotus: (c) => [P('M12 4c2 2 3 4.5 3 7s-1 4-3 5c-2-1-3-2.5-3-5s1-5 3-7z', { wash: c }), P('M11 15.8c-3 .2-6.5-1.5-8-5.8 3 0 5.5 1 7 3', { wash: c }),
     P('M13 15.8c3 .2 6.5-1.5 8-5.8-3 0-5.5 1-7 3', { wash: c }), P('M3 20h18', NO), P('M7 18c3 1 7 1 10 0', NO)],
@@ -122,6 +124,7 @@ const FISH_LOOK = {
   scad: ['torpedo', 'line'], puffer: ['puffer', 'none'], flatfish: ['flat', 'none'], clownfish: ['round', 'clown'], tuna: ['torpedo', 'none'],
   whaleshark: ['shark', 'stars'], minnow: ['slim', 'spots'], chubb: ['slim', 'bands'], kkeokji: ['spiny', 'spots'], swiri: ['slim', 'stripes'],
   masu: ['torpedo', 'parr'], lenok: ['torpedo', 'dots'], eoreumchi: ['slim', 'rows'], loach: ['eel', 'whisker'], paradisefish: ['fancy', 'bands'],
+  smelt: ['slim', 'line'], char: ['torpedo', 'spots'], snowtrout: ['torpedo', 'stars'], rainbowsmelt: ['slim', 'sparkle'], // 설산 얼음 구멍
   gudgeon: ['slim', 'rows'], tilapia: ['spiny', 'bands'], lungfish: ['lung', 'spots'], arowana: ['arowana', 'none'],
   bagrid: ['catfish', 'bands'], swampeel: ['eel', 'none'], eel: ['eel', 'line'], mandarinfish: ['spiny', 'rows'], goldmandarin: ['spiny', 'sparkle'],
 };
@@ -162,6 +165,9 @@ const STONE = {
   // 사암: 모래가 층층이 쌓인 네모난 덩어리 · 노을 돌: 붉은 모난 돌에 지는 해 무늬
   sandstone: (c) => [P('M3.5 18.5 4.5 7.5l7-3 8.5 2.5 1 9.5-6.5 4z', { wash: c }), P('M4.3 10.5c5 1.8 10.5 1.6 15.9-.4l.2 2.4c-5.4 2-11 2.2-16.3.6zM3.9 15.2c5.4 1.7 11 1.5 16.8-.6l.1 1.7-1.9 1.3c-5 1.3-10 1.3-15.2 0z', { line: 'none', wash: dark(c, .22) })],
   duskstone: (c) => [P('M3 16.5 6.5 6 13 3l6.5 4.5L21.5 17 16 21H7z', { wash: c }), P('M6.5 15a5.5 5.5 0 0 1 11 0z', { line: 'none', wash: '#ffd257' }), P('M4.5 16.5h15M7 18.8h10', NO)],
+  // 흰 얼음돌: 눈이 얹힌 모난 얼음 · 푸른 얼음돌: 뾰족하게 솟은 푸른 결정
+  whiteice: (c) => [P('M3 17 5.5 8 12 4l7 3.5L21 17l-5 4H7z', { wash: c }), P('M5.5 8 12 4l7 3.5c-2 1.6-4 .4-6.4 1.6S8 8.6 5.5 8z', { line: 'none', wash: '#ffffff' }), P('M9 13.5l3 3 4.5-4', NO)],
+  blueice: (c) => [P('M3.5 21 6 10l3.5-3 2 5 1-9L16 2l3 8 2 11z', { wash: c }), P('M9.5 7 8 21M16 2l-1.5 19', NO)],
   shellstone: (c) => [P('M4 15c-.5-4 3-8 8-8s8.5 3 8 7.5-4 6-8 6-7.5-1.5-8-5.5z', { wash: c }), P('M12 14a1.6 1.6 0 1 1 1.6-1.6 3 3 0 1 1-3-3', NO)],
 };
 
@@ -183,6 +189,10 @@ const WOOD_LOOK = {
   willow: { r: 4.6, len: 10.4, extra: [P('M21.6 1.2c1.2 4-.8 7.4-5.4 8.6-1-4.2 1-7.4 5.4-8.6z', { wash: '#c4e07a' })] }, deadwood: { extra: [CRACK, P('M16.5 9V3.5M16.5 6.5l4-3', NO)] },
   hardwood: { r: 6.4, len: 6.8 }, oldwood: { ring: .68, extra: [CRACK, ...CAP(CORAL)] }, fhard: { r: 6.4, len: 6.8, ring: .64, extra: [P('M13 8.6h3c2.6.2 4.4 1.6 5 3.6-1.4 1.4-2.4 0-3.6.8s-2.2-.2-3-1z', { line: 'none', wash: '#6fbf52' })] },
   palmwood: { r: 4.6, len: 10.4, grain: false, extra: [P('M13.6 11.2v6.6M17 11.2v6.6', NO), P('M17.5 9.5C12 9.5 10 6.8 10.5 2.5 15.2 2 18 4.8 17.5 9.5z', { wash: '#7fcf74' }), P('M17.5 9.5c-.5-4.8 1.5-7.3 5.5-7.5.5 4-1.2 7-5.5 7.5z', { wash: '#7fcf74' })] },
+  sbirch: { grain: false, extra: [P('M15 11h3.4v1.4H15zM17 14h3.4v1.4H17zM15 17h3v1.4h-3z', INKED), P(star(18.4, 4.8, 4.4, 6), { wash: '#dff3ff' })] }, // 자작나무 무늬에 눈꽃
+  snowpine: { grain: false, extra: [KNOT(17.4, 15), P('M18.4 1.2l4 6.6h-8z', { wash: '#6fae9a' }), P('M18.4 1.2l1.9 3.1h-3.8z', { line: 'none', wash: '#ffffff' })] }, // 끝에 눈이 얹힌 잣나무
+  mhard: { r: 6.4, len: 6.8, ring: .64, extra: [P(star(18.6, 4.8, 4, 6), { wash: '#dff3ff' })] },
+  mold: { ring: .68, extra: [CRACK, P('M15 8.5V3.2l1.9 2 1.6-3 1.6 3 1.9-2v5.3z', { wash: '#cfefff' })] }, // 고드름이 달린 고목
   thornwood: { grain: false, extra: [P('M12 9V6.2M15.2 9 16.4 5.8M18.6 9.2 21.2 7M13.5 20v2.6M17.5 20l1 2.6', NO), KNOT(16.5, 14.5)] },
   dhard: { r: 6.4, len: 6.8, ring: .64, extra: [C(18.8, 4.6, 2.6, { wash: '#ffcf5a' }), P('M18.8.6v.6M22.8 4.6h-.6M14.8 4.6h.6M21.6 1.8l-.4.4M16 1.8l.4.4', NO)] },
   dold: { ring: .68, extra: [CRACK, P('M15.5 8.5V5.6c0-1.9 2.8-1.9 2.8 0M18.3 8.5V3.4c0-2.2 3-2.2 3 0v2.4', { wash: 'none' }), P('M14 8.7h9', NO)] },
@@ -209,6 +219,10 @@ const FOSSIL = {
 
 // ── 사막 유물 조각 (하나하나) ──
 const RELIC = {
+  // 얼음 속 보물 (눈꽃 설산): 얼어붙은 솔방울 · 옛 썰매 방울 · 얼음 속 꽃
+  ice_cone: (c) => [P('M12 2.5c4.5 2 7 6 7 10.5 0 5-3 8.5-7 8.5s-7-3.5-7-8.5c0-4.500 2.5-8.5 7-10.500z', { wash: c }), P('M6 10.5l6 3.500 6-3.500M5.200 15l6.800 3.500 6.800-3.500M8 6.500l4 2.500 4-2.500', NO), P('M17.500 1.500l1.200 2.300 2.300 1.200-2.300 1.200-1.200 2.300-1.200-2.300L14 5l2.300-1.200z', { wash: '#cfefff' })],
+  ice_bell: (c) => [C(12, 13.5, 8, { wash: c }), P('M9.500 5.800a2.500 2.500 0 0 1 5 0', { wash: 'none' }), P('M5 15.500h14', NO), C(8.500, 15.500, 1.500, INKED), C(15.500, 15.500, 1.500, INKED), P('M12 15.500v5.500', NO)],
+  ice_flower: (c) => [P('M12 1.500 21 7v10l-9 5.500L3 17V7z', { wash: '#d8f1ff' }), P(fuzz(12, 10.500, 4.200, 5, 1.900)[1].d, { wash: c }), C(12, 10.500, 1.600, { line: 'none', wash: '#ffd84a' }), P('M12 14.500V19', NO)],
   relic_jar: (c) => [P('M6.5 3h11v2.6l-1.5.9c3 1.6 4.5 4.3 4 7.5l-3-1.5-2 3.5-3-2-1.5 4L7 16.5l-1.5 1.2C3.5 13 4 8.5 8 6.5l-1.5-.9z', { wash: c }), P('M5.1 10.2l2.4-1.6 2.3 1.6L12 8.6l2.3 1.6 2.3-1.6 2.5 1.6-.3 1.9-2.2-1.5-2.3 1.5-2.3-1.5-2.3 1.5-2.3-1.5-2.4 1.5z', { line: 'none', wash: dark(c, .5) }), P('M8 21.5l2.5-1.5 1 2zM15 19l2.5-1 .5 2.8z', { wash: c })],
   relic_tablet: (c) => [P('M4 21.5V3h9l2 3.5 5 1.5v13.5z', { wash: c }), C(8.2, 7.6, 1.9, { line: 'none', wash: '#d8703c' }), P('M7 11.4h5v1.8H7zM13.8 11.4h3.4v1.8h-3.4zM7 14.8h2.6v1.8H7zM11.2 14.8h6v1.8h-6zM7 18.2h6.4v1.5H7z', INKED)],
   relic_mask: (c) => [P('M4 9C4 4.5 7 2 12 2s8 2.5 8 7v5l-3 2 .5 3L14 20l-2 2c-5-1-8-4-8-8z', { wash: c }), P('M4.9 8.8C5 5.2 7.5 2.9 12 2.9s7 2.3 7.1 5.9c-4.5-1.7-9.7-1.7-14.2 0z', { line: 'none', wash: '#3f86d0' }), P('M9 3.7h1.7v4.1H9zM13.3 3.7H15v4.1h-1.7z', { line: 'none', wash: tint(c, .2) }), P('M7.2 11.6h3.6v1.9H7.2zM13.2 11.6h3.6v1.9h-3.6zM10 17.2h4v1.5h-4z', INKED)],
@@ -275,6 +289,7 @@ const LOOT_DRAW = {
   loot_chalk: (c) => [P('M3 14.5 14.5 3l6.5 6.5L9.5 21z', { wash: c }), P('M14.5 3l6.5 6.5', NO), P('M2.5 21.5h5M4.5 18.5l-1.5 1', NO), P('M15.5 16.5l5.5 5-3-6.5z', { wash: W_ })],
   loot_yarn: (c) => [C(11, 11.5, 8.5, { wash: c }), P('M4 8c4 1 9 4.5 13 10M3 13c4 .5 7 3 9.5 7M8.5 3.5c4 2 8 6 10 11', NO), P('M17.5 17.5c2 2.5 3.5 1 4-1.5', NO)],
   loot_thermo: (c) => [P('M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0z', { wash: W_ }), C(12, 18, 3, { line: 'none', wash: c }), P('M10.8 16V9.5h2.4V16z', { line: 'none', wash: c }), P('M17 6h3M17 10h3', NO)],
+  loot_kitetail: (c) => [P('M12 2.5 18 9l-6 6.5L6 9z', { wash: W_ }), P('M12 2.5v13M6 9h12', NO), P('M12 15.5c-2.5 1.5-2.5 3 0 4s2.5 2 0 3', NO), P('M9 17.5h4v2H9z', { wash: c })],
   loot_warmpebble: (c) => [P('M5 15.5c0-3.5 3-6 7-6s7 2.5 7 6-3 5-7 5-7-1.5-7-5z', { wash: c }), P('M8.5 7c-1-1.2 1-2 0-3.5M12 7c-1-1.2 1-2 0-3.5M15.5 7c-1-1.2 1-2 0-3.5', NO), P('M9 14.5c1-1 2.5-1.5 4-1', NO)],
   loot_mammothfur: (c) => [P('M4 13c0-5 3.5-9 8-9s8 4 8 9c0 4-3.5 7-8 7s-8-3-8-7z', { wash: c }), P('M8 10.5c1 1.5 1 3 0 4.5M12 9c1 2 1 4.5 0 6.5M16 10.5c1 1.5 1 3 0 4.5', NO), P('M17.5 3.5v5M15.3 4.7l4.4 2.6M19.7 4.7l-4.4 2.6', NO)],
   loot_tuskshard: (c) => [P('M9.5 12.5 4 21.5l9.5-5z', { wash: '#d5dbe2' }), C(14.5, 9, 6, { wash: c }), P('M11.5 7.5c1.5-2 4-2.5 6-1', NO), P('M7 17l2 1.5M9 14.5l2 1.5', NO)],
@@ -701,6 +716,10 @@ export function toolSvg(name, bear = false) {
 // ── 장비: 방어구 18벌 (투구·갑옷·장화 × 나무·들판·곰·숲·늪·사막, 색은 단계 색) ──
 const HELM = 'M4 15a8 8 0 0 1 16 0v3H4z', MAIL = 'M6 4h12l1 4-1.5 1V20h-11V9L5 8z', BOOT = 'M6 3h8v13l5.5 2c.9.4 1 1 1 1.6V21H6z';
 const ARMOR = {
+  // 설산: 엄니 투구(양옆으로 굽은 흰 엄니) · 야크 털 갑옷(덥수룩한 털 자락) · 눈표범 장화(목에 점박이 털)
+  mountHelm: (c) => [P('M5 10.500a7 8.500 0 0 1 14 0z', { wash: c }), P('M4 10.500h16v2.500H4z', { wash: tint(c, .35) }), P('M4.500 13h6.500c0 5-3.500 8.500-9.500 9.500 2.500-2.500 3-5 3-9.500z', { wash: '#fffaf0' }), P('M19.500 13H13c0 5 3.500 8.500 9.500 9.500-2.500-2.500-3-5-3-9.500z', { wash: '#fffaf0' })],
+  mountMail: (c) => [P(MAIL, { wash: c }), P('M6.500 14.500h11V20h-11z', { wash: '#f4efe6' }), P('M9 4c.5 2.500 5.500 2.500 6 0', NO)],
+  mountShoes: (c) => [P(BOOT, { wash: c }), P('M5 3h10v4.500H5z', { wash: '#fffdf4' })],
   woodHelm: (c) => [P(HELM, { wash: c }), P('M9 7.6V18M15 7.6V18M3 18h18', NO)],
   fieldHelm: (c) => [P('M12 3l7 9v5.5H5V12z', { wash: c }), P('M12 3v14.5M8 10.5l4 1.5 4-1.5', NO)],
   bearHelm: (c) => [C(6.5, 7.5, 2.3, { wash: c }), C(17.5, 7.5, 2.3, { wash: c }), P('M4 17a8 7.5 0 0 1 16 0z', { wash: c }), P('M3.5 17h17v3h-17z', { wash: tint(c, .35) })],

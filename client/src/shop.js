@@ -11,10 +11,11 @@ import { MONEY, GOODS, RECIPES, sellPrice, sellAllSkip, itemName, cannotMake, ma
 import { MATS, countMat } from '../../shared/ages.js';
 import { CAFE_EAT_TIME } from '../../shared/cafe.js';
 import { LOOT } from '../../shared/loot.js';
-import { DG_DIFFS, dgEntryLv, dgCleared, DUNGEONS, forestOpen, desertOpen, desertNeeds, DESERT_READY } from '../../shared/dungeon.js';
+import { DG_DIFFS, dgEntryLv, dgCleared, DUNGEONS, forestOpen, desertOpen, desertNeeds, DESERT_READY, MOUNT_READY, mountNeeds } from '../../shared/dungeon.js';
 import { FOREST_BOSSES } from '../../shared/forest.js';
 import { SWAMP_BOSS, SWAMP_TOAD } from '../../shared/swamp.js';
 import { DESERT_BOSSES } from '../../shared/desert.js';
+import { MOUNT_BOSSES } from '../../shared/mountain.js';
 import { ARMORS, ARMOR_BY_ID, ARMOR_TIERS, ARMOR_SLOTS } from '../../shared/armor.js';
 import { LOANS, HOUSE_NEED_LV, houseItem } from '../../shared/house.js';
 import { ENH_MAX, ENH_DROP, enhCap, enhKind, enhCost, enhName, enhStep, enhOdds, cannotEnhance } from '../../shared/forge.js';
@@ -182,8 +183,9 @@ export function renderMakePanel(el, { tab = null, sub = null, setSub = null, bag
   // 가방은 지금 가진 Lv 와 바로 다음 Lv 만 (앞 Lv 를 만들어야 다음 Lv 가 보인다)
   // 사막 것은 사막이 열렸거나 그 재료를 하나라도 가졌을 때만 (닫혀 있는 동안 갈 수 없는 곳의 물건이 잠금으로 보이지 않게)
   const desertShown = (x) => !x.desert || DESERT_READY || Object.keys(x.cost).some((m) => countMat(bag, m) > 0) || armors.includes(x.armor);
+  const mountShown = (x) => !x.mount || MOUNT_READY || Object.keys(x.cost).some((m) => countMat(bag, m) > 0) || armors.includes(x.armor); // 설산 것도 같다
   const shown = (x) => (!x.bag || (x.bag >= bl && x.bag <= bl + 1)) && (!x.job || (job ? x.job === job : lv >= JOB_LEVEL && x.job === pick))
-    && (!x.forJob || (job && x.forJob === job)) && (!x.needs || own.includes(x.needs)) && (!x.j2 || j2Shown(x)) && armorShown(x) && desertShown(x);
+    && (!x.forJob || (job && x.forJob === job)) && (!x.needs || own.includes(x.needs)) && (!x.j2 || j2Shown(x)) && armorShown(x) && desertShown(x) && mountShown(x);
   // 종류별로 묶어 보인다: 무기 → 화살·볼트 → 생활 도구 → 방어구 → 가방
   // 묶음 안에서는 제작법 목록 순서, 돌·곰발톱으로 바꾸는 것(up)은 바꾸기 전 도구 바로 뒤에 (나무 도끼 → 돌 도끼)
   const kindOf = (x) => (x.armor ? 3 : x.bag ? 4 : x.item ? 1 : (x.id === 'club' || x.job || x.forJob || x.j2) ? 0 : 2);
@@ -382,6 +384,7 @@ const bossStep = (b, where, tip) => ({ icon: '👑', title: `필드보스 ${MONS
 // 생활 단계 (2026-12-17 판 4): 예전 '다른 생활도 해 보기' 한 단계를 채집·도구마다 하나씩 나눴다
 // 꽃·화석·버섯은 가방으로 가서 도감에 안 쌓이니, 이 탭에서 해 본 것(flags)이나 지금 가방에 든 것으로 본다
 const FISH_IDS = new Set(FISH_ALL.map((f) => f.id));
+const ICE_FISH_IDS = new Set(FISH_ALL.filter((f) => f.where === 'ice').map((f) => f.id)); // 설산 얼음 구멍 물고기
 const BUG_IDS = new Set(BUGS_ALL.map((b) => b.id));
 const FOREST_BUG_IDS = new Set(BUGS_ALL.filter((b) => b.forest).map((b) => b.id));
 const dexHas = (c, ids) => [...c.dex].some(([id, n]) => n > 0 && ids.has(id));
@@ -538,7 +541,7 @@ const MAIN_CHAPTERS = [ // 14장부터는 사막이 열려야 나온다 (아래 
     crewStep('숲 용병에게 인사하기', '깊은 숲을 도는 고양이 용병 <b>밤톨</b>이나 <b>달래</b>를 찾아 <b>H</b>로 말을 걸어요.<br>용병은 지도에 <b>발바닥</b>으로 보여요.'),
     { icon: '🍄', title: '숲 버섯 따기', go: 'mushroom',
       text: '깊은 숲 땅에 난 <b>버섯</b> 앞에서 맨손으로 <b>G</b>를 눌러 따요.<br>반딧불 숲속에는 스스로 빛나는 <b>빛버섯</b>도 숨어 있어요. 버섯은 상점에서 비싸게 팔려요!',
-      done: (c) => c.flags.mush || hasItem(c.bag, (id) => MUSH_BY_ID[id] && !MUSH_BY_ID[id].swamp && !MUSH_BY_ID[id].desert) },
+      done: (c) => c.flags.mush || hasItem(c.bag, (id) => MUSH_BY_ID[id] && !MUSH_BY_ID[id].swamp && !MUSH_BY_ID[id].desert && !MUSH_BY_ID[id].mount) },
     { title: '숲 곤충 잡기', go: toolGo('net', 'mushroom'),
       text: '<b>깊은 숲</b>에만 사는 곤충을 한 마리 잡아요.<br>잠자리채를 들고 날아다니거나 나무에 붙은 곤충에게 살금살금 다가가 <b>G</b>로 휘둘러요. 뛰면 달아나요.',
       done: (c) => dexHas(c, FOREST_BUG_IDS), blocked: (c) => (c.own.includes('net') ? '' : needSmith('net')(c)), make: makeTool('net') },
@@ -656,6 +659,55 @@ const MAIN_CHAPTERS = [ // 14장부터는 사막이 열려야 나온다 (아래 
     dgStep(4, 1, '<b>잠든 유적</b> 남쪽의 가장 큰 피라미드예요. 해가 뜨면 <b>기둥 그림자</b>에 숨어요!'),
     talkStep('코숏에게 알려 주기', '마을 게시판 옆의 <b>코숏</b>에게 돌아가 왕을 만난 이야기를 전해요.'),
     dgStep(4, 3, '사막에서 가장 어려운 던전이에요. 파라오가 거울을 도로 돌려놓으니 끝까지 살펴요!', 'dgParaoVeryAck'),
+  ] },
+  // 17~19장: 눈꽃 설산 (설산이 닫혀 있으면 아래 MAIN 이 잘라 낸다)
+  { title: '눈 위의 첫 줄', intro: '빈칸뿐인 지도 뒷면에 첫 줄을 그으러 북쪽 산으로 가요.', steps: [
+    talkStep('스코에게 목도리 받기', '옷가게의 <b>스코</b>에게 눈 쌓인 산에 갈 채비를 물어봐요.'),
+    // 앞 장의 던전을 '나중에 할래요'로 넘긴 학생은 아직 못 들어간다: 까닭을 적고 길 안내는 아직 안 깬 던전으로 (사막과 같다)
+    { title: '눈꽃 설산 들어가기', go: (c) => { const [k] = mountNeeds(c.dc); return k === undefined ? 'mountGate' : `dgGate:${k}`; },
+      text: `마을 광장의 <b>사냥터 포탈</b>에서 <b>눈꽃 설산</b>을 골라요.<br><b>${dgName(3, 3)}</b>과 <b>${dgName(4, 3)}</b>을 둘 다 깬 사람만 들어갈 수 있어요.`,
+      done: (c) => c.flags.mount },
+    crewStep('설산 용병에게 길 묻기', '설산을 도는 고양이 용병 <b>눈송이</b>나 <b>고드름</b>을 찾아 <b>H</b>로 말을 걸어요.<br>용병은 지도에 <b>발바닥</b>으로 보여요.'),
+    huntStep('눈밭 길 뚫기', '설산 <b>자작나무 눈밭</b> 어귀에 살아요. <b>깊은 눈</b>에 빠지면 걸음이 느려지니 길로 다녀요.'),
+    { title: '얼어붙은 물레방아 찾기', go: 'snow:mill',
+      text: '설산 입구에서 <b>동쪽</b>으로 가요. 눈밭 끝에 바퀴가 꽁꽁 언 <b>물레방아</b>가 있어요.<br>가까이 가면 찾은 거예요.',
+      done: (c) => c.flags.snow_mill },
+    bossStep(MOUNT_BOSSES[0], '<b>자작나무 눈밭</b> 서쪽 끝 빈터', '큰사슴이 울린 <b>건반</b>을 잘 보고, 같은 차례로 밟아요!'),
+    talkStep('노르에게 알려 주기', '마을회관의 <b>노르</b>에게 돌아가 눈밭에서 본 것을 알려 줘요.'),
+    talkStep('브숏에게 코코아 받기', '카페의 <b>브숏</b>에게 추운 데서 마실 따뜻한 것을 부탁해요.'),
+    huntStep('절벽 가는 길 뚫기', '<b>자작나무 눈밭</b> 안쪽에 살아요. <b>온도계 담비</b>가 뿜는 찬 김을 조심해요.'),
+    dgStep(5, 0, '<b>거울 얼음 호수</b> 서쪽 <b>온천</b> 쉼터 뒤에 굴이 있어요. 미끄러운 얼음방은 화로를 켜서 녹여요.'),
+  ] },
+  { title: '김 서린 호수', intro: '얼음 호수 밑에서 반짝이는 것이 무엇인지 알아봐요.', steps: [
+    talkStep('고등어에게 얼음낚시 배우기', '선착장의 <b>고등어</b>에게 얼음에 구멍을 내고 낚는 법을 물어봐요.'),
+    { title: '얼음 구멍에서 낚시하기', go: 'snow:hut',
+      text: '<b>거울 얼음 호수</b> 동쪽 <b>얼음낚시 천막</b> 곁에 얼음 구멍이 있어요.<br>구멍 앞에서 <b>낚싯대</b>로 물고기를 한 마리 낚아요.',
+      done: (c) => dexHas(c, ICE_FISH_IDS) },
+    huntStep('호수 길 뚫기', '<b>거울 얼음 호수</b>에 살아요. 얼음판에서는 멈추려 해도 <b>밀리니</b> 미리 방향을 잡아요.'),
+    crewStep('용병단에게 얼음 위 걷는 법 묻기', '설산 용병 <b>눈송이</b>나 부단장 <b>은비</b>를 찾아 <b>H</b>로 말을 걸어요.<br>얼음 위에서 안 미끄러지는 법을 물어봐요.'),
+    bossStep(MOUNT_BOSSES[1], '<b>거울 얼음 호수</b> 한가운데', '얼음 밑 <b>그림자</b>를 <b>금 간 얼음판</b> 위로 데려와요!'),
+    talkStep('스핑에게 겨울딸기 가져다주기', '약방의 <b>스핑</b>은 추워서 설산에 못 와요.<br>눈밭 덤불에서 <b>겨울딸기</b>를 따서 가져다줘요.', 'mush:winter_berry'),
+    huntStep('봉우리 가는 길 뚫기', '<b>거울 얼음 호수</b> 안쪽에 살아요. <b>알코올램프 원숭이</b>의 불꽃은 옆으로 피해요.'),
+    { title: '얼음에 갇힌 큰 뼈 찾기', go: 'snow:bones',
+      text: '호수에서 비탈길로 <b>눈보라 봉우리</b>에 올라 <b>서쪽</b>으로 가요.<br>봉우리 몬스터는 Lv 57이 넘어요. 힘들면 친구와 함께 가요.',
+      done: (c) => c.flags.snow_bones },
+    talkStep('나비에게 알려 주기', '박물관의 <b>나비</b>에게 돌아가 얼음 속 큰 뼈 이야기를 전해요.'),
+    dgStep(5, 3, '굴에서 가장 어려운 단계예요. 온도계 바늘을 <b>초록 칸</b>에 맞춰 두면 온천지기가 무너져요.', 'dgOncheonVeryAck'),
+  ] },
+  { title: '줄 끊어진 연', intro: '산을 다 지나가는 연줄의 끝을 찾아 꼭대기로 가요.', steps: [
+    talkStep('치즈에게 얼레 부탁하기', '작업장의 <b>치즈</b>에게 연줄을 감는 <b>얼레</b>를 만들 수 있는지 물어봐요.'),
+    talkStep('턱시도에게 연 묻기', '상점의 <b>턱시도</b>에게 산에서 나온 연줄을 보여 줘요.<br>마을에서 연을 판 적이 있는지 물어봐요.'),
+    huntStep('봉우리 길 뚫기', '<b>눈보라 봉우리</b>에 살아요. <b>형광펜 눈표범</b>은 눈 속에 숨었다가 덮쳐요.'),
+    crewStep('용병단에게 얼음 문 묻기', '봉우리를 순찰하는 용병 <b>고드름</b>이나 부단장 <b>은비</b>를 찾아 <b>H</b>로 말을 걸어요.<br>얼음 문이 어디 있는지 물어봐요.'),
+    { title: '얼음 문 찾기', go: 'snow:gate',
+      text: '<b>눈보라 봉우리</b> 동쪽 끝으로 가요. 절벽에 <b>얼음으로 된 문</b>이 있어요.<br>문 앞에 서면 찾은 거예요.',
+      done: (c) => c.flags.snow_gate },
+    bossStep(MOUNT_BOSSES[2], '<b>눈보라 봉우리</b> 꼭대기 눈밭', '눈 결정의 빈 가지에 <b>마주 보는 가지와 같은 모양</b>을 놓아요!'),
+    talkStep('먼치킨에게 알려 주기', '마을회관 집 창구의 <b>먼치킨</b>에게 돌아가 꼭대기에서 본 것을 알려 줘요.'),
+    huntStep('둥지 가는 길 뚫기', '<b>눈보라 봉우리</b> 가장 높은 곳에 살아요. <b>눈덩이 설인</b>이 굴리는 눈덩이는 옆으로 피해요.'),
+    dgStep(6, 1, '<b>얼음 문</b> 앞 포탈로 들어가요. 바람이 불면 <b>얼음 기둥 뒤</b>에 숨어요!'),
+    talkStep('코숏에게 알려 주기', '마을 게시판 옆의 <b>코숏</b>에게 돌아가 연 꼬리에 적힌 글을 보여 줘요.'),
+    dgStep(6, 3, '설산에서 가장 어려운 던전이에요. <b>바람이 불어오는 쪽</b> 얼레에 서서 줄을 감아요!', 'dgNestVeryAck'),
   ] },
 ];
 export const MAIN = MAIN_CHAPTERS.slice(0, MAIN_QUEST.length);

@@ -5,7 +5,7 @@
 import { FOREST_DG } from './forest.js';
 import { SWAMP_DG } from './swamp.js';
 import { DESERT_CAVE, PYRAMID, PYRAMID_DOOR } from './desert.js';
-import { SPRING_CAVE } from './mountain.js';
+import { SPRING_CAVE, NEST_GATE } from './mountain.js';
 //
 // ── 규칙 (1단계: 길과 구역) ──
 // 1. 들판 가운데 공터 곁의 '애기곰의 숲길' 포탈(DG_GATE)로 들어가면 던전 0구역(입구)에 선다
@@ -60,8 +60,8 @@ export const DESERT_READY = true;
 export const desertNeeds = (dc) => [1, 2].filter((k) => !dgCleared(dc, k, DG_DIFFS.length - 1)); // 사막에 가려면 아직 매우 어려움을 깨야 하는 던전 번호들
 export const desertOpen = (dc) => DESERT_READY && !desertNeeds(dc).length;
 // 눈꽃 설산은 사막의 모래시계 굴과 모래 피라미드를 둘 다 '매우 어려움'으로 깬 학생만 들어간다 (2027-01-01 사용자가 정함)
-// MOUNT_READY: 설산 전체를 여닫는 스위치. 아직 빈 땅이라(몬스터 없음) 꺼 둔다: 시험 서버에서 /go mount 로만 들어간다 (docs/설산_사냥터_설계.md 8장)
-export const MOUNT_READY = false;
+// MOUNT_READY: 설산 전체를 여닫는 스위치. 2027-01-02 에 열었다 (docs/설산_사냥터_설계.md 8장). false 로 두면 시험 서버에서 /go mount 로만 들어간다
+export const MOUNT_READY = true;
 export const mountNeeds = (dc) => [3, 4].filter((k) => !dgCleared(dc, k, DG_DIFFS.length - 1)); // 설산에 가려면 아직 매우 어려움을 깨야 하는 던전 번호들
 export const mountOpen = (dc) => MOUNT_READY && !mountNeeds(dc).length;
 
@@ -87,6 +87,9 @@ export const mountOpen = (dc) => MOUNT_READY && !mountNeeds(dc).length;
 //   ice 얼음 바닥 { pads 화로 발판 [[dx, dz, 'fire']], stay 초 서면 켜져 둘레 melt m 가 off 초 녹음 } : 방 바닥이 모두 미끄럽다 (rocks 의 ice: 바위 대신 고드름)
 //   temp 온도 { at 'cold' 화로(fire)를 모두 켜면 몬스터가 stun 초 노곤 · 'hot' 김으로 흐림, 고드름(ice) 발판에 서면 clear 초 걷힘 · 'swing' every 초마다 뜨거움↔차가움, 뜨거우면 고드름·차가우면 화로를 밟으면 stun 초 노곤 }
 //   wind 바람 { every 초마다, warn 초 예고, dist m 밀림 } : 동쪽으로 붊. rock 번째 blocks 뒤(동쪽)가 안전
+//   gale 네 방향 바람 { every 초마다 방향이 바뀜(깃발·바닥 화살표), warn 초 예고 뒤 dist m 밀림, pillars 바람을 막아 주는 blocks 번호들, turn 예고 도중에 방향이 한 번 돎, icy 바닥이 얼음,
+//     reel 가운데에서 이만큼 떨어진 동·서·남·북 얼레 발판: 바람이 불어오는 쪽에 stay 초 서면 연이 떠 몬스터가 stun 초 올려다봄 (dist 0 이면 밀리지 않음) }
+//   eaves 눈처마 { every 초마다, warn 초 예고 뒤 방의 절반에 눈이 쏟아짐, mul 아픔, slow 초 느려짐 }
 // den: 보스가 자는 굴 속이 있음 (애기곰 곰굴 DG_DEN) · creek: 3구역 개울 (DG_CREEK) — 둘 다 애기곰의 숲길만
 export function makeDungeon(id, def) {
   const zones = def.zones;
@@ -307,6 +310,44 @@ export const DUNGEONS = [
     ],
     clear: { dx: 9.5, dz: -62, rot: -Math.PI / 2 },
   }),
+  // 바람 끝 둥지: 눈꽃 설산 꼭대기 얼음 문 앞(NEST_GATE) 포탈. 봉우리 몬스터 · 보스 연 꼬리 용 (docs/설산_사냥터_설계.md 5-2)
+  // 연줄 다리를 비우면 서쪽 눈처마·동쪽 얼음 계단이 함께 열리고, 어느 한쪽만 비워도 구름 위 마당으로 간다 (서쪽은 적고 단단함 · 동쪽은 많고 빠름)
+  // 방 기믹(깃발 읽고 기둥 뒤에 숨기 · 바람이 불어오는 쪽 얼레 감기)은 보스 기믹의 연습
+  // (몸·싸움은 client/src/monsters/yeonyong.js · forestboss.js · bossgimmick.js 의 reel: 하늘로 떠오른 용을 바람이 불어오는 쪽 얼레로 감아 내리면 무너짐)
+  makeDungeon(6, {
+    key: 'yeonyong', name: '바람 끝 둥지', icon: '🪁', bossName: '연 꼬리 용', out: '눈꽃 설산', lv: [54, 56, 58, 60],
+    gate: { map: 'mount', x: NEST_GATE.x, z: NEST_GATE.z, rot: NEST_GATE.rot, front: true },
+    rock: true, icy: true, door: '얼음문이 열렸어요!',
+    zones: [
+      { name: '입구', dx: 0, dz: 64, r: 7, mobs: [] },
+      { name: '바람 골목', dx: 0, dz: 43, r: 9, trap: { kind: 'gale', every: 9, warn: 3.5, dist: 4, pillars: [0, 1] }, mobs: [
+        [-3.4, -2.4, 1.2, ['yakeu', 0]], [3.4, 2.8, 1.6, ['durumi', 0], ['durumi', 0]], [2.6, -3.6, 1.2, ['pyobeom', 1]],
+      ] },
+      { name: '연줄 다리', dx: 0, dz: 18, r: 10, trap: { kind: 'gale', every: 9, warn: 3.5, dist: 0, reel: 6.5, stay: 1.5, stun: 3 }, mobs: [
+        [-3.2, -2.6, 1.6, ['pyobeom', 1], ['pyobeom', 1]], [3, 2.6, 1.2, ['agiyong', 2]],
+      ] },
+      { name: '서쪽 눈처마', dx: -20, dz: -4, r: 8, trap: { kind: 'eaves', every: 12, warn: 3, mul: 0.6, slow: 2 }, mobs: [ // 적지만 단단함
+        [-2.6, -3, 1.6, ['yakeu', 2], ['yakeu', 2]], [2.4, 2.6, 1.2, ['seorin', 3, 'elite']],
+      ] },
+      { name: '동쪽 얼음 계단', dx: 20, dz: -4, r: 8, trap: { kind: 'gale', every: 9, warn: 3.5, dist: 4, pillars: [2, 3], icy: true }, mobs: [ // 많고 빠름 · 바닥이 얼음
+        [-2.8, -3, 1.6, ['agiyong', 2], ['agiyong', 2]], [2.8, 2.6, 1.2, ['agiyong', 3]], [-2.4, 3.2, 1.2, ['pyobeom', 3]],
+      ] },
+      { name: '구름 위 마당', dx: 0, dz: -26, r: 9, trap: { kind: 'gale', every: 9, warn: 3.5, dist: 4, pillars: [4, 5, 6], turn: true }, mobs: [ // 예고 도중에 깃발이 한 번 돈다
+        [0, 1.6, 1.2, ['seorin', 4]], [-3.6, -3.4, 1.6, ['agiyong', 4], ['agiyong', 4]], [3.6, -3.4, 1.6, ['pyobeom', 4], ['pyobeom', 4]],
+      ] },
+      { name: '둥지', dx: 0, dz: -57, r: 14, mobs: [[0, 0, 0, ['yeonyong', 5, 'boss']]] }, // 보스방: 연 꼬리 용이 한가운데 똬리를 틀고 잔다
+    ],
+    links: [
+      [0, 1, { need: [] }], [1, 2, { need: [1] }], [2, 3, { need: [2] }], [2, 4, { need: [2] }], [3, 5, { need: [3] }], [4, 5, { need: [4] }], [5, 6, { need: [5] }],
+    ],
+    // 바람을 막아 주는 얼음 기둥 (gale 의 pillars 가 번호로 가리킨다): 바람 골목 둘 · 얼음 계단 둘 · 구름 위 마당 셋
+    blocks: [
+      { dx: -4.6, dz: 46.6, r: 0.9, look: 'ice' }, { dx: 4.6, dz: 39.6, r: 0.9, look: 'ice' },
+      { dx: 16.2, dz: -0.4, r: 0.9, look: 'ice' }, { dx: 24.2, dz: -8, r: 0.9, look: 'ice' },
+      { dx: -5.2, dz: -22.6, r: 0.9, look: 'ice' }, { dx: 5.2, dz: -22.6, r: 0.9, look: 'ice' }, { dx: 0, dz: -31, r: 0.9, look: 'ice' },
+    ],
+    clear: { dx: 9.5, dz: -63, rot: -Math.PI / 2 },
+  }),
 ];
 // 학생에게 열린 던전만 (칭호 '모든 던전'처럼 다 모아야 하는 것이 아직 닫힌 사막 던전 때문에 막히지 않게)
 export const dgOpenKinds = () => DUNGEONS.filter((D) => (D.gate.map !== 'desert' || DESERT_READY) && (D.gate.map !== 'mount' || MOUNT_READY)).map((D) => D.id);
@@ -328,6 +369,7 @@ export const DG_FEE = [
   [650, 950, 1400, 2000], // 모래시계 굴
   [900, 1300, 1900, 2750], // 모래 피라미드
   [1200, 1700, 2500, 3600], // 김 서린 온천 굴
+  [1600, 2300, 3400, 4900], // 바람 끝 둥지
 ];
 export const dgFee = (kind, d, shopLv = 1) => (shopLv >= 1 ? DG_FEE[kind]?.[d] ?? 0 : 0);
 export const dgMobLv = (D, i, d) => D.lv[d] + D.mobs[i].up;

@@ -9,7 +9,7 @@ import { schema, MapSchema, ArraySchema, StateView, Encoder } from '@colyseus/sc
 import {
   ANIM, ANIM_MAX, TOOLS, ARROW, BOLTS, AMMO_OLD, TOOL_DURABILITY, STONE_UP, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
   WORLD, WOODS, OLD_WOOD, STONES, FRUITS, WILD_FRUITS, FOREST_FRUIT, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind, zoneAt,
-  FOSSIL_SPOTS, pickFossil, FRUIT_HEAL, RELICS, RELIC_SPOTS, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH_ALL, BUGS_ALL, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, inOrchard, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
+  FOSSIL_SPOTS, pickFossil, FRUIT_HEAL, RELICS, RELIC_SPOTS, DESERT_RELICS, ICE_FINDS, ICE_SPOTS, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH_ALL, BUGS_ALL, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, inOrchard, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, portalDest, HUNT_AREAS, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, shareBonus, levelOf, xpAt, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, hadZap, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
   ELEMENTS, TELEPORT, canTeleport, PLAYER_STATUS,
   MQ_VER, mqMigrate, mainTalked, mainHunt, huntGot, huntText, varietyGot, varietySum, jobActive, job2Active, job2Final, doneList, LV40_QUESTS, JOB2_QUESTS, questList, MAIN_QUEST, TUT_VER, tutMigrate,
@@ -20,6 +20,7 @@ import {
 const OLD_FLOWER = { flower_pink: 'flower_rose_pink', flower_yellow: 'flower_rose_yellow', flower_white: 'flower_rose_white', flower_purple: 'flower_tulip_purple', ...OLD_WOOD }; // 예전 꽃 id · 예전 나무 종류별 원목·고목 id (shared/world.js OLD_WOOD)
 const ELEM_COUNT = Object.keys(ELEMENTS).length; // monHit 의 공격 속성 번호 범위
 import { DESERT, DESERT_PATH_HALF, DESERT_BOSSES, OASES, inDesert, desertPathDist } from '../shared/desert.js';
+import { MOUNT, MOUNT_PATH_HALF, MOUNT_BOSSES, RESTS, inMount, mountPathDist } from '../shared/mountain.js';
 import { setupBugs } from './bugs.js';
 import { setupCats } from './cats.js';
 import { DAY_LEN, PHASES, PHASE_AT, WEATHER_BY_ID, pickWeather, weatherLast } from '../shared/weather.js';
@@ -465,6 +466,7 @@ class VillageRoom extends Room {
     for (let i = 1; i < FOSSIL_SPOTS.village; i++) this.addFossilSpot(false);
     for (let i = 0; i < FOSSIL_SPOTS.field; i++) this.addFossilSpot(true);
     if (DESERT_READY) for (let i = 0; i < RELIC_SPOTS.n; i++) this.addRelicSpot(); // 사막 유물 자리 (닫혀 있으면 안 둔다)
+    for (let i = 0; i < ICE_SPOTS.n; i++) this.addIceSpot(); // 설산 얼음 속 보물 자리
     if (!this.state.bugs) this.state.bugs = new MapSchema();
     setupBuild(this, { all: !this.classCode });
     setupHome(this); // 우리 집: 가구 공방 작업대에서 집 부품·가구 만들기 · 내 집 터에 짓기
@@ -801,14 +803,15 @@ class VillageRoom extends Room {
       for (const [sid, f] of this.state.fossils) if (Math.hypot(fromCm(f.x) - x, fromCm(f.z) - z) < FOSSIL_SPOTS.reach) spot = sid;
       if (spot) {
         const fx = fromCm(this.state.fossils.get(spot).x), fz = fromCm(this.state.fossils.get(spot).z);
-        const field = inField(fx, fz), relic = inDesert(fx, fz); // 사막 자리에서는 화석 대신 유물 조각
+        const field = inField(fx, fz), relic = inDesert(fx, fz), ice = inMount(fx, fz); // 사막 자리에서는 화석 대신 유물 조각 · 설산 자리에서는 얼음 속 보물
         const plaza = spot === this.plazaFossil; // 광장 가까운 자리는 다시 광장 가까이에 생긴다
         this.state.fossils.delete(spot);
-        if (relic) this.clock.setTimeout(() => this.addRelicSpot(), RELIC_SPOTS.respawn * 1000);
+        if (ice) this.clock.setTimeout(() => this.addIceSpot(), ICE_SPOTS.respawn * 1000);
+        else if (relic) this.clock.setTimeout(() => this.addRelicSpot(), RELIC_SPOTS.respawn * 1000);
         else this.clock.setTimeout(() => this.addFossilSpot(field, plaza), (plaza && TEST_FOSSIL ? TEST_FOSSIL.respawn : FOSSIL_SPOTS.respawn) * 1000);
         // 판 학생이 바로 손에 들고(가방에 넣고) 좋아한다. 가방이 꽉 찼으면 예전처럼 구덩이 옆에 놓는다
         this.runeLife(client, p, 'fossil');
-        const { id: fossil, name: fossilName, rarity } = pickFossil(Math.random, relic ? RELICS : undefined);
+        const { id: fossil, name: fossilName, rarity } = pickFossil(Math.random, ice ? ICE_FINDS : relic ? DESERT_RELICS : undefined);
         if (rarity === 'legend') this.news('fossil', { w: p.name, s: fossilName }); // 마을 게시판 소식
         const have = p.bag.get(fossil) ?? 0;
         if (bagRoom(p.bag, fossil, p.bl) > 0) {
@@ -1516,9 +1519,9 @@ class VillageRoom extends Room {
       if (FREE_LOOK && t === '/teacher') {
         p.c = MONEY_MAX;
         p.bl = BAG_INF;
-        for (const { id } of [...WOODS, ...STONES, ...LOOT, ...RUNES, ...CRAFTED, ...MUSHROOMS, ...RELICS, ...FISH_ALL.filter((f) => f.where !== 'river' && f.where !== 'sea'), ...BUGS_ALL.filter((b) => b.forest || b.desert)]) p.bag.set(id, BAG_MAX);
+        for (const { id } of [...WOODS, ...STONES, ...LOOT, ...RUNES, ...CRAFTED, ...MUSHROOMS, ...RELICS, ...FISH_ALL.filter((f) => f.where !== 'river' && f.where !== 'sea'), ...BUGS_ALL.filter((b) => b.forest || b.desert || b.mount)]) p.bag.set(id, BAG_MAX);
         p.bag.set(FOREST_FRUIT, BAG_MAX); // 깊은 숲 재료도 (건물 Lv6~10 공사 시험)
-        for (const id of [...FRUITS, ...FLOWER_ITEMS.map((f) => f.id), ...BUGS_ALL.filter((b) => !b.forest && !b.desert).map((b) => b.id)]) p.bag.set(id, BAG_MAX); // 과일·꽃·곤충 (약국 물약 시험)
+        for (const id of [...FRUITS, ...FLOWER_ITEMS.map((f) => f.id), ...BUGS_ALL.filter((b) => !b.forest && !b.desert && !b.mount).map((b) => b.id)]) p.bag.set(id, BAG_MAX); // 과일·꽃·곤충 (약국 물약 시험)
         return;
       }
       const testBuild = (id, lv = 1) => { // 시험 명령: 그 레벨보다 낮으면 짓는다
@@ -2142,6 +2145,22 @@ class VillageRoom extends Room {
       const d = desertPathDist(x, z);
       if (d < DESERT_PATH_HALF + 1 || d > RELIC_SPOTS.path || groundKind(x, z) !== 'sand') continue;
       if (OASES.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + 1) || DESERT_BOSSES.some((b) => Math.hypot(x - b.x, z - b.z) < b.arena)) continue;
+      if ([...this.state.fossils.values()].some((o) => Math.hypot(fromCm(o.x) - x, fromCm(o.z) - z) < 14) || [...this.state.holes.values()].some((o) => Math.hypot(fromCm(o.x) - x, fromCm(o.z) - z) < 3)) continue;
+      const f = new FossilSpot();
+      f.x = toCm(x);
+      f.z = toCm(z);
+      this.state.fossils.set(String(++this.fossilId), f);
+      return;
+    }
+  }
+
+  // 설산 얼음 속 보물 자리 하나: 길 곁 눈밭에. 쉼터·보스 싸움터·호수는 피한다
+  addIceSpot() {
+    for (let tries = 0; tries < 2000; tries++) {
+      const x = MOUNT.x0 + Math.random() * (MOUNT.x1 - MOUNT.x0), z = MOUNT.z0 + Math.random() * (MOUNT.z1 - MOUNT.z0);
+      const d = mountPathDist(x, z);
+      if (d < MOUNT_PATH_HALF + 1 || d > ICE_SPOTS.path || groundKind(x, z) !== 'snow') continue;
+      if (RESTS.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + 1) || MOUNT_BOSSES.some((b) => Math.hypot(x - b.x, z - b.z) < b.arena)) continue;
       if ([...this.state.fossils.values()].some((o) => Math.hypot(fromCm(o.x) - x, fromCm(o.z) - z) < 14) || [...this.state.holes.values()].some((o) => Math.hypot(fromCm(o.x) - x, fromCm(o.z) - z) < 3)) continue;
       const f = new FossilSpot();
       f.x = toCm(x);

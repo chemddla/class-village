@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { FOREST_SPRINGS } from '../../shared/forest.js';
 import { OASES } from '../../shared/desert.js';
+import { FISH_HOLES, FISH_HOLE_R } from '../../shared/mountain.js';
 import { SWAMP_MAP } from '../../shared/swamp.js';
 import { WORLD, TREES_DOWN, LIFE_SPOTS, RIVER_HALF_WIDTH, riverCenterZ, ANIM, waterNear, waterAt, BOB_AHEAD, inField, FIELD_POND, ROCKS_GONE, FLOWERS_GONE, MINE_REACH } from '../../shared/world.js';
 import { toon, swayToon, addOutline } from './materials.js';
@@ -73,6 +74,7 @@ export function findTarget(tool, x, z, spots) {
     const where = waterNear(x, z);
     if (where === 'creek') { const sp = FOREST_SPRINGS.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a)); near(sp.x, sp.z, sp.water); } // 깊은 숲 샘
     else if (where === 'oasis') { const o = OASES.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a)); near(o.x, o.z, o.water); } // 사막 오아시스
+    else if (where === 'ice') { const h = FISH_HOLES.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a)); near(h.x, h.z, FISH_HOLE_R); } // 설산 얼음 구멍
     else if (where === 'swamp') { const p = SWAMP_MAP.pools.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) - b.r < Math.hypot(a.x - x, a.z - z) - a.r ? b : a)); near(p.x, p.z, p.r); } // 안개 늪 웅덩이
     else if (where === 'river' && inField(x, z)) near(FIELD_POND.x, FIELD_POND.z, FIELD_POND.r); // 들판 연못
     else if (where === 'river') near(x, riverCenterZ(x), RIVER_HALF_WIDTH);

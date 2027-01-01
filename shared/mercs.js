@@ -6,21 +6,23 @@ import { xpNeed, inField, JOB2, PORTALS, DG_ENTRY_GATES, FIELD_POND } from './wo
 import { inForest } from './forest.js';
 import { inSwamp } from './swamp.js';
 import { inDesert, SHIP, BONES, OASES, TEMPLE, PYRAMID } from './desert.js';
-import { DESERT_READY } from './dungeon.js';
+import { DESERT_READY, MOUNT_READY } from './dungeon.js';
+import { inMount, RESTS, TOWERS, MILL, FISH_HUT, ICE_GATE, BIG_BONES } from './mountain.js';
 import { MERC_IN, MERC_DESK, MERC_REPORT, MERC_RESTS } from './house.js';
 import { dailyDay } from './daily.js';
 import { catDmg } from './cats.js';
 import { MERC_ROUTES } from './merc-routes.js';
 
-// 사냥터: id 는 그 맵 몬스터 이름 (client/src/main.js: 들판 f · 숲 s · 늪 n · 사막 e) · top 의뢰 보상을 셈하는 가장 높은 레벨 (센 학생이 약한 사냥터에서 큰 보상을 받지 않게)
+// 사냥터: id 는 그 맵 몬스터 이름 (client/src/main.js: 들판 f · 숲 s · 늪 n · 사막 e · 설산 i) · top 의뢰 보상을 셈하는 가장 높은 레벨 (센 학생이 약한 사냥터에서 큰 보상을 받지 않게)
 //   in(x, z): 그 사냥터 안인가 (생활 의뢰는 학생이 서 있는 자리로 센다)
 //   lv: 이 사냥터 의뢰를 받을 수 있는 가장 낮은 레벨 (부단장이 사무소에 들렀을 때, 사막에 못 가는 학생이 사막 의뢰를 받지 않게)
-// 사막은 열렸을 때만 (dungeon.js DESERT_READY): 닫혀 있으면 부단장도 가지 않고 아래 두 용병도 없다
+// 사막은 열렸을 때만 (dungeon.js DESERT_READY): 닫혀 있으면 부단장도 가지 않고 아래 두 용병도 없다. 설산도 같다 (MOUNT_READY)
 export const GROUNDS = {
-  field: { name: '들판', id: /^f\d+$/, top: 20, in: (x, z) => inField(x, z) && !inForest(x, z) && !inSwamp(x, z) && !inDesert(x, z) },
+  field: { name: '들판', id: /^f\d+$/, top: 20, in: (x, z) => inField(x, z) && !inForest(x, z) && !inSwamp(x, z) && !inDesert(x, z) && !inMount(x, z) },
   forest: { name: '깊은 숲', id: /^s\d+$/, top: 40, in: inForest },
   swamp: { name: '안개 늪', id: /^n\d+$/, top: 40, in: inSwamp },
   ...(DESERT_READY ? { desert: { name: '모래바람 사막', id: /^e\d+$/, top: 50, lv: 40, in: inDesert } } : {}),
+  ...(MOUNT_READY ? { mount: { name: '눈꽃 설산', id: /^i\d+$/, top: 60, lv: 50, in: inMount } } : {}),
 };
 const GROUND_IDS = Object.keys(GROUNDS);
 export const BOSS_ID = /^b\d+$/; // 필드보스 (들판 · 숲 · 늪 · 사막 · 설산: b10 부터 두 자리)
@@ -38,7 +40,7 @@ export const BOSS_ID = /^b\d+$/; // 필드보스 (들판 · 숲 · 늪 · 사막
 export const MERC_ACTS = {
   chop: { need: 'axe', unit: '번', text: (n) => `도끼로 나무 ${n}번 찍기` },
   mine: { need: 'pickaxe', unit: '번', text: (n) => `곡괭이로 바위 ${n}번 캐기` },
-  flower: { unit: '개', text: (n, g) => (g === 'field' ? `꽃 ${n}개 꺾기` : `버섯 ${n}개 따기`) }, // 숲·늪에서 꺾이는 것은 모두 버섯이다
+  flower: { unit: '개', text: (n, g) => (g === 'field' ? `꽃 ${n}개 꺾기` : g === 'mount' ? `겨울딸기 ${n}개 따기` : `버섯 ${n}개 따기`) }, // 숲·늪에서 꺾이는 것은 모두 버섯, 설산은 겨울딸기다
   fish: { need: 'rod', unit: '마리', text: (n) => `물고기 ${n}마리 낚기` },
   bug: { need: 'net', unit: '마리', text: (n) => `곤충 ${n}마리 잡기` },
   grab: { unit: '개', text: (n) => `땅에 떨어진 물건 ${n}개 줍기` }, // 목재·돌·부산물 (버린 것은 안 센다)
@@ -46,7 +48,8 @@ export const MERC_ACTS = {
   see: { unit: '곳', text: (n) => `${n}곳 둘러보기` },
 };
 // 둘러볼 곳: 용병이 맡은 자리 (post: 용병은 돌아다니므로 지도에는 갈 차례일 때만 깃발로) · 포탈 · 던전 입구 (지도에 이름이 있다)
-const POST = { field1: [-7, 270], field2: [11, 158], forest1: [-146, 317], forest2: [-184, 197], swamp1: [-398, 241], swamp2: [-462, 181], desert1: [684, 426], desert2: [988, 272] };
+const POST = { field1: [-7, 270], field2: [11, 158], forest1: [-146, 317], forest2: [-184, 197], swamp1: [-398, 241], swamp2: [-462, 181], desert1: [684, 426], desert2: [988, 272],
+  mount1: [-949, 560], mount2: [-754, 222] }; // 설산: 통나무 산장으로 드는 길목 · 돌 대피소 북쪽 (쉼터 안에는 몬스터가 없어 조금 떨어진 몬스터 곁에 선다)
 const post = (id, name) => ({ name: `용병 ${name}의 자리`, x: POST[id][0], z: POST[id][1], r: 10, post: true });
 const gate = (to, name = `${to} 포탈`) => { const p = PORTALS.find((q) => q.name === to); return { name, x: p.x, z: p.z, r: 10 }; };
 const back = (inside) => { const p = PORTALS.find((q) => q.home && inside(q.x, q.z)); return { name: '마을 포탈', x: p.x, z: p.z, r: 10 }; }; // 사냥터 입구의 포탈 (마을로 나간다)
@@ -54,14 +57,16 @@ const pond = { name: '들판 연못', x: FIELD_POND.x, z: FIELD_POND.z, r: 12 };
 const den = (k) => ({ name: `${DG_ENTRY_GATES[k].name} 입구`, x: DG_ENTRY_GATES[k].x, z: DG_ENTRY_GATES[k].z, r: 10 });
 const oasis = (k) => ({ name: OASES[k].name, x: OASES[k].x, z: OASES[k].z, r: OASES[k].r });
 const ship = { name: '모래에 묻힌 배', x: SHIP.x, z: SHIP.z, r: 16 };
-export const MERC_ALL = [ // 사막 용병은 맨 뒤에 (닫혀 있으면 아래 MERCS 가 잘라 낸다)
+const spot = (o, name = o.name) => ({ name, x: o.x, z: o.z, r: Math.max(10, o.r) }); // 설산 표지 (shared/mountain.js)
+export const MERC_ALL = [ // 사막 용병, 그 뒤에 설산 용병을 맨 뒤에 (닫혀 있으면 아래 MERCS 가 잘라 낸다 · 설산은 사막보다 먼저 열리지 않는다)
   { id: 'captain', rank: '단장', name: '백호', job: 'great', lv: 40, size: 1.15, q: { lv: 20, mul: 0.4, list: [
     { n: 1, boss: true }, { n: 1, act: 'dg' }, { n: 30, lo: 15 }, { n: 50, act: 'mine' }, { n: 8, act: 'fish' }] } },
-  { id: 'vice', rank: '부단장', name: '은비', job: 'dual', lv: 40, size: 1.05, at: { field: [41, 236], forest: [-182, 307], swamp: [-404, 277], desert: [846, 508] }, q: { lv: 10, mul: 0.3, list: [
+  { id: 'vice', rank: '부단장', name: '은비', job: 'dual', lv: 40, size: 1.05, at: { field: [41, 236], forest: [-182, 307], swamp: [-404, 277], desert: [846, 508], mount: [-1046, 362] }, q: { lv: 10, mul: 0.3, list: [
     { n: 15 }, { n: 30, act: 'chop' }, { n: 35, act: 'mine' }, { n: 6, act: 'bug' },
     { n: 3, act: 'see', stops: { // 용병들이 잘 있나 살피기
       field: [post('field1', '콩이'), den(0), post('field2', '번개')], forest: [back(inForest), post('forest1', '밤톨'), post('forest2', '달래')],
-      swamp: [back(inSwamp), post('swamp1', '물결'), post('swamp2', '먹구름')], desert: [post('desert1', '노을'), oasis(0), ship] } }] } },
+      swamp: [back(inSwamp), post('swamp1', '물결'), post('swamp2', '먹구름')], desert: [post('desert1', '노을'), oasis(0), ship],
+      mount: [post('mount1', '눈송이'), spot(RESTS[1]), spot(FISH_HUT, '얼음낚시 천막')] } }] } },
   { id: 'field1', rank: '용병', name: '콩이', job: 'ninja', lv: 5, size: 0.9, stay: true, at: { field: POST.field1 }, q: { lv: 1, mul: 0.2, list: [
     { n: 20, act: 'chop' }, { n: 6, act: 'flower' }, { n: 15, act: 'grab' }, { n: 4, act: 'bug' }, { n: 8, kinds: ['nalgae', 'jjaek'] }] } },
   { id: 'field2', rank: '용병', name: '번개', job: 'storm', lv: 18, at: { field: POST.field2 }, q: { lv: 12, mul: 0.2, list: [
@@ -82,9 +87,16 @@ export const MERC_ALL = [ // 사막 용병은 맨 뒤에 (닫혀 있으면 아�
   { id: 'desert2', rank: '용병', name: '땡볕', job: 'flame', lv: 48, size: 1.08, at: { desert: POST.desert2 }, q: { lv: 45, mul: 0.2, list: [
     { n: 8, kinds: ['kobeura', 'soettong'] }, { n: 30, act: 'mine' }, { n: 8, kinds: ['sanyang', 'domabaem'] }, { n: 20, act: 'grab' },
     { n: 3, act: 'see', stops: [oasis(2), { name: '무너진 신전', x: TEMPLE.x, z: TEMPLE.z, r: TEMPLE.r }, { name: '모래 피라미드', x: PYRAMID.x, z: PYRAMID.z, r: PYRAMID.half + 9 }] }] } },
+  { id: 'mount1', rank: '용병', name: '눈송이', job: 'long', lv: 52, size: 0.96, at: { mount: POST.mount1 }, q: { lv: 50, mul: 0.2, list: [
+    { n: 3, act: 'see', stops: [spot(RESTS[0]), spot(TOWERS, '눈 덮인 돌탑'), spot(MILL, '얼어붙은 물레방아')] }, // 산장에서 눈밭 한 바퀴
+    { n: 8, kinds: ['tokki', 'bunpil'] }, { n: 5, act: 'flower' }, { n: 4, act: 'bug' }, { n: 8, kinds: ['penggwin', 'wonsung'] }] } },
+  { id: 'mount2', rank: '용병', name: '고드름', job: 'exorcist', lv: 58, size: 1.1, at: { mount: POST.mount2 }, q: { lv: 55, mul: 0.2, list: [
+    { n: 8, kinds: ['yakeu', 'pyobeom'] }, { n: 30, act: 'mine' }, { n: 4, act: 'fish' }, { n: 8, kinds: ['agiyong', 'seorin'] },
+    { n: 3, act: 'see', stops: [spot(RESTS[2]), spot(ICE_GATE, '얼음 문'), spot(BIG_BONES, '얼음에 갇힌 큰 뼈')] }] } },
 ].map((m) => ({ ...m, tool: JOB2[m.job].tool, el: JOB2[m.job].el ?? 'neutral' }));
 // 직업 스킬 (학생 스킬과 같은 동작·효과 client/src/mercs.js, 세기는 여기 것) · every 마다 한 번 (ms). 몇 번째인지(mercSkillNo)는 서버 시각으로 정해 모든 화면이 비슷한 때에 쓴다
 // at 피해가 들어가는 때들 (초) · power 한 번에 보통 한 대의 몇 배 · r 맞은 몬스터 둘레 이만큼(m)까지 · max 많아야 몇 마리 · freeze 얼림 · bind 묶음 (초) · reach 이만큼 다가가서 쓴다
+// aim: 쏘기 전에 이만큼(초) 모은다 (눈송이의 차지샷 · at 은 다 모으고 쏘는 동작을 시작한 때부터)
 // heal·tune 은 몬스터가 아니라 range m 안의 학생에게 (파티가 아니어도): 달래는 체력 회복, 노을은 '신나는 가락'(JOB2.bard.aura)을 tune 초 동안. 언제 누구에게인지는 서버가 정한다
 export const MERC_SKILLS = {
   great: { every: 30000, show: true }, // 단장은 사무소에서 수련만 한다
@@ -97,6 +109,8 @@ export const MERC_SKILLS = {
   flame: { every: 15000, at: [2.07], power: 2.4, r: 4.5, max: 5 },
   priest: { every: 15000, range: 10, heal: 60 },
   bard: { every: 30000, range: 10, tune: 20 },
+  long: { every: 15000, at: [0.05], power: 3, r: 0, max: 1, aim: 2 }, // 차지샷: 한 마리에게 세게 (얼리거나 묶지 않는 만큼 조금 더)
+  exorcist: { every: 15000, at: [0.64], power: 2.4, r: 2.2, max: 3 }, // 심판의 일격: 내려찍은 둘레
 };
 export const mercSkillNo = (i, now) => Math.floor((now + i * 3700) / MERC_SKILLS[MERCS[i].job].every); // 용병마다 조금씩 어긋나게
 export const MERCS = MERC_ALL.filter((m) => !m.at || Object.keys(m.at).some((g) => GROUNDS[g]));
@@ -108,7 +122,7 @@ export const MERC_LEASH = 7; // 순찰하다 선 자리에서 이만큼(m) 안�
 
 // ── 동료 (2026-12-27, server/mercteam.js) ── 용병 사무소 레벨마다 하나씩 열린 용병이, 사냥하는 학생에게 함께 싸우자고 한다. 숫자는 해 보며 고친다
 // 의뢰(퀘스트)와 순찰은 사무소 레벨과 상관없다 (튜토리얼이 콩이 의뢰를 쓴다)
-export const MERC_JOIN = { field1: 1, field2: 2, forest1: 3, swamp1: 4, forest2: 5, swamp2: 6, vice: 7, captain: 8, desert1: 9, desert2: 10 }; // 용병 id → 함께 싸울 수 있는 사무소 레벨
+export const MERC_JOIN = { field1: 1, field2: 2, forest1: 3, swamp1: 4, forest2: 5, swamp2: 6, vice: 7, captain: 8, desert1: 9, desert2: 10, mount1: 10, mount2: 10 }; // 용병 id → 함께 싸울 수 있는 사무소 레벨
 export const mercOpen = (i, lv) => lv >= MERC_JOIN[MERCS[i].id];
 export const TEAM = {
   ask: 30000, // 답을 기다리는 시간 (ms)

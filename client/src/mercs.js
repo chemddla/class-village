@@ -18,10 +18,11 @@ import { GREAT_SLASH } from './villager/great-actions.js';
 import { STAFF } from './villager/staff-actions.js';
 import { STRUM } from './villager/harp-actions.js';
 import { ZAP_OUT } from './villager/storm-actions.js';
+import { MACE } from './villager/mace-actions.js';
 import { makeQuestMark, setQuestMark, floatQuestMark, MARK_LIFT } from './quest-mark.js';
 
 // 제 무기로 치기: 무기에 맞는 동작을 쓴다 (다른 무기의 동작을 쓰면 그 무기로 바꿔 쥔다). 화살·표창·마법 볼·음파는 동작이 맞는 순간 main.js hitFx 가 날린다
-// reach 이만큼(m) 떨어져 친다 · at 맞는(쏘는) 순간 (초, main.js HIT_DELAY 와 같은 뜻) · fly 날아가는 빠르기 (m/초, 닿을 때 피해가 들어가게)
+// reach 이만큼(m) 떨어져 친다 · at 맞는(쏘는) 순간 (초, main.js HIT_DELAY 와 같은 뜻 · 타마다 다르면 목록으로) · fly 날아가는 빠르기 (m/초, 닿을 때 피해가 들어가게)
 // aim [동작, 초] 먼저 겨눈다 · hold 스스로 끝나지 않는 동작을 이만큼(초) 하고 멈춘다
 const OWN = {
   greatSword: { steps: [ANIM.GREAT_SLASH, ANIM.GREAT_SLASH2, ANIM.GREAT_SLASH3], reach: 1.3, at: GREAT_SLASH.dur * GREAT_SLASH.hit },
@@ -34,9 +35,12 @@ const OWN = {
   frostBook: { steps: [ANIM.STAFF_CAST], reach: 5, at: 0.72, fly: BOLT.speed },
   flameStaff: { steps: [ANIM.STAFF_CAST], reach: 5, at: 0.72, fly: BOLT.speed },
   woodHarp: { steps: [ANIM.HARP_STRUM1, ANIM.HARP_STRUM2, ANIM.HARP_STRUM3], reach: 4, at: STRUM.hit, fly: JOB2.bard.wave.speed },
+  longBow: { aim: [ANIM.BOW_AIM, JOB2.long.draw + 0.05], steps: [ANIM.BOW_SHOT], reach: 8, at: 0.01, fly: JOB2.long.speed }, // 장궁: 끝까지 당기는 데 오래 걸리고, 더 멀리서 빠른 화살을 쏜다
+  woodMace: { steps: [ANIM.MACE1, ANIM.MACE2, ANIM.MACE3], reach: 1.2, at: MACE.map((m) => m.hit / 0.85) }, // 메이스 세 타: 내려치기 → 후려치기 → 땅 찍기 (0.85: character.js MACE_RATE, 메이스는 그만큼 느리게 휘두른다)
 };
 
 // 직업 스킬: 동작 · 외치는 말 (세기·때는 shared/mercs.js MERC_SKILLS). 효과는 학생이 쓸 때와 같이 main.js hitFx 가 낸다
+// aim: 쏘기 전에 모으는 동작 (MERC_SKILLS 의 aim 초 동안 · 스스로 끝나지 않는 동작이라 다 모으면 anim 으로 넘긴다)
 const SKILL = {
   great: { anim: ANIM.GREAT_THRUST, say: ['흐읍… 대검 찌르기다냥!', '수련을 게을리하면 안 된다냥!'] },
   dual: { anim: ANIM.TWIN_FLURRY, say: ['연속 베기다냥!'] },
@@ -48,6 +52,8 @@ const SKILL = {
   flame: { anim: ANIM.FLAMEBALL, say: ['플레임볼이다냥!', '뜨거운 맛이다냥!'], fly: BOLT.speed },
   priest: { anim: ANIM.HEAL_ALL_CAST, say: ['아프지 마라냥~', '내가 낫게 해 주겠다냥!'] },
   bard: { anim: ANIM.BRAVE_SONG, say: ['신나는 가락을 들어라냥~', '힘이 나는 노래다냥~'] },
+  long: { aim: ANIM.CHARGE, anim: ANIM.CHARGE_SHOT2, say: ['차지샷이다냥!', '끝까지 당긴다냥… 간다냥!'], fly: JOB2.long.speed },
+  exorcist: { anim: ANIM.MACE_SLAM, say: ['심판의 일격이다냥!', '…물러서라냥.'] },
 };
 
 const W = { SPEED: 1.5, RUN: 3.6, SWING: 2.2, STUCK: 4 }; // 걷기·뛰기 (m/s) · 한 대 사이 (초) · 막혀서 이만큼(초) 못 가면 순찰 자리로
@@ -67,6 +73,7 @@ const JOIN = {
   forest1: '숲에서는 둘이 든든하다냥. 함께 싸우겠냥?', forest2: '혼자는 힘들어 보인다냥. 도와줘도 되겠냥?',
   swamp1: '늪에서는 등을 맡길 동료가 필요하다냥. 함께 싸우겠냥?', swamp2: '안개가 짙다냥. 함께 싸우자냥.',
   desert1: '사막은 혼자 걷기엔 넓다냥. 함께 싸우겠냥?', desert2: '덥지만 도와주겠다냥. 함께 싸우겠냥?',
+  mount1: '눈길은 내가 앞장서겠다냥! 함께 싸우겠냥?', mount2: '…뒤는 내가 맡겠다냥. 함께 싸우겠냥?',
 };
 const PAL = { yes: ['좋다냥, 같이 가자냥!', '등은 내게 맡겨라냥!'], no: ['알겠다냥, 몸조심해라냥', '다음에 함께하자냥'], bye: ['즐거운 사냥이었다냥!', '또 함께 싸우자냥!'], hi: ['든든하지 않냥?', '다음 몬스터는 어디 있냥?'] };
 const PALS = { side: 1.5, talk: 1.3, far: 18, from: 7, part: 3.2 }; // 학생 옆에 서는 거리 · 이야기할 때 거리 · 이보다 멀면 근처로 옮겨 온다 · 달려오기 시작하는 거리 (m) · 헤어지는 인사 (초)
@@ -169,17 +176,19 @@ export function createMercs(env) {
   const face = ({ char, target }) => { const { x, z } = target.root.position; char.targetRot = Math.atan2(x - char.x, z - char.z); return Math.hypot(x - char.x, z - char.z); };
   function strike(cat, H) {
     const d = face(cat);
-    cat.hitT = H.at + (H.fly ? Math.max(0, d - 0.9) / H.fly : 0);
+    const k = cat.step++ % H.steps.length;
+    cat.hitT = (H.at[k] ?? H.at) + (H.fly ? Math.max(0, d - 0.9) / H.fly : 0);
     cat.holdT = H.hold ?? 0;
-    cat.char.setAnim(H.steps[cat.step++ % H.steps.length]);
+    cat.char.setAnim(H.steps[k]);
   }
-  const swing = (cat, H) => { if (H.aim) { cat.char.setAnim(H.aim[0]); cat.holdT = H.aim[1]; } else strike(cat, H); };
+  const swing = (cat, H) => { cat.cast = null; if (H.aim) { cat.char.setAnim(H.aim[0]); cat.holdT = H.aim[1]; } else strike(cat, H); };
   // 겨누거나 지지는 중: 몬스터를 따라 본다
   function aiming(cat, H, dt) {
     if (!(cat.holdT > 0)) return false;
     if (cat.target && env.alive(cat.target)) face(cat);
     if ((cat.holdT -= dt) > 0) return true;
-    if (cat.target && cat.char.anim === H.aim?.[0]) strike(cat, H); else relax(cat);
+    if (cat.cast) { const S = cat.cast, live = cat.target && env.alive(cat.target); cat.cast = null; if (live) fire(cat, S, face(cat)); else relax(cat); } // 스킬을 다 모았다: 쏜다 (그사이 몬스터가 쓰러졌으면 그만둔다)
+    else if (cat.target && cat.char.anim === H.aim?.[0]) strike(cat, H); else relax(cat);
     return true;
   }
   // 직업 스킬: 이번 차례에 아직 안 썼으면 다음에 칠 때 쓴다
@@ -191,9 +200,14 @@ export function createMercs(env) {
     return cat.skillNo !== no && !close(env.me()) && !cats.some((c) => c !== cat && c.holder?.visible && close(c.char));
   }
   function useSkill(cat, d) {
-    const { job } = cat.def, S = SKILL[job], D = MERC_SKILLS[job];
-    cat.skillNo = mercSkillNo(cat.i, now());
+    const { job } = cat.def, S = SKILL[job];
     if (cat.i === 0 || !cat.char.bubble) cat.char.say(pick(S.say), 2.5);
+    if (S.aim) { cat.cast = S; cat.char.setAnim(S.aim); cat.holdT = MERC_SKILLS[job].aim; return; } // 먼저 모은다: 다 모으면 aiming 이 쏜다 (차례는 쏠 때 센다)
+    fire(cat, S, d);
+  }
+  function fire(cat, S, d) {
+    const D = MERC_SKILLS[cat.def.job];
+    cat.skillNo = mercSkillNo(cat.i, now());
     cat.char.setAnim(S.anim);
     if (D.at) cat.skill = { no: cat.skillNo, t: S.fly ? -Math.max(0, d - 0.9) / S.fly : 0, k: 0, D };
   }
@@ -209,7 +223,7 @@ export function createMercs(env) {
     const { x, z } = cat.target.root.position, far = (m) => Math.hypot(m.root.position.x - x, m.root.position.z - z);
     return (chain ?? [...env.monsters()].filter((m) => m === cat.target || far(m) <= D.r).sort((a, b) => far(a) - far(b))).filter((m) => m.id && env.alive(m)).slice(0, D.max);
   }
-  const relax = (cat) => { cat.skill = null; cat.hitT = cat.holdT = 0; cat.char.actLeft = 0; cat.char.setAnim(ANIM.IDLE); }; // 겨누던 것·지지던 것까지 멈춘다 (스스로 끝나지 않는 동작이라)
+  const relax = (cat) => { cat.skill = cat.cast = null; cat.hitT = cat.holdT = 0; cat.char.actLeft = 0; cat.char.setAnim(ANIM.IDLE); }; // 겨누던 것·지지던 것까지 멈춘다 (스스로 끝나지 않는 동작이라)
   function act(cat, p, dt) {
     const { char, def } = cat, H = OWN[def.tool];
     cat.cool -= dt;

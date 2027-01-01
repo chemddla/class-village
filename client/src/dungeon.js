@@ -11,7 +11,7 @@ import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, seasonLeaves, snowG
 import { buildDecor } from './dungeon-decor.js';
 import { buildPortal } from './portal.js';
 import { swampTrees, putReeds, putPads, MUD, DEEP, DEEP_IN } from './swamp.js';
-import { buildRocks, buildStoneGate, buildRockBlock, buildCaveDecor, chasmIn } from './dungeon-cave.js';
+import { buildRocks, buildStoneGate, buildRockBlock, buildIcePillar, buildCaveDecor, chasmIn } from './dungeon-cave.js';
 import { buildWalls, buildTombGate, buildPillar, buildTombDecor } from './dungeon-tomb.js';
 import { createTraps } from './dungeon-traps.js';
 import { ICO } from './icons.js';
@@ -30,6 +30,7 @@ const LOOKS = {
   // 모래 피라미드: 다듬은 사암 바닥 · 붉은 돌길 · 서쪽 무덤은 달빛(푸른 잿빛), 동쪽 무덤은 햇빛(노랑), 보물 방은 금빛
   parao: { grassA: 0xe9cf9c, grassB: 0xdcbd86, forest: 0x8a6842, dirt: 0xcf9f6a, sun: 0xf6e2b0, cave: 0xd9a24a, tint: [0xe9cf9c, 0xcdb084, 0xe6d2a8, 0xa9b4c8, 0xf6dc94, 0xf0cc6a, 0xe6bd78], autumn: 0 },
   // 김 서린 온천 굴: 눈 덮인 바닥 · 둘레는 푸른 잿빛 바위 · 얼음방은 하늘빛, 찬물 방은 푸름, 뜨거운 김 방은 살굿빛, 온천탕은 따뜻한 돌빛
+  yeonyong: { grassA: 0xeaf1f7, grassB: 0xd9e6f0, forest: 0x74869c, dirt: 0xc2cfdb, sun: 0xf3f9fd, cave: 0x9db1c6, tint: [0xeaf1f7, 0xdfeaf3, 0xd2e6f4, 0xe6eef6, 0xc6e2f4, 0xd9e6f2, 0xcfe0f0], autumn: 0 }, // 바람 끝 둥지: 눈과 하늘빛
   oncheon: { grassA: 0xe6eef4, grassB: 0xd3e0ea, forest: 0x6f8096, dirt: 0xb9c6d2, sun: 0xeef6fb, cave: 0x8fa3b8, tint: [0xe6eef4, 0xdbe8f1, 0xc9e6f5, 0xb9d3ea, 0xf1d9cc, 0xe3dcd6, 0xe9d6c2], autumn: 0 },
   eomgom: { grassA: 0x86b48e, grassB: 0x6f9f80, forest: 0x35513f, dirt: 0xa08c68, sun: 0xa9d6b2, cave: 0x6e5a45, tint: [0x8fbf98, 0x7aae8c, 0x7cbaa8, 0x8a9e7a, 0x93a87a, 0x5f8468, 0x5f8468, 0x5f8468, 0x6f9172], autumn: 0, dark: 0.2 },
 };
@@ -488,7 +489,7 @@ function* buildSlot(group, k, kind) {
   yield;
   const clues = D.links.filter((L) => D.ways.includes(L.b)).map((L) => buildClue(L, sx));
   for (const c of clues) group.add(c.group);
-  for (const b of D.blocks ?? []) if (b.look !== 'glass' && b.look !== 'mirror') group.add((b.look === 'rock' ? buildRockBlock : b.look === 'pillar' ? buildPillar : buildStump)(sx + b.dx, DG.z + b.dz, b.r)); // 큰 모래시계(glass)·거울(mirror)은 dungeon-traps.js 가
+  for (const b of D.blocks ?? []) if (b.look !== 'glass' && b.look !== 'mirror') group.add((b.look === 'rock' ? buildRockBlock : b.look === 'ice' ? buildIcePillar : b.look === 'pillar' ? buildPillar : buildStump)(sx + b.dx, DG.z + b.dz, b.r)); // 큰 모래시계(glass)·거울(mirror)은 dungeon-traps.js 가
   yield;
   const gates = D.links.map((L) => {
     if (!L.need && !L.way) return null; // 문이 없는 길

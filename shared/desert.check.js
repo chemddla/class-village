@@ -158,10 +158,10 @@ console.log(`desert.check (몬스터): ok — 무리 ${DESERT_MONSTERS.length} �
   const W = await import('./world.js');
   const { MATS } = await import('./ages.js');
   const { STOPS, stopArrive, stopCamel } = await import('./desert.js');
-  const { DESERT_GATHER: G, WORLD, treeWoodKind, rockStone, rollWood, WOOD_BY_ID, MUSH_BY_ID, FRUIT_HEAL, flowerSpotItem, TREES_DOWN, STUMPS_GONE, ROCKS_GONE, waterNear, waterAt, rollFish, FISH, FISH_ALL, BUGS, BUGS_ALL, RELICS, pickFossil } = W;
+  const { DESERT_GATHER: G, MOUNT_GATHER, WORLD, treeWoodKind, rockStone, rollWood, WOOD_BY_ID, MUSH_BY_ID, FRUIT_HEAL, flowerSpotItem, TREES_DOWN, STUMPS_GONE, ROCKS_GONE, waterNear, waterAt, rollFish, FISH, FISH_ALL, BUGS, BUGS_ALL, RELICS, pickFossil } = W;
   assert.ok(G.trees.length >= 120 && G.rocks.length >= 80 && G.plants.length >= 100, `사막 채집 수 ${G.trees.length}/${G.rocks.length}/${G.plants.length}`);
-  assert.equal(G.base.trees + G.trees.length, WORLD.trees.length, '나무는 목록 맨 뒤');
-  assert.equal(G.base.rocks + G.rocks.length, WORLD.rocks.length, '바위는 목록 맨 뒤');
+  assert.equal(G.base.trees + G.trees.length, MOUNT_GATHER.base.trees, '나무는 목록 뒤 (그 뒤에는 설산 나무만)');
+  assert.equal(G.base.rocks + G.rocks.length, MOUNT_GATHER.base.rocks, '바위는 목록 뒤 (그 뒤에는 설산 바위만)');
   assert.ok(WORLD.trees.slice(0, G.base.trees).every((t) => !inDesert(t.x, t.z)) && WORLD.rocks.slice(0, G.base.rocks).every((t) => !inDesert(t.x, t.z)), '사막 것은 뒤에만');
   assert.equal(G.trees.filter((t) => t.kind === 8).length, DESERT_MAP.palms.length, '오아시스 야자수는 모두 벨 수 있다');
   for (const [k, t] of G.trees.entries()) {

@@ -139,3 +139,38 @@ console.log(`설산 땅 점검 통과: 절벽 바위 ${MOUNT_MAP.cliffs.length} 
   assert.ok(fast > 20 && slow > 20, `비탈이 너무 적음 ${fast} ${slow}`);
   console.log(`설산 이정표 점검 통과: 이정표 ${M.MOUNT_STOPS.length} · 남쪽으로 빠른 칸 ${fast} · 북쪽으로 느린 칸 ${slow}`);
 }
+
+// ── 설산 채집 · 얼음낚시 · 곤충 · 얼음 속 보물 (docs/설산_사냥터_설계.md 7장) ──
+{
+  const W = await import('./world.js');
+  const { MOUNT_GATHER: G, WORLD, treeWoodKind, rockStone, rollWood, WOOD_BY_ID, MUSH_BY_ID, FRUIT_HEAL, waterNear, waterAt, rollFish, FISH_ALL, BUGS_ALL, ICE_FINDS, DESERT_RELICS, RELICS, pickFossil, groundKind, isBlocked, gatherLv, GATHER_LV } = W;
+  const { FISH_HOLES, FISH_HOLE_R, lakeIn } = await import('./mountain.js');
+  assert.ok(G.trees.length >= 90 && G.rocks.length >= 80 && G.plants.length >= 90, `설산 채집 수 ${G.trees.length}/${G.rocks.length}/${G.plants.length}`);
+  assert.equal(G.base.trees + G.trees.length, WORLD.trees.length, '설산 나무는 목록 맨 뒤 (저장된 번호가 밀리지 않게)');
+  assert.equal(G.base.rocks + G.rocks.length, WORLD.rocks.length, '설산 바위는 목록 맨 뒤');
+  assert.ok(WORLD.trees.slice(0, G.base.trees).every((t) => !inMount(t.x, t.z)) && WORLD.rocks.slice(0, G.base.rocks).every((t) => !inMount(t.x, t.z)), '설산 것은 뒤에만');
+  for (const [k, t] of G.trees.entries()) {
+    const i = G.base.trees + k, kind = treeWoodKind(i);
+    assert.ok(inMount(t.x, t.z) && ['sbirch', 'snowpine'].includes(kind), '설산 나무');
+    assert.ok(isBlocked(t.x, t.z, 0.1), '나무는 길을 막는다');
+    for (let n = 0; n < 12; n++) { const w = WOOD_BY_ID[rollWood(i)]; assert.ok(w.id === 'branch' || w.id === 'goldwood' || w.tree === kind || (!w.tree && w.mount), `설산 나무에서 ${w.name}`); }
+  }
+  for (const [k, o] of G.rocks.entries()) assert.ok(inMount(o.x, o.z) && rockStone(G.base.rocks + k).mount, '설산 바위는 얼음돌');
+  assert.ok(G.rocks.some((o) => o.stone === 'blueice') && G.rocks.some((o) => o.stone === 'whiteice'), '얼음돌 두 가지');
+  assert.ok(G.plants.every((o) => MUSH_BY_ID[o.m]?.mount && inMount(o.x, o.z)) && FRUIT_HEAL.winter_berry, '겨울딸기는 먹을 수 있다');
+  for (const h of FISH_HOLES) {
+    assert.ok(lakeIn(h.x, h.z) > FISH_HOLE_R + 1, '얼음 구멍은 호수 얼음 위');
+    assert.equal(waterAt(h.x, h.z), 'ice'); assert.equal(waterNear(h.x + FISH_HOLE_R + 0.8, h.z), 'ice');
+    assert.ok(!isBlocked(h.x + FISH_HOLE_R + 0.8, h.z, 0.3), '구멍 곁에 설 수 있다');
+  }
+  assert.equal(waterNear(-870, 375), null, '호수 한가운데는 낚시터가 아니다');
+  const ice = FISH_ALL.filter((f) => f.where === 'ice');
+  assert.deepEqual(ice.map((f) => f.rarity), ['common', 'uncommon', 'rare', 'legend']);
+  for (let n = 0; n < 50; n++) assert.equal(rollFish('ice').where, 'ice');
+  assert.equal(BUGS_ALL.filter((b) => b.mount).length, 5);
+  assert.equal(ICE_FINDS.length, 3); assert.equal(DESERT_RELICS.length + ICE_FINDS.length, RELICS.length);
+  for (let n = 0; n < 50; n++) assert.ok(pickFossil(Math.random, ICE_FINDS).mount);
+  assert.equal(groundKind(-950, 520), 'snow'); assert.equal(groundKind(-870, 375), null, '호수 얼음은 못 판다');
+  for (const id of ['sbirch', 'mhard', 'whiteice', 'smelt', 'snowfly', 'ice_bell']) assert.equal(gatherLv(id), GATHER_LV.mount, `${id} 채집 레벨`);
+}
+console.log('설산 채집 확인');

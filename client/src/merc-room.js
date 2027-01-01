@@ -114,7 +114,7 @@ function roomGeometry() {
     for (const a of [0.4, 2.5, 4.6]) parts.push(paint(new THREE.CylinderGeometry(0.012, 0.018, 0.2, 6).translate(x + Math.cos(a) * 0.07, y + 1.42, z0 + 0.64 + Math.sin(a) * 0.07), WOOD_D));
     for (const [r, c, k] of [[0.3, WOOD_D, 0], [0.26, RED, 1], [0.1, GOLD, 2]]) parts.push(rod(r, 0.06, 'x', x + 0.02 + k * 0.02, y + 0.32, z0 + 0.96, c, 22));
   }
-  // ── 사냥터 지도 탁자: 양피지 지도 (들판·숲·늪, 열리면 사막) · 깃발 핀 · 나침반 · 두루마리 ──
+  // ── 사냥터 지도 탁자: 양피지 지도 (들판·숲·늪, 열리면 사막·설산) · 깃발 핀 · 나침반 · 두루마리 ──
   { const x = -26.9, z = oz + 0.4, top = FLOOR + 0.66;
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(box(0.12, top - FLOOR, 0.12, x + sx * 0.7, (top + FLOOR) / 2, z + sz * 0.44, WOOD_D));
     parts.push(box(1.7, 0.09, 1.2, x, top + 0.02, z, WOOD), box(1.6, 0.06, 0.06, x, FLOOR + 0.2, z, WOOD_D));
@@ -122,7 +122,7 @@ function roomGeometry() {
     parts.push(box(1.36, 0.015, 0.92, x, y, z, 0xf3dfb0), rod(0.035, 0.96, 'z', x - 0.68, y + 0.02, z, 0xe2c78e), rod(0.035, 0.96, 'z', x + 0.68, y + 0.02, z, 0xe2c78e));
     [[-0.36, 0.12, 0.27, 0xa8c86a], [0.08, -0.14, 0.25, 0x5f8f4e], [0.42, 0.16, 0.2, 0x6fa8a0], ...(GROUNDS.desert ? [[0.47, -0.25, 0.16, 0xe6bd72]] : [])].forEach(([dx, dz, r, c], k) => {
       parts.push(paint(new THREE.CylinderGeometry(r, r, 0.012, 20).scale(1.05, 1, 0.85).translate(x + dx, y + 0.012, z + dz), c));
-      parts.push(cyl(0.012, 0.24, x + dx, y + 0.13, z + dz, WOOD_D), box(0.13, 0.08, 0.012, x + dx + 0.07, y + 0.21, z + dz, [RED, NAVY, GOLD, RED][k])); // 깃발 핀
+      parts.push(cyl(0.012, 0.24, x + dx, y + 0.13, z + dz, WOOD_D), box(0.13, 0.08, 0.012, x + dx + 0.07, y + 0.21, z + dz, [RED, NAVY, GOLD, RED, NAVY][k])); // 깃발 핀
     });
     for (const [dx, dz] of [[-0.02, -0.26], [0.16, -0.2], [0.05, -0.04]]) parts.push(cyl(0.05, 0.12, x + dx, y + 0.07, z + dz, 0x3f6e3c, 0.005, 7)); // 숲의 작은 나무
     parts.push(cyl(0.085, 0.04, x - 0.5, y + 0.03, z - 0.3, GOLD), cyl(0.065, 0.045, x - 0.5, y + 0.032, z - 0.3, CREAM), box(0.02, 0.012, 0.1, x - 0.5, y + 0.06, z - 0.3, RED, 0, 0.6)); // 나침반

@@ -38,6 +38,7 @@ import { createParao, PARAO_MOTIONS } from './parao.js';
 import { createSilo, SILO_MOTIONS, SILO_NOTES } from './silo.js';
 import { createIlgak, ILGAK_MOTIONS } from './ilgak.js';
 import { createMaemeo, MAEMEO_MOTIONS } from './maemeo.js';
+import { createYeonyong, YEONYONG_MOTIONS } from './yeonyong.js';
 import { createPit } from './pitgimmick.js';
 import { createSun } from './sungimmick.js';
 import { createTemp } from './tempgimmick.js';
@@ -258,6 +259,22 @@ export const FOREST_BOSS_SPECS = {
     // 금 간 얼음으로 끌어들이기: 체력 70% · 35%. 금 간 판 n 장(반지름 plateR, 가운데 둘레 ringR m)을 솟구치기로 깨게 한다. 그동안 피해를 받지 않음(cap 0)
     gimmick: { kind: 'lure', at: [0.7, 0.35], time: [26, 32], n: [2, 3], plateR: 2.5, slack: 0.7, ringR: 10, cap: 0, down: 6, downMul: 1.5, burst: { r: 8, mul: 1.2 },
       hint: '고래가 얼음 밑으로 숨었어요! 금 간 얼음 위에 서서 그림자를 끌어들여요', downHint: '뿔이 얼음에 끼었어요! 지금 마음껏 때려요', failMsg: '철썩! 물기둥에 맞았어요' },
+  },
+  // 바람 끝 둥지 보스 연 꼬리 용 (shared/dungeon.js DUNGEONS[6] · docs/설산_사냥터_설계.md 5-2): 바람을 읽는 보스. 줄이 끊어져 떠밀려 온 연
+  yeonyong: {
+    dust: 'snowpuff', create: createYeonyong, motions: YEONYONG_MOTIONS, size: 3.0, bodyR: 1.5, speed: 1.7, home: 3,
+    reach: 2.2, // 꼬리 찰싹
+    far: 16,
+    stroke: { len: 10, halfW: 1.0, spread: 0.5, hits: YEONYONG_MOTIONS.stroke.hits, rageHits: YEONYONG_MOTIONS.stroke.rageHits, rageSpread: 0.36, mul: 1.1, fx: 'frost', colors: ['#ff4a3a'] }, // 찬 숨: 세 갈래가 차례로, 화나면 다섯
+    tailR: 6, // 꼬리 휘감기: 긴 꼬리가 둘레를 한 바퀴 쓴다
+    // 돌풍: 용의 북·동·남·서 가운데 한쪽 반원에 바람이 몰아쳐 push m 밀려난다 → 용 반대편으로 넘어간다
+    tide: { r: 12, mul: 1.0, chain: 0, off: 0.3, push: 5, word: '돌풍', wait: '휘이이…', color: '#7fb6e8', fx: ['snowpuff', 'frost'], wash: ['#ffffff', '#dff3ff'] },
+    phaseHp: 0.3, rage: 1.2, // 체력 30% 아래: 빨라지고 찬 숨이 다섯 갈래
+    howlHp: 0.5, minions: ['agiyong'], spillN: 2, // 종이접기 새끼용 둘
+    last: { text: '줄을 묶어 줘서 고마워!', from: 0.7, to: 1.95 }, // 진 뒤에 하는 말
+    // 바람을 마주 보고 감기: 체력 75 · 50 · 25%. 하늘로 떠올라 피해를 받지 않음(cap 0) → 방 가운데 깃발을 읽고 바람이 불어오는 쪽 얼레(가운데에서 padR m, 반지름 r)에 stay 초. need: 난이도마다 감을 수
+    gimmick: { kind: 'reel', at: [0.75, 0.5, 0.25], time: 20, need: [1, 2, 2, 2], padR: 10, r: 1.6, stay: 1.5, cap: 0, down: 7, downMul: 1.5, burst: { r: 6, mul: 1.2 },
+      hint: '용이 하늘로 떠올랐어요! 깃발을 보고 바람이 불어오는 쪽 얼레를 감아요', downHint: '줄이 감겨 용이 끌려 내려왔어요! 지금 마음껏 때려요', failMsg: '쾅! 내리꽂는 용에 맞았어요' },
   },
   // 모래시계 굴 보스 모래시계 개미귀신 (shared/dungeon.js DUNGEONS[3] · 문서 3-1): 개미지옥 한가운데에 묻혀 움직이지 않음. 모래 방향을 읽는 보스
   gaemi: {
@@ -554,7 +571,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
   const hidden = () => key === 'hide' || underwater();
   const durOf = (k) => MO[(phase2 && SP.rageBody?.[k]) || k]?.dur ?? MO[k]?.dur ?? COMMON_MOTIONS[k]?.dur ?? 1; // 화나서 몸 동작이 바뀌면 그 길이로
   const play = (k) => { key = k; motionT = 0; hitDone = false; beatsDone = 0; mseq = (mseq + 1) % 1000; bodyPlay((phase2 && SP.rageBody?.[k]) || k); startMove(k); }; // 화나면 다른 박자의 몸 동작 (rageBody)
-  const BIG_MOVES = new Set(['dash', 'spray', 'splat', 'tail', 'roar', 'burrow', 'hide', 'stroke', 'volley', 'quake', 'dive', 'tongue', 'flop', 'ooze', 'hop', 'tide', 'stretch', 'flip', 'shell', 'burst', 'down', 'ball', 'sun', 'tap']); // 따르는 화면도 맡은 화면과 같은 자리·방향에서 시작
+  const BIG_MOVES = new Set(['dash', 'spray', 'splat', 'tail', 'roar', 'burrow', 'hide', 'stroke', 'volley', 'quake', 'dive', 'tongue', 'flop', 'ooze', 'hop', 'tide', 'stretch', 'flip', 'shell', 'soar', 'burst', 'down', 'ball', 'sun', 'tap']); // 따르는 화면도 맡은 화면과 같은 자리·방향에서 시작
   const busy = () => !isLoop(key) && motionT < durOf(key);
   // 기절로 끊지 않는 동작: 숨기·잠수(몸이 땅속·물속) · 화난 단계 · 졸개 부르기 (중간에 끊기면 상태가 어긋난다)
   const noStun = () => ['burrow', 'hide', 'pop', 'dizzy', 'dive', 'phase', 'call', 'sun', callKey].includes(key) && busy() || hidden() || !!gim?.active;
@@ -819,7 +836,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
     } else if (key === 'dive') {
       if (d < SP.dive.r && hurt(SP.dive.mul, me) && SP.bleed?.dive) onStatus?.('bleed', SP.bleed.dive, '악어 이빨에 물렸어요! 피가 나서 체력이 조금씩 닳아요', STATS);
     } else if (key === 'tide') {
-      if (d < SP.tide.r + 0.3 && Math.abs(wrap(Math.atan2(me.x - px, me.z - pz) - DIRS[tideDir][1])) < PI / 2) hurt(SP.tide.mul, me);
+      if (d < SP.tide.r + 0.3 && Math.abs(wrap(Math.atan2(me.x - px, me.z - pz) - DIRS[tideDir][1])) < PI / 2 && hurt(SP.tide.mul, me) && SP.tide.push && !me.merc) onPush?.(px, pz, SP.tide.push); // (연 꼬리 용의 돌풍은 밀어내기도 한다)
     } else if (key === 'burst' && SP.gimmick.len) { // 줄자: 되감기는 줄 둘레를 끌고 감
       const B = SP.gimmick.burst;
       if (inLane(me, px, pz, heading, SP.gimmick.len, B.halfW)) { if (hurt(B.mul, me) && d > BODY_R + 1.5) onPush?.(px, pz, -(d - BODY_R - 1), SP.gimmick.failMsg); else onHint?.(SP.gimmick.failMsg); }
@@ -981,6 +998,11 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
       if (phase2 && near < SP.quake.rings.at(-1)) can.push('quake', 'quake');
       play(can[Math.floor(r * can.length)]);
       bigCool = (6 + Math.random() * 2) * cool();
+    } else if (kind === 'yeonyong') { // 가까우면 꼬리 휘감기, 조금 떨어지면 찬 숨 · 돌풍
+      const can = ['stroke', 'stroke', 'tide'];
+      if (near < SP.tailR - 0.5) can.push('tail', 'tail', 'tail');
+      play(can[Math.floor(r * can.length)]);
+      bigCool = (5.5 + Math.random() * 2) * cool();
     } else if (kind === 'silo') { // 가까우면 울림 고리 · 멀면 들이받기
       play(near < SP.quake.rings.at(-1) - 1 && r < 0.55 ? 'quake' : 'dash');
       bigCool = (6 + Math.random() * 2) * cool();
@@ -1481,7 +1503,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
         if (k !== key || !isLoop(k)) { mseq = (seq + 999) % 1000; play(k); } // 동작 횟수를 맞춰 물감 자리(rnd)가 맡은 화면과 같게
       }
       seenSeq = seq;
-      if (gim) { gim.unpack(br); br = 0; if (gim.motion && key !== gim.motion && state === 'fight') play(gim.motion); else if (!gim.active && (key === 'shell' || key === 'down')) play('idle'); } // 늦게 와서 동작을 못 튼 화면도 껍데기·무너짐은 맞춤
+      if (gim) { gim.unpack(br); br = 0; if (gim.motion && key !== gim.motion && state === 'fight') play(gim.motion); else if (!gim.active && (key === 'shell' || key === 'soar' || key === 'down')) play('idle'); } // 늦게 와서 동작을 못 튼 화면도 껍데기·무너짐은 맞춤
       if (key === 'hide') { piles.forEach((_, i) => { if ((br >> i & 1) && !(broken >> i & 1)) pileBurst(i); }); broken |= br; } // 남이 부순 더미
       const nh = hp10 / 10;
       if (state !== 'dead' && state !== 'gone' && Math.abs(nh - hp) > 0.05) hp = nh;
@@ -1723,6 +1745,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
       body.setNeedle?.(n ? (n.spin ? 'spin' : n.a) : tiding && motionT >= MO.tide.spin ? DIRS[tideDir][1] : null, n ? '#ffb52e' : tiding ? '#3f8fe8' : '#e5484a');
       body.setBroken?.(gim.puzzle?.broken ?? 0);
       body.setChime?.(gim.chime ?? -1);
+      body.setRage?.(phase2); // 연 꼬리 용: 화나면 찬 숨을 다섯 번 뿜는 몸짓
       if (gim.steam != null) body.setSteam?.(seen || state === 'sleep' ? gim.steam : 0); // 온천지기: 몸 둘레 김
       body.setCracks?.(gim.mode === 'puzzle' ? gim.cracks : gim.mode === 'down' ? 3 : 0);
     }

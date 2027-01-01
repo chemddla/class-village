@@ -1,9 +1,10 @@
 // 곤충 채집 (서버): 마을에 늘 BUG_COUNT 마리쯤의 곤충을 두고 움직이며, 다가오는 학생에 놀라 도망가거나
 // 잠자리채에 잡힌다. 위치는 상태(state.bugs)로 모두에게 같게 보이고, 잡혔는지·도망갔는지는 서버가 정한다.
 import {
-  ANIM, BUGS_ALL, BUG_SHY, RARITY, NET_CATCH, NET_ROOM, BUG_COUNT, FOREST_BUG_COUNT, SWAMP_BUG_COUNT, DESERT_BUG_COUNT, gatherXp, huntXp, levelOf,
-  WORLD, HALF, PLAZA, riverCenterZ, onGrass, toCm, fromCm, FIELD, FIELD_POND, inField, isBlocked, FOREST_GATHER, SWAMP_GATHER, DESERT_GATHER,
+  ANIM, BUGS_ALL, BUG_SHY, RARITY, NET_CATCH, NET_ROOM, BUG_COUNT, FOREST_BUG_COUNT, SWAMP_BUG_COUNT, DESERT_BUG_COUNT, MOUNT_BUG_COUNT, gatherXp, huntXp, levelOf,
+  WORLD, HALF, PLAZA, riverCenterZ, onGrass, toCm, fromCm, FIELD, FIELD_POND, inField, isBlocked, FOREST_GATHER, SWAMP_GATHER, DESERT_GATHER, MOUNT_GATHER,
 } from '../shared/world.js';
+import { MOUNT, SPRING, inMount, mountEdge, mountPathDist, lakeIn } from '../shared/mountain.js';
 import { FOREST, inForest, forestEdge, FOREST_SPRINGS } from '../shared/forest.js';
 import { SWAMP, inSwamp, swampEdge, SWAMP_MAP } from '../shared/swamp.js';
 import { DESERT, OASES, inDesert, desertEdge, desertPathDist } from '../shared/desert.js';
@@ -12,6 +13,7 @@ import { ownList, bagRoom } from '../shared/shop.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const FIELD_SHARE = 0.53; // 새로 나타나는 곤충 중 들판에 나오는 몫 (들판을 반지름 80으로 넓히며 늘림)
+const HOT_SPRING_MAX = 4; // 설산 온천 위에 한꺼번에 나는 모시나비 수
 const DESERT_NEAR = 24; // 사막 곤충은 길에서 이만큼 안에만 (m)
 const RUNNING = 4.0; // 이보다 빠르면 달리는 중 (m/초)
 const WALKING = 0.8; // 이보다 빠르면 걷는 중
@@ -27,7 +29,7 @@ export function setupBugs(room, Bug, speedOf) {
 
   // 희귀도를 먼저 뽑고(흔할수록 잘 나옴) 그중 하나. 전설은 한 번에 한 마리까지
   // region: '' 마을·들판 · 'forest' 깊은 숲 · 'swamp' 안개 늪 · 'desert' 모래바람 사막 곤충끼리만 뽑는다
-  const regionOf = (sp) => (sp.desert ? 'desert' : sp.swamp ? 'swamp' : sp.forest ? 'forest' : '');
+  const regionOf = (sp) => (sp.mount ? 'mount' : sp.desert ? 'desert' : sp.swamp ? 'swamp' : sp.forest ? 'forest' : '');
   function pickSpecies(region = '') {
     const legendOut = [...sims.values()].some((s) => s.sp.rarity === 'legend' && regionOf(s.sp) === region);
     const all = BUGS_ALL.filter((b) => regionOf(b) === region);
@@ -45,7 +47,8 @@ export function setupBugs(room, Bug, speedOf) {
   const swampOk = (x, z) => inSwamp(x, z) && swampEdge(x, z) > 2 && !isBlocked(x, z, 0.3); // 안개 늪 땅 (나무·웅덩이·물길 밖)
   const desertOk = (x, z) => inDesert(x, z) && desertEdge(x, z) > 2 && desertPathDist(x, z) < DESERT_NEAR && !isBlocked(x, z, 0.3); // 사막은 넓어서 길 둘레에만
   // 마을·들판 밖 사냥터(깊은 숲·안개 늪·사막): 네모 · 설 수 있는 땅 · 채집 나무
-  const WILD = { forest: { R: FOREST, ok: forestOk, G: FOREST_GATHER }, swamp: { R: SWAMP, ok: swampOk, G: SWAMP_GATHER }, desert: { R: DESERT, ok: desertOk, G: DESERT_GATHER } };
+  const mountOk = (x, z) => inMount(x, z) && mountEdge(x, z) > 2 && mountPathDist(x, z) < DESERT_NEAR && lakeIn(x, z) < -1 && !isBlocked(x, z, 0.3); // 설산도 길 둘레 눈밭에만 (호수 얼음 위는 빼고)
+  const WILD = { forest: { R: FOREST, ok: forestOk, G: FOREST_GATHER }, swamp: { R: SWAMP, ok: swampOk, G: SWAMP_GATHER }, desert: { R: DESERT, ok: desertOk, G: DESERT_GATHER }, mount: { R: MOUNT, ok: mountOk, G: MOUNT_GATHER } };
   const wildOf = (sp) => WILD[regionOf(sp)];
   function wildSpot({ R, ok }, tries = 60) {
     for (let i = 0; i < tries; i++) {
@@ -137,7 +140,8 @@ export function setupBugs(room, Bug, speedOf) {
     const W = wildOf(sp), { G } = W;
     if (sp.move === 'fly') {
       if (sp.where) {
-        const list = sp.where === 'pool' ? SWAMP_MAP.pools : sp.where === 'oasis' ? OASES : FOREST_SPRINGS;
+        const list = sp.where === 'pool' ? SWAMP_MAP.pools : sp.where === 'oasis' ? OASES : sp.mount ? [SPRING] : FOREST_SPRINGS; // spring: 깊은 숲은 샘 셋 · 설산은 온천 하나 (김 위)
+        if (sp.mount && [...sims.values()].filter((o) => o.spring === SPRING).length >= HOT_SPRING_MAX) return null; // 온천은 하나뿐이라 다 몰린다: 넘치면 다른 곤충으로
         const w = list[Math.floor(Math.random() * list.length)];
         s.spring = w;
         s.hx = w.x + rnd(-1.5, 1.5);
@@ -331,6 +335,7 @@ export function setupBugs(room, Bug, speedOf) {
   for (let i = 0; i < FOREST_BUG_COUNT; i++) spawn('forest'); // 깊은 숲 곤충
   for (let i = 0; i < SWAMP_BUG_COUNT; i++) spawn('swamp'); // 안개 늪 곤충
   if (DESERT_READY) for (let i = 0; i < DESERT_BUG_COUNT; i++) spawn('desert'); // 사막 곤충 (닫혀 있으면 아무도 못 보므로 안 둔다)
+  for (let i = 0; i < MOUNT_BUG_COUNT; i++) spawn('mount'); // 설산 곤충 (몬스터처럼 늘 둔다: 닫혀 있어도 시험 서버에서 /go mount 로 들어간다)
 
   // 잠자리채 휘두르기: 그물 테가 지나간 길 [[x, y, z](cm), ...]. 그 길에서 NET_CATCH 안에 든 곤충 중 가장 가까운 것을 잡는다
   // (각도·높이가 맞아야 잡힌다. 길은 캐릭터 둘레 NET_ROOM 안의 점만 믿는다)

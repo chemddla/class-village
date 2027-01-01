@@ -132,6 +132,21 @@ const SKINS = {
     tail: { r: 1.45, paint: rings(5, 0.36, 0.84), pts: [[0, 0, 0], [0.006, -0.025, -0.035], [0.02, -0.045, -0.085], [0.04, -0.045, -0.145], [0.065, -0.005, -0.19], [0.085, 0.055, -0.195], [0.095, 0.105, -0.17]] },
     build: { wide: 1.12, leg: 0.95, arm: 0.98, head: 1.03 },
   },
+  // 눈송이: 눈처럼 흰 몸에 귀·얼굴 가운데·발·꼬리 끝만 잿빛 밤색 (샴의 포인트), 맑은 하늘빛 눈, 쫑긋한 귀, 날렵한 몸
+  mount1: {
+    from: 'siamese', fur: '#f6f1ea', stripe: '#6f5f62', cream: '#e3d6cc', white: '#fffdf8', iris: ['#e6f6ff', '#55a6e2'], face: 'pretty', lips: 'smile', blush: true,
+    ear: { w: 0.135, h: 0.15, tip: 0.016, a: 1.02, th: 0.27, out: 0.6 },
+    tail: { r: 1.25, fluff: 0.1, pts: [[0, 0, 0], [0.006, -0.02, -0.035], [0.02, -0.04, -0.09], [0.035, -0.04, -0.16], [0.05, 0.01, -0.215], [0.07, 0.08, -0.225], [0.095, 0.14, -0.2]] },
+    build: { wide: 0.96, leg: 1.1, arm: 1.02, head: 1.0 },
+  },
+  // 고드름: 까만 몸에 흰 가슴·주둥이·발 (턱시도), 얼음빛 눈, 작고 둥근 귀, 굵은 꼬리, 떡 벌어진 큰 몸
+  mount2: {
+    from: 'black', fur: '#34343c', stripe: '#34343c', cream: '#45454e', white: '#fbfaf6', iris: ['#e4f7ff', '#6fbbe8'], irisRim: ['#2f74a8', '#1b4468'], irisShade: '20,40,65', face: 'cool',
+    head: { w: 1.02, cheek: 0.03 }, muzzle: 1.05,
+    ear: { w: 0.12, h: 0.105, tip: 0.035, a: 1.08, th: 0.3, out: 0.7 },
+    tail: { r: 1.6, fluff: 0.08, pts: [[0, 0, 0], [0.006, -0.025, -0.035], [0.02, -0.045, -0.085], [0.04, -0.045, -0.145], [0.065, -0.005, -0.19], [0.085, 0.055, -0.195], [0.095, 0.105, -0.17]] },
+    build: { wide: 1.1, leg: 1.02, head: 0.99 },
+  },
 };
 export const MERC_COATS = {};
 for (const [id, { from, ...skin }] of Object.entries(SKINS)) CAT_COATS[(MERC_COATS[id] = `merc_${id}`)] = { ...CAT_COATS[from], short: undefined, fine: true, softFace: true, ...skin, label: MERC_COATS[id] }; // label 은 털 그림을 모아 두는 이름이라 저마다 다르게
@@ -571,6 +586,57 @@ const WEAR = {
     }
     K.wrap({ y0: 0.215, y1: 0.195, cols: 41, rows: 2, color: DARK, line: 0.003, r: (t, a, y) => K.body(y, a) + 0.031, drop: (a) => 0.075 * Math.sin(a) + 0.045 }); // 양산 멜빵
     K.boots('#a5713f', '#e6cf9a', 0.08);
+  },
+  // 용병 눈송이: 방울 달린 빨간 털실 모자 · 줄무늬 목도리 · 눈꽃을 수놓은 하늘빛 누빔 조끼 · 흰 털을 두른 장화
+  mount1(K) {
+    const { rig } = K, RED = '#d8483f', SNOW = '#fdfaf3', SKY = '#7fb9dc', DEEP = '#3f7fa8';
+    const flake = (g, x, y, q, c = 'rgba(255,255,255,.9)') => { for (let k = 0; k < 3; k++) { const a = (k * PI) / 3; line(g, c, 3, [[x - Math.cos(a) * q, y - Math.sin(a) * q], [x + Math.cos(a) * q, y + Math.sin(a) * q]]); } }; // 눈꽃: 엇갈린 줄 셋
+    // 털실 모자: 세로 골이 진 빨간 모자에 흰 접단, 꼭대기에 흰 방울
+    K.cap({ t1: 0.3, rows: 10, cols: 61, color: cloth(RED, { folds: 18, more: (g, W, H) => { for (let k = 0; k < 9; k++) flake(g, ((k + 0.5) / 9) * W, H * 0.62, 9); } }), off: (t) => 0.016 + 0.016 * (1 - t) });
+    K.cap({ t0: 0.255, t1: 0.325, rows: 5, cols: 61, color: cloth(SNOW, { h: 64, folds: 26 }), off: (t) => 0.02 + 0.012 * Math.sin(PI * t), line: 0.004 });
+    K.onSkull(new THREE.SphereGeometry(0.038, 16, 12), 0, 0.012, 0.045, SNOW, 0.005);
+    K.shorts('#54637e', SNOW, null, true); K.knees('#54637e');
+    K.vest(cloth(SNOW, { weave: 6 }), { y1: 0.18, off: 0.003 });
+    K.sleeves(SNOW, RED);
+    K.vest(cloth(SKY, { h: 160, stitch: SNOW, more: (g, W, H) => { // 누빔: 가로 바느질과 눈꽃
+      for (const y of [0.3, 0.52, 0.74]) line(g, 'rgba(40,80,120,.28)', 3, [[0, H * y], [W, H * y]]);
+      for (let k = 0; k < 8; k++) flake(g, ((k + 0.5) / 8) * W, H * (k % 2 ? 0.41 : 0.63), 10);
+    } }), { open: 0.3, y1: 0.168, off: 0.012, flare: 0.02 });
+    for (const s of [-1, 1]) K.wrap({ y0: 0.362, y1: 0.168, a0: s * 0.3 - 0.05, a1: s * 0.3 + 0.05, rows: 10, cols: 3, skin: true, color: DEEP, r: (t, a, y) => K.body(y, a) + 0.015 + 0.02 * t * t }); // 앞섶 단
+    K.belt(LEATHER, 0.192, BRONZE); K.pouch(1.05, '#a8713f'); K.pouch(-1.05, '#8a5c38');
+    // 목도리: 빨강·하양 줄무늬를 한 바퀴 두르고 두 자락을 가슴 옆으로 늘어뜨린다
+    const STRIPE = (w, h) => cloth(RED, { w, h, more: (g, W, H) => { g.fillStyle = SNOW; if (W > H) for (let k = 0; k < 12; k++) g.fillRect(((k + 0.25) / 12) * W, 0, W / 24, H); else for (let k = 0; k < 6; k++) g.fillRect(0, ((k + 0.25) / 6) * H, W, H / 12); } });
+    K.wrap({ y0: 0.37, y1: 0.322, cols: 41, rows: 5, color: STRIPE(512, 64), r: (t) => [0.09 + 0.024 * Math.sin(PI * t) + 0.01 * t, 0.08 + 0.024 * Math.sin(PI * t) + 0.012 * t] });
+    for (const [x, l] of [[0.046, 1], [0.074, 0.72]]) K.stick(rig.spine, ribbon([V(x, 0.34, K.front(0.33, 0.03)), V(x + 0.008, 0.3, K.front(0.3, 0.036)), V(x + 0.014, 0.34 - 0.115 * l, K.front(0.25, 0.04))], (t) => 0.017 + 0.004 * t, V(1, 0, -0.25).normalize(), 0.006), STRIPE(64, 256), 0.004);
+    K.badge(rig.spine, -0.052, 0.262, K.front(0.262, 0.016), BRONZE, 0.95, -0.45);
+    K.boots('#8a5c38', SNOW, 0.082);
+    for (const [foot, x] of K.legs) K.stick(foot, mergeGeometries(Array.from({ length: 7 }, (_, k) => { const a = (k / 7) * 2 * PI; return new THREE.SphereGeometry(0.016, 10, 8).translate(x + Math.sin(a) * 0.053, 0.08, 0.001 + Math.cos(a) * 0.053); })), SNOW, 0.004); // 장화 목의 흰 털
+  },
+  // 용병 고드름: 흰 털 테를 두른 남색 털모자와 얼음 조각 · 북슬한 흰 털깃의 남색 망토 · 은빛 누빔 갑옷 조끼
+  mount2(K) {
+    const { rig } = K, NAVY = '#33446e', ICE = '#bfe3f2', FUR = ['#f6f3ec', '#e4e2dc', '#fffdf8'], STEEL = '#8b98ad';
+    K.cap({ t1: 0.3, rows: 10, cols: 61, color: cloth(NAVY, { folds: 12, weave: 7 }), off: (t) => 0.015 + 0.012 * (1 - t) });
+    K.cap({ t0: 0.24, t1: 0.33, rows: 6, cols: 61, color: FUR[0], off: (t) => 0.02 + 0.02 * Math.sin(PI * t), line: 0.005 }); // 털 테
+    K.onSkull(new THREE.SphereGeometry(0.024, 4, 2).scale(0.8, 1.25, 0.5), 0, 0.285, 0.046, ICE, 0.004); // 이마의 얼음 조각
+    K.onSkull(new THREE.SphereGeometry(0.005, 8, 6), 0.03, 0.27, 0.056, '#ffffff', 0);
+    K.shorts('#2f3a57'); K.knees('#2f3a57');
+    K.vest(cloth(STEEL, { h: 160, stitch: '#dfe5ee', more: (g, W, H) => { // 누빔 갑옷: 마름모 바느질과 은 못
+      for (let k = -4; k < 20; k++) for (const s of [-1, 1]) line(g, 'rgba(30,40,70,.32)', 3, [[(k / 16) * W, 0], [((k + s * 4) / 16) * W, H]]);
+      for (let k = 0; k < 16; k++) dot(g, SILVER, ((k + 0.5) / 16) * W, H * (k % 2 ? 0.3 : 0.7), 5);
+    } }), { y1: 0.17, off: 0.01, flare: 0.016 });
+    K.sleeves(NAVY, FUR[0]);
+    K.belt(DARK, 0.194, SILVER); K.pouch(-1.1, '#5d4a3c');
+    // 망토: 등 뒤로 길게, 밑단에 얼음빛 물결과 고드름 무늬
+    const CLOAK = cloth(NAVY, { w: 1024, h: 256, folds: 9, weave: 8, more: (g, W, H) => {
+      wave(g, 'rgba(191,227,242,.8)', 6, W, H * 0.8, 7, 9);
+      g.fillStyle = 'rgba(191,227,242,.85)';
+      for (let k = 0; k < 18; k++) { const x = ((k + 0.5) / 18) * W, l = H * (0.1 + 0.05 * Math.sin(k * 2.3) ** 2); g.beginPath(); g.moveTo(x - 9, H * 0.84); g.lineTo(x + 9, H * 0.84); g.lineTo(x, H * 0.84 + l); g.fill(); }
+    } });
+    K.cape({ y0: 0.345, y1: 0.1, a0: PI - 1.6, a1: PI + 1.6, w: [0.112, 0.178], d: [0.082, 0.15], folds: 6, color: CLOAK, trim: ICE, drop: K.overTail(0.075) });
+    K.puffs(14, 0.332, 0.106, 0.093, 0.033, FUR, 0.24, 0.008);
+    K.puffs(12, 0.36, 0.088, 0.078, 0.027, [FUR[2], FUR[0]], 0.2);
+    K.badge(rig.spine, 0, 0.3, ZC + 0.132, BRONZE, 1.1);
+    K.boots('#3b4662', FUR[0], 0.085);
   },
 };
 

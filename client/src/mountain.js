@@ -3,7 +3,7 @@
 // 사막처럼 넓어서 게임을 켤 때 만들지 않고 처음 들어갈 때 만든다 (main.js showMount). 설산 안에 있을 때만 보인다
 import * as THREE from 'three';
 import {
-  MOUNT, MOUNT_EDGE, MOUNT_MID, MOUNT_MAP, MOUNT_PATH_HALF, RESTS, LODGE, SPRING, SHELTER, LAKE, MILL, TOWERS, FISH_HUT, FISH_HOLES, FALLS, BIG_BONES, ICE_GATE, CREVASSE, BRIDGE, SUMMIT_FLAG, CAMPFIRES,
+  MOUNT, MOUNT_EDGE, MOUNT_MID, MOUNT_MAP, MOUNT_PATH_HALF, RESTS, LODGE, SPRING, SHELTER, LAKE, MILL, TOWERS, FISH_HUT, FISH_HOLES, FISH_HOLE_R, FALLS, BIG_BONES, ICE_GATE, CREVASSE, BRIDGE, SUMMIT_FLAG, CAMPFIRES,
   mountEdge, mountPathDist, mountZone, cliffZ, lakeIn, crevasseIn, driftIn,
 } from '../../shared/mountain.js';
 import { PORTALS, terrainH } from '../../shared/world.js';
@@ -212,10 +212,12 @@ function fishParts() {
   for (let i = 0; i < 8; i++) parts.push(paint(new THREE.CylinderGeometry(0.06, 1.75, 2.5, 1, 1, true, i * Math.PI / 4, Math.PI / 4).translate(0, 1.25, 0), i % 2 ? 0xd8604a : 0xfbeed2));
   parts.push(paint(new THREE.CylinderGeometry(0.04, 0.04, 0.8, 5).translate(0, 2.8, 0), WOOD_D), paint(new THREE.SphereGeometry(0.12, 6, 5).translate(0, 3.25, 0), 0xf0c14b));
   const out = at(parts, FISH_HUT);
-  for (const h of FISH_HOLES) out.push(paint(new THREE.CylinderGeometry(0.62, 0.62, 0.04, 14).translate(h.x, 0.03, h.z), 0x2f5f86), paint(new THREE.TorusGeometry(0.66, 0.09, 4, 14).rotateX(Math.PI / 2).translate(h.x, 0.05, h.z), WHITE),
-    paint(new THREE.CylinderGeometry(0.03, 0.03, 1.3, 4).rotateZ(0.9).translate(h.x + 0.7, 0.45, h.z + 0.2), WOOD_D));
+  for (const h of FISH_HOLES) out.push(paint(new THREE.TorusGeometry(FISH_HOLE_R + 0.06, 0.11, 4, 20).rotateX(Math.PI / 2).translate(h.x, 0.05, h.z), WHITE),
+    paint(new THREE.CylinderGeometry(0.03, 0.03, 1.3, 4).rotateZ(0.9).translate(h.x + FISH_HOLE_R + 0.2, 0.45, h.z + 0.2), WOOD_D)); // 구멍 하나하나가 낚시터 (shared/world.js waterNear 'ice')
   return out;
 }
+// 얼음 구멍 속의 물: 따로 그려 눈이 덮이지 않게 한다 (함께 그리면 윗면이라 하얗게 눈이 쌓여 구멍으로 안 보인다)
+const holeWater = () => merge(FISH_HOLES.map((h) => paint(new THREE.CylinderGeometry(FISH_HOLE_R, FISH_HOLE_R, 0.04, 20).translate(h.x, 0.03, h.z), 0x2f5f86)));
 // 얼어붙은 폭포: 절벽을 타고 내린 얼음 줄기와 밑에 얼어붙은 웅덩이
 function fallsParts() {
   const parts = [];
@@ -343,6 +345,7 @@ export function buildMount(scene, { low = false } = {}) {
   putOne(group, springParts(), 2, 0.025);
   putOne(group, shelterParts(), 6);
   putOne(group, fishParts(), 5, 0.03);
+  group.add(cullMesh(new THREE.Mesh(holeWater(), noSnow(toon(0xffffff, { vertexColors: true })))));
   putOne(group, fallsParts(), 26, 0.05);
   putOne(group, bonesParts(), 9);
   putOne(group, bridgeParts(), 6, 0.025);

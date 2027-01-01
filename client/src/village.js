@@ -13,6 +13,7 @@ import { RUNE_BY_ID } from '../../shared/runes.js';
 import { inForest, FOREST_SPRINGS } from '../../shared/forest.js';
 import { SWAMP_MAP, inSwamp } from '../../shared/swamp.js';
 import { inDesert, OASES } from '../../shared/desert.js';
+import { FISH_HOLES, FISH_HOLE_R, inMount } from '../../shared/mountain.js';
 import { VISITS } from '../../shared/house.js';
 import { buildPortal } from './portal.js';
 import { drawFossil } from './fossil-art.js';
@@ -961,6 +962,9 @@ function buildRocks(group) {
 // 손바닥 선인장: 넓적한 몸 [x, y, z, 반지름, 기울기] · 그 끝의 열매 [x, y, z, 기울기]
 const PEAR_PAD = [[0, 0.15, 0, 0.16, 0], [0.13, 0.35, 0.01, 0.12, -0.5], [-0.12, 0.36, -0.01, 0.125, 0.45]];
 const PEAR_FRUIT = [[0.02, 0.35, 0.02, 0], [0.17, 0.51, 0.01, -0.5], [0.24, 0.44, 0.01, -0.9], [-0.14, 0.53, -0.01, 0.3], [-0.22, 0.46, -0.01, 0.8]];
+// 겨울딸기 덤불: 눈을 인 낮은 잎 덩어리 [x, y, z, 반지름] · 그 위의 열매 [x, y, z]
+const BERRY_BUSH = [[0, 0.1, 0, 0.16], [0.13, 0.09, 0.06, 0.12], [-0.12, 0.08, 0.05, 0.12], [0.02, 0.09, -0.13, 0.11]];
+const BERRY_FRUIT = [[0.03, 0.27, 0.03], [0.17, 0.2, 0.1], [-0.15, 0.19, 0.09], [0.04, 0.2, -0.17], [-0.06, 0.24, -0.04], [0.11, 0.24, -0.05]];
 // 버섯·늪 풀·선인장 열매 하나의 모양 (땅에 난 것 · 땅에 버린 것)
 function mushGeometry(M) {
   if (M.plant === 'cattail') return mergeGeometries([0, 1, 2].flatMap((k) => { // 부들: 가는 줄기 셋 끝에 갈색 이삭
@@ -973,6 +977,7 @@ function mushGeometry(M) {
     tint(new THREE.SphereGeometry(0.025, 6, 4).translate(0, 0.07, 0), 0xf2c84a),
   ]);
   if (M.plant === 'cactus') return mergeGeometries(PEAR_FRUIT.map(([x, y, z, a]) => tint(new THREE.SphereGeometry(0.05, 7, 5).scale(0.85, 1.25, 0.85).rotateZ(a).translate(x, y, z), M.cap, (c, X, Y) => c.multiplyScalar(0.86 + (Y - y) * 3)))); // 선인장 열매: 아래 선인장 끝에 열린 것만
+  if (M.plant === 'berry') return mergeGeometries(BERRY_FRUIT.map(([x, y, z]) => tint(new THREE.SphereGeometry(0.055, 8, 6).translate(x, y, z), M.cap, (c, X, Y) => c.multiplyScalar(0.85 + (Y - y) * 4)))); // 겨울딸기: 아래 덤불 위에 열린 것만
   if (M.plant === 'root') return mergeGeometries([ // 연근: 진흙에서 마디가 비죽 나온 뿌리 + 둥근 잎 하나
     ...[0, 1, 2].map((k) => tint(new THREE.SphereGeometry(0.045, 8, 6).scale(1.6, 0.9, 0.9).translate(-0.08 + k * 0.08, 0.025, 0), M.cap)),
     tint(new THREE.CylinderGeometry(0.006, 0.006, 0.3, 4).translate(0.05, 0.15, 0), 0x6a8a3a),
@@ -997,6 +1002,7 @@ function buildMushrooms(group) {
   const Y = new THREE.Vector3(0, 1, 0);
   // 손바닥 선인장 (열매를 따도 남는다): 열매와 같은 자리·방향·크기로 둔다
   const padGeo = mergeGeometries(PEAR_PAD.map(([x, y, z, r, a], i) => tint(new THREE.SphereGeometry(r, 10, 7).scale(0.85, 1.12, 0.34).rotateZ(a).translate(x, y, z), i % 2 ? 0x7fb56a : 0x6aa45c, (c, X, Y) => c.multiplyScalar(0.82 + Y * 0.5))));
+  const bushGeo = mergeGeometries(BERRY_BUSH.map(([x, y, z, r], i) => tint(new THREE.SphereGeometry(r, 9, 6).scale(1, 0.8, 1).translate(x, y, z), i % 2 ? 0x4f8a5a : 0x3f7a50, (c, X, Y) => (Y > y + r * 0.25 ? c.set(0xf4f8fb) : c.multiplyScalar(0.85 + Y * 1.2))))); // 겨울딸기 덤불 (열매를 따도 남는다): 위쪽은 눈
   const glowMat = basic(0xffffff, { vertexColors: true });
   const mat = toon(0xffffff, { vertexColors: true });
   const at = [];
@@ -1009,7 +1015,7 @@ function buildMushrooms(group) {
       return m.compose(pos.set(f.x, 0, f.z), q, sc.setScalar(f.s * 1.6));
     };
     const geo = mushGeometry(M);
-    if (M.plant === 'cactus') instancedCells(group, list.map((o) => o.f), (n) => addOutline(new THREE.InstancedMesh(padGeo, mat, n), 0.02), (mesh, j, k) => mesh.setMatrixAt(j, pose(k)), { tall: 0 });
+    if (M.plant === 'cactus' || M.plant === 'berry') instancedCells(group, list.map((o) => o.f), (n) => addOutline(new THREE.InstancedMesh(M.plant === 'berry' ? bushGeo : padGeo, mat, n), 0.02), (mesh, j, k) => mesh.setMatrixAt(j, pose(k)), { tall: 0 });
     const slot = instancedCells(group, list.map((o) => o.f), (n) => { const mesh = new THREE.InstancedMesh(geo, M.glow ? glowMat : mat, n); return M.glow ? mesh : addOutline(mesh, 0.02); },
       (mesh, j, k) => mesh.setMatrixAt(j, pose(k)), { tall: 0, near: 8, far: 30, cell: 15 });
     list.forEach(({ i }, k) => { at[i] = [slot[k], () => pose(k)]; });
@@ -1634,6 +1640,22 @@ function fossilParts(fo) {
       for (let k = 0; k < 4; k++) parts.push(tint(new THREE.BoxGeometry(0.05, 0.02, 0.035).translate(0.125 - k * 0.008, 0.03, -0.09 + k * 0.055), k % 2 ? C : 0x2f6fb0)); // 두건 줄무늬
       parts.push(tint(new THREE.SphereGeometry(0.022, 8, 5).scale(1.6, 0.6, 0.9).translate(0.045, 0.086, -0.02), 0xffffff), tint(new THREE.SphereGeometry(0.011, 6, 4).translate(0.045, 0.1, -0.02), 0x24343c));
       parts.push(tint(new THREE.BoxGeometry(0.075, 0.012, 0.014).translate(0.045, 0.092, -0.052), 0x2f6fb0), tint(new THREE.BoxGeometry(0.05, 0.01, 0.014).rotateY(0.15).translate(0.022, 0.083, 0.06), 0xa8752a)); // 눈썹 · 입
+      return parts;
+    }
+    case 'cone': { // 얼어붙은 솔방울: 비늘이 층층이 겹친 솔방울에 얼음 조각이 붙어 있다
+      const parts = [];
+      for (let k = 0; k < 5; k++) parts.push(tint(new THREE.ConeGeometry(0.1 - k * 0.014, 0.09, 9).translate(0, 0.045 + k * 0.045, 0), C, (c, x, y) => c.multiplyScalar(0.78 + (k % 2) * 0.16 + y * 0.6)));
+      for (const [x, y, z, s] of [[0.09, 0.05, 0.03, 0.05], [-0.07, 0.13, -0.05, 0.04], [0.03, 0.22, 0.06, 0.035]]) parts.push(tint(new THREE.OctahedronGeometry(s).translate(x, y, z), 0xcfefff));
+      return parts;
+    }
+    case 'bell': // 옛 썰매 방울: 둥근 놋쇠 방울에 가죽 끈 고리, 아래에 갈라진 틈
+      return [tint(new THREE.SphereGeometry(0.11, 14, 10).translate(0, 0.11, 0), C, (c, x, y) => c.multiplyScalar(0.8 + y * 2)),
+        tint(new THREE.BoxGeometry(0.16, 0.014, 0.03).translate(0, 0.045, 0.09), 0x5a4020), tint(new THREE.SphereGeometry(0.022, 6, 5).translate(0.075, 0.045, 0.09), 0x5a4020), tint(new THREE.SphereGeometry(0.022, 6, 5).translate(-0.075, 0.045, 0.09), 0x5a4020),
+        tint(new THREE.TorusGeometry(0.045, 0.014, 6, 12).translate(0, 0.24, 0), 0x8a5a36)];
+    case 'iceflower': { // 얼음 속 꽃: 맑은 얼음덩이 속에 핀 분홍 꽃
+      const parts = [tint(new THREE.CylinderGeometry(0.012, 0.012, 0.12, 5).translate(0, 0.07, 0), 0x5fa653), tint(new THREE.SphereGeometry(0.025, 7, 5).translate(0, 0.14, 0), 0xffd84a)];
+      for (let k = 0; k < 5; k++) parts.push(tint(new THREE.SphereGeometry(0.04, 7, 5).scale(1, 0.45, 0.7).translate(0.05, 0.14, 0).rotateY(k * 1.257), C));
+      for (const [x, y, z, s, r] of [[0, 0.02, 0, 0.13, 0], [0.09, 0.03, 0.05, 0.06, 0.6], [-0.1, 0.03, -0.03, 0.055, 1.2]]) parts.push(tint(new THREE.OctahedronGeometry(s).scale(1, 0.45, 1).rotateY(r).translate(x, y, z), 0xcfefff, (c, X, Y) => c.multiplyScalar(0.9 + Y * 1.5)));
       return parts;
     }
     case 'amber': // 주황 덩어리 + 안의 작은 벌레
@@ -2327,6 +2349,11 @@ const LOOT_MODEL = {
     ];
   },
   // 따뜻한 조약돌 (온천 굴 온천지기 원숭이): 김이 오르는 둥글납작한 돌
+  // 연 꼬리 종이 (바람 끝 둥지 연 꼬리 용): 색종이 띠 셋이 이어진 꼬리 토막
+  loot_kitetail(C) {
+    const strip = (color, x, rot) => tint(new THREE.BoxGeometry(0.09, 0.008, 0.045).rotateY(rot).translate(x, 0.012, 0.02 * Math.sin(x * 40)), color);
+    return [strip(C, -0.075, 0.25), strip(0x4f8fe0, 0, -0.2), strip(0xf5d04a, 0.075, 0.25), tint(new THREE.CylinderGeometry(0.003, 0.003, 0.26, 5).rotateZ(Math.PI / 2).translate(0, 0.02, 0), 0xffffff)];
+  },
   loot_warmpebble(C) {
     return [
       tint(new THREE.SphereGeometry(0.1, 14, 10).scale(1.1, 0.55, 0.9).translate(0, 0.055, 0), C, (c, X, Y) => c.multiplyScalar(0.8 + Y * 3.5)),
@@ -2510,7 +2537,7 @@ const LOOT_LEN = {
   loot_foxear: 0.34, loot_sting: 0.36, loot_cactus: 0.3, loot_droplet: 0.28, loot_needle: 0.42, loot_tapelink: 0.42, loot_timesand: 0.4, loot_goldbeard: 0.4, loot_sphinxnose: 0.38,
   loot_frill: 0.36, loot_sandpaper: 0.34, loot_vulture: 0.4, loot_goathorn: 0.36, loot_lens: 0.4, loot_scarab: 0.34, loot_statue: 0.36, loot_wrap: 0.36,
   // 눈꽃 설산
-  loot_yakhair: 0.38, loot_pawfur: 0.38, loot_foldwing: 0.38, loot_eversnow: 0.38, loot_slipper: 0.38, loot_magnet: 0.38, loot_hotstone: 0.38, loot_cranefeather: 0.4, loot_warmpebble: 0.4, loot_tuskshard: 0.4, loot_mammothfur: 0.4, loot_chimebar: 0.4, loot_tapewheel: 0.36, loot_chalk: 0.36, loot_yarn: 0.36, loot_thermo: 0.36,
+  loot_yakhair: 0.38, loot_pawfur: 0.38, loot_foldwing: 0.38, loot_eversnow: 0.38, loot_slipper: 0.38, loot_magnet: 0.38, loot_hotstone: 0.38, loot_cranefeather: 0.4, loot_warmpebble: 0.4, loot_kitetail: 0.4, loot_tuskshard: 0.4, loot_mammothfur: 0.4, loot_chimebar: 0.4, loot_tapewheel: 0.36, loot_chalk: 0.36, loot_yarn: 0.36, loot_thermo: 0.36,
 };
 // 애기곰 보상 상자: 나무 보물 상자 (둥근 뚜껑 · 금빛 띠 · 자물쇠), 난이도가 높을수록 띠·자물쇠 색이 화려함
 const DG_BOX_LOOK = [[0x9c6b3c, 0xd8d0c0], [0x9c6b3c, 0xffd35a], [0x7d4a2a, 0xffd35a], [0x5c2f6b, 0xffd35a]];
@@ -2600,6 +2627,7 @@ function greenItem(f) {
   if (SEED_BY_ID[item]) return mergeGeometries(seedPacketParts(SEED_BY_ID[item]));
   const M = MUSH_BY_ID[item];
   if (!M) return null;
+  if (M.plant === 'berry') return mergeGeometries([[-0.07, 0.07, 0.03], [0.07, 0.07, -0.02], [0, 0.07, 0.11], [0, 0.17, 0.03]].map(([x, y, z]) => tint(new THREE.SphereGeometry(0.075, 10, 8).translate(x, y, z), M.cap, (c, X, Y) => c.multiplyScalar(0.85 + (Y - y) * 3)))); // 겨울딸기 네 알
   if (M.plant === 'cactus') { // 열매 둘만 나란히
     return mergeGeometries([[-0.07, 0, 0.3], [0.07, 0.04, -0.5]].flatMap(([x, z, a]) => [
       tint(new THREE.SphereGeometry(0.075, 12, 9).scale(0.85, 1.25, 0.85), M.cap, (c, X, Y) => c.multiplyScalar(0.9 + Y * 1.5)),
@@ -2768,6 +2796,7 @@ function buildDrops(group) {
 const HOLE_COLORS = {
   grass: { top: 0x7a5535, deep: 0x2e1d12, rim: 0x8d6440, pile: 0x9a6f47 },
   sand: { top: 0xc8a46c, deep: 0x7a5c35, rim: 0xe3c98f, pile: 0xead39c },
+  snow: { top: 0xdde9f2, deep: 0x7f9ab4, rim: 0xf2f7fb, pile: 0xffffff }, // 눈꽃 설산 눈밭
 };
 const HOLE_DEPTH = 0.38;
 const holeMats = (() => {
@@ -3042,6 +3071,27 @@ function fossilMarkTexture() {
   map.anisotropy = anisoAt(4);
   return map;
 }
+// 설산의 얼음 속 보물 자리: 눈 사이로 드러난 푸른 얼음에 금이 사방으로 가 있다 (갈색 소용돌이는 흰 눈에 묻혀 안 보였다)
+function iceMarkTexture() {
+  const S = 256, canvas = document.createElement('canvas');
+  canvas.width = canvas.height = S;
+  const c = canvas.getContext('2d');
+  const at = (a, r) => [S / 2 + Math.cos(a) * r, S / 2 + Math.sin(a) * r];
+  const R = [112, 96, 116, 100, 110, 92, 114, 98, 108]; // 모난 얼음 조각의 둘레
+  const shape = (k) => { c.beginPath(); R.forEach((r, i) => c.lineTo(...at(i / R.length * Math.PI * 2, r * k))); c.closePath(); };
+  shape(1); c.fillStyle = '#9fd0ea'; c.fill();
+  shape(0.78); c.fillStyle = '#7dbbe0'; c.fill();
+  c.strokeStyle = '#2f6f9e'; c.lineCap = c.lineJoin = 'round';
+  for (let i = 0; i < 6; i++) { // 가운데에서 뻗는 금: 한 번 꺾이고 끝에서 갈라진다
+    const a = i / 6 * Math.PI * 2 + (i % 2) * 0.25, far = i % 2 ? 78 : 96, mid = at(a + 0.16, far * 0.5);
+    c.lineWidth = 9; c.beginPath(); c.moveTo(S / 2, S / 2); c.lineTo(...mid); c.stroke();
+    c.lineWidth = 6; c.beginPath(); c.moveTo(...mid); c.lineTo(...at(a - 0.08, far)); c.moveTo(...mid); c.lineTo(...at(a + 0.5, far * 0.82)); c.stroke();
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = anisoAt(4);
+  return map;
+}
 // ── 선물 풍선: 알록달록 풍선 세 개가 선물 상자를 매달고 하늘을 천천히 가로지른다 (자리는 shared/world.js balloonAt) ──
 // 서버가 1초마다 알려 주는 지나온 정도(u)를 사이사이 부드럽게 이어 그린다. pop: 팡 터지면 풍선이 사라진다 (상자는 떨어지는 물건으로 따로)
 const BALLOON_COLORS = [0xff7fa6, 0xffd54f, 0x7ec8ff, 0xb39dff, 0x8be0a4];
@@ -3161,9 +3211,15 @@ function buildFossilMarks(group) {
   const sample = new THREE.Mesh(geo, mat);
   sample.visible = false;
   group.add(sample);
+  // 설산 것: 눈이 덮이지 않게(noSnow) 하고, 칸이 성긴 눈밭에 묻히지 않게 조금 띄워 앞에 그린다
+  const iceGeo = new THREE.PlaneGeometry(0.95, 0.95).rotateX(-Math.PI / 2).translate(0, 0.05, 0);
+  const iceMat = noSnow(toon(0xffffff, { map: iceMarkTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const iceSample = new THREE.Mesh(iceGeo, iceMat);
+  iceSample.visible = false;
+  group.add(iceSample);
   return {
     add(id, x, z) {
-      const m = new THREE.Mesh(geo, mat);
+      const ice = inMount(x, z), m = new THREE.Mesh(ice ? iceGeo : geo, ice ? iceMat : mat);
       m.position.set(x, 0, z);
       m.rotation.y = ((Number(id) * 0.9) % 1.2) - 0.6; // 조금씩 다른 방향으로 (그늘 방향이 크게 어긋나지 않을 만큼)
       group.add(m);
@@ -3520,6 +3576,7 @@ function buildFishShadows(group) {
   for (const sp of FOREST_SPRINGS) for (let i = 0; i < 5; i++) fish.push(make('creek', 0.012, { x: sp.x, z: sp.z, r: sp.water })); // 깊은 숲 샘 (계곡 물고기, 물은 땅에 칠한 색이라 땅 바로 위)
   for (const p of SWAMP_MAP.pools) for (let i = 0; i < 4; i++) fish.push(make('swamp', 0.012, { x: p.x, z: p.z, r: p.r * 0.85 })); // 안개 늪 웅덩이 (늪 물고기, 숲 샘처럼 땅에 칠한 물)
   for (const o of OASES) for (let i = 0; i < 14; i++) fish.push(make('oasis', 0.03, { x: o.x, z: o.z, r: o.water * 0.88 })); // 사막 오아시스 (넓어서 6마리일 때는 입질까지 40초쯤 걸렸다)
+  for (const h of FISH_HOLES) for (let i = 0; i < 2; i++) fish.push(make('ice', 0.06, { x: h.x, z: h.z, r: FISH_HOLE_R * 0.8 })); // 설산 얼음낚시 구멍 (좁아서 둘씩)
   const showFish = (f, on) => { for (const m of f.parts) m.visible = on; };
   return {
     // 찌(bx, bz)를 입 앞에 둔 물고기 (입에서 NOTICE.dist 안, 헤엄치는 방향에서 NOTICE.angle 안) 중 가장 가까운 것
@@ -3917,7 +3974,12 @@ export function buildVillage(scene, { low = false } = {}) {
   desertPart.visible = false;
   scene.add(desertPart);
   desertPart.userData.map = true; // 자리 계산은 보이는 것만 (materials.js updateShown)
-  const into = { add: (m, z = m.boundingSphere.center.z, x = m.boundingSphere.center.x) => (inDesert(x, z) ? desertPart : inSwamp(x, z) ? swampPart : inForest(x, z) ? forestPart : inField(0, z) ? fieldPart : group).add(m) };
+  // 설산 채집 나무·바위·겨울딸기는 설산에 있을 때만 보이는 mountPart 에
+  const mountPart = new THREE.Group();
+  mountPart.visible = false;
+  scene.add(mountPart);
+  mountPart.userData.map = true;
+  const into = { add: (m, z = m.boundingSphere.center.z, x = m.boundingSphere.center.x) => (inMount(x, z) ? mountPart : inDesert(x, z) ? desertPart : inSwamp(x, z) ? swampPart : inForest(x, z) ? forestPart : inField(0, z) ? fieldPart : group).add(m) };
   // 구덩이·떨어진 물건·곤충·물고기·찌는 마을·들판 어디서나 보인다
   const live = new THREE.Group();
   scene.add(live);
@@ -3967,6 +4029,7 @@ export function buildVillage(scene, { low = false } = {}) {
     forestPart,
     swampPart,
     desertPart,
+    mountPart,
     labels,
     plotLabels,
     zoneLabels,

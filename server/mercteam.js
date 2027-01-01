@@ -9,7 +9,7 @@ import { levelOf, fromCm, inField } from '../shared/world.js';
 import { mapKey } from '../shared/house.js';
 import { dailyOpen } from './daily.js';
 
-const MAP = { f: 'field', w: 'forest', m: 'swamp', ...(GROUNDS.desert ? { e: 'desert' } : {}) }; // 맵 이름(shared/house.js mapKey) → 사냥터 (던전·레이드는 아님 · 사막은 열렸을 때만)
+const MAP = { f: 'field', w: 'forest', m: 'swamp', ...(GROUNDS.desert ? { e: 'desert' } : {}), ...(GROUNDS.mount ? { i: 'mount' } : {}) }; // 맵 이름(shared/house.js mapKey) → 사냥터 (던전·레이드는 아님 · 사막·설산은 열렸을 때만)
 
 export function setupMercTeam(room) {
   const team = new Map(); // 용병 번호 → { sid, ask 묻는 중, until 끝나는 때, away 주인이 사냥터를 떠난 때 }

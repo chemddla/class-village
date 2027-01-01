@@ -1,5 +1,6 @@
 // 고양이 용병이 사냥터를 도는 길 만들기: node tools/merc-routes.js → shared/merc-routes.js
 // 사냥터마다 전체를 한 바퀴 도는 길 하나. 몬스터 곁마다 서서 싸우고, 나무·바위·물·포탈 앞·보스 싸움터는 비켜 간다
+// 닫혀 있는 사냥터(사막·설산: shared/dungeon.js DESERT_READY · MOUNT_READY)의 길도 미리 만들어 둔다
 // 지도(나무·바위·몬스터 자리)가 바뀌어 server/mercs.check.js 가 길이 막혔다고 하면 다시 돌린다
 import { writeFileSync } from 'node:fs';
 import { MERC_ALL } from '../shared/mercs.js';
@@ -7,16 +8,18 @@ import { isBlocked, inField, PORTALS, DG_ENTRY_GATES, FIELD, FIELD_BOSS, FIELD_M
 import { FOREST, FOREST_MOBS, FOREST_BOSSES, inForest } from '../shared/forest.js';
 import { SWAMP, SWAMP_MOBS, SWAMP_BOSSES, inSwamp } from '../shared/swamp.js';
 import { DESERT, DESERT_MOBS, DESERT_BOSSES, inDesert } from '../shared/desert.js';
+import { MOUNT, MOUNT_MOBS, MOUNT_BOSSES, inMount } from '../shared/mountain.js';
 
 const BODY = 0.6; // 이만큼(m) 여유를 두고 지나간다
 const NEAR = 5; // 서는 자리에서 몬스터까지 (MERC_LEASH 7 안)
-const GAP = { field: 24, forest: 27, swamp: 27, desert: 42 }; // 서는 자리 사이 (좁을수록 촘촘히, 한 바퀴는 길어진다)
+const GAP = { field: 24, forest: 27, swamp: 27, desert: 42, mount: 42 }; // 서는 자리 사이 (좁을수록 촘촘히, 한 바퀴는 길어진다)
 const PASS = 28; // 싸우지 않고 걷기만 하는 길이 (칸 수, 한 칸 1~1.4m)
 const GROUND = {
   field: { in: (x, z) => inField(x, z) && !inForest(x, z) && !inSwamp(x, z) && !inDesert(x, z), box: [FIELD.x - 90, FIELD.x + 90, FIELD.z - 90, FIELD.z + 90], mobs: FIELD_MOBS, bosses: [FIELD_BOSS] },
   forest: { in: inForest, box: [FOREST.x0 - 10, FOREST.x1 + 10, FOREST.z0 - 10, FOREST.z1 + 10], mobs: FOREST_MOBS, bosses: FOREST_BOSSES },
   swamp: { in: inSwamp, box: [SWAMP.x0 - 10, SWAMP.x1 + 10, SWAMP.z0 - 10, SWAMP.z1 + 10], mobs: SWAMP_MOBS, bosses: SWAMP_BOSSES },
   desert: { in: inDesert, box: [DESERT.x0 - 10, DESERT.x1 + 10, DESERT.z0 - 10, DESERT.z1 + 10], mobs: DESERT_MOBS, bosses: DESERT_BOSSES },
+  mount: { in: inMount, box: [MOUNT.x0 - 10, MOUNT.x1 + 10, MOUNT.z0 - 10, MOUNT.z1 + 10], mobs: MOUNT_MOBS, bosses: MOUNT_BOSSES }, // 절벽은 비탈길로, 크레바스는 다리로만 건넌다 (isBlocked 가 막는다)
 };
 const DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]];
 
