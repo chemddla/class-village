@@ -3,25 +3,34 @@
 import { xpNeed, holdsAll } from './world.js';
 import { GROUNDS } from './mercs.js';
 import { FOREST_SPRINGS } from './forest.js';
+import { OASES } from './desert.js';
 
 // cat: 부탁하는 고양이 (cats.js coat) · 한 고양이의 이야기는 적힌 차례대로 하나씩 열린다
 // ch: 메인 퀘스트를 이만큼 마친 뒤 · lv: 이 레벨부터 · mul: 보상 경험치 (lv 의 레벨업 경험치의 몫 · 늘 같은 값)
 // steps: 차례대로 하는 일
+//   { meet: 고양이 coat } 다른 고양이를 찾아가 말 걸기 (대사는 cat-tales.js 의 meet) ·
 //   { kinds, n, g } 몬스터 잡기 (g 가 있으면 그 사냥터 것만: 깍깍이는 마을 둘레에도 Lv4 가 산다) · { act, n, g } 생활 (daily.js 가 세는 이름, g 는 mercs.js GROUNDS · 없으면 어디서나) · { go: [x, z, r], at } 가 보기 · { give: { 물건: 수 } } 가져다주기 (맨 끝에만, 알릴 때 가방에서 나간다)
 const spring = (i) => ({ go: [FOREST_SPRINGS[i].x, FOREST_SPRINGS[i].z, 12], at: FOREST_SPRINGS[i].name });
+const oasis = (i) => ({ go: [OASES[i].x, OASES[i].z, OASES[i].r + 4], at: OASES[i].name });
 export const TALES = [ // 과일은 나무가 적고 30분에 한 번 열려, 가장 많은 마을 복숭아로 조금만
   { id: 'cake', cat: 'british', ch: 6, lv: 15, mul: 0.25, steps: [{ give: { loot_fluff: 5, peach: 2 } }] },
   { id: 'rod', cat: 'gray', ch: 6, lv: 16, mul: 0.25, steps: [{ act: 'fish', n: 5 }] },
+  { id: 'seed', cat: 'ragdoll', ch: 7, lv: 18, mul: 0.3, steps: [{ act: 'flower', n: 6, g: 'field' }, { meet: 'korean' }] },
   { id: 'keys', cat: 'black', ch: 8, lv: 20, mul: 0.3, steps: [{ kinds: ['kkakkak'], n: 8, g: 'field' }] },
-  { id: 'brush', cat: 'siamese', ch: 9, lv: 22, mul: 0.4, steps: [{ give: { loot_squirrel: 5 } }] },
-  { id: 'lamp', cat: 'scottish', ch: 9, lv: 23, mul: 0.4, steps: [{ act: 'flower', n: 8, g: 'forest' }] },
+  { id: 'brush', cat: 'siamese', ch: 9, lv: 22, mul: 0.4, steps: [{ meet: 'american' }, { give: { loot_squirrel: 5 } }] },
+  { id: 'lamp', cat: 'scottish', ch: 9, lv: 23, mul: 0.4, steps: [{ act: 'flower', n: 8, g: 'forest' }, { meet: 'norwegian' }] },
   { id: 'pots', cat: 'ragdoll', ch: 10, lv: 25, mul: 0.5, steps: [{ act: 'mine', n: 30, g: 'swamp' }] },
   { id: 'keys2', cat: 'black', ch: 10, lv: 27, mul: 0.5, steps: [spring(0), { kinds: ['ikki'], n: 8 }] },
-  { id: 'hat', cat: 'persian', ch: 11, lv: 30, mul: 0.5, steps: [{ give: { loot_owl: 5 } }] },
-  { id: 'cake2', cat: 'british', ch: 11, lv: 31, mul: 0.5, steps: [{ act: 'fish', n: 8, g: 'forest' }] },
-  { id: 'swim', cat: 'bengal', ch: 11, lv: 33, mul: 0.5, steps: [{ kinds: ['jangeo'], n: 12 }] },
+  { id: 'hat', cat: 'persian', ch: 11, lv: 30, mul: 0.5, steps: [{ meet: 'abyssinian' }, { give: { loot_owl: 5 } }] },
+  { id: 'cake2', cat: 'british', ch: 11, lv: 31, mul: 0.5, steps: [{ act: 'fish', n: 8, g: 'forest' }, { meet: 'gray' }] },
+  { id: 'swim', cat: 'bengal', ch: 11, lv: 33, mul: 0.5, steps: [{ kinds: ['jangeo'], n: 12 }, { meet: 'sphynx' }] },
   { id: 'nap', cat: 'gray', ch: 12, lv: 35, mul: 0.4, steps: [spring(1), { kinds: ['saseum'], n: 12 }] },
   { id: 'glow', cat: 'siamese', ch: 12, lv: 37, mul: 0.4, steps: [{ give: { loot_glow: 5 } }] },
+  { id: 'keys3', cat: 'black', ch: 12, lv: 38, mul: 0.4, steps: [{ meet: 'bengal' }, { give: { loot_tape: 5 } }] },
+  { id: 'doll', cat: 'scottish', ch: 13, lv: 40, mul: 0.4, steps: [{ meet: 'persian' }, { give: { loot_wolf: 5 } }] },
+  // 사막 (14장부터): 사막이 닫힌 마을에서는 메인이 13장에서 멈춰 저절로 안 나온다
+  { id: 'robe', cat: 'persian', ch: 14, lv: 42, mul: 0.4, steps: [{ meet: 'sphynx' }, { give: { loot_cactus: 5 } }] },
+  { id: 'dash', cat: 'bengal', ch: 15, lv: 46, mul: 0.4, steps: [oasis(0), oasis(1), { kinds: ['domabaem', 'sapo'], n: 10, g: 'desert' }, oasis(2)] },
 ];
 export const TALE_BY_ID = Object.fromEntries(TALES.map((t) => [t.id, t]));
 export const taleXp = (t) => Math.round(xpNeed(t.lv) * t.mul);
@@ -53,6 +62,8 @@ export function taleCount(tl, n, hit) {
 }
 export const taleKill = (kind, id) => (st) => !!st.kinds?.includes(kind) && (!st.g || GROUNDS[st.g].id.test(id ?? ''));
 export const taleAct = (act, x, z) => (st) => st.act === act && (!st.g || GROUNDS[st.g].in(x, z));
+// 지금 이 고양이(coat)를 찾아가 말을 걸 차례인 이야기 id 들
+export const taleMeets = (tl, coat) => Object.keys(tl.q).filter((id) => TALE_BY_ID[id].steps[tl.q[id][0]]?.meet === coat);
 export const taleGo = (id, x, z) => (st, sid) => sid === id && !!st.go && Math.hypot(x - st.go[0], z - st.go[1]) <= st.go[2];
 // 저장한 것을 다시 검사 (이상한 것은 뺀다)
 export function cleanTales(tl) {

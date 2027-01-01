@@ -7,13 +7,15 @@ import { LOOT_BY_ID } from '../shared/loot.js';
 import { MAIN_QUEST, MAIN_ALL, MONSTERS, FIELD_MOBS, FRUITS, TUT_STEPS, WORLD, isBlocked, mainFirst, xpAt, xpNeed, toCm } from '../shared/world.js';
 import { FOREST_MOBS, inForest } from '../shared/forest.js';
 import { SWAMP_MOBS, inSwamp } from '../shared/swamp.js';
+import { DESERT_MOBS } from '../shared/desert.js';
 import { MERC_ACTS } from '../shared/mercs.js';
-import { TALE_TALKS, taleStepText } from '../client/src/cat-tales.js';
+import { TALE_TALKS, taleStepText, HOME_TALES, DAILY_TALES, dailyTale } from '../client/src/cat-tales.js';
+import { HOME_QUESTS } from '../shared/house.js';
 import { setupTales } from './tales.js';
 import { setupDaily } from './daily.js';
 
 // 자료: 메인에 안 나오는 고양이가 부탁하고, 열리는 레벨은 앞 장과 다음 장 사이, 할 일은 그 레벨이 갈 수 있는 곳에
-const mobs = [...FIELD_MOBS, ...FOREST_MOBS, ...SWAMP_MOBS];
+const mobs = [...FIELD_MOBS, ...FOREST_MOBS, ...SWAMP_MOBS, ...DESERT_MOBS];
 const main = new Set(MAIN_ALL.map((c) => c.cat)); // 아직 안 열린 사막 장까지
 assert.equal(new Set(TALES.map((t) => t.id)).size, TALES.length);
 assert.deepEqual(Object.keys(TALE_TALKS), TALES.map((t) => t.id), '대사가 모두 있음');
@@ -22,6 +24,7 @@ for (const t of TALES) {
   assert.ok(CATS.some((c) => c.coat === t.cat) && !main.has(t.cat), `${t.id} 고양이`);
   assert.ok(t.lv >= MAIN_QUEST[t.ch - 1].lv && t.lv < MAIN_QUEST[t.ch].lv, `${t.id} Lv${t.lv} 은 ${t.ch}장과 다음 장 사이`);
   assert.equal(L.steps.length, t.steps.length);
+  assert.deepEqual(Object.keys(L.meet ?? {}).map(Number), t.steps.flatMap((st, k) => (st.meet ? [k] : [])), `${t.id} 만나는 단계 대사`);
   for (const l of [L.take, L.wait, L.done]) assert.ok(l.length && l.every((s) => s && s.length <= 40), l.join(' / '));
   for (const l of [...L.take, ...L.wait, ...L.done]) assert.ok(l.includes('냥') || l === '…', l);
   t.steps.forEach((st, k) => {
@@ -30,7 +33,12 @@ for (const t of TALES) {
     for (const kind of kinds) { const at = mobs.filter((m) => m.kind === kind); assert.ok(MONSTERS[kind] && at.length >= 6 && Math.min(...at.map((m) => m.lv)) <= t.lv + 2, `${t.id} ${kind}`); }
     if (st.give) { assert.equal(k, t.steps.length - 1, '가져다주기는 맨 끝'); assert.ok(Object.keys(st.give).every((id) => LOOT_BY_ID[id] || FRUITS.includes(id))); }
     if (st.act) assert.ok(DAILY[st.act] && MERC_ACTS[st.act]);
-    if (st.go) { let ok = 0; for (let a = 0; a < 24; a++) ok += !isBlocked(st.go[0] + Math.cos(a) * 8, st.go[1] + Math.sin(a) * 8, 0.5); assert.ok(ok >= 6, `${st.at} 둘레에 설 수 있음`); }
+    if (st.meet) { // 찾아갈 고양이: 부탁한 고양이가 아닌 마을 고양이 · 거는 말과 대답이 있다
+      const M = L.meet?.[k];
+      assert.ok(CATS.some((c) => c.coat === st.meet) && st.meet !== t.cat, `${t.id} 만날 고양이`);
+      assert.ok(M?.ask && M.say.length >= 3 && M.say.every((s) => s.length <= 40 && s.includes('냥')), `${t.id} ${k}단계 만나는 대사`);
+    }
+    if (st.go) { let ok = 0; for (let a = 0; a < 24; a++) ok += !isBlocked(st.go[0] + Math.cos(a) * (st.go[2] - 2), st.go[1] + Math.sin(a) * (st.go[2] - 2), 0.5); assert.ok(ok >= 6, `${st.at} 둘레에 설 수 있음`); }
   });
 }
 for (const t of TALES) for (const id of Object.keys(t.steps.at(-1).give ?? {})) if (FRUITS.includes(id)) assert.ok(WORLD.fruitKinds.filter((f) => f === id).length >= 8, `${id} 나무가 넉넉함`);
@@ -101,16 +109,30 @@ assert.deepEqual(who.tl.q.keys2, [1, 0]);
 for (let k = 0; k < 9; k++) room.daily('s', 'mon', 1, ['ikki', 28, 's1']);
 assert.deepEqual(who.tl.q.keys2, [2, 0]);
 cat('black'); talk('keys2');
+assert.equal(taleOf(who.tl, 'black')?.id, 'keys3', '턱시도 셋째 이야기');
+// 찾아가 말 걸기 (턱시도 셋째 이야기: 벵갈): 그 고양이 곁에서만 넘어가고, 그 전에는 다음 단계를 세지 않는다
+talk('keys3');
+assert.ok(room.taleWaits('s', no('bengal')), '찾아갈 고양이는 깨울 수 있다');
+p.bag.set('loot_tape', 5); on.taleMeet(client, 'keys3'); talk('keys3');
+assert.deepEqual(who.tl.q.keys3, [0, 0], '턱시도 곁에서는 안 넘어감');
+for (const bad of ['nope', '__proto__', 3, null]) on.taleMeet(client, bad);
+cat('bengal'); on.taleMeet(client, 'keys3'); on.taleMeet(client, 'keys3');
+assert.deepEqual(who.tl.q.keys3, [1, 0]);
+assert.ok(!who.tl.ok.includes('keys3'));
+cat('black'); talk('keys3');
+assert.ok(who.tl.ok.includes('keys3') && !p.bag.has('loot_tape'));
 assert.equal(taleOf(who.tl, 'black'), undefined, '턱시도 이야기는 끝');
 // 모두 끝까지 할 수 있다
+p.xp = Math.max(p.xp, xpAt(50)); // 사막 부탁까지
 for (const t of TALES) {
   if (who.tl.ok.includes(t.id)) continue;
   cat(t.cat); talk(t.id);
   for (const st of t.steps) {
     if (st.give) for (const [id, n] of Object.entries(st.give)) p.bag.set(id, n);
     if (st.go) { go(...st.go); on.taleGo(client, t.id); }
-    if (st.kinds) for (let k = 0; k < st.n; k++) room.daily('s', 'mon', 1, [st.kinds[0], 35, 's1']);
-    if (st.act) { const o = st.g === 'swamp' ? M : F; go(o.x, o.z); for (let k = 0; k < st.n; k++) room.daily('s', st.act); }
+    if (st.meet) { cat(st.meet); on.taleMeet(client, t.id); }
+    if (st.kinds) for (let k = 0; k < st.n; k++) room.daily('s', 'mon', 1, [st.kinds[0], 35, st.g === 'desert' ? 'e1' : 's1']);
+    if (st.act) { const o = st.g === 'swamp' ? M : st.g === 'field' ? FIELD_MOBS[0] : F; go(o.x, o.z); for (let k = 0; k < st.n; k++) room.daily('s', st.act); }
   }
   cat(t.cat); talk(t.id);
   assert.ok(who.tl.ok.includes(t.id), t.id);
@@ -121,4 +143,10 @@ assert.deepEqual(cleanTales(JSON.parse(JSON.stringify(who.tl))).ok.length, TALES
 for (const bad of [null, undefined, 3, 'x', [], { ok: 'cake', q: 4 }, { q: { nope: [1, 1] } }]) assert.deepEqual(cleanTales(bad), taleNew());
 assert.deepEqual(cleanTales({ ok: ['cake', 'cake', 'x'], q: { cake: [0, 0], rod: [0, 99], keys2: [9, 5], nap: [1, 3], hat: 'x' } }), { ok: ['cake'], q: { rod: [0, 4], keys2: [2, 0], nap: [1, 3] } });
 assert.equal(taleSay(taleNew(), TALES[0], { lv: 14, ch: 13, bag: new Map() }), '');
-console.log('고양이 이야기 통과');
+// 집 꾸미기 · 일일 퀘스트의 이야기: 단계·종류마다 빠짐없이
+assert.equal(HOME_TALES.length, HOME_QUESTS.length);
+for (const h of HOME_TALES) assert.ok(h.tale && h.done && !h.done.includes('「') === !h.done.includes('」'));
+assert.deepEqual(Object.keys(DAILY_TALES).sort(), Object.keys(DAILY).sort());
+for (const k of Object.keys(DAILY)) for (const d of ['2027-01-01', '2027-01-02']) assert.ok(dailyTale(k, d).includes('냥'), k);
+assert.notEqual(dailyTale('fish', '2027-01-01'), dailyTale('fish', '2027-01-02'), '날마다 번갈아');
+console.log(`고양이 이야기 통과 (${TALES.length}개 · 찾아가는 단계 ${TALES.flatMap((t) => t.steps).filter((s) => s.meet).length}개)`);
