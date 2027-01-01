@@ -167,6 +167,8 @@ export function makeMagpie({ fat = 1, len = 1, neckH = 1, wing = 1.1, tail = 2.4
       arm.userData.secs.forEach((f) => {
         const root = Math.abs(f.position.x), tip = root + Math.sin(Math.abs(f.rotation.y)) * f.userData.len;
         const k = tip > wrist ? (tip - wrist) / (tip - root) : 0;
+        // x 도 꼭 0 으로: 접힌 깃은 y 가 90도쯤이라, 동작이 바뀔 때 자세를 섞으면(사원수 → 세 각) x 에 엉뚱한 값이 들어가 쌓여 나는 동안 깃이 수직으로 섰다
+        f.rotation.x = 0;
         f.rotation.z = s * down * k;
       });
       hand.userData.prims.forEach((f, i) => {
