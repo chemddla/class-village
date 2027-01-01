@@ -11438,6 +11438,7 @@ const MON_FAR_ANIM = 15; // 화면 안 몬스터도 이보다 멀면 두 장면�
 // 나란히 놓고 보니 12m 에서는 가벼운 것(1.5만)과 구별이 안 되고 8m 부터 꼬리 끝 외곽선이 뭉쳐 보였다 (2027-01-01). 카메라를 당기거나 활 조준(1인칭)이면 아래 거리(내게서)로 고운 모양이 돌아온다
 const MON_CAM_LO = 13;
 const LINE_LO = 6; // 내게서 이보다 먼 몬스터는 외곽선을 성긴 모양으로 (LINE_FAR 밖은 아예 끈다). 외곽선이 몸만큼 촘촘해 곁에 온 한 마리 삼각형의 절반이었다
+const BOSS_CAM_LO = 24; // m: 카메라에서 이보다 먼 보스는 가벼운 몸·성긴 외곽선으로 (보스는 몸이 두세 배 커서 보통 몬스터보다 멀리까지 고운 모양)
 const BODY_FAR = 16; // 내게서 이보다 먼 몬스터는 가벼운 몸으로 그린다. 외곽선이 꺼진 뒤라 줄인 자국이 덜 보인다
 // 학생·고양이를 얼마나 가볍게 그릴지 (character.js setLod): 카메라에서 10m 넘으면 몸도, 7m 넘으면 외곽선만 가볍게.
 // 예전에는 내 캐릭터에서 잰 거리라, 보통 시점(카메라 15m)에서 화면에 작게 보이는 고양이도 곁에 있으면 고운 몸(3.6만 삼각형)이었다 (2026-12-29)
@@ -11831,6 +11832,11 @@ function frame() {
       if (b.userData.batched || b.userData.isOutline) b.visible = seen && !(b.userData.isOutline && far > LINE_FAR); // 휘는 몸은 동작이 숨기기도 해서 건드리지 않는다. 먼 몬스터는 학생처럼 외곽선을 뺀다 (한 마리 삼각형의 절반)
       const lod = b.userData.lod; // 먼 몬스터는 가벼운 몸 (plaza-monsters.js shareBatches)
       if (lod && seen) { const back = b.geometry === lod[1] ? 2 : 0; b.geometry = lod[camFar > MON_CAM_LO - back || far > (b.userData.isOutline ? LINE_LO : BODY_FAR) - back ? 1 : 0]; } // back: 경계에서 왔다 갔다 하지 않게
+    }
+    const lods = m.root.userData.lods; // 보스의 가벼운 모양 (forestboss.js): 카메라가 멀 때만, 바뀔 때만 갈아 끼운다
+    if (lods && seen) {
+      const lite = camera.position.distanceTo(m.root.position) > BOSS_CAM_LO - (m.root.userData.lite ? 3 : 0); // 3m: 경계에서 왔다 갔다 하지 않게
+      if (lite !== !!m.root.userData.lite) { m.root.userData.lite = lite; for (const [o, hi, lo] of lods) o.geometry = lite ? lo : hi; }
     }
     shownMon.far = far;
     return seen;

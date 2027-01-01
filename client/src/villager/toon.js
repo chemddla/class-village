@@ -369,6 +369,20 @@ const plainOf = (a) => {
   for (let i = 0; i < a.count; i++) for (let k = 0; k < s; k++) out[i * s + k] = a.getComponent(i, k);
   return out;
 };
+// 묶고 난 몸(root 아래 메시)마다 가벼운 모양을 만들어 [메시, 원래 모양, 가벼운 모양] 목록으로 돌려준다 (보스: forestboss.js, main.js 가 카메라 거리로 바꿔 끼움)
+// 외곽선은 몸을 감싼 얇은 껍데기라 칸을 더 작게 시작하고, 안 줄면 칸을 키워 다시 (character.js 와 같다)
+export function lodPairs(root) {
+  const made = new Map(), out = []; // 같은 모양을 여러 메시가 쓰면 한 번만 만든다
+  root.traverse((o) => {
+    const g = o.geometry;
+    if (!o.isMesh || !g?.index || !g.attributes.normal) return;
+    const line = !!o.userData.isOutline;
+    if (!made.has(g)) { let lo = null; for (const cell of line ? [1 / 30, 1 / 15, 1 / 4] : [1 / 15, 1 / 4]) if ((lo = lodGeometry(g, 0.4, !line && !!o.material.map, cell, line))) break; made.set(g, lo); } // 1/4: 뼈마다 제 자리 기준으로 묶인 조각은 크기가 부품 하나만 해서 작은 칸으로는 안 줄어든다 (왕두꺼비 혹)
+    const lo = made.get(g);
+    if (lo) out.push([o, g, lo]);
+  });
+  return out;
+}
 export function lodGeometry(geo, ratio = 0.4, uvSplit = true, maxCell = 1 / 15, line = false) {
   const pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv;
   const si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, idx = geo.index.array;

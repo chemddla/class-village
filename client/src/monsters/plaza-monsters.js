@@ -587,7 +587,7 @@ const TAU = Math.PI * 2;
 // 같은 종류 몬스터는 묶은 모양이 꼭짓점까지 똑같다: 처음 것을 함께 써서 그래픽 장치에 한 벌만 올린다 (한 마리 평균 0.44MB, 들판 96마리면 42MB였다).
 // 값을 하나하나 견줘 똑같을 때만 바꾸므로, 색·크기가 마리마다 다른 종류는 그대로 제 것을 쓴다. 함께 쓰는 모양은 치우지 않는다 (disposeTree 가 shared 를 건너뜀)
 const SHARED_GEOS = new Map(); // '종류:묶음 번호' → 지금까지 나온 모양들
-const NO_LOD = new Set(['gosum']); // 가벼운 몸을 만들지 않는 종류: 고슴이는 가시 끝이 뭉개져 덩어리처럼 보였다
+const NO_LOD = new Set(); // 가벼운 몸을 만들지 않는 종류. 고슴이(gosum)는 가시 끝이 뭉개져 덩어리처럼 보인다고 빼 두었다가 다시 넣었다 (2027-01-01): 나란히 놓고 보니 카메라 18m 에서 거의 같고 13m 에서 가시가 조금 성긴 정도였고, 늘 고운 몸(3.5만 삼각형)이 가벼운 몸(1.5만)의 두 배를 넘었다
 const SHARE_MAX = 4; // 한 자리에 모아 둘 모양 수 (마리마다 다른 종류가 목록만 길게 늘리지 않게)
 const sameArr = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
 function sameGeo(a, b) {
