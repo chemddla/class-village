@@ -573,15 +573,16 @@ export const GREAT_CRASH = { up: 0.3, leap: [0.5, 1.08], hit: 1.1, stay: 1.42, d
 // 파쇄참 칼 길 (진행도 v: 강베기와 같은 눈금 · 0.3 다 듦 · 0.48 베기 시작 · 0.6 땅에 닿음 · 0.74 박힌 채 · 1 평소 자세)
 // 머리 위가 아니라 머리 오른쪽 옆으로 든다: 두 손은 오른 어깨 위, 칼끝은 오른 어깨 너머 뒤로 깊이 눕힌다 (머리 위로 곧게 들면 내려올 때 칼이 머리를 지난다)
 // 거기서 오른 어깨 위를 넘어 앞 왼쪽 아래로, 곧은 세로가 아니라 살짝 비스듬한 한 줄로 내려 벤다
-const CRASH_UP = [[-0.18, 0.3, 0.12], [-0.72, 0.68, -0.15]];
-const CRASH_OVER = [[-0.13, 0.28, 0.18], [-0.22, 0.93, 0.28]]; // 오른 어깨 위를 넘는 순간: 칼이 머리 오른쪽 바깥으로 지나가게
+const CRASH_UP = [[-0.18, 0.24, 0.12], [-0.8, 0.6, -0.1]];
+const CRASH_BACK = [[-0.18, 0.24, 0.12], [-0.85, 0.35, -0.45]]; // 뛰어오른 동안 칼끝을 등 뒤로 더 깊이 넘긴다 (몸을 활처럼 젖히며 끝까지 당긴 자세)
+const CRASH_OVER = [[-0.18, 0.27, 0.18], [-0.4, 0.88, 0.28]]; // 오른 어깨 위를 넘는 순간: 칼이 머리 오른쪽 바깥으로 지나가게
 const CRASH_HIT = [[0.02, 0.09, 0.19], [0, 0.1, 0.99]];
 const CRASH_DOWN = [[0.03, 0.075, 0.18], [0.02, -0.04, 1]];
-const CRASH_TWIST = [[0, 0], [0.3, 0], [0.48, -0.4], [0.545, -0.45], [0.565, -1], [0.6, -1], [0.66, 0], [1, 0]]; // 자루 둘레 비틀기: 내리벨 때 면이 아니라 날이 앞서게 (화면에서 재어 맞춘 값)
+const CRASH_TWIST = [[0, 0], [0.3, 0], [0.48, -0.6], [0.545, -0.8], [0.565, -1], [0.6, -1.05], [0.64, -1.3], [0.74, -1.3], [0.9, 0], [1, 0]]; // 자루 둘레 비틀기: 내리벨 때 면이 아니라 날이 앞서게 (화면에서 재어 맞춘 값). 땅에 박힌 채 버티는 동안도 날을 세워 둔다 (풀면 칼이 면으로 눕는다)
 // 허리 비틀기 (초): 오른쪽(-)으로 감았다가 왼쪽(+)으로 푼다
-const CRASH_TW = [[0, 0], [GREAT_CRASH.up, -0.3], [GREAT_CRASH.leap[1] - 0.2, -0.35], [GREAT_CRASH.hit, 0.1, 'in'], [GREAT_CRASH.stay, 0.08], [GREAT_CRASH.dur, 0]];
+const CRASH_TW = [[0, 0], [GREAT_CRASH.up, -0.3], [GREAT_CRASH.leap[1] - 0.15, -0.4], [GREAT_CRASH.hit, 0.1, 'in'], [GREAT_CRASH.stay, 0.08], [GREAT_CRASH.dur, 0]];
 function crashGrip(v, tr) {
-  const g = gripPath(v, [0, ...G], [0.12, [-0.12, 0.12, 0.1], [-0.85, -0.1, -0.5]], [0.3, ...CRASH_UP], [0.48, ...CRASH_UP], [0.54, ...CRASH_OVER, 'in'],
+  const g = gripPath(v, [0, ...G], [0.12, [-0.12, 0.12, 0.1], [-0.85, -0.1, -0.5]], [0.3, ...CRASH_UP], [0.48, ...CRASH_BACK], [0.54, ...CRASH_OVER, 'in'],
     [0.6, ...CRASH_HIT], [0.74, ...CRASH_DOWN, 'out'], [1, ...G]);
   // free: 칼끝이 몸 뒤로 가는 자세라 밀어내지 않는다 (밀어내기가 칼을 뒤집는다). 대신 길을 머리 바깥으로 잡았다
   return { free: true, pos: g.pos, dir: [g.dir[0] + tr, g.dir[1], g.dir[2] - tr * 0.5], twist: lin(v, CRASH_TWIST), pole: guardIO(v, 0.3, 0.74) };
@@ -593,27 +594,28 @@ ACTIONS.greatCrash = {
     twoHand(P, fx);
     const s = Math.min(1, Math.max(0, (sec - T0) / (TL - T0))), air = 4 * s * (1 - s), k = sm(air, 0, 0.35);
     // 칼: 머리 오른쪽 옆으로 들어 칼끝을 뒤로 보낸 채 뛰어올랐다가, 내려앉기 직전부터 왼쪽 아래로 살짝 비스듬히 내리벤다
-    const v = lin(sec, [[0, 0], [up, 0.3], [TL - 0.2, 0.48], [hit, 0.6], [hit + 0.12, 0.74], [stay, 0.74], [dur, 1]]);
+    const v = lin(sec, [[0, 0], [up, 0.3], [TL - 0.15, 0.48], [hit, 0.6], [hit + 0.12, 0.74], [stay, 0.74], [dur, 1]]);
     const q = kf(sec, [up - 0.05, 0], [up + 0.05, 0.6], [T0 - 0.03, 1.2], [T0 + 0.03, 0]); // 모을수록 세게 떨린다
     fx.grip = crashGrip(v, Math.sin(sec * 90) * 0.04 * q);
     // 들며 허리를 오른쪽으로 감았다가, 내리베며 왼쪽으로 풀어 칼에 몸을 싣는다
     const tw = kf(sec, ...CRASH_TW);
     P['pelvis.ry'] = tw * 0.4; P['spine.ry'] = tw * 0.6; P['head.ry'] = -tw * 0.8;
-    P['spine.rz'] = kf(sec, [0, 0], [up, 0.1], [TL - 0.2, 0.12], [hit, -0.12, 'in'], [stay, -0.1], [dur, 0]);
+    P['spine.rz'] = kf(sec, [0, 0], [up, 0.1], [TL - 0.15, 0.14], [hit, -0.14, 'in'], [stay, -0.1], [dur, 0]);
     fx.trail = sec > TL - 0.12 && sec < hit + 0.05;
     legs(P, kf(sec, [0, 0], [up, 0.45], [T0 - 0.07, 1], [T0 + 0.05, 0, 'in']), [-0.85, 1.5], [-1.05, 1.5], 0.1); // 모으며 깊이 눌러 앉았다가 박차고 오른다
     wideStance(P, kf(sec, [0, 0], [up, 0.9], [T0, 0.9], [T0 + 0.1, 0.2], [dur, 0]));
-    P['root.py'] = air * 0.72;
-    P['hipL.rx'] -= 0.8 * k; P['kneeL.rx'] += 1.15 * k; P['hipR.rx'] += 0.3 * k; P['kneeR.rx'] += 1 * k; // 왼무릎은 앞으로 끌어올리고 오른발은 뒤로
+    P['root.py'] = air * 0.85;
+    P['root.rx'] = kf(sec, [T0, 0], [T0 + 0.18, -0.12], [TL - 0.16, -0.1], [TL - 0.06, 0.2, 'in'], [hit, 0]); // 오르며 몸을 뒤로 젖혔다가, 내리베며 앞으로 쏟아진다
+    P['hipL.rx'] -= 1.0 * k; P['kneeL.rx'] += 1.3 * k; P['hipR.rx'] += 0.45 * k; P['kneeR.rx'] += 1.3 * k; // 왼무릎은 앞으로 끌어올리고 오른발은 뒤로
     P['footL.rx'] += 0.3 * k; P['footR.rx'] += 0.35 * k;
     const since = sec - hit, jolt = since > 0 ? Math.sin(since * 60) * Math.exp(-since * 12) : 0; // 땅을 찍은 울림
-    P['spine.rx'] += kf(sec, [0, 0], [up, 0.04], [T0 - 0.07, 0.3], [T0 + 0.2, -0.34], [TL - 0.14, -0.36], [hit, 0.3, 'in'], [stay, 0.3], [dur, 0]); // 활처럼 젖혔다가 접는다
+    P['spine.rx'] += kf(sec, [0, 0], [up, 0.04], [T0 - 0.07, 0.3], [T0 + 0.2, -0.48], [TL - 0.12, -0.55], [hit, 0.4, 'in'], [stay, 0.4], [dur, 0]); // 활처럼 젖혔다가 접는다
     const g = kf(sec, [TL - 0.2, 0], [TL - 0.02, 0.6, 'in'], [hit + 0.05, 1, 'out'], [stay, 1], [dur - 0.04, 0]); // 내려오며 두 발을 뻗어 딛고, 닿으면서 주저앉는다
     if (g > 0) { // 내려앉아 깊이 굽힌 채 버텼다가 일어난다
       const lean = P['spine.rx'], keep = ['hipL.rx', 'kneeL.rx', 'footL.rx', 'hipR.rx', 'kneeR.rx', 'footR.rx', 'pelvis.py'].map((n) => [n, P[n] ?? 0]);
       legs(P, g, [-0.3, 1.28], [-1.02, 1.42], 0);
       for (const [n, x] of keep) P[n] += x * (1 - g); // 공중에서 접은 다리에서 이어지게 (legs 는 하던 다리를 지운다)
-      P['spine.rx'] = lean * (1 - g) + (0.62 + jolt * 0.07) * g;
+      P['spine.rx'] = lean * (1 - g) + (0.72 + jolt * 0.1) * g;
       wideStance(P, 0.8 * g);
     }
     P['head.rx'] = -0.5 * P['spine.rx'];

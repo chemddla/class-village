@@ -205,6 +205,7 @@ export class Trail {
 
 // 파티클 종류: 색 목록과 움직임
 const KINDS = {
+  soil: { colors: [0xe6cfa6, 0xd9bd8e, 0xf0dfbe], puff: true, size: [0.08, 0.17], g: -0.4, drag: 4, life: [0.25, 0.45], speed: [0.8, 1.8], up: [0.15, 0.5] }, // 땅을 훑는 흙먼지 (파쇄참 충격파)
   dust: { colors: [0xfff8ea, 0xf3ead6, 0xffffff], puff: true, size: [0.09, 0.16], g: -0.6, drag: 4, life: [0.35, 0.6], speed: [0.6, 1.6], up: [0.2, 0.8] },
   sand: { colors: [0xbd9760, 0xa8824c, 0xd4b57f, 0xeedcb2], size: [0.04, 0.085], g: 11, drag: 1.6, life: [0.5, 0.85], speed: [1.2, 2.8], up: [1.2, 2.8] }, // 사막 모래 알갱이 (모래 바닥에 묻히지 않게 바닥보다 진한 색을 섞음)
   sandpuff: { colors: [0xe6d0a4, 0xdabf8c, 0xcdad78], puff: true, lump: true, size: [0.12, 0.24], g: -0.25, drag: 3.6, life: [0.45, 0.85], speed: [0.6, 1.9], up: [0.15, 0.7] }, // 모래먼지 덩이 (사막에서는 하얀 dust 대신)
