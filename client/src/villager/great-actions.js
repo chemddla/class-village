@@ -570,16 +570,36 @@ ACTIONS.greatSlam = {
 // ── 파쇄참 (Lv 40 액티브 SKILLS.greatCrash): 대검을 머리 위로 들고 기를 모았다가, 앞으로 뛰어올라 내려앉는 순간 땅을 세로로 내려 벤다 ──
 // 초: up 다 든 때 · leap 발이 떠 있는 동안 (나아가는 것은 main.js) · hit 땅에 닿는 때 · stay 박힌 채 버티는 끝 · dur 길이
 export const GREAT_CRASH = { up: 0.3, leap: [0.5, 1.08], hit: 1.1, stay: 1.42, dur: 1.8 };
+// 파쇄참 칼 길 (진행도 v: 강베기와 같은 눈금 · 0.3 다 듦 · 0.48 베기 시작 · 0.6 땅에 닿음 · 0.74 박힌 채 · 1 평소 자세)
+// 머리 위가 아니라 머리 오른쪽 옆으로 든다: 두 손은 오른 어깨 위, 칼끝은 오른 어깨 너머 뒤로 깊이 눕힌다 (머리 위로 곧게 들면 내려올 때 칼이 머리를 지난다)
+// 거기서 오른 어깨 위를 넘어 앞 왼쪽 아래로, 곧은 세로가 아니라 살짝 비스듬한 한 줄로 내려 벤다
+const CRASH_UP = [[-0.18, 0.3, 0.12], [-0.72, 0.68, -0.15]];
+const CRASH_OVER = [[-0.13, 0.28, 0.18], [-0.22, 0.93, 0.28]]; // 오른 어깨 위를 넘는 순간: 칼이 머리 오른쪽 바깥으로 지나가게
+const CRASH_HIT = [[0.02, 0.09, 0.19], [0, 0.1, 0.99]];
+const CRASH_DOWN = [[0.03, 0.075, 0.18], [0.02, -0.04, 1]];
+const CRASH_TWIST = [[0, 0], [0.3, 0], [0.48, -0.4], [0.545, -0.45], [0.565, -1], [0.6, -1], [0.66, 0], [1, 0]]; // 자루 둘레 비틀기: 내리벨 때 면이 아니라 날이 앞서게 (화면에서 재어 맞춘 값)
+// 허리 비틀기 (초): 오른쪽(-)으로 감았다가 왼쪽(+)으로 푼다
+const CRASH_TW = [[0, 0], [GREAT_CRASH.up, -0.3], [GREAT_CRASH.leap[1] - 0.2, -0.35], [GREAT_CRASH.hit, 0.1, 'in'], [GREAT_CRASH.stay, 0.08], [GREAT_CRASH.dur, 0]];
+function crashGrip(v, tr) {
+  const g = gripPath(v, [0, ...G], [0.12, [-0.12, 0.12, 0.1], [-0.85, -0.1, -0.5]], [0.3, ...CRASH_UP], [0.48, ...CRASH_UP], [0.54, ...CRASH_OVER, 'in'],
+    [0.6, ...CRASH_HIT], [0.74, ...CRASH_DOWN, 'out'], [1, ...G]);
+  // free: 칼끝이 몸 뒤로 가는 자세라 밀어내지 않는다 (밀어내기가 칼을 뒤집는다). 대신 길을 머리 바깥으로 잡았다
+  return { free: true, pos: g.pos, dir: [g.dir[0] + tr, g.dir[1], g.dir[2] - tr * 0.5], twist: lin(v, CRASH_TWIST), pole: guardIO(v, 0.3, 0.74) };
+}
 ACTIONS.greatCrash = {
   duration: GREAT_CRASH.dur, hitAt: GREAT_CRASH.hit / GREAT_CRASH.dur, equip: 'greatSword', rate: 36, rootRate: 60, trail: [(GREAT_CRASH.leap[1] - 0.12) / GREAT_CRASH.dur, (GREAT_CRASH.hit + 0.05) / GREAT_CRASH.dur],
   fn(u, P, fx) {
     const { up, leap: [T0, TL], hit, stay, dur } = GREAT_CRASH, sec = u * dur;
     twoHand(P, fx);
     const s = Math.min(1, Math.max(0, (sec - T0) / (TL - T0))), air = 4 * s * (1 - s), k = sm(air, 0, 0.35);
-    // 칼: 강베기 길을 파쇄참 박자로 (든 채로 뛰어올랐다가, 내려앉기 직전부터 내리벤다)
+    // 칼: 머리 오른쪽 옆으로 들어 칼끝을 뒤로 보낸 채 뛰어올랐다가, 내려앉기 직전부터 왼쪽 아래로 살짝 비스듬히 내리벤다
     const v = lin(sec, [[0, 0], [up, 0.3], [TL - 0.2, 0.48], [hit, 0.6], [hit + 0.12, 0.74], [stay, 0.74], [dur, 1]]);
     const q = kf(sec, [up - 0.05, 0], [up + 0.05, 0.6], [T0 - 0.03, 1.2], [T0 + 0.03, 0]); // 모을수록 세게 떨린다
-    fx.grip = strikeGrip(v, Math.sin(sec * 90) * 0.04 * q);
+    fx.grip = crashGrip(v, Math.sin(sec * 90) * 0.04 * q);
+    // 들며 허리를 오른쪽으로 감았다가, 내리베며 왼쪽으로 풀어 칼에 몸을 싣는다
+    const tw = kf(sec, ...CRASH_TW);
+    P['pelvis.ry'] = tw * 0.4; P['spine.ry'] = tw * 0.6; P['head.ry'] = -tw * 0.8;
+    P['spine.rz'] = kf(sec, [0, 0], [up, 0.1], [TL - 0.2, 0.12], [hit, -0.12, 'in'], [stay, -0.1], [dur, 0]);
     fx.trail = sec > TL - 0.12 && sec < hit + 0.05;
     legs(P, kf(sec, [0, 0], [up, 0.45], [T0 - 0.07, 1], [T0 + 0.05, 0, 'in']), [-0.85, 1.5], [-1.05, 1.5], 0.1); // 모으며 깊이 눌러 앉았다가 박차고 오른다
     wideStance(P, kf(sec, [0, 0], [up, 0.9], [T0, 0.9], [T0 + 0.1, 0.2], [dur, 0]));
