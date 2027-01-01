@@ -539,9 +539,9 @@ function atlasParts(root, skipUnder) {
   }
 }
 
-// def.dress: 앞치마 대신 입힐 것 (용병 mercs.js)
 // 고양이 뼈대 (몸은 makeCatSteps 가 만든다) · 곡면 칸 수: 학생보다 한 단계 낮게 (늘 몇 m 떨어져 보이고 10마리가 함께 보인다. 0.5 → 0.35 → 0.28)
 const catChar = (def) => new Character(def.name, 0, {}, { deferToon: true, seg: 0.28, lazy: true });
+// def.dress: 앞치마 대신 입힐 것 (용병 mercs.js)
 export function makeCat(def) { const it = makeCatSteps(def); for (;;) { const r = it.next(); if (r.done) return r.value; } }
 // 조각내어 만들기 (next() 한 번에 한 조각, 마지막에 고양이를 돌려준다): 용병은 노는 중에 만들어서, 한꺼번에 만들면 사냥터에 들어설 때 학생 기기가 1초 넘게 멈췄다
 // c: 미리 만들어 둔 뼈대 (catChar). 마을 고양이는 뼈대만 먼저 세워 두고 몸은 나중에 이어서 만든다 (createCatNpcs late)
@@ -612,8 +612,8 @@ const POST = { shift: [70, 150], errand: [40, 90], visit: 0.3, near: 1.0, nap: [
 const PUTTER = { odds: 0.18, near: 1.4, far: 3.2, side: 0.6 };
 // 낮잠 자리: 아무 맵도 아닌 곳 (집 안 줄보다 북쪽, 미용실·옷가게·집 방·대결장 밖). 모든 화면이 자리만 보고 숨긴다
 const NAP = { x: -60, z: -325 };
-const napping = (x, z) => inRooms(x, z) && !roomAt(x, z);
 const LATE_MS = { rush: 8, spare: 12, calm: 3 }; // 나중에 만드는 몸: 한 장면에 쓸 시간 (ms) · 보여야 할 고양이가 있을 때 · 들어오기 전(이름 고르는 화면) · 평소
+const napping = (x, z) => inRooms(x, z) && !roomAt(x, z);
 const POST_SAY = {
   go: ['일하러 가야지냥', '가게 문 열 시간이다냥', '손님 기다리겠다냥!'],
   leave: ['잠깐 볼일 보고 올게냥', '금방 다녀오겠다냥', '쉬는 시간이다냥~'],
@@ -867,10 +867,10 @@ export function createCatNpcs(parent, env = {}) {
   };
   const sameHome = {}; // 건물마다 담당 고양이 몇 번째인지 (일하는 자리를 나눠 선다)
 
-  const cats = CATS.map((def, idx) => {
   // 처음에 집에서 자는 고양이는 뼈대만 세워 두고 몸은 들어온 뒤 장면마다 조금씩 만든다 (late · buildLate):
   // 19마리를 한꺼번에 만드느라 로딩이 이 PC 에서 4초, 태블릿은 몇 배 길었는데 들어왔을 때 바깥에 보이는 것은 몇 마리뿐이다 (2027-01-01)
   const late = []; // 몸을 아직 다 안 만든 고양이들
+  const cats = CATS.map((def, idx) => {
     const char = idx >= PLAZA_CATS ? catChar(def) : makeCat(def);
     let at = ringPoint(def.angle, 5);
     if (!standable(at.x, at.z)) at = ringPoint(def.angle, 3.6);
@@ -907,14 +907,13 @@ export function createCatNpcs(parent, env = {}) {
       if (cat.grabbed.size > 40) cat.grabbed.delete(cat.grabbed.values().next().value);
       cat.act('grab', id);
     };
-    return cat;
     if (nap) {
       cat.making = lateSteps(cat);
       char.setOutline = (on) => { char.noLine = !on; }; // 만드는 중에는 적어만 둔다 (main.js 가 장면마다 부른다): 반쯤 만든 몸의 외곽선을 건드리지 않게
       late.push(cat);
     }
+    return cat;
   });
-  let people = [];
   // 몸 만들기 한 벌 (next() 한 번에 한 조각) · 그림·셰이더까지 그래픽 장치에 올린 뒤에 끝난다 (env.warm: 처음 보일 때 멈추지 않게)
   function* lateSteps(cat) {
     yield* makeCatSteps(cat.def, cat.char);
@@ -956,6 +955,7 @@ export function createCatNpcs(parent, env = {}) {
     delete cat.char.setOutline;
     if (cat.char.noLine) cat.char.setOutline(false); // 만드는 동안 꺼 달라고 한 외곽선
   }
+  let people = [];
   const unseen = new Map(); // 맡은 화면: 고양이 곁에 있지만 이 화면에는 안 보이는 학생 sessionId → { x, z, sid } (서버 catNear, server/cats.js)
 
   // 돌아봐도 안 보일 만큼 멀거나 다른 맵에 있는 고양이(resting, main.js)는 말풍선을 그리지 않는다: 들판에 있는 태블릿도 마을 고양이가 말할 때마다 그림을 새로 그렸다
@@ -1774,13 +1774,13 @@ export function createCatNpcs(parent, env = {}) {
     for (const [lot, g] of roomGroups) g.visible = here === lot; // 방 안 고양이는 그 방에 있는 화면에만
     if (host) { separate(); weatherReact(dt); }
     flyBalls(dt);
-    for (const cat of cats) {
     buildLate();
+    for (const cat of cats) {
       const { char } = cat;
-      const headYaw = host ? think(cat, dt) : myTalk?.cat === cat ? faceMine(cat) : follow(cat, dt);
       // 몸을 만드는 중(making)이어도 생각·자리·동작은 그대로 흐른다 (안 보이는 고양이처럼 시간만, character.js rest): 맡은 화면이 멈춰 두면 모두의 화면에서 그 고양이가 집에 머문다.
       // 도구를 쥐고 그룹에 붙는 것만 다 만든 뒤부터 (도구를 쥐면 반쯤 만든 몸에 외곽선을 입힌다)
       const making = !!cat.making;
+      const headYaw = host ? think(cat, dt) : myTalk?.cat === cat ? faceMine(cat) : follow(cat, dt);
       if (host && !making) char.setTool(inField(char.x, char.z) ? TOOLS.indexOf(catWeapon(cat.def, catLevel(env.hall?.()))) : 0); // 마을에선 맨손, 들판에서만 직업 무기 (고양이 Lv30 을 넘으면 2차 무기) (일할 때는 동작마다 생활 도구로 바꿔 쥔다)
       // 들판에 가 있으면 들판 그룹에 (마을 그룹과 함께 숨지 않게) · 방 안이면 그 방 그룹 · 낮잠이면 숨긴 그룹
       const g = groupAt(char.x, char.z);

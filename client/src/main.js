@@ -359,6 +359,10 @@ const catNpcs = createCatNpcs(village.group, {
   snowy: () => room?.state.wx === 'snow' && (room.state.sg ?? 0) >= SNOW.need * 100, // 눈이 쌓인 날: 고양이도 눈사람·눈싸움
   level: (id) => (villageBuild ? buildLevel(villageBuild, id) : 0), // 맡은 건물이 서 있나 (Lv1 부터 그 자리에서 일한다)
   scene, inRoom: () => inRoom, // 미용실·옷가게 안 고양이: 그 방에 들어간 화면에만 보인다
+  // 처음에 자는 고양이의 몸은 들어온 뒤 장면마다 조금씩 만든다 (cat-npcs.js buildLate): 다 만든 몸은 그림·셰이더를 미리 올리고,
+  // 아직 들어오기 전(이름 고르는 화면)이면 넉넉히 만든다. 로딩 화면이 덮인 동안은 서두르지 않는다 (로딩이 길어진다)
+  warm: (root) => { uploadTextures(root); return compiled(root); },
+  spare: () => !me && !loading.isConnected,
 });
 // 고양이 용병단: 마을 사무소 안의 단장과 사냥터 용병들 (client/src/mercs.js)
 const mercs = createMercs({
@@ -369,10 +373,6 @@ const mercs = createMercs({
   here: () => (onDungeon || onRaid || onRace || onArena ? null : inRoom ? (inRoom === MERC_LOT ? 'office' : null) : onDesert ? 'desert' : onForest ? 'forest' : onSwamp ? 'swamp' : onField ? 'field' : 'village'),
   monsters: () => hereMonsters(), alive: (m) => monAlive(m), owns: (id) => ownedMons.has(id),
   me: () => me, lv: () => levelOf(myXp).lv, own: () => ownTools, ready: () => dailyOpen(), paced: (xp) => pacedNow(xp),
-  // 처음에 자는 고양이의 몸은 들어온 뒤 장면마다 조금씩 만든다 (cat-npcs.js buildLate): 다 만든 몸은 그림·셰이더를 미리 올리고,
-  // 아직 들어오기 전(이름 고르는 화면)이면 넉넉히 만든다. 로딩 화면이 덮인 동안은 서두르지 않는다 (로딩이 길어진다)
-  warm: (root) => { uploadTextures(root); return compiled(root); },
-  spare: () => !me && !loading.isConnected,
   puff: (x, z) => FX.burst('cloud', 8, x, 0.3, z, { floor: 0, spread: Math.PI, power: 0.5 }),
   warm: (root) => { uploadTextures(root); return compiled(root); },
   main: (id) => crewItem(id), mainOn: (id) => !!crewNow(id),
