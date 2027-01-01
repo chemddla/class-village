@@ -1,16 +1,17 @@
 // 고양이 NPC 목록 (client/src/cat-npcs.js 가 그리고 움직이고, server/cats.js 가 모두에게 전하고 하는 일을 실제로 일으킨다)
 // job2: 고양이 레벨이 CAT_JOB2_LV 를 넘으면 들고 사냥하는 2차 무기 (동작은 1차 무기 그대로)
+//   2차 전직 이야기(client/src/skill-tales.js JOB2_TALES)에서 그 길을 이끄는 고양이는 그 무기를 든다 (skill-tales.check.js 가 지킨다)
 // 털색(animal-head.js CAT_COATS) · 머리 위 이름 · 처음 서 있을 광장 둘레 각도 · 즐겨 하는 일(자주 고른다) · 직업 무기(들판에서만 꺼내 들고 사냥한다)
 // · 성격(mood): 말투와 행동(걷는 빠르기·쉬는 시간·수다·화내는 정도 …)이 달라진다 (client/src/cat-npcs.js MOODS)
 // · home: 맡은 건물 (PLOTS id, 아래 CAT_POSTS). 그 건물이 Lv1 로 서면 그 자리에서 일하고, 아직 없으면 예전처럼 광장을 돌아다닌다
 export const CATS = [
-  { coat: 'cheese', name: '치즈', angle: 0.3, likes: ['chop', 'shake'], weapon: 'club', job2: 'greatSword', mood: 'lively', home: 'smithy' }, // 전사
-  { coat: 'gray', name: '고등어', angle: 1.55, likes: ['fish', 'fish'], weapon: 'bow', job2: 'longBow', mood: 'lazy', home: 'dock' }, // 궁수 · 고등어는 역시 낚시
+  { coat: 'cheese', name: '치즈', angle: 0.3, likes: ['chop', 'shake'], weapon: 'club', job2: 'woodHarp', mood: 'lively', home: 'smithy' }, // 전사
+  { coat: 'gray', name: '고등어', angle: 1.55, likes: ['fish', 'fish'], weapon: 'bow', job2: 'crossbow', mood: 'lazy', home: 'dock' }, // 궁수 · 고등어는 역시 낚시
   { coat: 'siamese', name: '샴', angle: 2.8, likes: ['gather', 'bug'], weapon: 'staff', job2: 'flameStaff', mood: 'prim', home: 'salon' }, // 마법사
   { coat: 'russian', name: '러블', angle: 4.05, likes: ['mine', 'hunt'], weapon: 'woodSword', job2: 'knightSword', mood: 'shy', home: 'forge' }, // 전사
   { coat: 'black', name: '턱시도', angle: 5.3, likes: ['bug', 'hunt'], weapon: 'dagger', job2: 'windDagger', mood: 'prank', home: 'shop' }, // 도적
   // 처음 자리는 앞 다섯 마리 사이사이
-  { coat: 'ragdoll', name: '랙돌', angle: 0.925, likes: ['water', 'gather'], weapon: 'staff', job2: 'stormBand', mood: 'kind', home: 'seed' }, // 마법사 · 순한 랙돌은 꽃 가꾸기
+  { coat: 'ragdoll', name: '랙돌', angle: 0.925, likes: ['water', 'gather'], weapon: 'staff', job2: 'crossStaff', mood: 'kind', home: 'seed' }, // 마법사 · 순한 랙돌은 꽃 가꾸기
   { coat: 'british', name: '브숏', angle: 2.175, likes: ['shake', 'mine'], weapon: 'club', job2: 'greatSword', mood: 'foodie', home: 'cafe' }, // 전사 · 통통한 먹보라 카페 바리스타 (2026-12-20 상점 → 카페)
   { coat: 'american', name: '아숏', angle: 3.425, likes: ['chop', 'bug'], weapon: 'woodSword', job2: 'twinSword', mood: 'diligent', home: 'workshop' }, // 전사 · 부지런한 일꾼
   { coat: 'abyssinian', name: '아비', angle: 4.675, likes: ['bug', 'hunt'], weapon: 'bow', job2: 'huntBow', mood: 'brave', home: 'ranch' }, // 궁수 · 날쌘 사냥꾼
@@ -22,9 +23,9 @@ export const CATS = [
   { coat: 'bengal', name: '벵갈', angle: 1.8625, likes: ['fish', 'hunt'], weapon: 'dagger', job2: 'windDagger', mood: 'sporty', home: 'lighthouse' }, // 도적 · 물을 좋아하는 운동꾼
   { coat: 'scottish', name: '스코', angle: 2.4875, likes: ['gather', 'water'], weapon: 'bow', job2: 'longBow', mood: 'cuddly', home: 'clothes' }, // 궁수 · 애교쟁이
   { coat: 'blackcat', name: '나비', angle: 3.1125, likes: ['bug', 'gather'], weapon: 'staff', job2: 'flameStaff', mood: 'mystic', home: 'museum' }, // 마법사 · 알쏭달쏭 신비로운 고양이
-  { coat: 'munchkin', name: '먼치킨', angle: 4.3625, likes: ['mine', 'bug'], weapon: 'woodSword', job2: 'knightSword', mood: 'curious', home: 'townhall' }, // 전사 · 다리는 짧아도 궁금한 건 못 참는다
+  { coat: 'munchkin', name: '먼치킨', angle: 4.3625, likes: ['mine', 'bug'], weapon: 'woodSword', job2: 'woodMace', mood: 'curious', home: 'townhall' }, // 전사 · 다리는 짧아도 궁금한 건 못 참는다
   { coat: 'savannah', name: '사바', angle: 4.9875, likes: ['hunt', 'chop'], weapon: 'bow', job2: 'huntBow', mood: 'proud', home: 'orchard', size: 1.05 }, // 궁수 · 높이 뛰기가 자랑
-  { coat: 'korean', name: '코숏', angle: 5.6125, likes: ['walk', 'gather'], weapon: 'dagger', job2: 'woodKnife', mood: 'newsy', home: 'board' }, // 도적 · 마을 소식을 다 아는 동네 고양이 (마을 게시판)
+  { coat: 'korean', name: '코숏', angle: 5.6125, likes: ['walk', 'gather'], weapon: 'dagger', job2: 'shuriken', mood: 'newsy', home: 'board' }, // 도적 · 마을 소식을 다 아는 동네 고양이 (마을 게시판)
 ];
 
 // 건물마다 담당 고양이가 일하는 자리 (2026-12-15, 1단계)
