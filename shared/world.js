@@ -781,10 +781,10 @@ export const SKILLS = {
     desc: '화살 세 발을 빠르게 잇달아 쏴요. 화살이 3개 있어야 해요' },
   // 파이어볼: 불 속성 화염 구체. 몬스터에 닿거나 막히면 radius m 둘레가 화염 폭발한다
   //   맞은 몬스터는 power 배 · 둘레의 다른 몬스터는 splash 배 (지팡이 공격력 기준, 마법 볼 한 발 = 1배)
-  //   불에 약한 풀·얼음 몬스터는 2배, 불에 강한 물 몬스터는 반만 (elemMult)
+  //   불에 약한 풀·얼음·어둠 몬스터는 2배, 불에 강한 물·용 몬스터는 반만 (elemMult)
   fireball: { name: '파이어볼', icon: '☄️', type: 'active', job: 'mage', lv: 20, mp: 30, cool: 7, power: 1.8, splash: 0.9, radius: 2.5, el: 'fire', key: 'S',
     weapons: { staff: ANIM.FIREBALL },
-    desc: '불덩이를 날려 맞은 자리 둘레를 함께 터뜨려요. 풀·얼음 몬스터에게 강하고, 물 몬스터에게 약해요' },
+    desc: '불덩이를 날려 맞은 자리 둘레를 함께 터뜨려요. 풀·얼음·어둠 몬스터에게 강하고, 물·용 몬스터에게 약해요' },
   // 질풍베기: 보는 쪽으로 dist m 를 단숨에 내달리며(몬스터는 뚫고 지나간다) 지나온 길 옆 width m 안의 몬스터를 모두 한 번에 power 배로 벤다
   //   한 마리만 맞혀도 강타(2.2배)보다 세고, 줄지어 선 몬스터를 한꺼번에 베며 몬스터 무리를 빠져나가는 데도 쓴다
   gale: { name: '질풍베기', icon: '⚡', type: 'active', job: 'thief', lv: 20, mp: 25, cool: 6, power: 3.0, dist: 4.5, width: 0.8, key: 'S',

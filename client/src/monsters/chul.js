@@ -861,7 +861,7 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
         flinchGuard = FLINCH_GUARD;
         play('hit');
       }
-      return { x: at[0], z: at[1], y, dmg, kind: 'chul', lv: STATS.lv, id, dead: hp <= 0 };
+      return { x: at[0], z: at[1], y, dmg, over: Math.max(0, -hp), kind: 'chul', lv: STATS.lv, id, dead: hp <= 0 };
     },
     // meLocal: 내 캐릭터 · ctx: { sid, people: 같은 맵 학생들 [{ sid, x, z }] } — 아래의 me 는 보스가 상대하는 학생, 공격이 닿았는지는 내 캐릭터로
     update(dt, meLocal, ctx = null) {

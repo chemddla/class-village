@@ -87,7 +87,9 @@ const MAX_CLIENTS = Number(process.env.MAX_CLIENTS || 40);
 // 그래픽 장치 긴 이름에서 알맹이만: 'ANGLE (Samsung …, ANGLE ((Samsung Xclipse 540) on Vulkan 1.3.279), OpenGL ES 3.2)' → 'Samsung Xclipse 540'
 const devShort = (name) => name.replace(/ANGLE|Samsung Electronics Co\. Ltd\.|OpenGL ES [\d.]+|Direct3D\d+.*|D3D11|0x\w+|on Vulkan [\d.]+|\(R\)|\(TM\)/g, '')
   .replace(/[(),\s]+/g, ' ').replace(/\b(\w+) (?=\1\b)/g, '').trim().slice(0, 40) || '기기 모름';
-const MON_HIT_MAX = 2000;
+const MON_HIT_MAX = 30000; // 가장 센 기술(파쇄참)이 치명타로 4배 약점을 찌르면 약 17000. 모자라면 친구 화면의 보스 체력이 덜 깎인다
+const MON_HURT_MAX = 2000; // 몬스터에게 한 번에 받은 피해
+const RAID_HIT_MAX = 2000; // 레이드 보스는 한 번에 이만큼까지 (1초 한도는 shared/raid.js RAID_DPS_MAX)
 // 패시브 퀘스트: 몬스터 공격 피하기는 이만큼(ms) 안에 한 번만 · 쓴 마나는 이만큼(ms) 안에 한 번, 한 번에 이만큼까지만 (화면은 1초마다 모아 보낸다)
 const DODGE_GAP = 250;
 const MP_USE_GAP = 700;
@@ -1221,7 +1223,8 @@ class VillageRoom extends Room {
         const f = this.monFight.get(id);
         this.monFight.delete(id);
         if (f) {
-          const got = shareXp((sid) => killXp(kind, lv, levelOf(this.state.players.get(sid)?.xp ?? 0).lv) * dgMul, f.dealt, f.taken);
+          const cut = new Map([...f.dealt].map(([sid, d]) => [sid, d > 0 ? Math.max(0.1, d - (f.over.get(sid) ?? 0)) : 0])); // 실제로 깎은 체력 (남은 체력을 넘친 피해는 뺀다)
+          const got = shareXp((sid) => killXp(kind, lv, levelOf(this.state.players.get(sid)?.xp ?? 0).lv) * dgMul, cut, f.taken);
           for (const [sid, xp] of got) { const q = this.state.players.get(sid); if (q) q.xp += huntXp(xp * this.party.bonus(sid).xp + (xp / shareBonus(got.size)) * this.healer.xpAdd(sid), q); } // 둘레에 파티 친구가 있으면 더
           // 부산물: 그 몬스터를 한 번이라도 때린 학생(피해를 준 학생)마다 따로 굴려 땅에 떨어뜨리고, 때린 학생들만 주울 수 있다
           const hitters = [...f.dealt.keys()].filter((sid) => f.dealt.get(sid) > 0);
@@ -1231,8 +1234,8 @@ class VillageRoom extends Room {
           for (const sid of got.keys()) this.daily(sid, 'mon', 1, [kind, lv, id]);
           for (const sid of got.keys()) questKill(this.state.players.get(sid), kind, lv, { dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, crit: f.crits.get(sid) ?? 0, critDmg: f.critDmg.get(sid) ?? 0, dodge: f.dodges.get(sid) ?? 0, blessed: this.healer.blessed(sid) ? 1 : 0 });
           // 2차 전직 퀘스트 (숲·늪 몬스터만, server/job2.js): 마지막 한 대를 친 학생만 거리(먼 과녁·물러서지 않기)를 잰다
-          const top = Math.max(0, ...f.taken.values()), topDealt = Math.max(0, ...f.dealt.values());
-          for (const sid of got.keys()) this.job2Kill(sid, { id, dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, top, topDealt, killer: sid === client.sessionId && !msg?.m, dist: sid === client.sessionId ? killDist : NaN, t0: f.t0, now });
+          const top = Math.max(0, ...f.taken.values()), topDealt = Math.max(0, ...cut.values());
+          for (const sid of got.keys()) this.job2Kill(sid, { id, dealt: cut.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, top, topDealt, killer: sid === client.sessionId && !msg?.m, dist: sid === client.sessionId ? killDist : NaN, t0: f.t0, now });
           if (got.size) { this.partyShare(kind, lv, got.keys(), dgMul); return; }
         }
       }
@@ -1244,11 +1247,11 @@ class VillageRoom extends Room {
     // 모든 화면에서 체력이 같게 깎이도록 한다. 서버는 기여도(준 피해·받은 피해)를 세어 쓰러뜨리면 경험치를 나눈다
     // monHit: [몬스터 id, 때린 자리 x, z(cm), 피해 ×10, 맞힘(0 빗나감 · 1 보통 · 2 치명타)] · monHurt: [몬스터 id, 받은 피해 ×10]
     // monDodge: 몬스터 id (그 몬스터 공격을 구르기·회피로 피함) · mpUse: 쓴 마나 (들판·던전에서, 1초쯤마다 모아서)
-    this.monFight = new Map(); // 몬스터 id → { dealt: Map(sid → 피해), taken: Map(sid → 피해), crits: Map(sid → 치명타 횟수), critDmg: Map(sid → 치명타 피해), dodges: Map(sid → 피한 횟수), at: 마지막으로 맞은 시각 }
+    this.monFight = new Map(); // 몬스터 id → { dealt: Map(sid → 피해), over: Map(sid → 그 가운데 남은 체력을 넘친 피해), taken: Map(sid → 피해), crits: Map(sid → 치명타 횟수), critDmg: Map(sid → 치명타 피해), dodges: Map(sid → 피한 횟수), at: 마지막으로 맞은 시각 }
     this.monKilled = new Map(); // 몬스터 id → 쓰러뜨린 시각 (같은 몬스터를 두 번 나누지 않게)
     const fightOf = (id, now) => {
       let f = this.monFight.get(id);
-      if (!f || now - f.at > forgetOf(id)) { f = { dealt: new Map(), taken: new Map(), crits: new Map(), critDmg: new Map(), dodges: new Map(), at: now, t0: now }; this.monFight.set(id, f); } // t0: 싸움을 시작한 시각 (2차 전직 퀘스트: 5초 안에 · 보스 싸움 동안 쓰러졌나) // 오래 안 맞으면 몬스터 체력도 다시 차므로 처음부터
+      if (!f || now - f.at > forgetOf(id)) { f = { dealt: new Map(), over: new Map(), taken: new Map(), crits: new Map(), critDmg: new Map(), dodges: new Map(), at: now, t0: now }; this.monFight.set(id, f); } // t0: 싸움을 시작한 시각 (2차 전직 퀘스트: 5초 안에 · 보스 싸움 동안 쓰러졌나) // 오래 안 맞으면 몬스터 체력도 다시 차므로 처음부터
       return f;
     };
     this.onMessage('monHit', (client, m) => {
@@ -1256,12 +1259,14 @@ class VillageRoom extends Room {
       const id = monId(m[0]);
       const [x, z, d10, k] = m.slice(1).map(Number);
       if (!id || ![x, z, d10, k].every(Number.isFinite)) return;
-      const dmg = Math.max(0, Math.min(MON_HIT_MAX, d10 / 10));
+      const dmg = Math.max(0, Math.min(id === RAID_ID ? RAID_HIT_MAX : MON_HIT_MAX, d10 / 10));
       if (id === RAID_ID && !(dmg > 0 ? this.raid.hit(client.sessionId, dmg) : k && this.raid.stun(client.sessionId, Number(m[5]) / 100))) return; // 레이드 보스: 서버 체력에서 깎거나 (피해 0) 기절 (레이드 안 학생 것만)
       const now = Date.now();
       const f = fightOf(id, now);
       f.at = now;
       if (dmg > 0) f.dealt.set(client.sessionId, (f.dealt.get(client.sessionId) ?? 0) + dmg);
+      const over = Math.max(0, Math.min(dmg, (Number(m[11]) || 0) / 10)); // 남은 체력을 넘친 피해: 마지막 한 대가 아무리 세도 깎은 만큼만 기여로 친다
+      if (over > 0) f.over.set(client.sessionId, (f.over.get(client.sessionId) ?? 0) + over);
       if (dmg > 0) this.mercTeam.hunt(client.sessionId, id); // 사냥하는 중: 용병이 함께 싸우자고 할 수 있다
       if (dmg > 0 && k === 2) { // 궁수 패시브 퀘스트 (매의 눈: 치명타 횟수 · 급소 저격: 치명타 피해)
         f.crits.set(client.sessionId, (f.crits.get(client.sessionId) ?? 0) + 1);
@@ -1328,7 +1333,7 @@ class VillageRoom extends Room {
     this.onMessage('monHurt', (client, m) => {
       if (!Array.isArray(m) || !this.state.players.has(client.sessionId)) return;
       const id = monId(m[0]);
-      const dmg = Math.max(0, Math.min(MON_HIT_MAX, Number(m[1]) / 10));
+      const dmg = Math.max(0, Math.min(MON_HURT_MAX, Number(m[1]) / 10));
       if (!id || !(dmg > 0)) return;
       const f = fightOf(id, Date.now());
       f.taken.set(client.sessionId, (f.taken.get(client.sessionId) ?? 0) + dmg);

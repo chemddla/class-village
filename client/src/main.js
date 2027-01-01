@@ -1552,7 +1552,7 @@ function reportHit(mon, h, ax, az, k, st = 0, burn = 0, el = 'neutral', frz = 0,
   noteMultiHit(mon, h);
   if (!onRaid) monTags.hit(mon, h.lv ?? mon.stats?.lv, levelOf(myXp).lv); // 레이드 보스 이름은 화면 위 체력 막대에 늘 있다
   if (h.dmg > 0 && burn !== -1 && mon.id) foeOf.set(room?.sessionId, { mon, at: performance.now() });
-  const tail = [Math.round(st * 100), burn === -1 ? -1 : Math.round(burn * 10), Math.max(0, ELEM_IDS.indexOf(el)), Math.round(frz * 10), Math.round(shk * 10), Math.round(bd * 10)];
+  const tail = [Math.round(st * 100), burn === -1 ? -1 : Math.round(burn * 10), Math.max(0, ELEM_IDS.indexOf(el)), Math.round(frz * 10), Math.round(shk * 10), Math.round(bd * 10), Math.round((h.over ?? 0) * 10)]; // over: 남은 체력을 넘친 피해 (경험치 나누기에서 뺀다)
   while (tail.length && !tail.at(-1)) tail.pop(); // 뒤의 0 은 보내지 않는다
   if (mon.id) room?.send('monHit', [mon.id, toCm(ax), toCm(az), Math.round((h.dmg ?? 0) * 10), k > 1 ? 2 : k ? 1 : 0, ...tail]);
   if (h.dead) { room?.send('kill', { kind: h.kind, lv: h.lv, id: mon.id ?? undefined, x: toCm(mon.root.position.x), z: toCm(mon.root.position.z) }); tutFlags.hunted = true; tutFlags[`boss_${h.kind}`] = true; renderTut(); } // 튜토리얼: 사냥했다 · 메인 퀘스트: 필드보스를 쓰러뜨렸다 (boss_종류) · x·z: 부산물이 떨어질 자리
@@ -1591,7 +1591,7 @@ function monHitFrom(sid, id, ax, az, dmg, k, st = 0, burn = 0, el = 'neutral', f
   else if (k && tool === 'frostBook') hitFrost(h.x, gy + h.y, h.z, h.x - ax, h.z - az, k > 1);
   else if (k && tool === 'stormBand') { zaps.sparks(h.x, gy + h.y, h.z, { floor: gy, crit: k > 1 }); if (charOf(sid)?.anim === ANIM.DISCHARGE) riseAt(mon); }
   else if (k) FX.hitStars(h.x, gy + h.y, h.z, { floor: gy, crit: k > 1 });
-  showDamage(h.dmg, k, h.x, gy + h.y + 0.5, h.z, elemOn(mon, el), el); // 때린 학생 화면과 같은 속성 색·약점 크기
+  showDamage(h.dmg, k, h.x, gy + h.y + 0.5, h.z, sid ? elemOn(mon, el) : 1, el); // 때린 학생 화면과 같은 속성 색·약점 크기 (고양이 피해에는 상성이 없어 색만)
 }
 // ── 어쌔신 미끄러지기 (그림자 걸음 · 섀도 스텝) ──
 // 몬스터 몸 반지름: 몸 가리개(colliders) 가운데 가장 큰 것 (없으면 0.5)
@@ -1697,7 +1697,7 @@ function executeHit(char, n) {
   const h = mon.applyHit(me.x, me.z, mon.hp + 1);
   if (!h) return;
   let left = h.dmg;
-  for (; left > EXECUTE_SEND; left -= EXECUTE_SEND) room?.send('monHit', [mon.id, toCm(me.x), toCm(me.z), EXECUTE_SEND * 10, 1]); // 서버는 한 번에 2000 까지만 받는다 (MON_HIT_MAX)
+  for (; left > EXECUTE_SEND; left -= EXECUTE_SEND) room?.send('monHit', [mon.id, toCm(me.x), toCm(me.z), EXECUTE_SEND * 10, 1]); // 나눠 보낸다: 레이드 보스는 서버가 한 번에 2000 까지만 받는다 (RAID_HIT_MAX)
   reportHit(mon, { ...h, dmg: left }, me.x, me.z, 1);
   wearTool('woodKnife');
   const p = mon.root.position;

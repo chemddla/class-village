@@ -1947,7 +1947,7 @@ export function createAegomBoss(scene, { id = null, x: HX, z: HZ, heading: HOME_
       else if (state === 'sleep') { state = 'wake'; play('wake'); }
       else if (state === 'awake') { state = 'fight'; play('idle'); }
       else if (state === 'fight' && !busy() && flinchGuard <= 0 && byMe) { flinchGuard = FLINCH_GUARD; play('hit'); }
-      return { x: at[0], z: at[1], y: 0.8, dmg, kind: 'aegom', lv: STATS.lv, id, dead: hp <= 0 };
+      return { x: at[0], z: at[1], y: 0.8, dmg, over: Math.max(0, -hp), kind: 'aegom', lv: STATS.lv, id, dead: hp <= 0 };
     },
     update(dt, meLocal, ctx = null) {
       const follow = isFollow();

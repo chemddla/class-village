@@ -459,7 +459,8 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
   let ball = null, sunHit = 0, tapped = false;
   let reachLen = 0; // 줄자 뻗기: 이번에 뻗을 길이 (m)
   let tideDir = 0;
-  const cutTo = (d) => { hp = Math.max(gim && state !== 'gone' ? Math.min(hp, gim.floor) : 0, hp - d); }; // 기믹 문턱 아래로는 안 내려감
+  let over = 0; // 방금 맞은 피해 가운데 체력을 못 깎고 넘친 만큼 (main.js reportHit → 서버 기여도에서 뺀다)
+  const cutTo = (d) => { const was = hp; hp = Math.max(gim && state !== 'gone' ? Math.min(hp, gim.floor) : 0, hp - d); over = Math.max(0, d - (was - hp)); }; // 기믹 문턱 아래로는 안 내려감
   const lyingLen = () => gim?.lying || (key === 'stretch' && motionT >= MO.stretch.hit && motionT < MO.stretch.reel ? reachLen : 0); // 줄자로 뻗어 있는 길이 (m)
   const sideOf = (ax, az) => Math.atan2(ax - px, az - pz);
   let state = 'sleep';
@@ -1330,7 +1331,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
       cutTo(dmg);
       calm = 0;
       if (hp <= 0) { this.burnUntil = this.freezeUntil = 0; die(); }
-      return { x: px, z: pz, y: 0.6, dmg, kind, lv: STATS.lv, id, dead: hp <= 0 };
+      return { x: px, z: pz, y: 0.6, dmg, over, kind, lv: STATS.lv, id, dead: hp <= 0 };
     },
     // 서버가 전해 준 졸개 부르기 (누구 화면의 보스가 부르려 했든 모두 같이)
     spill(kinds, ids) {
@@ -1401,7 +1402,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
       else if (state === 'sleep') wake();
       else if (state === 'awake') { state = 'fight'; play('notice'); }
       else if (state === 'fight' && !busy() && !gim?.active && flinchGuard <= 0 && byMe) { flinchGuard = FLINCH_GUARD; play('hit'); }
-      return { x: at[0], z: at[1], y: 0.6, dmg, kind, lv: STATS.lv, id, dead: hp <= 0 };
+      return { x: at[0], z: at[1], y: 0.6, dmg, over, kind, lv: STATS.lv, id, dead: hp <= 0 };
     },
     update,
     // 물보라와 함께 물속에서 솟아오름 (연꽃 늪의 왕악어: 연잎 다리가 떠오를 때)

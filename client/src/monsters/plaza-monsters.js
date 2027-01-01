@@ -1492,7 +1492,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       hp -= dmg;
       sinceHit = 0;
       if (hp <= 0) { attackT = -1; burnUntil = freezeUntil = 0; mon.play('die'); }
-      return { x: px, z: pz, y: 0.07 * S, dmg, kind, lv: STATS.lv, id, dead: hp <= 0 };
+      return { x: px, z: pz, y: 0.07 * S, dmg, over: Math.max(0, -hp), kind, lv: STATS.lv, id, dead: hp <= 0 };
     },
     stagger(sec) {
       if (!(sec > 0) || px === null || mon.state === 'gone' || mon.state === 'die') return;
@@ -1550,7 +1550,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
         flinchGuard = FLINCH_GUARD;
         mon.play('hit');
       }
-      return { x: px, z: pz, y: 0.07 * S, dmg, kind, lv: STATS.lv, id, dead: hp <= 0 };
+      return { x: px, z: pz, y: 0.07 * S, dmg, over: Math.max(0, -hp), kind, lv: STATS.lv, id, dead: hp <= 0 };
     },
     // meLocal: 내 캐릭터 (없으면 아직 입장 전) · ctx: { sid: 내 학생 번호, people: 같은 맵 학생들 [{ sid, x, z }] } (없으면 나만 봄)
     // 아래에서 me 는 이 몬스터가 상대하는 학생 (pickFoe) — 공격이 닿았는지만 내 캐릭터(meLocal)로 본다

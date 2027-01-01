@@ -1,6 +1,7 @@
 // 마법탑 규칙 점검: node shared/magic.check.js
 import assert from 'node:assert/strict';
 import { RUNES, MAGIC_OPEN, RESIST_PCT, RESIST_ELS, RESIST_PARTS, MAGE_NO, magicOf, magicText, magicDrop, magicResist, magicCost, magicLabel, weaponEl, weaponMagic, withWeaponUp, bornEl, UP_MAX, UP_ATK, UP_ATK_NEUTRAL, upCap, upCost, cannotUp, runesIn, clearFee, cannotClear, cannotMagic, pickParts, resistPct, runeOfKill, runeOfDungeon, runeOfLife, RUNE_LIFE, LIFE_RUNE } from './magic.js';
+import { MON_SKILLS } from './monskill.js';
 import { ELEMENTS, MONSTERS, JOB2, WEAPONS } from './world.js';
 import { ARMORS, armorBonus } from './armor.js';
 import { BUILDINGS, MAX_LEVEL, opensOf } from './ages.js';
@@ -54,7 +55,8 @@ assert.equal(cannotMagic('bearMail', 'water', { ...base, magic: 5, mg: { bearMai
 assert.equal(resistPct(10), 12);
 assert.deepEqual(pickParts(bag, 'water', 10), [['loot_crayon', 7], ['loot_ink', 3]]);
 for (const el of RESIST_ELS) assert.ok(RESIST_PARTS[el].length >= 2, el);
-assert.ok(RESIST_ELS.includes('light') && !RESIST_ELS.includes('dragon') && !RESIST_ELS.includes('ice'), '그 속성으로 때리는 몬스터가 있어야 내성이 있다');
+assert.ok(RESIST_ELS.includes('light'));
+for (const el of Object.keys(MAGIC_OPEN)) assert.equal(RESIST_ELS.includes(el), el === 'neutral' || Object.values(MON_SKILLS).some((s) => s.el === el), `${el}: 그 속성으로 때리는 몬스터가 있어야 내성이 있다`);
 for (const a of ARMORS) assert.ok(magicCost(a.id, 'fire').parts > 0 && magicCost(a.id, 'fire').price >= 100);
 for (const w of WEAPONS) assert.ok(magicCost(w, 'fire', 10).price * 2 >= magicCost(w, 'fire', 1).price && magicCost(w, 'fire').rune === 'rune_fire');
 
