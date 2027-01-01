@@ -20,7 +20,7 @@ RESIST_PCT.forEach((v, i) => { if (i && v !== RESIST_PCT[i - 1]) assert.ok(opens
 assert.equal(BUILDINGS.magetower.ages.length, 2);
 
 // 저장 글: 모르는 것·잘못된 것은 버린다
-const s = 'woodSword:fire,bearMail:water:8,axe:fire,bow:neutral,woodMail:ice:6,woodHelm:fire:77,nope:fire';
+const s = 'woodSword:fire,bearMail:water:8,axe:fire,bow:neutral,woodMail:nope:6,woodHelm:fire:77,nope:fire'; // 없는 속성·없는 내성 값·없는 장비
 assert.deepEqual(magicOf(s), { woodSword: { el: 'fire', n: 0 }, bearMail: { el: 'water', pct: 8 } });
 assert.equal(magicText(magicOf(s)), 'woodSword:fire,bearMail:water:8');
 assert.equal(magicDrop('woodSword:fire,bearMail:water:8', 'woodSword'), 'bearMail:water:8');
@@ -49,7 +49,9 @@ assert.ok(cannotMagic('woodSword', 'fire', { ...base, magic: 0 }) && cannotMagic
 assert.ok(cannotMagic('bow', 'fire', base) && cannotMagic('axe', 'fire', base) && cannotMagic('woodSword', 'constructor', base), '없는 것·무기 아닌 것·모르는 속성');
 assert.equal(cannotMagic('woodSword', 'fire', { ...base, mg: { woodSword: { el: 'fire' } } }), '이미 부여했어요');
 assert.equal(cannotMagic('bearMail', 'water', { ...base, magic: 2 }), '');
-assert.ok(cannotMagic('bearMail', 'ice', { ...base, magic: 10 }).includes('아직'), '얼음·용은 내성이 없다');
+// 그 속성으로 때리는 몬스터의 부산물이 없는 속성은 내성이 없다 (설산 사냥터가 생겨 지금은 모든 속성에 있다: 얼음·용도 열렸다)
+for (const el of Object.keys(MAGIC_OPEN)) assert.equal(cannotMagic('bearMail', el, { ...base, magic: 10 }).includes('아직'), !RESIST_ELS.includes(el), `${el} 내성`);
+assert.ok(RESIST_ELS.includes('ice') && RESIST_PARTS.ice.length, '얼음 내성 재료');
 assert.equal(cannotMagic('bearMail', 'water', { ...base, magic: 4, mg: { bearMail: { el: 'water', pct: 6 } } }), '이미 부여했어요');
 assert.equal(cannotMagic('bearMail', 'water', { ...base, magic: 5, mg: { bearMail: { el: 'water', pct: 6 } } }), '', '탑이 오르면 더 센 내성으로 다시');
 assert.equal(resistPct(10), 12);

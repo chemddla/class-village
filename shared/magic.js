@@ -32,7 +32,7 @@ const HALF_LV = 10; // 이 레벨부터 부여하는 돈이 절반
 export const magicKind = (id) => (WEAPONS.includes(id) ? 'weapon' : Object.hasOwn(ARMOR_BY_ID, id) ? 'armor' : null);
 
 // ── 내성 재료: 그 속성 몬스터의 부산물 (보스 것은 빼고 아무 것이나 섞어서) ──
-// 몸 속성(이중 속성이면 둘 다)과 기술 속성을 모두 친다. 그 속성 기술로 때리는 몬스터가 없으면 막을 것이 없으므로 내성도 없다 (지금은 얼음·용)
+// 몸 속성(이중 속성이면 둘 다)과 기술 속성을 모두 친다. 그 속성 기술로 때리는 몬스터가 없으면 막을 것이 없으므로 내성도 없다 (설산 사냥터가 생긴 뒤로는 모든 속성에 있다)
 const hits = (el) => el === 'neutral' || Object.values(MON_SKILLS).some((s) => s.el === el);
 const partOf = (el) => (l) => l.mon && !l.boss && (monEls(l.mon).includes(el) || MON_SKILLS[l.mon]?.el === el);
 export const RESIST_PARTS = Object.fromEntries(Object.keys(MAGIC_OPEN).map((el) => [el, hits(el) ? LOOT.filter(partOf(el)).map((l) => l.id) : []]));
