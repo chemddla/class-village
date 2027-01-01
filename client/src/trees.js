@@ -92,26 +92,57 @@ function leafGrain(kind) {
   for (let i = 0; i < mask.length; i++) px[i * 4 + 3] = 255 * clamp(0.5 + (inn[i] - out[i]) / (2 * REACH), 0, 1);
   return grainTexture(px);
 }
-// 나무껍질: 세로로 길게 갈라진 껍질 조각 (파랑: 조각은 밝고 틈은 어둡다) · 자작나무의 검은 가로 무늬 (투명도 칸, 흰 줄기에만 그린다)
+// 나무껍질: 크기와 모양이 제각각인 길쭉한 껍질 조각과 그 사이 갈라진 틈 (파랑: 조각은 밝고 틈은 어둡다) · 자작나무의 검은 가로 무늬 (투명도 칸, 흰 줄기에만 그린다)
+// 줄을 맞춰 물결치게 하면 얼룩말 무늬로 보인다: 조각은 흩뿌린 점에서 가장 가까운 자리끼리 나누고(보로노이), 틈은 굵어졌다 가늘어졌다 군데군데 끊긴다
 function barkGrain() {
-  const px = new Uint8Array(GRAIN * GRAIN * 4), rand = seeded(9), TAU = Math.PI * 2, COL = 10;
-  const cut = Array.from({ length: COL }, () => [rand(), 2 + Math.floor(rand() * 2), rand() * 0.3 - 0.15]); // 줄마다 껍질 조각이 끊기는 자리 · 조각 수 · 밝기
+  const px = new Uint8Array(GRAIN * GRAIN * 4), high = new Float32Array(GRAIN * GRAIN), lum = new Float32Array(GRAIN * GRAIN), rand = seeded(9), COL = 10, ROW = 3, W = GRAIN / COL, H = GRAIN / ROW;
+  const wrap = (v, n) => ((v % n) + n) % n;
+  const noise = (nx, ny) => { // 이음매 없는 부드러운 얼룩 (-1~1), 가로 nx 칸 · 세로 ny 칸
+    const t = Float32Array.from({ length: nx * ny }, () => rand() * 2 - 1), ease = (k) => k * k * (3 - 2 * k);
+    return (x, y) => {
+      const u = (x / GRAIN) * nx, v = (y / GRAIN) * ny, i = Math.floor(u), j = Math.floor(v), a = ease(u - i), b = ease(v - j);
+      const l = wrap(i, nx), r = wrap(i + 1, nx), d = wrap(j, ny) * nx, e = wrap(j + 1, ny) * nx;
+      return (t[d + l] * (1 - a) + t[d + r] * a) * (1 - b) + (t[e + l] * (1 - a) + t[e + r] * a) * b;
+    };
+  };
+  const bend = noise(6, 5), fray = noise(26, 16), sway = noise(5, 6), gape = noise(9, 7), tone = noise(5, 3), fiber = noise(80, 9), fine = noise(30, 5), some = noise(9, 6);
+  const seeds = Array.from({ length: COL * ROW }, (_, k) => [(k % COL) + 0.5 + (rand() - 0.5) * 0.7, Math.floor(k / COL) + (k % 2 ? 0.25 : 0.75) + (rand() - 0.5) * 0.6, rand() * 2 - 1]); // [가로 칸, 세로 칸, 밝기]
+  const dx = new Float32Array(9), dy = new Float32Array(9); // 둘레 아홉 조각까지의 거리 (점마다 새로 만들지 않고 돌려 쓴다)
   for (let y = 0; y < GRAIN; y++) for (let x = 0; x < GRAIN; x++) {
-    const u = x / GRAIN, v = y / GRAIN, w = u * COL + 0.2 * Math.sin(v * TAU * 2 + Math.sin(u * TAU) * 2) + 0.14 * Math.sin(v * TAU * 5 + u * TAU * 3);
-    const col = Math.floor(w), f = w - col, [at, n, lum] = cut[((col % COL) + COL) % COL];
-    const g = (v + at) * n + 0.1 * Math.sin(f * 7 + col), h = g - Math.floor(g); // 조각 안 위아래 자리
-    const side = Math.min(f, 1 - f), end = Math.min(h, 1 - h) * 3.2; // 옆 틈 · 위아래 틈까지
-    const crack = 1 - smoothstep(Math.min(side * 1.2, end + side * 0.5), 0.04, 0.24);
-    const hair = Math.sin(u * TAU * 43 + Math.sin(v * TAU * 3) * 2) * 5; // 가는 세로 결
-    px.set([128 + (f - 0.5) * 95, 128 + (h < 0.12 ? 30 : h > 0.88 ? -30 : 0), 146 + lum * 46 + hair - 84 * crack, 0], (y * GRAIN + x) * 4);
+    const bent = bend(x, y) * 3, X = (x + bent + fray(x, y) * 1.8) / W, Y = (y + sway(x, y) * 12 + fray(y, x) * 2) / H, i = Math.floor(X), j = Math.floor(Y); // 크게 휘면 이웃한 틈이 나란히 물결친다
+    let best = 0, tint = 0, d = 99;
+    for (let o = 0; o < 9; o++) {
+      const p = i + (o % 3) - 1, q = j + Math.floor(o / 3) - 1, c = seeds[wrap(q, ROW) * COL + wrap(p, COL)];
+      dx[o] = Math.floor(p / COL) * COL + c[0] - X; dy[o] = Math.floor(q / ROW) * ROW + c[1] - Y;
+      const far = dx[o] * dx[o] + dy[o] * dy[o];
+      if (far < d) { d = far; best = o; tint = c[2]; }
+    }
+    const wide = 2.3 + 2.2 * gape(x, y), open = smoothstep(wide, 0.5, 1.8); // 좁아진 틈은 아예 아문다
+    let crack = 0, swell = 1; // 틈의 깊이 · 조각 가운데로 갈수록 봉긋한 정도
+    for (let o = 0; o < 9; o++) {
+      if (o === best) continue;
+      const ex = dx[o] - dx[best], ey = dy[o] - dy[best], l = Math.sqrt((ex / W) ** 2 + (ey / H) ** 2), gap = ((dx[o] + dx[best]) * ex + (dy[o] + dy[best]) * ey) / (2 * l); // px: 이웃 조각과의 경계까지
+      if (gap > 10) continue;
+      const up = 0.1 + 0.9 * smoothstep(Math.abs(ex / W) / l, 0.45, 0.9); // 세로로 난 경계만 깊게 갈라진다: 가로 틈까지 깊으면 돌담으로 보인다
+      crack = Math.max(crack, (1 - smoothstep(gap, wide * 0.3, wide + 1.8)) * up * open);
+      swell = Math.min(swell, 1 - up * (1 - smoothstep(gap, 0, 10)));
+    }
+    const slit = (1 - smoothstep(Math.abs(fine(x + bent, y)), 0.04, 0.17)) * smoothstep(some(x, y), -0.1, 0.35) * smoothstep(swell, 0.2, 0.7); // 조각 위의 가는 실금
+    const k = y * GRAIN + x;
+    high[k] = swell * 0.55 + 0.45 * (1 - crack) - slit * 0.18;
+    lum[k] = 142 + tint * 9 + tone(x, y) * 9 + fiber(x, y) * 8 + swell * 9 - 78 * crack - 34 * slit;
   }
-  for (let k = 0; k < 15; k++) {
-    const cx = rand() * GRAIN, cy = ((k + rand() * 0.6) / 15) * GRAIN, L = 16 + rand() * 30, H = 3 + rand() * 4;
-    for (let y = -8; y <= 8; y++) for (let x = -L; x <= L; x++) {
-      const e = 1 - (x / L) ** 2 - Math.abs(y / H);
+  for (let y = 0; y < GRAIN; y++) for (let x = 0; x < GRAIN; x++) { // 면 방향은 조각의 높낮이에서 바로 얻는다
+    const at = (p, q) => high[wrap(y + q, GRAIN) * GRAIN + wrap(x + p, GRAIN)];
+    px.set([clamp(128 - (at(1, 0) - at(-1, 0)) * 130, 0, 255), clamp(128 - (at(0, 1) - at(0, -1)) * 130, 0, 255), lum[y * GRAIN + x], 0], (y * GRAIN + x) * 4);
+  }
+  for (let k = 0; k < 34; k++) { // 자작나무: 가는 숨구멍 줄이 많고, 사이사이 굵게 터진 자국
+    const big = k % 6 === 0, cx = rand() * GRAIN, cy = ((k + rand() * 0.8) / 34) * GRAIN, L = big ? 20 + rand() * 16 : 5 + rand() * 15, T = big ? 5.5 + rand() * 3 : 1.3 + rand() * 0.8, tilt = (rand() - 0.5) * 0.12, peak = (rand() - 0.5) * 0.8;
+    for (let y = -14; y <= 14; y++) for (let x = -Math.ceil(L); x <= L; x++) {
+      const t = x / L, e = (1 - Math.abs(t) ** 1.5) * (big ? 0.45 + 0.55 * Math.exp(-(((t - peak) * 3) ** 2)) : 1) - Math.abs(y - tilt * x + fray(cx + x * 1.5, cy) * (big ? 1.4 : 0.5)) / T;
       if (e <= 0) continue;
-      const o = (((Math.round(cy + y) + GRAIN) % GRAIN) * GRAIN + ((Math.round(cx + x) + GRAIN) % GRAIN)) * 4 + 3;
-      px[o] = Math.max(px[o], 255 * Math.min(1, e * 3));
+      const o = (wrap(Math.round(cy + y), GRAIN) * GRAIN + wrap(Math.round(cx + x), GRAIN)) * 4 + 3;
+      px[o] = Math.max(px[o], (big ? 255 : 185) * Math.min(1, e * 2.5));
     }
   }
   return grainTexture(px);
@@ -182,7 +213,7 @@ ${bark ? `if (vGrain.x > 19.5) { // 잘린 면: 나이테와 가운데에서 갈
   grain = vec4(0.502, 0.502, 0.502, 0.0);
   grainLum = 0.0;
 }
-diffuseColor.rgb *= 1.0 + grainLum * mix(1.5, 0.5, smoothstep(0.3, 0.5, diffuseColor.b)); // 흰 줄기(자작나무)는 매끈하게
+diffuseColor.rgb *= 1.0 + grainLum * mix(1.5, 0.12, smoothstep(0.3, 0.5, diffuseColor.b)); // 흰 줄기(자작나무)는 매끈하게
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.06, 0.055), grain.a * smoothstep(0.3, 0.5, diffuseColor.b));`
     : `if (vGrain.x > 19.5) {
   diffuseColor.a = clamp((grain.a - 0.5) / max(fwidth(grain.a), 0.002) + 0.5, 0.0, 1.0);
@@ -190,7 +221,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.06, 0.055), grain.a * smoo
 }
 diffuseColor.rgb *= 1.0 + grainLum * vec3(1.7, 1.4, 1.0);` // 밝은 잎은 노란 기, 그늘진 잎은 푸른 기
 }`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal = normalize(normal + vec3((grain.rg - 0.502) * ${bark ? '0.9' : '1.1'}, 0.0));`);
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal = normalize(normal + vec3((grain.rg - 0.502) * ${bark ? 'mix(0.9, 0.12, smoothstep(0.3, 0.5, diffuseColor.b))' : '1.1'}, 0.0));`);
   };
   mat.customProgramCacheKey = () => key;
   return mat;
