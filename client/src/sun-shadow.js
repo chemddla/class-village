@@ -9,6 +9,7 @@ const DIST = 60; // 빛을 상자 가운데에서 이만큼(m) 띄운다
 const WIDE = 30; // 가로세로가 이보다(m) 넓은 도형은 땅·물·벽 같은 바탕으로 보고 그림자를 안 만든다 (받기만 한다)
 const SEA_WIDE = 400; // 가로가 이보다(m) 넓은 도형(바다)은 그림자를 받지도 않는다
 const MODEL_MAX = 40; // 자식이 이보다 많은 묶음은 모델 하나로 보지 않는다 (scan)
+const LOW_TALL = 0.5; // 높이가 이보다(m) 낮은 것은 그림자를 안 만든다 (모델 조각은 빼고)
 const FLAT = 0.03; // 높이가 이보다(m) 낮은 판은 그림자를 안 만든다
 const TINY = 0.12; // 반지름이 이보다(m) 작은 조각은 그림자를 안 만든다 (그리기 횟수만 늘고 안 보인다)
 const EVERY = 2; // 그림자 그림을 이 장면 수마다 다시 그린다 (사이 장면은 앞 그림을 그대로 쓴다)
@@ -38,7 +39,8 @@ export function createSunShadow(renderer, scene, sun, { on = true } = {}) {
   let tick = 0;
 
   // 그림자를 만들 도형인가: 빛을 받는 불투명한 것만 (외곽선·효과·바닥 둥근 그림자·물은 빠진다)
-  const casts = (o) => {
+  // model: 만든 쪽에서 그림자를 정해 둔 모델의 조각 (낮아도 몸의 일부라 그대로 두고, 아주 작은 조각만 뺀다)
+  const casts = (o, model = false) => {
     const m = Array.isArray(o.material) ? o.material[0] : o.material;
     if (!m || m.isMeshBasicMaterial || m.transparent || m.depthWrite === false || !m.isMaterial || m.isShaderMaterial) return false;
     const g = o.geometry;
@@ -48,6 +50,8 @@ export function createSunShadow(renderer, scene, sun, { on = true } = {}) {
     o.getWorldScale(wp);
     if (size.x * Math.abs(wp.x) > WIDE || size.z * Math.abs(wp.z) > WIDE) return false;
     if (size.y * Math.abs(wp.y) < FLAT) return false; // 바닷물·연잎·바닥 무늬 같은 납작한 판: 드리울 그림자가 없고, 양면 재질이면 제 그림자에 덮여 통째로 어두워진다
+    // 낮은 것(바닥 돌·떨어진 재료·작은 꾸밈): 그림자가 거의 안 보이는데 그리기 횟수의 절반을 차지했다 (광장 2027-01-01: 그림자 170회 중 89회)
+    if (!model && !o.isSkinnedMesh && size.y * Math.abs(wp.y) < LOW_TALL) return false;
     if (!o.isInstancedMesh && !o.isSkinnedMesh && size.length() * 0.5 * Math.max(Math.abs(wp.x), Math.abs(wp.y), Math.abs(wp.z)) < TINY) return false;
     return true;
   };
@@ -63,7 +67,7 @@ export function createSunShadow(renderer, scene, sun, { on = true } = {}) {
     if (!managed) { if (own(o)) managed = true; else if (ch.length <= MODEL_MAX) for (let i = 0; i < ch.length; i++) if (own(ch[i])) { managed = true; break; } }
     if (o.isMesh && !o.userData.shSet) {
       o.userData.shSet = managed ? 2 : 1;
-      if (skip) o.castShadow = false;
+      if (skip || (managed && o.castShadow && !casts(o, true))) o.castShadow = false; // 모델에서 켜 둔 것도 아주 작은 조각(눈·발톱)은 끈다
       if (!managed) {
         // 바다(섬 둘레 700m 고리)는 그림자를 받지 않는다: 받게 하면 그림자를 만드는 것이 없어도 조각 하나가 통째로 어두워졌다 (까닭은 아직 못 찾음, 2027-01-01)
         const g = o.geometry;
