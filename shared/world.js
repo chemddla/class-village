@@ -663,6 +663,7 @@ export const MONSTERS = {
   seorin: { name: '눈덩이 설인', lv: 60, hp: 1440, atk: 475, def: 30, eva: 0.03, crit: 0.1, xp: 1270, el: 'ice', grow: MOUNT_GROW }, // 둥글둥글한 흰 털, 큰 눈덩이가 떨어지고 작은 것 넷이 십자로 튐
   durumi: { name: '트라이앵글 두루미', lv: 57, hp: 1140, atk: 445, def: 20, eva: 0.1, crit: 0.15, xp: 1050, el: 'ice', grow: MOUNT_GROW }, // 목에 건 트라이앵글을 챙— 치면 고리 둘이 차례로 울림
   dambi: { name: '온도계 담비', lv: 53, hp: 990, atk: 410, def: 20, eva: 0.15, crit: 0.1, xp: 900, el: 'ice', grow: MOUNT_GROW }, // 눈밭 끝: 등에 온도계(과학실), 눈금이 뚝 떨어지면 둘레가 얼어붙음
+  maemeo: { name: '눈꽃 매머드', lv: 60, hp: 10500, atk: 530, def: 34, eva: 0, crit: 0.12, xp: 12000, el: 'ice' }, // 설산 꼭대기 눈밭 필드보스 (shared/mountain.js MOUNT_MAMMOTH): 엄니 사이에 큰 눈 결정, 빈 가지를 마주 보는 가지와 같은 모양으로 채운다
   ilgak: { name: '압정 일각고래', lv: 56, hp: 9400, atk: 480, def: 28, eva: 0, crit: 0.12, xp: 9600, el: 'water' }, // 설산 얼음 호수 필드보스 (shared/mountain.js MOUNT_WHALE): 뿔이 커다란 압정, 얼음 밑으로 숨어 솟구치는 보스
   silo: { name: '실로폰 큰사슴', lv: 52, hp: 8400, atk: 440, def: 28, eva: 0, crit: 0.1, xp: 8000, el: 'grass' }, // 설산 자작나무 빈터 필드보스 (shared/mountain.js MOUNT_ELK): 뿔에 고드름 건반 다섯, 울린 차례를 따라 밟는 보스
   sorage: { name: '나침반 소라게', lv: 42, hp: 5500, atk: 310, def: 26, eva: 0, crit: 0.1, xp: 4500, el: 'water', el2: 'ground' }, // 어귀 필드보스 (shared/desert.js DESERT_CRAB): 묻힌 배에서 주운 나침반 껍데기, 방향을 읽는 기믹
@@ -1467,7 +1468,7 @@ export const STATUS = {
 // 학생에게 걸려 친구 화면에도 보이는 상태 (서버 'status' 메시지가 이 이름만 전한다). 몬스터 스킬 st (shared/monskill.js) · 보스 상태 이상 (forestboss.js) 로 걸린다
 export const PLAYER_STATUS = ['stun', 'slow', 'bleed', 'shock', 'poison', 'dizzy', 'blind', 'slip'];
 // 화염 내성 (0 ~ 0.9): 화상이 걸릴 확률과 시간을 이만큼 줄인다. 불 몬스터 0.6 · 물 몬스터 0.3 · 필드보스·던전 보스 0.4 (더 큰 쪽)
-export const BOSS_KINDS = new Set(['chul', 'aegom', 'akeo', 'manyeon', 'dukkeobi', 'sorage', 'julja', 'sphinx', 'silo', 'ilgak', 'gaemi', 'parao', 'oncheon', 'mulgam', 'udu', 'daram', 'eomgom']);
+export const BOSS_KINDS = new Set(['chul', 'aegom', 'akeo', 'manyeon', 'dukkeobi', 'sorage', 'julja', 'sphinx', 'silo', 'ilgak', 'maemeo', 'gaemi', 'parao', 'oncheon', 'mulgam', 'udu', 'daram', 'eomgom']);
 // 처형 (SKILLS.execute): 남은 체력이 이 값 이하면 처형할 수 있다 · hpMax: 몬스터 전체 체력 · atk: 내 한 대 공격력
 export const executeAt = (hpMax, atk, boss = false) => Math.max(hpMax * (boss ? SKILLS.execute.bossCut : SKILLS.execute.hpCut), atk * SKILLS.execute.atkCut);
 export const monEls = (kind) => { const m = MONSTERS[kind]; return m ? [m.el ?? 'neutral', ...(m.el2 ? [m.el2] : [])] : []; }; // 몬스터 속성 하나 또는 둘

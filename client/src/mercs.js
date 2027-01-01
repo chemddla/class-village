@@ -2,6 +2,7 @@
 // 단장은 사무소 안(merc-room.js)에 있고, 사냥터 용병들은 아주 가끔 들러 보고하고 쉬다 간다
 // 자리는 서버 시각으로 정해져 모든 화면이 스스로 같은 자리에 그린다. 사냥터 전체를 돌다가 서 있는 동안 둘레(MERC_LEASH) 몬스터에게 달려가 친다
 // 이야기하는 동안은 내 화면에서만 멈춰 있고, 끝나면 돌던 길을 빨리 걸어 따라잡는다 (cat.behind)
+// 맞은 몬스터는 때린 용병에게 화가 나 쫓아와 때린다 (plaza-monsters.js provoke). 용병은 움찔할 뿐 쓰러지지 않고(hurt), 저를 쫓는 몬스터는 길을 떠날 때가 되어도 마저 상대한다
 // 때린 피해는 그 몬스터를 맡은 화면(env.owns)만 서버에 알리고(mercHit), 서버가 모두에게 전한다
 // 동료 (server/mercteam.js): 학생과 파티가 된 용병은 그 학생 곁을 따라다니며 그 학생이 때리는 몬스터를 함께 친다. 피해는 그 학생 화면만 알린다(mercAid)
 import * as THREE from 'three';
@@ -74,6 +75,7 @@ const WHY = {
   day: `오늘 의뢰 ${MERC_DAY}건을 다 했다냥, 푹 쉬고 내일 보자냥`,
   tool: '내 일에는 도구가 있어야 한다냥, 작업대에서 만들어 와라냥',
 };
+const OUCH = ['아야냥!', '이 녀석이냥!', '제법이다냥!']; // 몬스터에게 맞았을 때 가끔
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 // 무엇을 얼마나 (받기 전에는 mercQuest 로 만든 것을 넣는다)
@@ -136,10 +138,11 @@ export function createMercs(env) {
   }
 
   // 순찰하다 선 자리에서 가장 가까운 몬스터 (필드보스·졸개는 이름이 달라 빠진다)
-  function prey(p, skip) {
+  // foe: 이 용병을 노리는 몬스터만 ('merc:번호')
+  function prey(p, skip, foe = null) {
     let best = null, bd = MERC_LEASH;
     for (const m of env.monsters()) {
-      if (!GROUNDS[p.g]?.id.test(m.id ?? '') || m === skip || !env.alive(m)) continue;
+      if (!GROUNDS[p.g]?.id.test(m.id ?? '') || m === skip || !env.alive(m) || (foe && m.foe !== foe)) continue;
       const d = Math.hypot(m.root.position.x - p.x, m.root.position.z - p.z);
       if (d < bd) { bd = d; best = m; }
     }
@@ -216,7 +219,7 @@ export function createMercs(env) {
     if (cat.aidT > 0) { cat.aidT = 0; cat.cool = Math.max(cat.cool, 1); useSkill(cat); return; } // 달래·노을: 학생을 돕는다 (때는 서버가, aid)
     if (MERC_SKILLS[def.job].show && p.g === 'office' && showing(cat)) { useSkill(cat); return; }
     if (p.walk) cat.skip = null;
-    const m = p.walk || cat.bye ? null : prey(p, cat.skip);
+    const m = cat.bye ? null : prey(p, cat.skip, p.walk ? `merc:${cat.i}` : null); // 걸을 때는 저를 쫓는 것만
     if (!m || cat.cool > 0) cat.chaseT = 0; else if ((cat.chaseT += dt) > W.STUCK) { cat.skip = m; cat.chaseT = 0; return; } // 나무를 돌며 이만큼 쫓아도 못 치면 이번에는 다른 몬스터를
     if (m) {
       const { x, z } = m.root.position;
@@ -399,6 +402,24 @@ export function createMercs(env) {
     },
     healerNear: (x, z) => cats.some((c) => MERC_SKILLS[c.def.job].heal && c.holder?.visible && Math.hypot(c.p.x - x, c.p.z - z) < MERC_SKILLS[c.def.job].range + 3),
     aid: (i) => { cats[i].aidT = 3; },
+    // 몬스터가 상대할 수 있는 용병 (지금 맵에 나와 있는 용병 · main.js monPeople)
+    spots(out) {
+      let k = 0;
+      for (const cat of made) if (cat.holder.visible && cat.g && cat.g !== 'office' && !(cat.part > 0) && talking !== cat.i) {
+        const p = out[k++] ??= {};
+        p.sid = `merc:${cat.i}`; p.merc = cat.i; p.x = cat.char.x; p.z = cat.char.z;
+      }
+      out.length = k;
+    },
+    // (x, z) 의 몬스터에게 맞음: 움찔한다. 휘두르거나 겨누는 중이면 버티고 하던 것을 마친다
+    hurt(i, x, z) {
+      const cat = cats[i], { char } = cat;
+      if (!char || talking === i) return;
+      if (!char.bubble && Math.random() < 0.15) char.say(pick(OUCH), 1.5);
+      if (char.actLeft > 0 || cat.holdT > 0 || cat.skill) return;
+      char.targetRot = Math.atan2(x - char.x, z - char.z);
+      char.setAnim(ANIM.HURT);
+    },
     toolOn: (id) => cats.find((c) => c.target?.id === id)?.def.tool, // 이 몬스터를 치던 용병의 무기 (맞은 자리 불티·눈꽃·번개, main.js monHitFrom)
     // 서버가 보낸 내 의뢰: 막 다 했거나 둘러볼 곳 하나를 봤으면 그 의뢰를 돌려준다 (알림)
     onState([t, next]) {

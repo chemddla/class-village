@@ -67,7 +67,7 @@ export const MOUNT_ICE = { fast: 1.1, grip: 0.28, dash: 1.3 };
 export const mountIceAt = (x, z) => inMount(x, z) && lakeIn(x, z) > 0.5;
 export const lakeIn = (x, z) => LAKE.r - Math.hypot(x - LAKE.x, z - LAKE.z) + 2.2 * Math.sin(Math.atan2(z - LAKE.z, x - LAKE.x) * 5 + 1); // 호숫가까지 (m, 얼음 위가 +)
 export const CLEARING = { x: -1052, z: 520, r: 20 }; // 자작나무 빈터 (필드보스 큰사슴 자리, 아직 없음)
-export const SUMMIT = { x: -900, z: 186, r: 24 }; // 꼭대기 눈밭 (필드보스 매머드 자리, 아직 없음)
+export const SUMMIT = { x: -900, z: 186, r: 24 }; // 꼭대기 눈밭 (필드보스 눈꽃 매머드 자리: MOUNT_MAMMOTH)
 export const SUMMIT_FLAG = { x: -894, z: 166 }; // 꼭대기 깃발 (눈밭 북쪽 끝)
 export const MILL = { x: -800, z: 540, r: 8 }; // 얼어붙은 물레방아
 export const TOWERS = { x: -900, z: 490, r: 8 }; // 눈 덮인 돌탑 무리
@@ -357,7 +357,9 @@ export function sledSpeed(x, z, dx, dz) {
 export const MOUNT_ELK = { id: 'b8', kind: 'silo', lv: 52, x: CLEARING.x, z: CLEARING.z, arena: CLEARING.r, rot: Math.atan2(MOUNT_ENTRY.x - CLEARING.x, MOUNT_ENTRY.z - CLEARING.z) };
 // 압정 일각고래: 호수 한가운데 큰 숨구멍
 export const MOUNT_WHALE = { id: 'b9', kind: 'ilgak', lv: 56, x: LAKE.x, z: LAKE.z, arena: LAKE_ARENA, rot: Math.atan2(RESTS[1].x - LAKE.x, 452 - LAKE.z) };
-export const MOUNT_BOSSES = [MOUNT_ELK, MOUNT_WHALE];
+// 꼭대기 눈밭 필드보스 눈꽃 매머드 (docs/설산_사냥터_설계.md 4-3): 얼음 덩어리 속에서 잔다. 올라오는 길(남쪽)을 보고 있다
+export const MOUNT_MAMMOTH = { id: 'b10', kind: 'maemeo', lv: 60, x: SUMMIT.x, z: SUMMIT.z, arena: 20, rot: 0 }; // 싸움터 20m: 눈밭 북쪽 끝의 깃발(SUMMIT_FLAG, 21m)이 밖에 놓이게
+export const MOUNT_BOSSES = [MOUNT_ELK, MOUNT_WHALE, MOUNT_MAMMOTH];
 
 // ── 몬스터 자리 (docs/설산_사냥터_설계.md 3장) ──
 // 구역마다 [종류, 기본 레벨, 마릿수]. 3~5마리 무리로, 열에 여섯은 길에서 보이는 곳에 (사막 placeDesertMonsters 와 같은 셈)

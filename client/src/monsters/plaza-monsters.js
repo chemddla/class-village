@@ -188,6 +188,10 @@ const ANGRY_MEMORY = 8; // 맞은 뒤 이만큼(초)은 때린 학생이 아무�
 const ANGRY_LEASH = 25; // 화나서 쫓거나 도망칠 때는 이만큼까지 따라감 (m): 맵 끝까지 끝없이 따라오지는 않게
 const ATTACK_REACH = 0.55; // 몸 가장자리에서 이만큼 안이면 공격 (m)
 const ATTACK_COOL = 1.6; // 공격 사이 쉬는 시간 (초)
+// 고양이 용병 (ctx.mercs, sid 는 'merc:번호'): 먼저 노리지는 않고, 때린 용병에게만 반격한다
+const isMerc = (sid) => !!sid?.startsWith('merc:');
+const MERC_DRAW = 0.35; // 학생과 싸우던 몬스터가 용병에게 맞고 용병 쪽으로 돌아설 확률
+const MERC_HOLD = 4000; // 그렇게 돌아서면 이만큼(ms)은 학생이 때려도 용병을 계속 상대한다
 const STRIKE_AT = 0.47; // 공격 동작에서 부리·심·몸통이 닿는 순간 (초)
 const FLINCH_GUARD = 1.4; // 한 번 움찔한 뒤 이만큼(초)은 맞아도 움찔하지 않고 버팀 (그 사이 공격을 시작할 수 있게)
 const ARMOR_KNOCK = 0.3; // 버티는 중에 맞으면 이만큼만 밀림 (보통의 배수)
@@ -679,7 +683,7 @@ export function monsterStill(kind) {
   disposeTree(mon.root);
   return out;
 }
-export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z, r: R = 3.0, phase = 0, kind = 'nalgae', lv, temper, onAttack, prey, onSwat, perches = null, blocked: blockedAt = () => false, pen = false, stay = false, hpMul = 1, horde = false, grow = 1, onSlow, onStun, onPush, onStatus, roam = null } = {}) {
+export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z, r: R = 3.0, phase = 0, kind = 'nalgae', lv, temper, onAttack, prey, onSwat, perches = null, blocked: blockedAt = () => false, pen = false, stay = false, hpMul = 1, horde = false, grow = 1, onAttackMerc, onSlow, onStun, onPush, onStatus, roam = null } = {}) {
   const f = { x, z };
   const K = KINDS[kind];
   const STATS = monsterStats(kind, lv); // 레벨·체력·공격력·방어력·회피·치명타 (lv 가 없으면 그 종류의 기본 레벨)
@@ -846,6 +850,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   let followUntil = 0; // 이때까지 받은 상태를 따름 (performance.now ms): 소식이 끊기면 스스로 정함
   let foeSid = null; // 상대하는 학생 (쫓거나 도망치거나 노려보는)
   let taunted = false; // 기사에게 도발당한 동안 (client/src/monsters/taunt.js)
+  let mercHold = 0; // 이때까지는 학생이 때려도 용병을 계속 상대한다 (performance.now ms)
   let mySid = null;
   let refreshAt = 0; // 이때 상대할 학생을 다시 고름 (performance.now ms)
   let atkSeq = 0; // 공격을 시작한 횟수 (받는 화면이 새 공격을 알아챔)
@@ -853,11 +858,23 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   let snap = null; // 마지막으로 받은 상태 { x, z, h, t, vx, vz }
   let sentKey = '', sentAt = -1e9;
   const isFollow = () => !owned && performance.now() < followUntil;
+  // 맞아서 화가 남: 때린 쪽(학생 sid · 용병 'merc:번호')을 상대한다 (맡은 화면만)
+  const provoke = (sid) => {
+    const now = performance.now();
+    if (isMerc(sid)) {
+      if (foeSid && !isMerc(foeSid) && (angry || targeting)) {
+        if (Math.random() >= MERC_DRAW) return;
+        mercHold = now + MERC_HOLD;
+      }
+    } else if (isMerc(foeSid) && now < mercHold) return;
+    angry = true;
+    foeSid = sid;
+  };
   // 상대할 학생 고르기: 따르는 화면은 받은 학생 · 정하는 화면은 상대하던 학생을 놓지 않고, 아니면 가장 가까운 학생
   const pickFoe = (meLocal, ctx, follow) => {
     if (!ctx) return meLocal;
     mySid = ctx.sid;
-    const find = (sid) => ctx.people.find((p) => p.sid === sid) ?? null;
+    const find = (sid) => (isMerc(sid) ? ctx.mercs : ctx.people)?.find((p) => p.sid === sid) ?? null;
     if (follow) return foeSid ? find(foeSid) : null;
     const knight = ctx.taunt && air <= GUGU_HIGH && mon.state !== 'die' && mon.state !== 'gone' ? find(ctx.taunt) : null;
     if (knight) { // 도발당함 (기사): 성격·먼저 상대하던 학생과 상관없이 기사에게 화가 나 쫓아간다. 자던 것도 깨고 나들이도 그만둔다 (높이 날고 있으면 내려온 뒤에)
@@ -869,6 +886,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       return knight;
     }
     taunted = false;
+    if (isMerc(foeSid) && (!angry || !find(foeSid))) { angry = targeting = false; foeSid = null; } // 싸우던 용병이 떠났거나 화가 풀림: 곁의 학생에게 화풀이하지 않는다
     const cur = foeSid && find(foeSid);
     const now = performance.now();
     // 상대하던(때린) 학생이 은신함: 알아보지 못하고 경계만 한다 (다시 맞으면 경계가 이어진다)
@@ -1422,6 +1440,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       if (!power) return { x: px, z: pz, y: 0.07 * S, dmg: 0 }; // 빗나감: 닿았지만 밀리지도 다치지도 않는다
       return this.takeHit(ax, az, power * defCut(this.def) * (skill?.hurtMul(ax, az, byMe) ?? 1), byMe, push); // 스킬 중 피해 배수 (말린 고슴도치·사슴벌레 등) — 다른 화면엔 곱한 피해가 그대로 간다
     },
+    get foe() { return angry || targeting ? foeSid : null; }, // 지금 상대하는 학생 sid 또는 용병 'merc:번호' (용병이 저를 노리는 몬스터를 알아본다: client/src/mercs.js)
     id, // 모두의 화면에서 같은 몬스터를 가리키는 이름 (없으면 내 화면에서만 셈)
     // 다른 학생이 때린 피해를 그대로 받는다 (그 학생 화면에서 굴린 값이 서버를 거쳐 옴): 모두의 화면에서 체력이 같게
     // dmg: 방어력까지 뺀 실제 피해 · 사라졌거나 쓰러지는 중이면 null
@@ -1429,7 +1448,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
     applyHit(ax, az, dmg, sid = null) {
       if (px === null || mon.state === 'gone' || mon.state === 'die' || mon.state === 'spawn') return null;
       if (!dmg) return { x: px, z: pz, y: 0.07 * S, dmg: 0 };
-      if (sid && !isFollow()) { angry = true; foeSid = sid; }
+      if (sid && !isFollow()) provoke(sid);
       return this.takeHit(ax, az, dmg, false);
     },
     // 서버가 이 화면에 몬스터를 맡김(true) · 거둠(false)
@@ -1572,7 +1591,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       if (!armored) heading = Math.atan2(ax - px, az - pz); // 때린 쪽을 돌아봄
       hp -= dmg;
       sinceHit = 0;
-      if (byMe) { angry = true; if (mySid && !isFollow()) foeSid = mySid; } // 성격과 상관없이 나한테 맞으면 화가 나서 쫓아와 반격 (멀어지면 잊음)
+      if (byMe) { if (mySid && !isFollow()) provoke(mySid); else angry = true; } // 성격과 상관없이 나한테 맞으면 화가 나서 쫓아와 반격 (멀어지면 잊음)
       if (hp <= 0) {
         attackT = -1;
         mon.play('die');
@@ -1638,6 +1657,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
         if (attackT >= STRIKE_AT) {
           attackT = -1;
           if (meLocal && Math.hypot(meLocal.x - px, meLocal.z - pz) < BODY_R + ATTACK_REACH + 0.25) onAttack?.(px, pz, STATS, id); // 닿았는지는 내 캐릭터로
+          if (me?.merc !== undefined && near < BODY_R + ATTACK_REACH + 0.25) onAttackMerc?.(me.merc, px, pz, STATS); // 용병이 맞음 (다치지는 않고 움찔만)
         }
       } else attackT = -1;
 
@@ -1775,8 +1795,8 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       if (!follow && !busy && mode !== 'chase' && mode !== 'rage') targeting = false;
       mon.setMood(targeting || duoMood ? 'angry' : null);
 
-      // 숲 몬스터 스킬: 쫓는 중 쓸 때가 되면 (맡은 화면만, 따르는 화면은 받은 횟수로)
-      if (skill && !follow && mode === 'chase' && me && !busy && !skill.active && mon.state !== 'attack' && skill.ready(near, hp / STATS.hp)) useSkill(me.x, me.z, false);
+      // 숲 몬스터 스킬: 쫓는 중 쓸 때가 되면 (용병에게는 보통 공격만 · 맡은 화면만, 따르는 화면은 받은 횟수로)
+      if (skill && !follow && mode === 'chase' && me && me.merc === undefined && !busy && !skill.active && mon.state !== 'attack' && skill.ready(near, hp / STATS.hp)) useSkill(me.x, me.z, false);
       if (mon.state === 'gone') {
         // 쓰러져 사라졌다가 잠시 뒤 제 길 위에서 다시 나타남
         goneFor += dt;

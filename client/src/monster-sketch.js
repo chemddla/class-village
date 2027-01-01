@@ -66,6 +66,7 @@ import { createJulja, JULJA_MOTIONS } from './monsters/julja.js';
 import { createSorage, SORAGE_MOTIONS } from './monsters/sorage.js';
 import { createSilo, SILO_MOTIONS } from './monsters/silo.js';
 import { createIlgak, ILGAK_MOTIONS } from './monsters/ilgak.js';
+import { createMaemeo, MAEMEO_MOTIONS } from './monsters/maemeo.js';
 import { createOncheon, ONCHEON_MOTIONS } from './monsters/oncheon.js';
 import { createTapeFx } from './monsters/tapefx.js';
 import { createManyeon, MANYEON_MOTIONS } from './monsters/manyeon.js';
@@ -6297,6 +6298,7 @@ const SETS = {
   canyon: { list: canyon, title: '붉은 바위 골짜기 몬스터 시안', link: '?set=canyon', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 },
   desert: { list: desert, title: '사막 어귀 몬스터 시안', link: '?set=desert', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 },
   oncheon: { list: forestRow(createOncheon, ONCHEON_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'splat', 'spray', 'quake', 'howl', 'phase', 'burst', 'down', 'last', 'hit', 'die']), title: '온천지기 원숭이 점검 시안', link: '?set=oncheon', cols: 4, spacing: 1.0, rowGap: 1.0, dist: 3.8, onlyFront: true, onlySpacing: 0.9 }, // 김 서린 온천 굴 보스
+  maemeo: { list: forestRow(createMaemeo, MAEMEO_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'spray', 'stroke', 'roar', 'tide', 'quake', 'phase', 'shell', 'burst', 'down']), title: '눈꽃 매머드 점검 시안', link: '?set=maemeo', cols: 4, spacing: 1.1, rowGap: 1.2, dist: 4.4, onlyFront: true, onlySpacing: 0.9 }, // 설산 꼭대기 눈밭 필드보스 Lv60
   ilgak: { list: forestRow(createIlgak, ILGAK_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dive', 'splat', 'howl', 'phase', 'burst', 'down', 'hit', 'die']), title: '압정 일각고래 점검 시안', link: '?set=ilgak', cols: 4, spacing: 1.0, rowGap: 1.0, dist: 3.8, onlyFront: true, onlySpacing: 0.9 }, // 설산 얼음 호수 필드보스 Lv56
   silo: { list: forestRow(createSilo, SILO_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'quake', 'phase', 'shell', 'burst', 'down', 'hit', 'die']), title: '실로폰 큰사슴 점검 시안', link: '?set=silo', cols: 4, spacing: 1.0, rowGap: 1.0, dist: 3.8, onlyFront: true, onlySpacing: 0.9 }, // 설산 자작나무 빈터 필드보스 Lv52
   sorage: { list: forestRow(createSorage, SORAGE_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'splat', 'tide', 'howl', 'phase', 'shell', 'burst', 'down', 'hit', 'die']), title: '나침반 소라게 점검 시안', link: '?set=sorage', cols: 4, spacing: 1.0, rowGap: 1.0, dist: 3.8, onlyFront: true, onlySpacing: 0.9 }, // 사막 어귀 필드보스 Lv42
@@ -6391,6 +6393,7 @@ const HUNTS = [
     ['눈덩이 설인', ['seorin']],
     ['실로폰 큰사슴 (필드보스)', ['silo']],
     ['압정 일각고래 (필드보스)', ['ilgak']],
+    ['눈꽃 매머드 (필드보스)', ['maemeo']],
     ['온천지기 원숭이 (던전 보스)', ['oncheon']],
   ]],
   ['후보', [

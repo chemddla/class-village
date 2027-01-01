@@ -112,7 +112,7 @@ console.log(`swamp.check (물길·진흙): ok — 구역 ${zoneArea.join(' · ')
   assert.equal(MONSTERS[B.kind]?.lv, B.lv, '보스 레벨');
   assert.ok(LOOT_OF[B.kind]?.boss, '보스 부산물');
   assert.ok(!swampBlocked(B.x, B.z, 1.2) && inSwamp(B.x, B.z), '보스 자리 비어 있음');
-  assert.ok(![...FOREST_BOSSES.map((b) => b.id), 'b0'].includes(B.id) && /^b\d$/.test(B.id), '보스 이름');
+  assert.ok(![...FOREST_BOSSES.map((b) => b.id), 'b0'].includes(B.id) && /^b\d+$/.test(B.id), '보스 이름');
   let open = 0, all = 0;
   for (let a = 0; a < 64; a++) for (let r = 2; r < B.arena; r += 2) { all++; if (!swampBlocked(B.x + Math.sin(a / 64 * Math.PI * 2) * r, B.z + Math.cos(a / 64 * Math.PI * 2) * r, 0.6)) open++; }
   assert.ok(open / all > 0.6, `싸움터가 넉넉히 비어 있음 ${(open / all * 100).toFixed(0)}%`);

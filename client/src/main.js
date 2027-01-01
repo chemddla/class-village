@@ -1636,11 +1636,12 @@ function reportHit(mon, h, ax, az, k, st = 0, burn = 0, el = 'neutral', frz = 0,
   if (mon.id) room?.send('monHit', [mon.id, toCm(ax), toCm(az), Math.round((h.dmg ?? 0) * 10), k > 1 ? 2 : k ? 1 : 0, ...tail]);
   if (h.dead) { room?.send('kill', { kind: h.kind, lv: h.lv, id: mon.id ?? undefined, x: toCm(mon.root.position.x), z: toCm(mon.root.position.z) }); if (!onAbyss) { tutFlags.hunted = true; tutFlags[`boss_${h.kind}`] = true; } renderTut(); } // 튜토리얼: 사냥했다 · 메인 퀘스트: 필드보스를 쓰러뜨렸다 (boss_종류) · x·z: 부산물이 떨어질 자리
 }
-// 함께 싸우는 고양이 용병의 한 대 (server/mercteam.js mercAid): sid 는 'merc:용병 번호:함께 싸우는 학생'. 몬스터는 그 학생을 계속 쫓는다
+// 함께 싸우는 고양이 용병의 한 대 (server/mercteam.js mercAid): sid 는 'merc:용병 번호:함께 싸우는 학생'. 몬스터는 가끔 용병 쪽으로 돌아선다 (plaza-monsters.js provoke)
 // 내 용병이 쓰러뜨리면 내가 처치를 알린다 (m: 1 = 마지막 한 대는 내가 아님 · 경험치와 재료는 때린 학생들 몫 그대로)
 function mercHitFrom(sid, mon, ax, az, dmg) {
-  const owner = sid.split(':')[2], mine = owner === room?.sessionId;
-  const h = mon?.applyHit(ax, az, dmg, mine ? null : owner);
+  const [, i, owner] = sid.split(':'), mine = owner === room?.sessionId;
+  const back = mon && 'foe' in mon && !onRush; // 맞은 몬스터가 용병에게 덤빈다 (보스와 몬스터 러시는 학생만 노린다)
+  const h = mon?.applyHit(ax, az, dmg, back ? `merc:${i}` : mine ? null : owner);
   if (!h) return;
   if (h.dead && mine) room.send('kill', { kind: h.kind, lv: h.lv, id: mon.id, x: toCm(mon.root.position.x), z: toCm(mon.root.position.z), m: 1 });
   if (!mon.root.visible) return;
@@ -1651,13 +1652,15 @@ function mercHitFrom(sid, mon, ax, az, dmg) {
 // 다른 학생이 함께 잡는 몬스터를 때렸다 (서버가 전해 줌): 그 학생 화면에서 굴린 피해 그대로 맞는다
 function monHitFrom(sid, id, ax, az, dmg, k, st = 0, burn = 0, el = 'neutral', frz = 0, shk = 0, bd = 0) {
   const mon = monById(id);
+  const merc = /^merc:\d+$/.test(sid) ? sid : ''; // 순찰하는 용병 (server/mercs.js mercHit): 맞은 몬스터가 그 용병에게 덤빈다
+  if (merc) sid = '';
   if (sid.startsWith('merc:')) { mercHitFrom(sid, mon, ax, az, dmg); return; }
   if (mon && k && dmg > 0 && burn !== -1) foeOf.set(sid, { mon, at: performance.now() });
   if (burn === -1) { const h = mon?.burnHit?.(dmg); if (h && mon.root.visible) burnNumber(mon, h); return; } // 남이 건 화상의 피해 한 번: 밀리지 않고 체력만
   if (k && !dmg && bd > 0) { mon?.stun?.(bd); return; } // 어쌔신 처형: 칼을 뽑을 때까지 꼼짝 못 한다 (밀리지도, '기절!' 글자도 없이)
   if (k && !dmg && st > 0) { mon?.parry?.(ax, az, st); stunMon(mon, st); return; } // 기사 패링: 피해 없이 공격이 끊기고 기절
   if (k && !dmg && shk > 0) { if (mon && monAlive(mon)) shockMon(mon, shk); return; } // 정전기로 번진 감전: 피해 없이 감전만 (spreadShock)
-  const h = mon?.applyHit(ax, az, k ? dmg : 0, sid);
+  const h = mon?.applyHit(ax, az, k ? dmg : 0, merc || sid);
   if (h && shk > 0 && !h.dead) shockMon(mon, shk); // 전격술사가 감전시켰다: 몸에 튀는 번개·전기 피해 증가는 모든 화면에서
   if (h && st > 0 && k) mon.stagger?.(st); // 대검 묵직한 날: 맡은 화면에서 공격이 늦어진다
   if (h && burn > 0 && !h.dead) { mon.burn?.(burn); burnSeen.add(mon); } // 화염술사가 화상을 걸었다: 타는 불꽃·방어력 감소는 모든 화면에서
@@ -3713,6 +3716,16 @@ const monsterOpts = {
     if (me && local.dodge > 0 && id) room?.send('monDodge', id); // 구르기로 피함: 도적 패시브 퀘스트(그림자 몸놀림)
     return false;
   },
+  // 용병이 맞음 (모든 화면에서 같이): 숫자와 함께 움찔한다. 용병은 체력이 없어 쓰러지지 않는다
+  onAttackMerc(i, x, z, mon) {
+    const c = mercs.char(i);
+    if (!c) return;
+    mercs.hurt(i, x, z);
+    if (!c.root.visible) return;
+    const gy = c.groundY ?? 0;
+    FX.hitStars(c.x, gy + 0.9, c.z, { floor: gy, crit: false });
+    showDamage(mon.atk * HURT_ALL * dmgRoll(), 1, c.x, gy + 1.9, c.z);
+  },
   blocked: (x, z, r) => isBlocked(x, z, r) || (lifeSpots.length > 0 && LIFE_COLLIDERS.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + r)),
   // 숲 몬스터 스킬 (monsters/monskill.js): 느려짐 · 밀려남/끌려옴 (구르는 중엔 안 받음)
   onSlow: (sec, msg) => { if (me && local.dodge <= 0) honeySlow(sec, msg); },
@@ -4325,13 +4338,14 @@ const ownedMons = new Set(); // 서버가 이 화면에 맡긴 몬스터 id
 let monNearAt = 0;
 const monById = (id) => plazaMonsters.find((m) => m.id === id) ?? fieldMonsters.find((m) => m.id === id) ?? villageMonsters.find((m) => m.id === id) ?? dungeonMonsters.find((m) => m.id === id) ?? forestMonsters.find((m) => m.id === id) ?? swampMonsters.find((m) => m.id === id) ?? desertMonsters.find((m) => m.id === id) ?? mountMonsters.find((m) => m.id === id) ?? raidMonsters.find((m) => m.id === id) ?? rushMonsters.find((m) => m.id === id) ?? abyss.monsters.find((m) => m.id === id);
 // 몬스터가 상대할 수 있는 학생: 나와 같은 맵에 있는 학생들 (다른 학생은 화면에 그리는 자리로)
-const monCtx = { sid: null, people: [], hidden: [], taunt: null, mon: null, freeTaunt() { taunts.end(monCtx.mon); } }; // taunt: 지금 움직일 몬스터(mon)를 도발한 기사 sid · freeTaunt: 그 도발을 푼다 · hidden: 은신한 학생 (몬스터가 알아보지 못함 · 맞으면 경계, 보스는 마구잡이 공격)
+const monCtx = { sid: null, people: [], mercs: [], hidden: [], taunt: null, mon: null, freeTaunt() { taunts.end(monCtx.mon); } }; // taunt: 지금 움직일 몬스터(mon)를 도발한 기사 sid · freeTaunt: 그 도발을 푼다 · mercs: 이 맵의 고양이 용병 (때린 용병에게만 반격 · 보스 기믹은 용병을 세지 않게 people 과 나눈다) · hidden: 은신한 학생 (몬스터가 알아보지 못함 · 맞으면 경계, 보스는 마구잡이 공격)
 const monSpots = [];
 function monPeople() {
   monCtx.sid = room?.sessionId ?? null;
   monCtx.people.length = 0;
   monCtx.hidden.length = 0;
   if (!room) return null;
+  mercs.spots(monCtx.mercs);
   // 칸은 다시 쓴다 (몬스터는 이 목록을 그 장면 안에서만 본다): 매 장면 학생 수만큼 새 물체를 만들지 않게
   let k = 0;
   const put = (sid, x, z, hide) => { const p = monSpots[k++] ??= { sid: null, x: 0, z: 0 }; p.sid = sid; p.x = x; p.z = z; (hide ? monCtx.hidden : monCtx.people).push(p); };
@@ -11420,6 +11434,9 @@ const NO_DOTS = [];
 const viewSphere = new THREE.Sphere(new THREE.Vector3(), 3); // 캐릭터 + 머리 위 이름·든 물건·휘두른 궤적
 const FAR_ANIM = 9;
 const MON_FAR_ANIM = 15; // 화면 안 몬스터도 이보다 멀면 두 장면에 한 번만 움직인다 (가까이서 덤비는 몬스터는 늘 매 장면)
+// m: 카메라에서 이보다 먼 몬스터는 곁에 있어도 가벼운 몸·성긴 외곽선으로. 보통 카메라는 내 뒤 18m 쯤이라 곁의 몬스터도 화면에서 35픽셀 남짓인데, 고운 모양(하악냥 3.9만 삼각형)으로 그리고 있었다
+// 나란히 놓고 보니 12m 에서는 가벼운 것(1.5만)과 구별이 안 되고 8m 부터 꼬리 끝 외곽선이 뭉쳐 보였다 (2027-01-01). 카메라를 당기거나 활 조준(1인칭)이면 아래 거리(내게서)로 고운 모양이 돌아온다
+const MON_CAM_LO = 13;
 const LINE_LO = 6; // 내게서 이보다 먼 몬스터는 외곽선을 성긴 모양으로 (LINE_FAR 밖은 아예 끈다). 외곽선이 몸만큼 촘촘해 곁에 온 한 마리 삼각형의 절반이었다
 const BODY_FAR = 16; // 내게서 이보다 먼 몬스터는 가벼운 몸으로 그린다. 외곽선이 꺼진 뒤라 줄인 자국이 덜 보인다
 // 학생·고양이를 얼마나 가볍게 그릴지 (character.js setLod): 카메라에서 10m 넘으면 몸도, 7m 넘으면 외곽선만 가볍게.
@@ -11809,10 +11826,11 @@ function frame() {
     const far = Math.hypot(m.root.position.x - camTarget.x, m.root.position.z - camTarget.z);
     const seen = far < monFar && viewFrustum.intersectsSphere(viewSphere);
     m.root.visible = seen;
+    const camFar = seen ? camera.position.distanceTo(m.root.position) : 0;
     for (const b of m.root.userData.batches) {
       if (b.userData.batched || b.userData.isOutline) b.visible = seen && !(b.userData.isOutline && far > LINE_FAR); // 휘는 몸은 동작이 숨기기도 해서 건드리지 않는다. 먼 몬스터는 학생처럼 외곽선을 뺀다 (한 마리 삼각형의 절반)
       const lod = b.userData.lod; // 먼 몬스터는 가벼운 몸 (plaza-monsters.js shareBatches)
-      if (lod && seen) b.geometry = lod[far > (b.userData.isOutline ? LINE_LO : BODY_FAR) - (b.geometry === lod[1] ? 2 : 0) ? 1 : 0];
+      if (lod && seen) { const back = b.geometry === lod[1] ? 2 : 0; b.geometry = lod[camFar > MON_CAM_LO - back || far > (b.userData.isOutline ? LINE_LO : BODY_FAR) - back ? 1 : 0]; } // back: 경계에서 왔다 갔다 하지 않게
     }
     shownMon.far = far;
     return seen;

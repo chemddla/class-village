@@ -9,6 +9,7 @@
 //   tape 눈금 밟기 (줄자 모래지렁이): 몸이 len m 줄자로 드러누움 → 불러 준 길이의 눈금 위에 stay 초 서면 못이 박힘 · n 개 모두 박으면 풀림
 //   lure 금 간 얼음으로 끌어들이기 (설산 압정 일각고래): 잠수한 보스가 금 간 얼음판 밑에서 솟게 함
 //   echo 메아리 따라 밟기 (설산 실로폰 큰사슴): 보스가 울린 건반 차례대로 둘레의 발판을 밟음 · 틀리면 처음부터
+//   crystal 눈 결정 완성하기 (설산 눈꽃 매머드): 빈 가지 끝 발판 둘 가운데 마주 보는 가지와 같은 모양을 밟음
 //   riddle 수수께끼 (스핑크스): 앞쪽 발판 셋에 답이 뜸 → time 초 뒤 맞는 발판에 선 학생은 안 맞고, 절반 이상 맞히면 풀림. 맞힌 문제마다 돌이 하나 떨어짐 (broken)
 // 새 기믹은 PUZZLES 에 하나 더하면 된다 (시작·판정·그림·숫자로 묶기만 다르고 문턱·무너짐·고리·글자판은 같이 씀)
 import * as THREE from 'three';
@@ -467,6 +468,145 @@ PUZZLES.lure = ({ G, E, label, idx }) => {
 
 // G: 보스 표의 gimmick (forestboss.js FOREST_BOSS_SPECS) — { kind, at: [체력 비율…], time(초, 문턱마다 다르면 배열), down, downMul, hint, burst: { mul, … }, … }
 // E: { scene, hpMax, bodyR, top: 글자판 높이(m), play(동작), hint(글) }
+// 눈 결정 완성하기 (설산 눈꽃 매머드 · docs/설산_사냥터_설계.md 4-3): 싸움터 바닥에 여섯 갈래 눈 결정이 그려지는데 가지 몇 개가 비어 있다
+// 눈 결정은 마주 보는 가지끼리 모양이 같다. 빈 가지 끝의 발판 둘 가운데 **마주 보는 가지와 같은 모양**이 그려진 발판에 stay 초 서면 가지가 채워진다
+// 틀린 발판은 삐뚤게 붙었다가 떨어진다 (벌 없음). 결정 자리는 보스가 아니라 싸움터 가운데(E.x, E.z)라 모든 화면이 같다
+// 가지 모양 넷 (길이 1 기준 · 줄기는 모두 같고 잔가지가 다름): 0 브이 둘 · 1 끝 마름모 · 2 짧은 가로 셋 · 3 뒤로 꺾인 화살과 네모
+const TWIGS = [
+  [[0.42, 0.9, 0.3], [0.7, 0.9, 0.2]],
+  [[0.45, 1.05, 0.26], [0.7, 0.7, 0.2], [1.0, PI - 0.7, 0.2]], // 뒤의 둘이 끝에서 만나 마름모가 된다
+  [[0.34, PI / 2, 0.15], [0.57, PI / 2, 0.15], [0.8, PI / 2, 0.15]],
+  [[0.97, PI - 0.75, 0.32]],
+];
+const branchShape = (kind) => {
+  const loc = [], idx = [];
+  const line = (x0, z0, x1, z1, w, n) => { // 굵기 w 인 선을 n 칸으로 나눠 놓는다 (꼭짓점만 땅 높이에 맞추므로)
+    const L = Math.hypot(x1 - x0, z1 - z0), nx = (z1 - z0) / L * w, nz = -(x1 - x0) / L * w, b = loc.length;
+    for (let i = 0; i <= n; i++) { const u = i / n, x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * u; loc.push([x + nx, z + nz], [x - nx, z - nz]); }
+    for (let i = 0; i < n; i++) { const a = b + i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  };
+  line(0, 0.1, 0, 1, 0.034, 10);
+  for (const [z, ang, len] of TWIGS[kind]) for (const s of [1, -1]) line(0, z, s * Math.sin(ang) * len, z + Math.cos(ang) * len, 0.028, 3);
+  if (kind === 3) line(-0.1, 0.5, 0.1, 0.5, 0.07, 2); // 네모 마디
+  return [loc, idx];
+};
+PUZZLES.crystal = ({ G, E, label, idx }) => {
+  let seed = 0, fill = 0, bad = 0; // 뽑은 씨앗 · 채운 빈 가지 (비트) · 틀린 횟수
+  let kinds = [0, 0, 0, 0, 0, 0], holes = [], T = 0, badT = 9, badAt = -1, doneT = [9, 9, 9]; // holes: { b 가지 번호, right 맞는 발판(0 왼쪽·1 오른쪽), wrong 틀린 모양 }
+  const stay = [0, 0, 0, 0, 0, 0], held = new Set();
+  const count = () => G.n[Math.min(idx(), G.n.length - 1)];
+  const ang = (b) => G.a0 + b * PI / 3;
+  const make = () => {
+    let v = seed * 7919 + 17;
+    const rnd = (n) => { v = (v * 16807) % 2147483647; return v % n; };
+    for (let i = 0; i < 4; i++) rnd(2);
+    const pool = [0, 1, 2, 3], three = [];
+    while (three.length < 3) three.push(pool.splice(rnd(pool.length), 1)[0]);
+    kinds = [0, 1, 2, 3, 4, 5].map((b) => three[b % 3]);
+    const pairs = [0, 1, 2];
+    holes = [];
+    while (holes.length < count()) {
+      const p = pairs.splice(rnd(pairs.length), 1)[0], b = p + 3 * rnd(2);
+      const others = [0, 1, 2, 3].filter((k) => k !== kinds[b]);
+      holes.push({ b, right: rnd(2), wrong: others[rnd(3)] });
+    }
+  };
+  // 발판 자리: 빈 가지 끝에서 조금 더 나간 곳의 왼쪽·오른쪽
+  const padAt = (h, side) => { const a = ang(h.b), r = G.R + G.padOut, s = (side ? 1 : -1) * G.padGap; return [E.x + Math.sin(a) * r + Math.cos(a) * s, E.z + Math.cos(a) * r - Math.sin(a) * s]; };
+  const mat = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+  const mark = (loc, ix, color, opacity) => { const m = groundMark(loc, ix, mat(color, opacity)); m.mesh.visible = false; E.scene.add(m.mesh); return m; };
+  const SHAPES = [0, 1, 2, 3].map(branchShape);
+  // 가지 여섯 × 모양 넷 (씨앗마다 다른 모양이 놓이므로 미리 다 만들어 두고 맞는 것만 켠다) · 발판 여섯 (빈 가지 셋 × 둘)
+  const arms = [0, 1, 2, 3, 4, 5].map(() => SHAPES.map(([l, i]) => mark(l, i, '#bfe9ff', 0.9)));
+  const stems = [0, 1, 2, 3, 4, 5].map(() => { const [l, i] = shape('lane'); return mark(l, i, '#ffffff', 0.25); });
+  const hub = (() => { const [l, i] = shape('disc'); return mark(l, i, '#bfe9ff', 0.9); })();
+  const pads = [0, 1, 2, 3, 4, 5].map(() => {
+    const [dl, di] = shape('disc'), [rl, ri] = shape('ring', { inner: 0.86 });
+    return { disc: mark(dl, di, '#4f8fd8', 0.45), rim: mark(rl, ri, '#ffffff', 0.95), icons: SHAPES.map(([l, i]) => mark(l, i, '#ffffff', 1)) };
+  });
+  const all = [hub, ...stems, ...arms.flat(), ...pads.flatMap((p) => [p.disc, p.rim, ...p.icons])];
+  const off = () => { for (const m of all) m.mesh.visible = false; };
+  const put = (m, x, z, a, k, lift, color, opacity) => { m.mesh.visible = true; m.place(x, z, a, k); m.fit(lift); if (color) m.mesh.material.color.set(color); if (opacity != null) m.mesh.material.opacity = opacity; };
+  const sparkle = (b) => { for (let j = 1; j <= 4; j++) { const r = G.R * j / 4, x = E.x + Math.sin(ang(b)) * r, z = E.z + Math.cos(ang(b)) * r, y = -curveDrop(x, z); FX.burst('sparkle', 5, x, y + 0.4, z, { floor: y, power: 0.8 }); } };
+  // 결정 그리기: glow 0~1 (다 채워 빛남) · crack 0~1 (못 풀어 깨짐)
+  const crystal = (grow, glow = 0, crack = 0) => {
+    const col = crack ? '#ff8a7a' : glow ? '#fff3b0' : '#bfe9ff', L = G.R * Math.max(0.01, grow);
+    put(hub, E.x, E.z, 0, 0.9 * Math.max(0.01, grow), 0.07, col, 0.9);
+    for (let b = 0; b < 6; b++) {
+      const hi = holes.findIndex((h) => h.b === b), empty = hi >= 0 && !(fill >> hi & 1) && !glow;
+      for (const m of arms[b]) m.mesh.visible = false;
+      stems[b].mesh.visible = false;
+      if (empty) { // 빈 가지: 옅은 줄만 · 방금 틀린 모양은 삐뚤게 붙었다가 떨어진다
+        stems[b].mesh.visible = true; stems[b].place(E.x, E.z, ang(b), 0.14, L); stems[b].fit(0.06);
+        if (badAt === hi && badT < 0.9) put(arms[b][holes[hi].wrong], E.x, E.z, ang(b) + 0.3 + 0.5 * badT, L * (1 - 0.3 * badT), 0.08, '#ff9a8a', 0.9 * (1 - badT / 0.9));
+        continue;
+      }
+      const fresh = hi >= 0 ? Math.min(1, doneT[hi] / 0.35) : 1;
+      put(arms[b][kinds[b]], E.x, E.z, ang(b) + (crack ? 0.05 * Math.sin(T * 40 + b) : 0), L * (hi >= 0 ? outBack(fresh) : 1), 0.08, fresh < 1 ? '#ffffff' : col, 0.9);
+    }
+  };
+  return {
+    get holes() { return holes.map((h) => ({ ...h })); }, // (점검용)
+    get kinds() { return [...kinds]; },
+    get fill() { return fill; },
+    padAt: (i, side) => padAt(holes[i], side),
+    begin() { seed = 1 + Math.floor(Math.random() * 120); },
+    enter() { fill = bad = 0; T = 0; badT = 9; badAt = -1; doneT = [9, 9, 9]; stay.fill(0); held.clear(); make(); },
+    step(dt, V, own) {
+      T += dt; badT += dt;
+      for (let i = 0; i < 3; i++) doneT[i] += dt;
+      const people = [...V.people, ...(V.me ? [V.me] : [])];
+      holes.forEach((h, hi) => {
+        for (const side of [0, 1]) {
+          const k = hi * 2 + side, [x, z] = padAt(h, side), on = !(fill >> hi & 1) && people.some((p) => Math.hypot(p.x - x, p.z - z) < G.padR);
+          if (!on) { stay[k] = 0; held.delete(k); continue; }
+          if (held.has(k)) continue; // 틀린 발판: 내려섰다 다시 올라야 또 센다
+          stay[k] += dt;
+          if (!own || stay[k] < G.stay) continue;
+          stay[k] = 0;
+          if (side === h.right) { fill |= 1 << hi; doneT[hi] = 0; sparkle(h.b); }
+          else { held.add(k); bad++; badT = 0; badAt = hi; }
+        }
+      });
+      return holes.length > 0 && holes.every((_, hi) => fill >> hi & 1);
+    },
+    hit: () => false,
+    right: () => false,
+    draw(V, t) {
+      const grow = outBack(t / 0.6), left = holes.filter((_, hi) => !(fill >> hi & 1)).length;
+      crystal(Math.min(1, t / 0.6));
+      label.show(V.px, V.gy + E.top - 0.9, V.pz, badT < 1.2 ? '모양이 달라요' : '마주 보는 가지와\n같은 모양을 밟아요', badT < 1.2 ? '#ffb0a0' : '#dff3ff', [holes.length - left, holes.length], 0.95);
+      pads.forEach((p, k) => {
+        const hi = k >> 1, side = k & 1, h = holes[hi], show = h && !(fill >> hi & 1);
+        for (const m of [p.disc, p.rim, ...p.icons]) m.mesh.visible = false;
+        if (!show) return;
+        const [x, z] = padAt(h, side), r = Math.max(0.01, G.padR * grow), kind = side === h.right ? kinds[h.b] : h.wrong, a = ang(h.b);
+        put(p.disc, x, z, 0, r, 0.05, null, held.has(k) ? 0.2 : 0.4 + 0.5 * Math.min(1, stay[k] / G.stay));
+        put(p.rim, x, z, 0, r, 0.07);
+        const len = G.padR * 1.5 * Math.max(0.01, grow); // 발판 위 작은 가지 (결정의 가지와 같은 쪽을 보게)
+        put(p.icons[kind], x - Math.sin(a) * len * 0.55, z - Math.cos(a) * len * 0.55, a, len, 0.09, '#ffffff', held.has(k) ? 0.45 : 1);
+      });
+    },
+    // 풀기가 끝난 뒤: 무너진 동안은 다 채운 결정이 빛나고, 못 풀었으면 붉게 떨리다 깨진다
+    after(V, mode) {
+      T += V.dt;
+      for (const p of pads) for (const m of [p.disc, p.rim, ...p.icons]) m.mesh.visible = false;
+      if (mode === DOWN) crystal(1, 1); else if (mode === FAIL && V.t < 1.2) crystal(1, 0, 1); else off();
+    },
+    hide(everything) { if (everything) off(); },
+    get key() { return `${seed},${fill},${bad}`; },
+    pack() { return seed | fill << 7 | (bad & 7) << 10 | (badAt < 0 ? 0 : badAt) << 13; }, // 씨앗(7비트) · 채운 가지(3) · 틀린 횟수(3) · 틀린 가지(2)
+    unpack(n, sec, fresh) {
+      const s = n & 127, f = n >> 7 & 7, b = n >> 10 & 7;
+      if (s !== seed || fresh) { seed = s; make(); }
+      if (b !== (bad & 7)) { bad = b; badT = 0; badAt = n >> 13 & 3; }
+      for (let hi = 0; hi < holes.length; hi++) if ((f >> hi & 1) && !(fill >> hi & 1)) { doneT[hi] = 0; sparkle(holes[hi].b); }
+      fill = f;
+    },
+    dispose() { for (const m of all) { m.mesh.removeFromParent(); m.mesh.geometry.dispose(); m.mesh.material.dispose(); } },
+  };
+};
+
 export function createGimmick(G, E) {
   let idx = 0; // 몇 번째 문턱까지 끝났나
   let mode = NONE, t = 0; // t: 이 상태로 있은 시간

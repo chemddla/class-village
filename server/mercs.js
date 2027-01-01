@@ -97,7 +97,7 @@ export function setupMercs(room) {
     if (skill && !skillOk(i, id, no, k, now)) return;
     if (!skill) hitAt[i] = now;
     const S = skill ? MERC_SKILLS[MERCS[i].job] : null, last = S && k === S.at.length - 1;
-    room.broadcast('monHit', ['', id, Math.round(q.x * 100), Math.round(q.z * 100), Math.round(catDmg(MERCS[i].lv) * (S?.power ?? 1) * 10), 1, 0, 0, ELEM_IDS.indexOf(MERCS[i].el), last ? (S.freeze ?? 0) * 10 : 0, 0, last ? (S.bind ?? 0) * 10 : 0]); // 고양이 사냥(server/cats.js)처럼: 경험치·부산물은 없다 · 속성은 숫자 색만 (화염술사는 불)
+    room.broadcast('monHit', [`merc:${i}`, id, Math.round(q.x * 100), Math.round(q.z * 100), Math.round(catDmg(MERCS[i].lv) * (S?.power ?? 1) * 10), 1, 0, 0, ELEM_IDS.indexOf(MERCS[i].el), last ? (S.freeze ?? 0) * 10 : 0, 0, last ? (S.bind ?? 0) * 10 : 0]); // 보낸 학생 자리에 'merc:번호' (맞은 몬스터가 그 용병에게 덤빈다) · 고양이 사냥(server/cats.js)처럼 경험치·부산물은 없다 · 속성은 숫자 색만 (화염술사는 불)
   });
 
   // 달래의 회복 · 노을의 가락: 차례마다 한 번, 순찰하다 서 있을 때 가까이 있는 학생에게 (파티가 아니어도 · 쓰러지거나 잡혀 있으면 빼고 · 회복은 다친 학생에게만)

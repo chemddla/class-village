@@ -2491,6 +2491,12 @@ const LOOT_MODEL = {
     ];
   },
   // 일각 뿔 조각 (설산 압정 일각고래): 나선 무늬 은색 뿔 토막과 압정 머리 같은 빨간 원판
+  // 매머드 털뭉치 (설산 눈꽃 매머드): 밤빛 털 뭉치 둘에 종이 눈꽃 하나
+  loot_mammothfur(C) {
+    const puff = (r, x, z) => tint(new THREE.SphereGeometry(r, 12, 9).scale(1.15, 0.75, 1).translate(x, r * 0.72, z), C, (c, X, Y) => c.multiplyScalar(0.8 + Y * 3));
+    const flake = [0, 1, 2].map((i) => tint(new THREE.BoxGeometry(0.1, 0.006, 0.016).rotateY(i * Math.PI / 3).translate(0.03, 0.125, 0.02), 0xffffff));
+    return [puff(0.085, 0, 0), puff(0.055, -0.09, 0.05), ...flake];
+  },
   loot_tuskshard(C) {
     const lay = (g) => g.rotateZ(Math.PI / 2 - 0.12).rotateY(0.4).translate(0, 0.04, 0);
     return [
@@ -2661,7 +2667,7 @@ const LOOT_LEN = {
   loot_foxear: 0.34, loot_sting: 0.36, loot_cactus: 0.3, loot_droplet: 0.28, loot_needle: 0.42, loot_tapelink: 0.42, loot_timesand: 0.4, loot_goldbeard: 0.4, loot_sphinxnose: 0.38,
   loot_frill: 0.36, loot_sandpaper: 0.34, loot_vulture: 0.4, loot_goathorn: 0.36, loot_lens: 0.4, loot_scarab: 0.34, loot_statue: 0.36, loot_wrap: 0.36,
   // 눈꽃 설산
-  loot_yakhair: 0.38, loot_pawfur: 0.38, loot_foldwing: 0.38, loot_eversnow: 0.38, loot_slipper: 0.38, loot_magnet: 0.38, loot_hotstone: 0.38, loot_cranefeather: 0.4, loot_warmpebble: 0.4, loot_tuskshard: 0.4, loot_chimebar: 0.4, loot_tapewheel: 0.36, loot_chalk: 0.36, loot_yarn: 0.36, loot_thermo: 0.36,
+  loot_yakhair: 0.38, loot_pawfur: 0.38, loot_foldwing: 0.38, loot_eversnow: 0.38, loot_slipper: 0.38, loot_magnet: 0.38, loot_hotstone: 0.38, loot_cranefeather: 0.4, loot_warmpebble: 0.4, loot_tuskshard: 0.4, loot_mammothfur: 0.4, loot_chimebar: 0.4, loot_tapewheel: 0.36, loot_chalk: 0.36, loot_yarn: 0.36, loot_thermo: 0.36,
 };
 // 애기곰 보상 상자: 나무 보물 상자 (둥근 뚜껑 · 금빛 띠 · 자물쇠), 난이도가 높을수록 띠·자물쇠 색이 화려함
 const DG_BOX_LOOK = [[0x9c6b3c, 0xd8d0c0], [0x9c6b3c, 0xffd35a], [0x7d4a2a, 0xffd35a], [0x5c2f6b, 0xffd35a]];

@@ -69,6 +69,7 @@ export const LOOT = [
   { id: 'loot_eversnow', mon: 'seorin', name: '녹지 않는 눈', mat: 'eversnow', icon: '❄️', color: 0xbfe6f5, use: '설산 재료' },
   { id: 'loot_cranefeather', mon: 'durumi', name: '두루미 깃', mat: 'cranefeather', icon: '🪶', color: 0x2c3340, use: '설산 재료' },
   { id: 'loot_thermo', mon: 'dambi', name: '온도계 눈금', mat: 'thermo', icon: '🌡️', color: 0xe8443a, use: '설산 재료' },
+  { id: 'loot_mammothfur', mon: 'maemeo', name: '매머드 털뭉치', mat: 'mammothfur', icon: '🦣', color: 0x6b4a3a, boss: true, use: '설산 필드보스 재료' },
   { id: 'loot_tuskshard', mon: 'ilgak', name: '일각 뿔 조각', mat: 'tuskshard', icon: '📌', color: 0xe5484a, boss: true, use: '설산 필드보스 재료' },
   { id: 'loot_chimebar', mon: 'silo', name: '고드름 건반', mat: 'chimebar', icon: '🎵', color: 0x4f9fe8, boss: true, use: '설산 필드보스 재료' },
   { id: 'loot_wrap', mon: 'mira', name: '두루마리 천', mat: 'wrap', icon: '🧻', color: 0xfbf3df, use: '사막 재료' },

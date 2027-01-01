@@ -618,7 +618,7 @@ function arenaRing(cx, cz, R) {
 // x, z: 제자리 (자는 곳) · r: 싸움터 반지름 · summon(kind, x, z, lv) → 불러낸 몬스터 · unsummon(m): 치움
 // id: 모두의 화면에서 같은 보스를 가리키는 이름 (피해를 서버로 나눠 맞추고 기여도를 셀 때 씀)
 // onSpill(종류 번호 셋) → 서버에 알렸으면 true (그때는 서버가 전해 줄 때 spill 로 쏟는다)
-export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARENA = 10, lv, hpMul = 1, onAttack, blocked = () => false, summon, unsummon, heading: HOME_HEAD = 0 } = {}) {
+export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARENA = 10, lv, hpMul = 1, onAttack, blocked = () => false, summon, unsummon, heading: HOME_HEAD = 0, onAttackMerc } = {}) {
   const STATS = monsterStats('chul', lv);
   if (hpMul !== 1) STATS.hp = Math.round(STATS.hp * hpMul); // 지하 던전: 체력 배수 (shared/abyss.js abyssMobHp)
   const P = makeChulBody({ line: CHUL_LINE / BOSS_SIZE, minions: [0, 1, 2].map(() => CHUL_MINIONS[Math.floor(Math.random() * 3)]) });
@@ -718,15 +718,16 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
     detourSide = 0;
     return null;
   }
-  // 공격이 닿는 순간
+  // 공격이 닿는 순간 (me: 내 캐릭터 · 곁에서 함께 싸우는 용병은 merc 번호가 있다: 움찔만)
   function strike(me) {
     if (!me) return;
+    const hit = (st) => (me.merc === undefined ? onAttack?.(px, pz, st, id) : onAttackMerc?.(me.merc, px, pz, st));
     const d = Math.hypot(me.x - px, me.z - pz);
     if (motion.key === 'bite') {
       const front = Math.abs(wrap(Math.atan2(me.x - px, me.z - pz) - heading)) < 1.1;
-      if (front && d < BODY_R + BITE_REACH) onAttack?.(px, pz, STATS, id);
+      if (front && d < BODY_R + BITE_REACH) hit(STATS);
     } else if (motion.key === 'slam') {
-      if (d < SLAM_R) onAttack?.(px, pz, { ...STATS, atk: Math.round(STATS.atk * 1.3) }, id);
+      if (d < SLAM_R) hit({ ...STATS, atk: Math.round(STATS.atk * 1.3) });
     }
   }
   // 와르르 쏟기: 필기도구 몬스터 중 무작위로 셋을 뽑아 필통 속 졸개를 그 종류로 바꾸고,
@@ -930,7 +931,7 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
         }
         if (motion.key === 'spill') spillStep();
         // 공격이 닿는 순간
-        if (motion.hitAt && !hitDone && motionT >= motion.hitAt) { hitDone = true; strike(meLocal); } // 내 캐릭터에 닿았는지
+        if (motion.hitAt && !hitDone && motionT >= motion.hitAt) { hitDone = true; strike(meLocal); ctx?.mercs?.forEach(strike); } // 내 캐릭터에 닿았는지
       } else if (state === 'return') {
         const d = Math.hypot(HX - px, HZ - pz);
         if (d < 0.15) { state = 'awake'; calm = 0; play('idle'); }

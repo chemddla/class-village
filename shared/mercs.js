@@ -23,7 +23,7 @@ export const GROUNDS = {
   ...(DESERT_READY ? { desert: { name: '모래바람 사막', id: /^e\d+$/, top: 50, lv: 40, in: inDesert } } : {}),
 };
 const GROUND_IDS = Object.keys(GROUNDS);
-export const BOSS_ID = /^b\d$/; // 필드보스 (들판 · 숲 · 늪 · 사막)
+export const BOSS_ID = /^b\d+$/; // 필드보스 (들판 · 숲 · 늪 · 사막 · 설산: b10 부터 두 자리)
 
 // job: 학생의 2차 직업 (world.js JOB2) 가운데 하나, 모두 다르게 · 무기(tool)와 때리는 속성(el)은 그 직업 것 · 공격 동작은 client/src/mercs.js OWN
 // lv: 몬스터를 때리는 세기 (cats.js catDmg)
