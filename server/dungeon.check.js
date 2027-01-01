@@ -122,5 +122,25 @@ const OUT = [-1, -1, -1];
   assert.ok(w.players.get('b').c < money, '처음이면 입장료를 낸다');
   assert.equal(w.last('a', 'dg')[4], 2);
 }
+// 보스를 깨고 탈출 포탈로 나가면 어느 난이도든 그 던전 들어가는 포탈 앞 (애기곰 매우 어려움도 깊은 숲이 아니라 들판) · 깊은 숲은 매우 어려움을 깨야 열린다
+{
+  const { DUNGEONS, DG_DIFFS, dgMobId, dgClearPortal, forestOpen } = await import('../shared/dungeon.js');
+  const { portalArrive } = await import('../shared/world.js');
+  const { inForest } = await import('../shared/forest.js');
+  for (let d = 0; d < DG_DIFFS.length; d++) {
+    const w = world(), p = w.players.get('d');
+    p.xp = xpAt(dgEntryLv(0, d));
+    w.say('d', 'dgEnter', [d, 0]); w.say('d', 'dgGo');
+    const k = dgSlot(fromCm(p.x), fromCm(p.z)), out = dgClearPortal(k, 0);
+    assert.ok(k >= 0, '들어감');
+    p.x = toCm(out.x); p.z = toCm(out.z);
+    w.say('d', 'dgPortal', 2); assert.equal(dgSlot(fromCm(p.x), fromCm(p.z)), k, '보스를 쓰러뜨리기 전에는 탈출 포탈이 없다');
+    DUNGEONS[0].mobs.map((m, i) => [m.zone, i]).sort((x, y) => x[0] - y[0]).forEach(([, i]) => assert.ok(w.room.dungeon.kill(dgMobId(k, i), 'd')));
+    assert.equal(forestOpen(p.dc), d === DG_DIFFS.length - 1, '깊은 숲은 매우 어려움을 깨야 열림');
+    w.say('d', 'dgPortal', 2);
+    const to = portalArrive(dgGateOf(0)), x = fromCm(p.x), z = fromCm(p.z);
+    assert.ok(Math.hypot(x - to.x, z - to.z) < 3 && !inForest(x, z), `${DG_DIFFS[d].name}: 들판 던전 포탈 앞으로`);
+  }
+}
 console.log('파티 던전 입장 검사 통과');
 process.exit(0); // 저장 타이머가 남아 있다

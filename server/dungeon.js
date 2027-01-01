@@ -10,7 +10,7 @@
 //              'dgCan' [던전 번호, 난이도, 입장료, 안에 있는 친구 이름들] 다시 들어갈 판이 있을 때만
 //              'dgMsg' 알림 글 (입장료 · 보스를 쓰러뜨림 등)
 import { stBump } from '../shared/title.js';
-import { fromCm, portalArrive, dgGateOf, PORTAL, PORTALS, levelOf } from '../shared/world.js';
+import { fromCm, portalArrive, dgGateOf, PORTAL, levelOf } from '../shared/world.js';
 import {
   DG_SLOTS, DG_OPEN, DG_KIND, DG_DIFFS, DG_MAX, DG_ASK_NEAR, DG_ASK_TIME, dgDiffOk, dgKindOk, dgSlot, dgMobOf, dgMobMul, dgXpRate, dgOpenMask, dgReach, dgExitPortal, dgClearPortal, dgArrive, DG_PORTAL, dgClearBit, forestOpen,
   dgEntryLv, dgFee, DUNGEONS,
@@ -47,14 +47,12 @@ export function setupDungeon(room) {
   const warp = (client, p, x, z) => warpTo(room, client, p, x, z);
   const warpIn = (client, p, k) => { const to = dgArrive(dgExitPortal(k, runs[k].kind)); client.send('dg', view(k)); warp(client, p, to.x, to.z); }; // 판 상태 먼저: 화면이 어느 던전인지 알고 들어간다
   const warpOut = (client, p, gate) => { const to = portalArrive(gate); warp(client, p, to.x, to.z); }; // 나가면 그 던전 들어가는 포탈 앞으로
-  // 매우 어려움을 깨고 곰굴 탈출 포탈을 타면 들판 대신 깊은 숲 입구로 (docs/숲_사냥터_설계.md 3장)
-  const FOREST_GATE = PORTALS.find((g) => g.to === PORTALS.findIndex((h) => h.lock === 'forest'));
   // 스스로 나감 (포탈 · ESC 메뉴): 그 판에서 빠진다. 친구가 남아 있으면 포탈에서 다시 들어올 수 있다 ('dgBack', 깬 판은 빼고)
   // 함께한 사람이 아무도 남지 않으면 판을 바로 비운다
-  function leave(client, p, k, gate) {
+  function leave(client, p, k) {
     room.openDgBoxesOf?.(client, k); // 안 연 내 보상 상자는 나가며 바로 열림
     const r = runs[k];
-    warpOut(client, p, gate ?? dgGateOf(r.kind));
+    warpOut(client, p, dgGateOf(r.kind));
     const back = r.started ? 0 : r.paid.get(keyOf(client.sessionId)) ?? 0; // 출발 전에 나가면 입장료를 돌려준다
     if (back > 0) { p.c = Math.min(MONEY_MAX, (p.c ?? 0) + back); client.send('dgMsg', `출발 전에 나와서 입장료 ${back}원을 돌려받았어요`); }
     if (!r.started) r.paid.delete(keyOf(client.sessionId));
@@ -236,7 +234,7 @@ export function setupDungeon(room) {
     if (Number(i) === 2 && !r.dead.has(DUNGEONS[r.kind].boss)) return; // 탈출 포탈(2)은 보스를 쓰러뜨린 판에만 열린다
     const ex = Number(i) === 2 ? dgClearPortal(k, r.kind) : dgExitPortal(k, r.kind);
     if (Math.hypot(fromCm(p.x) - ex.x, fromCm(p.z) - ex.z) > DG_PORTAL.reach + 1) return;
-    leave(client, p, k, Number(i) === 2 && r.kind === 0 && r.diff === DG_DIFFS.length - 1 && forestOpen(p.dc) ? FOREST_GATE : undefined); // 애기곰의 숲길 매우 어려움 탈출 포탈 → 깊은 숲
+    leave(client, p, k);
   });
   // ESC 메뉴의 '던전 나가기': 던전 안 어디서든 들판 포탈 앞으로 (그 판에서 빠진다)
   room.onMessage('dgLeave', (client) => {

@@ -10359,10 +10359,9 @@ function attach(r) {
       if (local.fishing) stopFishing();
       const into = inDungeon(nx, nz);
       const DN = dgOf(dgSlot(into ? nx : me.x, into ? nz : me.z)); // 들어간·나온 던전
-      const woods = inForest(nx, nz); // 매우 어려움을 깨고 곰굴 탈출 포탈을 타면 깊은 숲으로
-      landAt(nx, nz, into ? dgExitPortal(dgSlot(nx, nz)).rot : woods ? FOREST_GATE.rot : gateRot(nx, nz, me.targetRot), !into && DN.gate.front ? 0 : undefined);
+      landAt(nx, nz, into ? dgExitPortal(dgSlot(nx, nz)).rot : gateRot(nx, nz, me.targetRot), !into && DN.gate.front ? 0 : undefined);
       if (local.revive) toast('던전 입구에서 다시 깨어났어요! (경험치가 조금 줄었어요)');
-      else toast(into ? `${DN.name}에 들어왔어요! 구역의 몬스터를 모두 쓰러뜨리면 다음 길이 열려요` : woods && DN.key === 'aegom' ? '애기곰이 살던 굴 너머, 깊은 숲에 왔어요!' : `${ro(DN.out)} 나왔어요!`);
+      else toast(into ? `${DN.name}에 들어왔어요! 구역의 몬스터를 모두 쓰러뜨리면 다음 길이 열려요` : `${ro(DN.out)} 나왔어요!`);
       local.revive = false;
     } else if (arenaWarp) {
       if (local.fishing) stopFishing();
