@@ -6,6 +6,7 @@ import { SWAMP, SWAMP_EDGE, SWAMP_MID, SWAMP_MAP, SWAMP_RINGS, SWAMP_ENTRY, SWAM
 import { PORTALS } from '../../shared/world.js';
 import { toon, noSnow, reedToon, basic, vertexColorToon, addOutline, instancedCells, tiled, paint } from './materials.js';
 import { snowGround, edgeLayer, trailIn, willowCanopy, deadCanopy, swampTrunk } from './village.js';
+import { roundCanopy } from './trees.js';
 import { grassTuft, bladed } from './grass.js';
 import { instancedTrees } from './field.js';
 import { buildPortal } from './portal.js';
@@ -115,26 +116,20 @@ export function swampTrees(group, list) {
   });
 }
 
-// 낙우송 (늪에 서는 바늘잎 나무): 위가 납작한 잎 층 셋 + 가지에서 늘어진 이끼 가닥 (이끼는 잎보다 밝은 잿빛 초록)
-function cypressCanopy(seg = [10, 6]) {
-  const parts = [];
-  const blob = (x, y, z, rx, ry, rz, shade, s = seg) => {
-    const g = new THREE.SphereGeometry(1, ...s).scale(rx, ry, rz).translate(x, y, z);
-    g.deleteAttribute('uv');
-    const n = g.attributes.position.count, c = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { const y0 = g.attributes.position.getY(i); const v = shade(y0); c.set(v, i * 3); }
-    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-    parts.push(g);
-  };
-  const leaf = (y0) => { const l = 0.72 + Math.min(1, Math.max(0, (y0 - 2.0) / 1.6)) * 0.35; return [l, l, l]; };
+// 낙우송 (늪에 서는 바늘잎 나무): 납작한 잎 덩이를 층층이 (넓은 판 하나씩이면 돌탑처럼 보였다) + 가지에서 늘어진 이끼 가닥 (이끼는 잎보다 밝은 잿빛 초록)
+const CYPRESS_BLOBS = [ // [x, y, z, 반지름, 납작한 정도]
+  [0, 2.3, 0, 0.82, 0.5], [0.72, 2.12, 0.2, 0.58, 0.55], [-0.66, 2.2, -0.26, 0.6, 0.55], [0.06, 2.08, -0.74, 0.52, 0.55], [-0.2, 2.14, 0.72, 0.54, 0.55],
+  [0.22, 2.78, -0.12, 0.62, 0.55], [-0.3, 2.84, 0.16, 0.5, 0.55], [0.02, 3.24, 0.02, 0.42, 0.62],
+];
+export function cypressCanopy(seg = [10, 6]) {
+  const parts = [roundCanopy(23, CYPRESS_BLOBS, 3.5, seg[0] >= 10 ? undefined : [6, 4])];
   const moss = () => [1.2, 1.15, 1.55]; // 올리브 잎 색을 곱하면 잿빛 초록 (푸른 쪽을 올려 누런 초록을 지운다)
-  for (const [x, y, z, r, h] of [[0, 2.1, 0, 1.05, 0.32], [0.25, 2.65, -0.15, 0.85, 0.28], [-0.2, 3.15, 0.1, 0.6, 0.24], [0.5, 2.35, 0.45, 0.55, 0.24], [-0.55, 2.45, -0.35, 0.5, 0.22]]) blob(x, y, z, r, h, r, leaf);
   // 늘어진 이끼: 가지 밑에 매달린 납작한 수염 덩이 (위가 넓고 밑단이 들쭉날쭉 물결친다 · 가는 가닥 하나는 고드름처럼 보였다)
   const near = seg[0] >= 10;
   for (let k = 0; k < 7; k++) {
     const a = (k / 7) * Math.PI * 2 + 0.4, d = 0.6 + (k % 3) * 0.16, len = 0.38 + (k % 3) * 0.12, w = 0.2 + (k % 2) * 0.06;
-    const prof = [[0, -len * 0.7], [w * 0.55, -len], [w * 0.95, -len * 0.62], [w, -len * 0.25], [w * 0.7, 0], [0, 0.04]].map(([r, y]) => new THREE.Vector2(r, y));
-    const g = new THREE.LatheGeometry(prof, near ? 9 : 6);
+    const prof = [[0, -len * 0.7], [w * 0.55, -len], [w * 0.95, -len * 0.62], [w, -len * 0.25], [w * 0.7, 0.04]].map(([r, y]) => new THREE.Vector2(r, y));
+    const g = new THREE.LatheGeometry(prof, near ? 7 : 4);
     g.deleteAttribute('uv'); g.deleteAttribute('normal');
     const p = g.attributes.position, c = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
@@ -146,9 +141,12 @@ function cypressCanopy(seg = [10, 6]) {
     const m = mergeVertices(g);
     m.scale(1, 1, 0.55).rotateY(-a).translate(Math.cos(a) * d, 1.98, Math.sin(a) * d); // 납작한 쪽이 둘레를 따라 서게
     m.computeVertexNormals();
+    m.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(m.attributes.position.count * 2), 2)); // 이끼는 결 없이
     parts.push(m.toNonIndexed());
   }
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+  const g = mergeGeometries(parts.map((o) => (o.index ? o.toNonIndexed() : o)));
+  g.userData.leaf = 'leaf'; // 합치면서 사라진 표시 (trees.js leafy)
+  return g;
 }
 
 // 나무 다리: 물길을 건너는 널판 (다리마다 물길 너비 + 양쪽 1m) · 난간 기둥

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { outcropStones } from '../../shared/world.js';
 import { paint } from './materials.js';
+import { stumpGeometry } from './trees.js';
 
 const ni = (g) => (g.index ? g.toNonIndexed() : g);
 
@@ -54,10 +55,8 @@ export function propParts(o) {
       p(new THREE.SphereGeometry(0.22, 8, 5).scale(1.6, 0.45, 1).translate(0.3, 0.52, 0.05), 0x7fae4f);
       break;
     case 'stump': // 그루터기: 짧은 줄기 + 나이테 윗면 + 뿌리
-      p(new THREE.CylinderGeometry(0.32, 0.4, 0.42, 10).translate(0, 0.21, 0), 0xa8764a);
-      p(new THREE.CircleGeometry(0.3, 10).rotateX(-Math.PI / 2).translate(0, 0.425, 0), 0xf0d39c);
-      p(new THREE.RingGeometry(0.14, 0.17, 10).rotateX(-Math.PI / 2).translate(0, 0.43, 0), 0xc99a68);
-      for (let k = 0; k < 4; k++) p(new THREE.CapsuleGeometry(0.07, 0.3, 2, 6).rotateZ(Math.PI / 2 - 0.3).translate(0.42, 0.05, 0).rotateY(k * 1.6 + 0.4), 0x9a6a45);
+      local.push(ni(stumpGeometry(0xa8764a, { wood: 0xf0d39c }).scale(1.4, 1.4, 1.4))); // 나무를 베고 남은 밑동과 같은 모양 (trees.js). 꼭짓점 색만 쓰는 소품이라 나이테는 고리로 얹는다
+      for (const [r, w] of [[0.07, 0.018], [0.14, 0.022], [0.21, 0.018]]) p(new THREE.RingGeometry(r, r + w, 9, 1).rotateX(-Math.PI / 2).scale(1, 1, 0.93).translate(0.01, 0.445, 0), 0xc99a68);
       break;
     case 'bush': // 덤불: 몽글몽글 초록 + 빨간 열매
       for (const [x, y, z, r] of [[0, 0.42, 0, 0.5], [0.38, 0.3, 0.1, 0.36], [-0.34, 0.32, -0.08, 0.38], [0.05, 0.3, 0.36, 0.32]]) {

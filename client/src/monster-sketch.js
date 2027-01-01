@@ -1,6 +1,6 @@
 // 쪼렙 몬스터 시안 화면: 마을과 같은 툰 그림체로 하찮고 귀여운 몬스터 여러 마리를 나란히 세워 본다
 import * as THREE from 'three';
-import { fillGlowLamps } from './materials.js';
+import { fillGlowLamps, swayToon } from './materials.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -9,7 +9,7 @@ import { canvasTexture } from './villager/textures.js';
 import { syncToon } from './villager/toon.js';
 import { angerMark, angerPulse } from './monsters/anger.js';
 import { createNalgaekong } from './monsters/nalgaekong.js';
-import { roundCanopy, trunkGeometry, canopyPerches } from './village.js';
+import { roundCanopy, trunkGeometry, canopyPerches, seasonLeaves } from './village.js';
 import { eraserChunk, eraserSleeve } from './monsters/banjjok.js';
 import { PINK, csm, bump, hBlink, catEars, catFace, catTail, makeHaak, HAAK_MOTIONS, HAAK_EYES } from './monsters/haaknyang.js';
 import { makePigeon, GUGU_MOTIONS, STAND_Y, foldWings, waddle, gBlink, gease, gseg, poseSmoother } from './monsters/gugu.js';
@@ -3185,7 +3185,7 @@ const treePerch = (K) => () => {
   const tree = new THREE.Group();
   g.add(tree);
   mesh(trunkGeometry(), mat('#c0905c', 0.9), tree, '줄기');
-  mesh(roundCanopy(), new THREE.MeshStandardMaterial({ color: '#8fcf6a', vertexColors: true, roughness: 0.9 }), tree, '잎');
+  mesh(roundCanopy(), seasonLeaves(swayToon('#8fcf6a', { vertexColors: true })), tree, '잎');
   // 화면 앞쪽(+z)으로 보이고 덜 기울어진 자리 하나를 고름
   const score = (c) => c.p.z + c.p.x * 0.3 - c.slope * 0.6;
   const spot = canopyPerches().sort((a, b) => score(b) - score(a))[0].p;

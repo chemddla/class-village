@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { FIELD, FIELD_MAP, FIELD_POND, FIELD_MONSTERS, PORTALS, fieldEdge } from '../../shared/world.js';
 import { propParts } from './props.js';
 import { toon, windToon, swayToon, hangToon, reedToon, noSnow, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, farLines, LOD_NEAR, LOD_FAR, LINES, cullMesh } from './materials.js';
+import { grained, treeStretch, BIRCH_BARK } from './trees.js';
 import { grassTuft, grassTint, bladed } from './grass.js';
 import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, FAR_SEG, VERY_FAR_SEG, reedClump, seasonLeaves, snowGround, edgeLayer, glintMaterial } from './village.js';
 import { buildPortal } from './portal.js';
@@ -143,7 +144,8 @@ export function* treeSteps(group, list, kit = {}) {
   const col = new THREE.Color();
   const pose = (t) => {
     q.setFromAxisAngle(Y, (t.x * 13.7 + t.z) % 6.28);
-    return m.compose(p.set(t.x, 0, t.z), q, sc.set(t.s, t.s * (t.h ?? 1), t.s)); // h: 키만 더 늘림 (깊은 숲)
+    const [w, h] = treeStretch(t); // 나무마다 조금씩 다른 몸집
+    return m.compose(p.set(t.x, 0, t.z), q, sc.set(t.s * w, t.s * h * (t.h ?? 1), t.s * w)); // t.h: 키만 더 늘림 (깊은 숲)
   };
   // 나무 수백 그루를 한 덩어리로 두면 화면 밖 나무까지 늘 다 그린다 (삼각형 150만 개): TREE_CELL(m) 칸으로 나눠 화면 밖 칸은 빠지게 한다
   const cells = new Map();
@@ -154,9 +156,16 @@ export function* treeSteps(group, list, kit = {}) {
   }
   const trunkGeo = kit.trunk?.[0] ?? trunkGeometry();
   const farTrunk = kit.trunk ? [kit.trunk[1]] : [trunkGeometry(true), trunkGeometry(2)];
-  const trunkMat = toon(kit.trunkColor ? 0xffffff : 0xb98a58);
-  const leafMat = seasonLeaves(swayToon(0xffffff, { vertexColors: true })); // 날씨 따라 벚꽃·단풍·눈 (village.js SEASON)
-  const hangMat = kit.hang && seasonLeaves(hangToon(0xffffff, { vertexColors: true })); // kit.hang: 늘어진 가지가 그네처럼 흔들리는 잎 번호들 (늪 버드나무·낙우송)
+  const trunkMat = grained(toon(0xffffff, { vertexColors: true }), 'bark');
+  const trunkColor = kit.trunkColor ?? ((t) => (t.look === 2 ? BIRCH_BARK : 0xb98a58)); // 키 큰 달걀꼴은 흰 줄기 자작나무
+  // 날씨 따라 벚꽃·단풍·눈 (village.js SEASON). 잎 그림(넓은 잎·바늘잎·버들잎)마다 재질 하나
+  // kit.hang: 늘어진 가지가 그네처럼 흔들리는 잎 번호들 (늪 버드나무·낙우송)
+  const mats = new Map();
+  const leafMat = (kind = 'leaf', hang = false) => {
+    const key = `${kind}${hang}`;
+    if (!mats.has(key)) mats.set(key, seasonLeaves((hang ? hangToon : swayToon)(0xffffff, { vertexColors: true }), kind));
+    return mats.get(key);
+  };
   const canopies = kit.canopies ?? [roundCanopy(), pineCanopy(), ovalCanopy()];
   // 멀리(LOD_NEAR) · 아주 멀리(LOD_FAR) 있는 칸의 거친 잎 (swapLod, 마을 나무와 같음). 뾰족한 나무는 갈래 수를 줄인다
   // (예전엔 뾰족한 나무만 거친 모양이 없어, 깊은 숲(뾰족한 나무가 많음) 한 장면 삼각형의 4분의 1이 이 잎이었다)
@@ -192,14 +201,14 @@ export function* treeSteps(group, list, kit = {}) {
   if (kit.from) nearFirst(order, kit.from);
   for (const here of order) {
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, here.length);
-    here.forEach((t, i) => { trunks.setMatrixAt(i, pose(t)); if (kit.trunkColor) trunks.setColorAt(i, col.set(kit.trunkColor(t))); });
+    here.forEach((t, i) => { trunks.setMatrixAt(i, pose(t)); trunks.setColorAt(i, col.set(trunkColor(t)).multiplyScalar(1 - (t.dark ?? 0) * 0.35)); });
     group.add(addOutline(trunks, 0.03));
     cull(trunks, farTrunk);
     canopies.forEach((geo, k) => {
       const mine = here.filter((t) => t.look === k);
       if (!mine.length) return;
       const hang = kit.hang?.includes(k);
-      const mesh = new THREE.InstancedMesh(geo, hang ? hangMat : leafMat, mine.length);
+      const mesh = new THREE.InstancedMesh(geo, leafMat(geo.userData.leaf, hang), mine.length);
       mine.forEach((t, j) => {
         mesh.setMatrixAt(j, pose(t));
         const h = ((t.x * 7.1) % 1 + 1) % 1;

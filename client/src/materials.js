@@ -1,5 +1,6 @@
 // 만화풍 재질과 "둥근 지평선" 효과
 import * as THREE from 'three';
+import { CARD_GLSL, LINE_REACH, grainOf, leafKind } from './trees.js'; // 잎가지 판에 두르는 외곽선
 import { weld, indexedNormals } from './weld.js';
 export { indexedNormals };
 import { WIND } from './clouds.js';
@@ -397,9 +398,54 @@ if (dot(normal, normal) > 1e-12) {
   }
   return outlineMats.get(key);
 }
+// 잎가지 판(trees.js)의 외곽선: 같은 판을 선 색으로 한 번 더, 윤곽 문턱만 낮춰 잎 모양대로 조금 크게. 깊이를 뒤로 물려 나무 가장자리에만 선이 남는다
+function leafLineMaterial(t, sway, kind) {
+  const key = `${t}:${sway}:${kind}`;
+  if (!outlineMats.has(key)) {
+    const m = lineMat(new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, side: THREE.DoubleSide }));
+    m.defines = { CARD_LINE: kind === 'leaf' ? '0.72' : '2.0' }; // 이보다 정면을 보는 판에는 안 두른다 (바늘잎·버들잎은 아래로 늘어진 끝이 윤곽이라 모두 두른다)
+    const pre = `${CARD_GLSL}
+mat4 olM = modelMatrix;
+#ifdef USE_INSTANCING
+olM = olM * instanceMatrix;
+#endif
+float olS = length(olM[0].xyz);
+float olT = max(uLine, uOutlineMin * -(viewMatrix * olM * vec4(transformed, 1.0)).z / olS);
+vLeafUv = uv;
+vLeafCut = uv.x > 19.5 ? max(0.5 - olT / cardSize * ${LINE_REACH}, 0.08) : -1.0;
+if (uv.x < 19.5) transformed += normal * olT; // 과일·가지는 껍질로
+${sway === 'hang' ? HANG_GLSL : SWAY_GLSL}`;
+    const curved = addCurve(m, pre, `leaf-outline:${sway}`).onBeforeCompile;
+    m.onBeforeCompile = (sh) => {
+      curved(sh);
+      sh.uniforms.uLine = { value: t };
+      sh.uniforms.uGrain = grainOf(kind);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uLine;\nvarying vec2 vLeafUv;\nvarying float vLeafCut;')
+        .replace('#include <fog_vertex>', `#include <fog_vertex>
+if (uv.x > 19.5) { vec4 olC = projectionMatrix * vec4(mvPosition.xyz - vec3(0.0, 0.0, 0.75 * olS), 1.0); gl_Position.z = olC.z / olC.w * gl_Position.w; }`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGrain;\nvarying vec2 vLeafUv;\nvarying float vLeafCut;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\nif (vLeafCut < 0.0 ? gl_FrontFacing : texture2D(uGrain, vLeafUv).a < vLeafCut) discard;');
+    };
+    outlineMats.set(key, m);
+  }
+  return outlineMats.get(key);
+}
+// 잎가지 판이 있는 도형은 판(과 과일·가지)만 골라 쓴다: 심지는 잎에 가려 선이 안 보인다
+function leafLineGeometry(geo) {
+  const g = new THREE.BufferGeometry(), uv = geo.attributes.uv, n = geo.index?.count ?? uv.count, keep = [];
+  for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, geo.attributes[k]);
+  for (let t = 0; t < n; t += 3) {
+    const ids = [0, 1, 2].map((k) => (geo.index ? geo.index.getX(t + k) : t + k));
+    if (uv.getX(ids[0]) > 19.5 || ids.every((i) => !uv.getX(i) && !uv.getY(i))) keep.push(...ids);
+  }
+  g.setIndex(keep);
+  g.boundingSphere = geo.boundingSphere;
+  return g;
+}
 // 각진 도형(상자·다면체)은 면마다 법선이 갈라져 껍질에 틈이 생기므로, 꼭짓점을 합쳐 매끈한 법선으로 부풀린다
 const hullCache = new WeakMap();
 function hullGeometry(geo) {
+  if (!hullCache.has(geo) && leafKind(geo)) hullCache.set(geo, leafLineGeometry(geo));
   if (!hullCache.has(geo)) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', geo.attributes.position);
@@ -421,7 +467,7 @@ function hullGeometry(geo) {
 export function addOutline(mesh, thickness = 0.035, { sway = false, bury = false } = {}) {
   if (!LINES.on) return mesh;
   const geo = hullGeometry(mesh.geometry);
-  const mat = outlineMaterial(thickness, sway, bury, !!mesh.isInstancedMesh);
+  const mat = leafKind(mesh.geometry) ? leafLineMaterial(thickness, sway, leafKind(mesh.geometry)) : outlineMaterial(thickness, sway, bury, !!mesh.isInstancedMesh);
   let o;
   if (mesh.isInstancedMesh) {
     o = new THREE.InstancedMesh(geo, mat, mesh.count);

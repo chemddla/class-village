@@ -5,29 +5,24 @@
 import * as THREE from 'three';
 import { FOREST, FOREST_EDGE, FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestDepth, forestPathDist, FOREST_PATH_HALF, FOREST_ENTRY, FOREST_POND, POND_R, FOREST_OLD_TREE, FOREST_SPRINGS } from '../../shared/forest.js';
 import { PORTALS, FOREST_GATHER } from '../../shared/world.js';
-import { toon, windToon, basic, vertexColorToon, vertexColorToonMany, addOutline, instancedCells, tiled, paint, gridGeometry, indexedNormals } from './materials.js';
+import { toon, windToon, swayToon, basic, vertexColorToonMany, addOutline, instancedCells, tiled, gridGeometry, indexedNormals } from './materials.js';
 import { grassTuft, grassTint, bladed } from './grass.js';
-import { snowGround, edgeLayer, trailIn } from './village.js';
+import { snowGround, edgeLayer, trailIn, seasonLeaves } from './village.js';
+import { roundCanopy, oldTrunk, grained } from './trees.js';
 import { treeSteps } from './field.js';
 import { propParts } from './props.js';
 import { buildPortal } from './portal.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-// 엄마곰의 굴 포탈 뒤 고목 (shared/forest.js FOREST_OLD_TREE): 아주 굵은 밑동 · 땅 위로 드러난 뿌리 · 이끼 · 크고 짙은 잎 덩이
+// 엄마곰의 굴 포탈 뒤 고목 (shared/forest.js FOREST_OLD_TREE): 아주 굵은 밑동 · 땅 위로 드러난 뿌리 · 크고 짙은 잎 (다른 나무와 같은 잎가지 판, trees.js)
 function buildOldTree() {
   const { x, z, r } = FOREST_OLD_TREE;
-  const parts = [];
-  const put = (geo, color) => parts.push(paint(geo, color));
-  put(new THREE.CylinderGeometry(r * 0.8, r * 1.15, 9, 14).translate(x, 4.5, z), 0x6b4a2e);
-  for (let i = 0; i < 7; i++) { // 뿌리
-    const a = (i / 7) * Math.PI * 2 + 0.3;
-    put(new THREE.CylinderGeometry(0.25, 0.45, 2.6, 7).rotateZ(Math.PI / 2 - 0.35).rotateY(-a).translate(x + Math.cos(a) * (r + 0.7), 0.35, z - Math.sin(a) * (r + 0.7)), 0x5e4027);
-  }
-  put(new THREE.SphereGeometry(r * 0.95, 12, 8, 0, Math.PI * 2, 0, Math.PI / 3).translate(x, 2.2, z), 0x6f9a4e); // 밑동 이끼
-  for (const [ox, oy, oz, s] of [[0, 11, 0, 4.8], [2.8, 9.5, 1.2, 3.4], [-2.9, 9.8, -0.8, 3.5], [0.8, 9, -2.8, 3.2], [-1, 13.2, 0.6, 3.2]]) {
-    put(new THREE.IcosahedronGeometry(s, 1).translate(x + ox, oy, z + oz), 0x355f3a);
-  }
-  return addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.03);
+  const body = addOutline(new THREE.Mesh(oldTrunk(r, 9).translate(x, 0, z), grained(toon(0x7a5636, { vertexColors: true }), 'bark')), 0.03);
+  const K = 3, blobs = [[0, 11, 0, 4.8], [2.8, 9.5, 1.2, 3.4], [-2.9, 9.8, -0.8, 3.5], [0.8, 9, -2.8, 3.2], [-1, 13.2, 0.6, 3.2]].map((b) => b.map((v) => v / K)); // 작게 만들어 키운다: 잎도 세 배 큰 고목 잎
+  const leaves = new THREE.Mesh(roundCanopy(37, blobs, 16.4 / K), seasonLeaves(swayToon(0x4f8a50, { vertexColors: true })));
+  leaves.position.set(x, 0, z); leaves.scale.setScalar(K);
+  body.add(addOutline(leaves, 0.03 / K, { sway: true }));
+  return body;
 }
 const GATE = PORTALS.find((p) => p.to === PORTALS.findIndex((q) => q.lock === 'forest')); // 숲 → 들판 포탈
 const W1 = FOREST_WALLS[0].r, W2 = FOREST_WALLS[1].r;

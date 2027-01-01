@@ -7,6 +7,7 @@ import { WORLD, TREES_DOWN, LIFE_SPOTS, RIVER_HALF_WIDTH, riverCenterZ, ANIM, wa
 import { toon, swayToon, addOutline } from './materials.js';
 import { roundCanopy, trunkGeometry, seasonLeaves } from './village.js';
 
+import { grained } from './trees.js';
 const REACH = 1.8; // 대상까지 이만큼 안이면 가능 (m)
 // 도구 → 동작, 대상 이름(안내 문구용)
 export const LIFE = {
@@ -114,7 +115,7 @@ export function buildLifeSpots(scene) {
     const o = new THREE.Group();
     o.position.set(s.x, 0, s.z);
     // 마을 나무와 같은 몽글몽글한 나무 (조금 작게)
-    const trunk = new THREE.Mesh(trunkGeometry().scale(0.85, 0.85, 0.85), toon(0xc0905c));
+    const trunk = new THREE.Mesh(trunkGeometry().scale(0.85, 0.85, 0.85), grained(toon(0xc0905c, { vertexColors: true }), 'bark'));
     const leaves = new THREE.Mesh(roundCanopy().scale(0.85, 0.85, 0.85), seasonLeaves(swayToon(0x7fc456, { vertexColors: true })));
     o.add(trunk, leaves);
     addOutline(trunk, 0.025);

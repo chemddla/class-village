@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { dgGateOf } from '../../shared/world.js';
 import { DG, DG_SLOTS, DG_PATH, DG_LONG, DG_DIFFS, DUNGEONS, DG_KIND, dgOf, dgReach, dgZoneAt, dgMobLv, dgLvRange, dgEntryLv, dgFee, dgExitPortal, dgClearPortal, DG_OPEN, inDen, dgMudDepth } from '../../shared/dungeon.js';
 import { toon, noSnow, swayToon, paint, vertexColorToon, addOutline, tiled, instancedCells } from './materials.js';
+import { grained, treeStretch, bigStump, BIRCH_BARK } from './trees.js';
 import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, seasonLeaves, snowGround, edgeLayer, FAR_SEG } from './village.js';
 import { buildDecor } from './dungeon-decor.js';
 import { buildPortal } from './portal.js';
@@ -162,11 +163,12 @@ function buildTrees(group, sx, D) {
   const p = new THREE.Vector3();
   const Y = new THREE.Vector3(0, 1, 0);
   const col = new THREE.Color();
-  const pose = (t) => m.compose(p.set(t.x, 0, t.z), q.setFromAxisAngle(Y, t.rot), sc.setScalar(t.s));
-  const trunkMat = toon(0xa67a4c), trunkGeo = trunkGeometry();
-  instancedCells(group, list, (n) => addOutline(new THREE.InstancedMesh(trunkGeo, trunkMat, n), 0.03), (mesh, j, i) => mesh.setMatrixAt(j, pose(list[i])), { tall: 8, cell: 15, lo: [trunkGeometry(true), trunkGeometry(2)] });
+  const pose = (t) => { const [w, h] = treeStretch(t); return m.compose(p.set(t.x, 0, t.z), q.setFromAxisAngle(Y, t.rot), sc.set(t.s * w, t.s * h, t.s * w)); };
+  const trunkMat = grained(toon(0xffffff, { vertexColors: true }), 'bark'), trunkGeo = trunkGeometry();
+  instancedCells(group, list, (n) => addOutline(new THREE.InstancedMesh(trunkGeo, trunkMat, n), 0.03), (mesh, j, i) => { mesh.setMatrixAt(j, pose(list[i])); mesh.setColorAt(j, col.set(list[i].look === 2 ? BIRCH_BARK : 0xa67a4c)); }, { tall: 8, cell: 15, lo: [trunkGeometry(true), trunkGeometry(2)] });
   const leafMat = seasonLeaves(swayToon(0xffffff, { vertexColors: true })); // 날씨 따라 벚꽃·단풍·눈 (들판·마을 나무와 같이)
   const { autumn, dark } = lookOf(D); // 단풍 든 참나무 비율 · 더 짙은 숲 (엄마곰의 굴)
+  const pineMat = seasonLeaves(swayToon(0xffffff, { vertexColors: true }), 'needle');
   // 먼 칸은 거친 잎 (마을 나무와 같은 LOD: 둘레 숲 나무가 던전 장면 삼각형의 90%였다). 던전은 좁고 길어 칸을 15m 로 잘게 (30m 칸이면 보이는 칸이 거의 다 '가까운 칸')
   const far = [
     [roundCanopy(7, undefined, 3.1, FAR_SEG), roundCanopy(7, undefined, 3.1, [6, 4])],
@@ -175,7 +177,7 @@ function buildTrees(group, sx, D) {
   ];
   [roundCanopy(), pineCanopy(), ovalCanopy()].forEach((geo, k) => {
     const mine = list.filter((t) => t.look === k);
-    instancedCells(group, mine, (n) => addOutline(new THREE.InstancedMesh(geo, leafMat, n), 0.025, { sway: true }), (mesh, j, i) => {
+    instancedCells(group, mine, (n) => addOutline(new THREE.InstancedMesh(geo, k === 1 ? pineMat : leafMat, n), 0.025, { sway: true }), (mesh, j, i) => {
       const t = mine[i];
       mesh.setMatrixAt(j, pose(t));
       const h = ((t.x * 7.1) % 1 + 1) % 1;
@@ -369,15 +371,10 @@ function buildLog(L, sx) {
 function buildStump(x, z, r) {
   const parts = [];
   const put = (geo, color) => parts.push(paint(geo, color));
-  put(new THREE.CylinderGeometry(r * 0.82, r, 1.1, 16).translate(0, 0.55, 0), 0x6b4a2e);
-  for (const [k, c] of [[0.8, 0xc79a62], [0.6, 0xa87c4a], [0.52, 0xd2a870], [0.32, 0xa87c4a], [0.24, 0xd2a870]]) put(new THREE.CylinderGeometry(r * k, r * k, 0.04, 20).translate(0, 1.18 - k * 0.1, 0), c); // 나이테
-  for (let i = 0; i < 7; i++) { // 뿌리
-    const a = (i / 7) * Math.PI * 2 + 0.3;
-    put(new THREE.ConeGeometry(0.42, 1.9, 7).rotateZ(-Math.PI / 2 - 0.22).translate(r + 0.35, 0.22, 0).rotateY(a), 0x5e4027);
-  }
   for (const a of [0.8, 2.9, 4.6]) put(new THREE.SphereGeometry(0.6, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.1, 0.5, 0.8).translate(r * 0.72, 0.95, 0).rotateY(a), 0x6f9a4e); // 이끼
   const m = addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.025);
   m.position.set(x, 0, z);
+  m.add(addOutline(new THREE.Mesh(bigStump(r, 1.1), grained(toon(0xffffff, { vertexColors: true }), 'bark')), 0.025));
   return m;
 }
 
