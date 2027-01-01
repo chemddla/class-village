@@ -675,17 +675,6 @@ for (int i = 0; i < ${GLASS.length}; i++) { vec3 gd = diffuseColor.rgb - uGlass[
   return m;
 }
 
-// 발밑 동그란 그림자 재질은 footShadow 로 알려 둔다: 햇빛 그림자(sun-shadow.js)가 켜져 있으면 진짜 그림자와 겹치지 않게 모두 숨긴다
-// setFootShadow(k): 짙기 0~1 (main.js 가 장면마다 · 햇빛 그림자가 있으면 0, 가벼운 모드·건물 안은 1). 안 보일 땐 그리지도 않는다
-const FOOT_SHADOWS = [];
-export function footShadow(mat) {
-  FOOT_SHADOWS.push([mat, mat.opacity]);
-  return mat;
-}
-export function setFootShadow(k) {
-  for (const [m, o] of FOOT_SHADOWS) { m.opacity = o * k; m.visible = k > 0.02; }
-}
-
 // 발밑 동그란 그림자
 export const blobGeometry = new THREE.CircleGeometry(0.45, 20).rotateX(-Math.PI / 2);
 
