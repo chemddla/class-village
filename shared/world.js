@@ -127,6 +127,8 @@ export const ANIM = {
   MULTI_AIM: 161, MULTI_SHOT: 162, BOOM_AIM: 163, BOOM_SHOT: 164, QUICK_LOAD: 165, CROSS_LUCKY: 166, CROSS_LUCKY2: 167,
   // Lv 40 마법사. 플레어(화염술사): 스태프 끝에 모은 불꽃을 휘둘러 흩뿌린다 · 아이스 니들(빙결술사): 얼음 가시를 하나씩 불러내 일제히 날린다 · 테슬라볼(전격술사): 두 손 사이에 뭉친 전기를 띄운다
   FLARE: 168, ICE_NEEDLE: 169, TESLA_BALL: 170,
+  // Lv 40 도적. 난도질(로그): 제자리에서 앞쪽을 스무 번 마구 긋는다 · 분신(닌자): 인을 맺어 그림자 분신을 부른다 · 급소 간파(어쌔신): 나이프를 눈앞에 세웠다 옆으로 그어 내린다
+  ROGUE_HACK: 172, NINJA_CLONE: 173, KNIFE_INSIGHT: 174,
   SET_TRAP: 154, // 사냥꾼 2차 액티브 '덫 설치': 허리 키트에서 덫을 꺼내 쪼그려 앉아 발 앞에 놓는다
   CHARGE: 121, CHARGE_SHOT: 122, CHARGE_SHOT2: 123, // 궁사 2차 액티브 '차지샷': 누르고 있는 동안 장궁에 기를 모으고(단계가 오름), 떼면 1단계·2단계로 쏜다
   // 건물에서 일하기 (고양이 NPC · client/src/villager/work-actions.js): 다른 동작 번호와 겹치지 않게 200부터 (사냥꾼 등 새 동작이 157부터 늘어도 안 겹치게)
@@ -918,6 +920,13 @@ export const SKILLS = {
     dur: 30, move: 0.25, aspd: 0.4, dodge: 0.5,
     weapons: { windDagger: ANIM.ROGUE_HASTE },
     desc: '30초 동안 이동 속도 +25%, 공격 속도 +40%. 그동안 질풍의 가속이 늘 가득 차 있고, 구르기도 더 자주 할 수 있어요' },
+  // 난도질 (로그 Lv 40): 제자리에서 앞쪽 reach m · 좌우 arc 라디안 부채꼴(inHack)을 hits 번 연달아 벤다. 한 번 power 배 (모두 맞히면 hits × power 배)
+  //   공격 속도와 상관없이 늘 같은 빠르기 (client/src/villager/actions.js HACK_T). 맞아도 끊기지 않고(피해는 받는다), 걷지 못하고 방향키로 보는 쪽만 돌린다
+  //   맞힌 횟수만큼 질풍의 가속이 쌓인다. 단도로만
+  hack: { name: '난도질', icon: '🗡️', type: 'active', job: 'thief', j2: 'rogue', lv: 40, mp: 45, cool: 15, key: 'E',
+    power: 0.5, hits: 20, reach: 2.6, arc: 1.2,
+    weapons: { windDagger: ANIM.ROGUE_HACK },
+    desc: '제자리에서 앞쪽을 눈 깜짝할 사이에 20번 베어요. 맞아도 멈추지 않고, 방향키로 벨 쪽을 돌릴 수 있어요' },
   // 은신 (닌자 2차 액티브): dur 초 동안 몸이 반투명해지고 몬스터가 알아보지 못한다 (쫓지도 노리지도 않음)
   //   몬스터를 때려도 풀리지 않는다. 맞은 몬스터는 경계(두리번 · 물음표)만 하고, 보스는 둘레를 마구잡이로 공격한다 (그 공격에는 맞을 수 있다)
   //   그만큼 세서 쿨타임이 길다. 나무 표창으로만
@@ -931,6 +940,13 @@ export const SKILLS = {
     hits: 36, waves: 6, cap: 6, arc: Math.PI * 100 / 180, range: 8, power: 0.7,
     weapons: { shuriken: ANIM.STAR_STORM },
     desc: '표창 36장을 앞쪽으로 넓게 흩뿌려 몰려 있는 몬스터를 한꺼번에 맞혀요. 한 마리는 6장까지 맞고, 나머지는 뒤쪽 몬스터에게 날아가요' },
+  // 분신 (닌자 Lv 40): dur 초 동안 등 뒤 behind m 에서 내 동작을 lag 초 늦게 그대로 따라 하는 그림자 분신 (client/src/ninja-clone.js)
+  //   분신이 주는 피해 = 내 피해 × 비율 · 비율 = 부르는 순간의 내 표창 공격력 × rate, top 까지 (cloneRate)
+  //   분신의 공격은 내 것으로 센다 (경험치·퀘스트). 마나·내구도는 쓰지 않는다. 분신은 맞지 않고 몬스터가 노리지 않는다. 표창을 들고 있는 동안만 보인다
+  clone: { name: '분신', icon: '👥', type: 'active', job: 'thief', j2: 'ninja', lv: 40, mp: 50, cool: 60, key: 'E',
+    dur: 40, rate: 0.0045, top: 0.6, lag: 0.15, behind: 1, shade: 0x2b1a4d, // shade: 분신 몸과 분신이 던진 표창의 색 (검보랏빛)
+    weapons: { shuriken: ANIM.NINJA_CLONE },
+    desc: '40초 동안 내 뒤에서 나를 그대로 따라 하는 그림자 분신을 불러요. 분신도 표창을 던져 몬스터를 맞혀요. 내 공격력이 높을수록 분신도 세져요 (내 피해의 60%까지)' },
   // 섀도 스텝 (어쌔신 2차 액티브, id assassinStep: shadowStep 은 도적 패시브 그림자 몸놀림이 이미 쓴다): 둘레 range m 안에서 가장 강한 몬스터(레벨, 같으면 체력이 많은 쪽) 등 뒤로 time 초 동안 미끄러져 가서
   //   찔러 넣으며 한 번, 뽑으며 한 번 power 배로 맞힌다 (등 뒤라 급소 백어택도 붙는다). 나무 나이프로만
   assassinStep: { name: '섀도 스텝', icon: '🌑', type: 'active', job: 'thief', j2: 'assassin', lv: 30, mp: 30, cool: 10, key: 'D',
@@ -945,6 +961,11 @@ export const SKILLS = {
     range: 5, time: 0.22, hpCut: 0.2, bossCut: 0.1, atkCut: 3, hold: 1,
     weapons: { woodKnife: ANIM.KNIFE_EXECUTE },
     desc: '붉은 눈이 뜬 몬스터 등 뒤로 가서 단번에 쓰러뜨려요. 체력이 20%(보스는 10%) 아래거나 내 공격력의 3배 아래로 남으면 눈이 떠요' },
+  // 급소 간파 (어쌔신 Lv 40): dur 초 동안 나이프 공격이 어디서 찔러도 백어택 (JOB2.assassin.back 배 · backStun 초 굳음)
+  //   보스는 진짜 등 뒤에서 찔렀을 때만 굳는다 (버프로 된 백어택은 피해만). 나이프를 들고 있을 때만 듣는다
+  insight: { name: '급소 간파', icon: '🎯', type: 'active', job: 'thief', j2: 'assassin', lv: 40, mp: 40, cool: 60, key: 'E', dur: 30,
+    weapons: { woodKnife: ANIM.KNIFE_INSIGHT },
+    desc: '30초 동안 어디서 찔러도 백어택이 돼요 (피해 +30%, 맞은 몬스터가 순간 굳어요). 보스는 진짜 등 뒤에서 찔러야 굳어요' },
   // 체인 라이트닝 (전격술사 2차 액티브): 기를 모았다가 앞쪽 range m 안 몬스터 하나에 번개를 날리고, 거기서 linkR m 안 몬스터를 links 마리까지 잇는다
   //   flow 초 동안 이어진 몬스터들 사이로 전류가 돌며 모두를 여러 번 지진다: 한 마리당 hits + 이어진 몬스터 수 번 (많이 이을수록 더 여러 번) · 한 번에 power 배
   //   맞으면 감전이 반드시 걸린다 (시간은 감전 굴리기 그대로). 나무 팔찌로만
@@ -1038,7 +1059,24 @@ export const SKILLS = {
   // 정전기: 내가 감전을 걸면, 그 적의 둘레 reach m 안의 다른 적도 저마다 jump 확률로 감전된다 (shockJump · 번진 감전은 다시 번지지 않는다)
   staticCharge: { name: '정전기', icon: '⚡', type: 'passive', job: 'mage', j2: 'storm', lv: 40, jump: 0.3, reach: 3, effect: '감전이 둘레 3m 적에게 30% 확률로 번짐', 
     desc: '몬스터를 감전시키면 둘레의 다른 몬스터에게도 가끔 감전이 옮겨붙어요' },
+  // 관성 (로그 Lv 40): 단도의 공격 속도가 오른 만큼 공격력이 오른다 (inertiaOf). 오른 몫 = 질풍 + 가속 + 쾌속, 거기에 노래 배수 (단도 기본 빠르기 JOB2.rogue.swing 은 세지 않는다)
+  //   속도 +10% 마다 공격력 + per × 10%, top 까지. 단도로 하는 모든 공격에 (기본·점프·대시·어썰트·난도질), 맞히는 그 순간의 속도로 센다
+  inertia: { name: '관성', icon: '🌀', type: 'passive', job: 'thief', j2: 'rogue', lv: 40, per: 0.4, top: 0.4, effect: '공격 속도 +10%마다 공격력 +4% (최대 +40%)',
+    desc: '단도가 빨라질수록 더 아프게 베어요. 쾌속이나 노래로 빨라진 것도 쳐 줘요' },
+  // 표창 숙련 (닌자 Lv 40): 표창이 몬스터를 더 멀리·넓게 찾아(range · side m) 더 빨리·크게 휜다 (turn 라디안/초 · 한 장에 max 라디안까지). 기본 1~3타 · 점프 공격 · 분신의 표창 (표창 난무는 그대로)
+  starMastery: { name: '표창 숙련', icon: '🎯', type: 'passive', job: 'thief', j2: 'ninja', lv: 40, seek: { range: 11, side: 3, turn: 6, max: 0.6 }, effect: '표창이 몬스터 쪽으로 크게 휘어 날아감',
+    desc: '던진 표창이 몬스터를 더 멀리서 찾아 크게 휘어 날아가요 (표창 난무는 그대로예요)' },
+  // 연단 (어쌔신 Lv 40): 나이프 공격이 맞을 때마다 odds 확률로 출혈 (치명타가 아니어도). 출혈이 걸릴 때마다 한 겹씩, stacks 겹까지 쌓인다
+  //   한 겹 = tick 초마다 공격력 × bleed (배우기 전 출혈은 STATUS.bleed.dmg). 쌓일 때마다 남은 시간을 새로 세고, 다 지나면 모든 겹이 사라진다
+  temper: { name: '연단', icon: '🩸', type: 'passive', job: 'thief', j2: 'assassin', lv: 40, odds: 0.3, stacks: 5, bleed: 0.2, effect: '맞히면 30% 확률로 출혈 · 출혈이 5겹까지 쌓임',
+    desc: '찌를 때마다 가끔 출혈이 걸리고, 출혈이 다섯 겹까지 겹쳐 쌓여요' },
 };
+// 관성: 공격 속도가 오른 몫(0.35 = +35%) → 공격력에 더해지는 몫
+export const inertiaOf = (up) => Math.min(SKILLS.inertia.top, Math.max(0, up) * SKILLS.inertia.per);
+// 분신: 부르는 순간의 내 공격력 → 분신 피해 비율 (내 피해의 몇 배)
+export const cloneRate = (atk) => Math.min(SKILLS.clone.top, Math.max(0, atk) * SKILLS.clone.rate);
+// 연단을 배웠는지에 따라 출혈 한 겹의 세기(공격력의 몇 배)와 쌓이는 겹 수
+export const bleedOf = (knows) => (knows ? { dmg: SKILLS.temper.bleed, stacks: SKILLS.temper.stacks } : { dmg: STATUS.bleed.dmg, stacks: 1 });
 // 빠른 준비를 배운 궁사가 활을 당기고 기를 모으는 빠르기 배수 (동작을 이만큼 빨리 돌린다)
 export const drawRate = (knows) => (knows ? 1 / (1 - SKILLS.quickDraw.cut) : 1);
 export const PASSIVE_LV = 15; // 첫 직업 패시브가 열리는 레벨
@@ -1516,6 +1554,14 @@ export function inStrike(ax, az, rot, bx, bz) {
   if (Math.hypot(dx, dz) > 1.8) return false;
   const d = Math.atan2(dx, dz) - rot;
   return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < 1.2;
+}
+// 난도질에 맞는지: 강타와 같은 폭으로 더 멀리 (앞쪽 SKILLS.hack.reach m)
+export function inHack(ax, az, rot, bx, bz) {
+  const dx = bx - ax;
+  const dz = bz - az;
+  if (Math.hypot(dx, dz) > SKILLS.hack.reach) return false;
+  const d = Math.atan2(dx, dz) - rot;
+  return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < SKILLS.hack.arc;
 }
 export const PICK_REACH = 2.2; // 과일나무 둘레에서 이만큼 안이면 흔들 수 있음 (m)
 export const SHAKE_MAX = 3; // 나무 한 그루를 흔들 수 있는 횟수 (모든 나무, 모두가 함께 씀). 다 흔들면 SHAKE_RESET 초 뒤에 다시 3번

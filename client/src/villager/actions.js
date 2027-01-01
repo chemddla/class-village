@@ -1045,7 +1045,7 @@ DAGGER_STYLES.strike = { ...DAGGER_STYLES.stab4, from: undefined, duration: 0.62
 // (날이 앞 아래에서 뒤로 거의 반 바퀴 돌아야 해서, 곧장 가면 주먹이 한 장면 만에 뒤집힌다)
 DAGGER_STYLES.stab1b = { ...DAGGER_STYLES.stab1, from: 'stab4',
   keys: [dkey(0.1, [-0.95, 0, 0.1], 0.2, [-0.3, -0.85, -0.4], [-0.4, -1, -0.2]), ...DAGGER_STYLES.stab1.keys] };
-// ── 단도(로그) 5~7타: 4타(올려 베기)에서 이어진다. X자 대각선 베기 두 번 → 난도질 (8타는 짧은 질풍베기: daggerStab9) ──
+// ── 단도(로그) 5~7타: 4타(올려 베기)에서 이어진다. X자 대각선 베기 두 번 → 마구 긋기 (8타는 짧은 질풍베기: daggerStab9) ──
 // spin: [시작, 끝, 바퀴] 그 구간에 몸 전체가 제자리에서 돈다 (오른손이 앞으로 나가는 쪽) · hitAt 배열이면 여러 번 맞힌다
 // 5·6타: X자로 엇갈리는 대각선 베기
 // 5타: 4타로 오른쪽 위에 뻗은 팔에서 그대로, 몸 앞을 지나 왼쪽 아래로 대각선으로 베어 내린다 (날끝은 베는 쪽 아래로)
@@ -1069,7 +1069,7 @@ DAGGER_STYLES.rogue6 = { duration: 0.42, hitAt: 0.45, from: 'rogue5', trailFrom:
   side: [[0, 0], [0.25, 0.25], [0.45, 0], [1, 0]], // 칼을 왼쪽 위로 들 때 머리를 살짝 오른쪽으로 비켜 준다
   sink: [[0, 0.5], [0.25, 0.2], [0.45, 0.55, 'in'], [0.62, 0.55], [1, 0]],
   twist: [[0, 0.7], [0.25, 1.0], [0.45, -0.2, 'in'], [0.62, -0.6, 'out']] };
-// 7타: 난도질. 획마다 각도를 바꿔 마구 긋는다: 오른쪽 위 → 왼쪽 아래 사선 · 오른쪽으로 비스듬히 올려 긋기 · 왼쪽 위로 쳐 올리기 ·
+// 7타: 마구 긋기 (Lv 40 스킬 '난도질'은 아래 hack). 획마다 각도를 바꿔 마구 긋는다: 오른쪽 위 → 왼쪽 아래 사선 · 오른쪽으로 비스듬히 올려 긋기 · 왼쪽 위로 쳐 올리기 ·
 //      오른쪽 아래로 내리찍듯 사선 · 왼쪽으로 낮게 끊어 베기 (박자도 고르지 않게). 그을 때마다 몸을 숙였다 폈다 하며 허리를 튼다
 DAGGER_STYLES.rogue7 = { duration: 0.7, hitAt: [0.14, 0.25, 0.37, 0.48, 0.61], from: 'rogue6',
   keys: [dkey(0.07, [-0.6, 0.72, 0.45], 0.2, [-0.66, 0.66, 0.36], [-1, -0.5, 0]),
@@ -1096,6 +1096,31 @@ DAGGER_STYLES.galeX = { duration: 0.45, hitAt: 0.68, trailFrom: 0.22,
   lean: [[0, 0.1], [0.13, 0.45], [0.18, 0.5], [0.245, 0.8, 'in'], [0.75, 0.8], [0.88, 0.55], [1, 0]],
   sink: [[0, 0.2], [0.13, 0.7], [0.18, 0.8], [0.245, 0.55, 'in'], [0.75, 0.55], [0.88, 0.7], [1, 0]],
   twist: [[0, 0], [0.13, -0.8], [0.18, -0.9], [0.245, 0.35, 'in'], [0.75, 0.3], [0.88, 0.1]] };
+// 난도질 (로그 Lv 40, SKILLS.hack): 7타의 마구 긋기를 길게 늘인 것. 자세를 잡고(set) → cut 초 동안 hits 번 긋고 → 마지막에 크게 그어 털어 내린다(end)
+//   획마다 손이 가는 자리를 여섯 곳으로 돌려 가며(7타의 다섯 획 + 오른쪽 위) 몸 앞을 이리저리 가로지른다. 공격 속도와 상관없이 늘 같은 빠르기 (character.js QUICK_SWINGS 에 넣지 않는다)
+export const HACK_T = { set: 0.2, cut: 1.1, end: 0.2 }; // 초
+{
+  const N = SKILLS.hack.hits, D = HACK_T.set + HACK_T.cut + HACK_T.end, step = HACK_T.cut / N, u = (sec) => sec / D;
+  const ENDS = [ // [손 자리, 뻗는 길이, 날 방향, 팔꿈치 쪽]
+    [[0.42, -0.38, 0.9], REACH, [0.83, -0.38, 0.42], [-0.7, -0.6, 0.4]], // 왼쪽 아래로 사선
+    [[-0.75, 0.12, 0.7], 0.2, [-0.84, -0.34, 0.43], [-1, -0.5, 0]], // 오른쪽으로 비스듬히 올려
+    [[0.45, 0.62, 0.68], 0.19, [0.54, 0.75, 0.39], [-0.7, -0.6, 0.4]], // 왼쪽 위로 쳐 올려
+    [[-0.45, -0.45, 0.85], REACH, [-0.81, -0.33, 0.48], [-1, -0.5, 0]], // 오른쪽 아래로 내리찍듯
+    [[0.6, -0.25, 0.8], 0.19, [-0.81, -0.33, 0.48], [-0.7, -0.6, 0.4]], // 왼쪽으로 낮게 끊어
+    [[-0.6, 0.68, 0.55], 0.2, [-0.66, 0.66, 0.36], [-1, -0.5, 0]], // 오른쪽 위로
+  ];
+  const keys = [dkey(u(HACK_T.set), [-0.6, 0.72, 0.45], 0.2, [-0.66, 0.66, 0.36], [-1, -0.5, 0])]; // 오른쪽 위로 치켜든다
+  for (let i = 1; i < N; i++) { const e = ENDS[(i - 1) % ENDS.length]; keys.push(dkey(u(HACK_T.set + step * i), e[0], e[1], e[2], e[3], 'in')); }
+  keys.push(dkey(u(HACK_T.set + HACK_T.cut), [0.55, -0.68, 0.7], REACH, [0.86, -0.46, 0.22], [-0.6, -0.8, 0.3], 'in')); // 마지막: 왼쪽 아래로 크게 그어 내린다
+  // 그을 때마다 몸을 조금씩 숙였다 펴고 허리를 이쪽저쪽 튼다 (획이 짧아 크게 흔들면 떨려 보인다)
+  const wob = (base, amp, end) => [[0, base * 0.5], [u(HACK_T.set), base], ...Array.from({ length: N }, (_, i) => [u(HACK_T.set + step * (i + 1)), i === N - 1 ? end : base + (i % 2 ? -amp : amp)]), [1, 0]];
+  DAGGER_STYLES.hack = { duration: D, tail: 0, hitAt: Array.from({ length: N }, (_, i) => u(HACK_T.set + step * (i + 0.5))), trailFrom: u(HACK_T.set * 0.7),
+    keys, settle: true,
+    lean: wob(0.24, 0.06, 0.5),
+    sink: wob(0.55, 0.06, 0.75),
+    side: wob(0, 0.07, -0.08),
+    twist: wob(0, 0.32, 0.9).slice(0, -1) };
+}
 const DAGGER_TAIL = 0.2;
 function daggerSwing(name) {
   const S = DAGGER_STYLES[name];
@@ -1989,7 +2014,8 @@ Object.assign(ACTIONS, {
   daggerStab5: daggerSwing('stab4'), // 4타: 올려 베기
   daggerStab6: daggerSwing('rogue5'), // 로그 5타: 대각선 내려 베기 (오른쪽 위 → 왼쪽 아래)
   daggerStab7: daggerSwing('rogue6'), // 로그 6타: 대각선 베기 (왼쪽 위 → 오른쪽 아래, X자)
-  daggerStab8: daggerSwing('rogue7'), // 로그 7타: 난도질 (다섯 번)
+  daggerStab8: daggerSwing('rogue7'), // 로그 7타: 마구 긋기 (다섯 번)
+  daggerHack: { ...daggerSwing('hack'), rate: 80 }, // 난도질 (로그 Lv 40): 스무 번. 획이 아주 짧아 자세를 더 바짝 따라간다
   daggerGaleX: daggerSwing('galeX'), // 어썰트 (로그 2차 액티브)
   // 공중 공격: 뛰어오른 도중에 누르면 그 높이 그대로 이어받아(재생기의 offset) 공중에서 수평으로 휘두른다.
   // 몸 높이는 점프 동작 그대로이고, 누른 순간(sec0)부터 0.38초 동안 휘두른다
@@ -3004,7 +3030,7 @@ const BLEND_IN = 0.12; // 서 있다가 일회성 동작을 시작할 때 앞 �
 const CUTS = new Set(['roll', 'hurt', 'hit', 'faint', 'jump', 'ninjaStep']); // 하던 동작을 도중에 끊고 들어오는 동작: 팔은 끊긴 자세에서 이어 붙인다 (equipment.js linkArms)
 // 기본 공격을 휘두르다 곧바로 넘어가는 스킬: 팔·무기·몸을 모두 앞 자세에서 이어 붙인다 (안 섞으면 무기가 한 장면에 순간이동한다)
 const SKILL_CUTS = new Set(['clubStrike', 'swordStrike', 'swordWhirl', 'knightStrike', 'knightWhirl', 'knightGuard', 'knightStance', 'knightTaunt', 'greatStrike', 'greatThrust', 'greatCrash', 'greatWhirl', 'twinStrike', 'twinWhirl', 'twinGale', 'twinFlurry', 'twinSwift',
-  'bowStrike', 'bowVolley', 'longCharge', 'multiAim', 'boomAim', 'quickLoad', 'longSureShot', 'streamShot', 'buckshot', 'setTrap', 'dogCall', 'daggerStrike', 'daggerGale', 'daggerGaleX', 'daggerStab9', 'rogueHaste', 'knifeShadow', 'knifeExecute', 'ninjaStealth', 'starStorm',
+  'bowStrike', 'bowVolley', 'longCharge', 'multiAim', 'boomAim', 'quickLoad', 'longSureShot', 'streamShot', 'buckshot', 'setTrap', 'dogCall', 'daggerStrike', 'daggerGale', 'daggerGaleX', 'daggerStab9', 'rogueHaste', 'daggerHack', 'knifeInsight', 'ninjaClone', 'knifeShadow', 'knifeExecute', 'ninjaStealth', 'starStorm',
   'staffMeditate', 'staffFireball', 'staffFlameball', 'fireNova', 'flameFlare', 'bookNeedle', 'bandTesla', 'bookIceArrow', 'iceStorm', 'bandChain', 'bandDischarge', 'healCast', 'blessCast', 'healAllCast', 'protectCast', 'harpSong', 'harpSwift', 'maceSlam', 'maceRush', 'knifeSlip']);
 // 벤 직후 곧장 기본 1타로 잇는 대시·더블 점프 공격 (main.js JOB2_CHAIN. 쌍검은 dual-actions.js blendPrev)
 const CHAINS = new Set(['swordDash', 'swordSlam', 'greatDash', 'greatSlam', 'healDash', 'healSlam', 'staffDash', 'staffSlam', 'maceFlip', 'daggerDash2', 'daggerSlam', 'ninjaDash', 'ninjaDive']);

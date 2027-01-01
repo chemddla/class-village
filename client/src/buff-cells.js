@@ -25,7 +25,7 @@ export function buffCells(box) {
       }
       if (n != null && c.n !== n) c.el.lastElementChild.textContent = c.n = n;
       if (!c.dur) continue;
-      const left = until - now, step = Math.max(0, Math.floor((1 - left / (c.dur * 1000)) * STEPS)), ending = left <= (n == null ? 5000 : 1000);
+      const left = until - now, step = Math.max(0, Math.floor((1 - left / (c.dur * 1000)) * STEPS)), ending = left <= (n == null || c.dur > 10 ? 5000 : 1000); // 쌓이는 짧은 버프(몰아치기·흐름)는 1초 전부터
       if (c.step !== step) c.el.style.setProperty('--gone', `${((c.step = step) / STEPS) * 100}%`);
       if (c.ending !== ending) c.el.classList.toggle('ending', c.ending = ending);
     }

@@ -207,7 +207,7 @@ const SEEK_MAX = 0.2; // 한 발이 처음 쏜 쪽에서 휠 수 있는 가장 �
 const ARROW_SEEK = { turn: SEEK_TURN, max: SEEK_MAX }; // 활 화살·석궁 볼트
 const BOLT_SEEK = { turn: SEEK_TURN, max: 0.35 }; // 기본 마법 볼: 느려서(8m/초) 날아가는 동안 몬스터가 걸어 비키므로 더 휜다 (약 20°)
 const sureSeek = (char) => (char.sureUntil > performance.now() ? SKILLS.sureShot.seek : null); // 백발백중 중이면 더 세게
-const seekOf = (a) => a.sure ?? (a.star ? STAR_SEEK : a.wave || a.fire || (a.bolt && a.skill) ? null : a.bolt ? BOLT_SEEK : ARROW_SEEK); // 음파·마법 스킬은 곧게
+const seekOf = (a) => a.homing ?? a.sure ?? (a.star ? STAR_SEEK : a.wave || a.fire || (a.bolt && a.skill) ? null : a.bolt ? BOLT_SEEK : ARROW_SEEK); // 음파·마법 스킬은 곧게
 export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, onFly = null) {
   const list = [];
   const bursts = [];
@@ -448,7 +448,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
     // 날아가는 거리·빠르기는 든 활의 bowSpec (장궁은 더 멀리·빠르게 · 석궁은 짧고 빠르게) · opts.range: 따로 정한 거리
     // 석궁을 들었으면 석궁 볼트: 짧고 굵게, 오른손(석궁 개머리 쪽)에서 석궁 앞으로 나간다
     // opts.wave: 음유시인 음파 (JOB2.bard.wave: 곧게 나아가며 꿰뚫는다)
-    shoot(char, mine, pitch = 0, bolt = false, power = 1, { pierce = 0, dmg = 1, at: from = null, dir: aim = null, straight = false, view = false, speed = 0, fire = 0, range = 0, skill = '', star = false, hand = 'R', roll = 0, wave = null } = {}) {
+    shoot(char, mine, pitch = 0, bolt = false, power = 1, { pierce = 0, dmg = 1, at: from = null, dir: aim = null, straight = false, view = false, speed = 0, fire = 0, range = 0, skill = '', star = false, hand = 'R', roll = 0, wave = null, homing = null, ghost = false, shade = 0 } = {}) {
       const spec = bowSpec(TOOLS[char.tool]); // 표창도 JOB2.ninja 의 range·speed
       const cross = !bolt && !fire && TOOLS[char.tool] === 'crossbow';
       const flameStaff = bolt && TOOLS[char.tool] === 'flameStaff'; // 나무 스태프로 쏜 볼: 불빛 볼 · 그 무기 세기 (main.js boltBurst 의 a.weapon)
@@ -472,6 +472,11 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
         mesh.scale.setScalar(star ? SCALE * STAR_SCALE : SCALE);
         if (cross) mesh.scale.set(SCALE * 1.6, SCALE * 1.6, SCALE * 0.55);
         if (!view) syncToon(mesh, true, OUTLINE_SCALE);
+      }
+      if (shade) { // 분신이 던진 표창: 그림자 색 (재질은 함께 쓰는 것이라 이 표창 몫으로 복사한다)
+        const own = [];
+        mesh.traverse((o) => { if (o.isMesh && !o.userData.isOutline) { o.material = o.material.clone(); o.material.color.set(shade); own.push(o.material); } });
+        mesh.userData.dispose = () => own.forEach((m) => m.dispose());
       }
       const weak = bolt ? 0 : 1 - Math.min(1, Math.max(0, power));
       const rot = char.targetRot + (Math.random() * 2 - 1) * WEAK.yaw * weak;
@@ -498,7 +503,7 @@ export function createArrows(scene, hit, onBurst, coverRay = null, seek = null, 
       pos.y += curveDrop(at.x, at.z);
       const a = { mesh, pos, vel: dir.clone().multiplyScalar(bolt ? BOLT.speed : (speed || spec.speed) * (1 - (1 - WEAK.speed) * weak)), dir: dir.clone().setY(0).normalize(), from: char, mine, flown: 0, stuck: -1, bolt, size: bolt ? power : 1, power: bolt ? 1 : power, off, age: 0,
         gravity: straight ? 0 : (bolt ? GRAVITY : GRAVITY * spec.fall) + WEAK.gravity * weak ** 1.5, // 거의 다 당겼으면 조금만 더 떨어진다
-        range: range || spec.range, cross, star, wave, sure: !bolt && !star && !cross ? sureSeek(char) : null, // sure: 백발백중 중에 쏜 화살
+        range: range || spec.range, cross, star, wave, homing, ghost, sure: !bolt && !star && !cross ? sureSeek(char) : null, // sure: 백발백중 중에 쏜 화살 · homing: 표창 숙련의 유도 숫자 · ghost: 분신이 던진 것 (내구도·멈칫 없음)
         sx: at.x, sz: at.z, // sx·sz: 쏜 자리 (먼 과녁)
         pierce, dmg, fire, skill: skill || undefined, weapon: flameStaff ? 'flameStaff' : frostBook ? 'frostBook' : undefined, struck: new Set(), arena: !bolt && inArena(at.x, at.z), outlined: bolt || !view }; // struck: 이미 맞힌 대상 (꿰뚫고 지나가는 동안 다시 맞지 않게)
       place(a);

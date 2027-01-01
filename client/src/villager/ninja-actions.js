@@ -195,6 +195,23 @@ ACTIONS.ninjaStealth = {
   },
 };
 
+// 분신 (닌자 Lv 40): 선 채로 두 손을 얼굴 앞에 모아 인을 맺는다 (은신보다 높이, 덜 웅크린다) → 연기가 터지며 등 뒤에 분신이 선다 (hitAt)
+export const CLONE_AT = 0.34;
+ACTIONS.ninjaClone = {
+  duration: 0.6, hitAt: CLONE_AT / 0.6, equip: 'shuriken',
+  fn(u, P) {
+    const t = u * 0.6;
+    const k = kf(t, [0, 0], [0.15, 1, 'out'], [0.45, 1], [0.6, 0]); // 인을 맺은 자세
+    crouch(P, 0.15 * k);
+    P['spine.rx'] = 0.06 * k;
+    P['head.rx'] = 0.1 * k;
+    for (const [S, m] of [['R', 1], ['L', -1]]) {
+      P[`shoulder${S}.rx`] = -0.55 * k; P[`shoulder${S}.rz`] = -1.5 * m * k; P[`shoulder${S}.ry`] = 1.2 * m * k; P[`elbow${S}.rx`] = -1.75 * k;
+      P[`hand${S}.rz`] = -1.4 * m * k;
+    }
+  },
+};
+
 // 회피 대시 (Space, 구르기 대신): 몸을 낮게 숙이고 두 팔을 뒤로 뻗은 닌자 뛰기 한 걸음 자세로 순식간에 미끄러져 나간다 → 바로 선다
 // (나아가는 거리·시간은 client/src/main.js, JOB2.ninja.step)
 ACTIONS.ninjaStep = {

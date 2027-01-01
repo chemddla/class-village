@@ -21,6 +21,7 @@ const SPREAD = STAR_STORM_T.last - STAR_STORM_T.burst; // 한 번 튕기는 동�
 const mix = (a, b) => a + Math.random() * (b - a);
 const START = 0.45; // 몸 가운데에서 이만큼 앞에서 떠난다 (m)
 const TAIL = { len: 1.7, width: 0.16, alpha: 0.7 }; // 하얀 꼬리
+const PLAIN = new THREE.Color(0xffffff), GHOST = new THREE.Color(SKILLS.clone.shade).multiplyScalar(1.6); // 장마다 곱하는 색: 보통 · 분신이 뿌린 것
 const ROLLS = [0, -0.8, 0.8, Math.PI / 2, 0.35, -0.35]; // 판이 기우는 각을 장마다 달리해 흩날려 보이게
 
 // 표창 하나 (날 + 가운데 고리)를 색까지 한 모양으로 합친다. 판은 눕혀 둔다 (날아가는 쪽 +Z · 옆 X)
@@ -76,15 +77,16 @@ export function createStarStorm(scene, hit) {
   const along = new THREE.Vector3(), side = new THREE.Vector3(), face = new THREE.Vector3();
   const pos = new THREE.Vector3(), next = new THREE.Vector3(), hand = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 
-  function newCast(char, mine) {
+  // k: 피해 배수 · ghost: 분신이 뿌린 것 (그림자 색 · 무기가 닳지 않고 멈칫하지 않는다)
+  function newCast(char, mine, k = 1, ghost = false) {
     const got = new Map(), worn = new Set(), stopped = new Set();
     const once = (set) => (a) => !set.has(a.turn >> 1) && !!set.add(a.turn >> 1); // 두 손이 한 번씩 뿌릴 때마다 한 번만
     const c = {
-      char, mine, angles: stormAngles(), // 쓸 때마다 새로 섞는다
+      char, mine, k, ghost, angles: stormAngles(), // 쓸 때마다 새로 섞는다
       full: (mon) => (got.get(mon) ?? 0) >= S.cap, // 이미 cap 장을 맞은 몬스터는 지나친다
       took: (mon) => got.set(mon, (got.get(mon) ?? 0) + 1),
-      wear: once(worn), // 무기 닳기
-      stop: once(stopped), // 맞은 순간 멈칫
+      wear: ghost ? () => false : once(worn), // 무기 닳기
+      stop: ghost ? () => false : once(stopped), // 맞은 순간 멈칫
     };
     casts.set(char, c);
     return c;
@@ -99,7 +101,7 @@ export function createStarStorm(scene, hit) {
     const y = THREE.MathUtils.clamp(hand.y - (char.root.position.y ?? 0), 0.75, 1.1) + mix(-0.12, 0.14); // 손 높이에서, 장마다 제각각 위아래로
     const speed = JOB2.ninja.speed * mix(0.95, 1.35);
     list.push({
-      char, mine, cast, turn, star: true, dmg: S.power, pierce: 0, struck: new Set(), sx: char.x, sz: char.z, // 여기까지 arrowHit 가 읽는 것
+      char, mine, cast, turn, star: true, dmg: S.power * cast.k, ghost: cast.ghost, pierce: 0, struck: new Set(), sx: char.x, sz: char.z, // 여기까지 arrowHit 가 읽는 것
       dir: { x: sx, y: 0, z: sz }, tip: new THREE.Vector3(), x, y: y + (char.root.position.y ?? 0) + curveDrop(char.x, char.z), z, vx: sx * speed, vz: sz * speed,
       vy: -(y - 0.03) * speed / (S.range - START + mix(0, 0.5)), // 사거리 끝에서 땅에 꽂히게 아주 조금 아래로
       yaw, flown: START, wallAt: 0, age: 0, roll: ROLLS[Math.floor(Math.random() * ROLLS.length)], turnAt: n, stuck: -1, on: null, off: null, fresh: true,
@@ -126,8 +128,8 @@ export function createStarStorm(scene, hit) {
 
   return {
     // turn: 몇 번째 튕기기 (0부터 · 짝수 오른손 · 홀수 왼손)
-    throw(char, mine, turn) {
-      const cast = turn === 0 || !casts.has(char) ? newCast(char, mine) : casts.get(char);
+    throw(char, mine, turn, k = 1, ghost = false) {
+      const cast = turn === 0 || !casts.has(char) ? newCast(char, mine, k, ghost) : casts.get(char);
       const at = Array.from({ length: stormCount }, () => Math.random() * SPREAD).sort((a, b) => a - b); // 때는 제멋대로, 차례는 섞어 둔 방향대로 (한쪽에 뭉치지 않게)
       for (let i = 0; i < stormCount; i++) queue.push({ cast, turn, i, at: at[i] });
     },
@@ -180,11 +182,13 @@ export function createStarStorm(scene, hit) {
         }
         m4.multiply(tilt.makeRotationZ(a.roll)).multiply(spin.makeRotationY(a.turnAt + a.age * SPIN)).multiply(size.makeScale(k, k, k));
         stars.setMatrixAt(i, m4);
+        stars.setColorAt(i, a.ghost ? GHOST : PLAIN);
       });
       stars.count = lines.count = list.length;
       tails.count = t;
       all.forEach((m) => { m.visible = true; });
       stars.instanceMatrix.needsUpdate = tails.instanceMatrix.needsUpdate = true;
+      if (stars.instanceColor) stars.instanceColor.needsUpdate = true;
     },
     list,
   };

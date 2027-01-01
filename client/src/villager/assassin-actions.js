@@ -207,3 +207,33 @@ function knifeExecute(up) {
 }
 ACTIONS.knifeExecute = knifeExecute(false);
 ACTIONS.knifeExecuteUp = knifeExecute(true);
+
+// ── 급소 간파 (어쌔신 Lv 40, SKILLS.insight) ──
+// 나이프를 눈앞에 곧게 세워 잠깐 노려보다가(see: 눈이 붉게 빛나기 시작한다 = hitAt), 오른쪽 아래로 휙 그어 내린다
+export const INSIGHT_T = { raise: 0.2, see: 0.34, cut: 0.46, end: 0.6 }; // 초
+{
+  const T = INSIGHT_T, at = (sec) => sec / T.end;
+  const UP = [[0.32, 0.3, 0.9], 0.13, [0.05, 1, 0.12], [-0.7, -0.6, -0.2]]; // 주먹은 얼굴 앞, 칼날은 곧게 위로
+  const keys = [{ ...READY, u: 0 }, key(at(T.raise), ...UP, 'out'), key(at(T.see), ...UP),
+    key(at(T.cut), [-0.75, -0.6, 0.3], 0.2, [-0.5, -0.8, 0.35], [-0.5, -0.3, -0.8], 'in'), { ...READY, u: 0.95 }];
+  ACTIONS.knifeInsight = {
+    duration: T.end, hitAt: at(T.see), equip: 'woodKnife', rate: 70, trail: [at(T.see), at(T.cut) + 0.03],
+    fn(u, P, fx) {
+      const sec = u * T.end;
+      const k = kf(sec, [0, 0], [T.raise, 1, 'out'], [T.see, 1], [T.cut, 0.45], [T.end, 0]);
+      crouch(P, 0.25 * k);
+      wideStance(P, 0.5 * k);
+      P['spine.rx'] += 0.12 * k;
+      P['head.rx'] = 0.2 * kf(sec, [0, 0], [T.raise, 1], [T.see - 0.04, 1], [T.see + 0.04, -0.25], [T.end, 0]); // 눈을 내리깔았다가 번쩍 든다
+      const tw = kf(sec, [0, 0], [T.raise, 0.25], [T.see, 0.3], [T.cut, -0.45, 'in'], [T.end, 0]);
+      P['spine.ry'] = tw * 0.6;
+      P['pelvis.ry'] = tw * 0.4;
+      P['head.ry'] = -tw * 0.75;
+      swordLeftArm(P, 0.45, -0.6, -1.4, 1 - k);
+      P['shoulderR.rz'] = -ARM_REST; P['shoulderR.rx'] = -0.1; P['elbowR.rx'] = -0.08;
+      const g = swordPath(Math.min(u, 0.95), keys);
+      fx.oneHand = { arm: g.pos.map((x, n) => x - SHOULDER_R[n]), dir: g.dir, pole: g.pole, body: true, w: sm(u, 0, 0.15) * (1 - sm(u, 0.93, 1)) };
+      fx.trail = sec > T.see && sec < T.cut + 0.02;
+    },
+  };
+}
