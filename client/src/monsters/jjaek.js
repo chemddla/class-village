@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { canvasTexture } from '../villager/textures.js';
 import { bump } from './haaknyang.js';
 import { angerMark, angerPulse } from './anger.js';
-import { makePigeon, STAND_Y, gease, gseg, poseSmoother, foldShellGeo, rayBody } from './gugu.js';
+import { makePigeon, STAND_Y, gease, gseg, poseSmoother, foldShellGeo, rayBody, rayPart, coneKeep } from './gugu.js';
 import { syncToon } from '../villager/toon.js';
 
 const PI = Math.PI;
@@ -248,6 +248,7 @@ function fixNormals(P) {
 // 돌려주는 값: 눈 가운데에 놓인 묶음 둘 (깜빡일 때 위아래로 납작하게)
 const EYE_GEO = new Map();
 const EYE_MAT = new Map(); // 색|거칠기 → 재질
+const EYE_REACH = 0.017; // 눈 가운데에서 눈가 그림 점까지 가장 먼 거리보다 넉넉히 (눈선 끝 0.0146): 이 안의 점은 눈 둘레 겉면만 남긴 몸에 쏜다 (gugu.js rayPart)
 function paintEyes(P, skin, shapeKey) {
   P.g.updateMatrixWorld(true);
   skin.skeleton.update(); // 넓힌 머리·목 뼈가 빛 검사에 들어가게
@@ -255,10 +256,10 @@ function paintEyes(P, skin, shapeKey) {
   const ray = new THREE.Raycaster();
   const hc = P.head.getWorldPosition(new THREE.Vector3());
   const toHead = P.head.matrixWorld.clone().invert();
-  const onSkin = (p, lift) => { // 머리 가운데 → p 방향으로 겉면을 찾아 lift 만큼 띄움 (머리 자리 좌표로)
+  const onSkin = (p, lift, on = body) => { // 머리 가운데 → p 방향으로 겉면을 찾아 lift 만큼 띄움 (머리 자리 좌표로) · on: 쏠 몸
     const d = p.clone().sub(hc).normalize();
     ray.set(hc, d);
-    const h = ray.intersectObject(body, false)[0]; // 머리 안에서 쏘았으니 처음 닿는 곳이 머리 겉면
+    const h = ray.intersectObject(on, false)[0]; // 머리 안에서 쏘았으니 처음 닿는 곳이 머리 겉면
     return (h ? h.point : p).clone().addScaledVector(d, lift).applyMatrix4(toHead);
   };
   const out = [-1, 1].map((s) => {
@@ -268,7 +269,9 @@ function paintEyes(P, skin, shapeKey) {
     const n = cW.clone().sub(hc).normalize();
     const u = new THREE.Vector3(0, 1, 0).cross(n).normalize(); // 겉면 위 가로 (-s 쪽이 부리 쪽)
     const v = n.clone().cross(u).normalize(); // 겉면 위 세로 (위쪽)
-    const c = onSkin(cW, 0);
+    // 눈가 그림의 점은 모두 눈 가운데 둘레 EYE_REACH 안이다: 머리 가운데에서 그쪽으로 쏜 광선이 닿을 수 있는 삼각형만 남긴 몸 (점 천 개마다 몸 전체를 훑어 0.2초 걸렸다)
+    const near = rayPart(body, coneKeep(hc, n, Math.atan(EYE_REACH / cW.distanceTo(hc))), body.matrixWorld);
+    const c = onSkin(cW, 0, near);
     const grp = new THREE.Group(); // 눈 (깜빡일 때 납작해짐)
     grp.position.copy(c);
     P.head.add(grp);
@@ -281,7 +284,7 @@ function paintEyes(P, skin, shapeKey) {
       let geo = EYE_GEO.get(key);
       if (!geo) {
         const pos = [], idx = [], N = 24, RINGS = 4;
-        const at = (x, y) => onSkin(cW.clone().addScaledVector(u, x).addScaledVector(v, y), lift).sub(c);
+        const at = (x, y) => onSkin(cW.clone().addScaledVector(u, x).addScaledVector(v, y), lift, Math.hypot(x, y) <= EYE_REACH ? near : body).sub(c);
         pos.push(...at(dx, dy).toArray());
         const cr = Math.cos(rot), sr = Math.sin(rot);
         for (let k = 1; k <= RINGS; k++) for (let j = 0; j < N; j++) {

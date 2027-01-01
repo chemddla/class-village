@@ -37,6 +37,48 @@ export const rayBody = (skin) => {
   m.matrixWorld.copy(skin.matrixWorld);
   return m;
 };
+// 광선이 닿을 수 있는 삼각형만 남긴 몸: 광선 하나마다 몸의 삼각형을 다 훑어서, 눈 점·날개 껍질 점 수백 개를 찍는 데 종류마다 0.2초씩 걸렸다 (2027-01-01).
+// keep(세 꼭짓점 좌표 아홉 개) 가 참인 삼각형만 남긴다. 닿을 수 있는 것은 빠짐없이 남기므로 맞는 자리는 똑같다.
+// space: 꼭짓점을 이 행렬로 옮긴 좌표로 keep 에 준다 (안 주면 몸 자리 좌표)
+export const rayPart = (body, keep, space = null) => {
+  const src = body.geometry, index = src.index;
+  if (!index) return body;
+  const P = src.attributes.position.array, I = index.array, v = new THREE.Vector3();
+  let W = P;
+  if (space) {
+    W = new Float64Array(P.length);
+    for (let i = 0; i < P.length; i += 3) v.set(P[i], P[i + 1], P[i + 2]).applyMatrix4(space).toArray(W, i);
+  }
+  const from = Math.max(0, src.drawRange.start), to = Math.min(index.count, src.drawRange.start + src.drawRange.count), out = [];
+  for (let t = from; t + 2 < to; t += 3) {
+    const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+    if (keep(W[a], W[a + 1], W[a + 2], W[b], W[b + 1], W[b + 2], W[c], W[c + 1], W[c + 2])) out.push(I[t], I[t + 1], I[t + 2]);
+  }
+  if (!src.boundingSphere) src.computeBoundingSphere();
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', src.attributes.position);
+  geo.setIndex(out);
+  geo.boundingSphere = src.boundingSphere; // 광선 검사가 먼저 보는 둘레도 원래 몸과 같게
+  const m = new THREE.Mesh(geo, body.material);
+  m.matrixWorld.copy(body.matrixWorld);
+  return m;
+};
+// rayPart 의 keep: o 에서 axis 방향으로 벌어진 각 half(라디안) 원뿔 안으로 쏜 광선이 닿을 수 있는 삼각형 (좌표는 모두 같은 자리 기준, axis 는 길이 1)
+// 삼각형이 o 에서 보이는 방향들은 세 꼭짓점 방향을 모두 덮는 둥근 범위 안에 있다: 그 범위가 원뿔과 겹치면 남긴다
+export const coneKeep = (o, axis, half) => {
+  const dir = (x, y, z, out) => { const l = Math.hypot(x -= o.x, y -= o.y, z -= o.z); out[0] = x / l; out[1] = y / l; out[2] = z / l; return l; };
+  const A = [0, 0, 0], B = [0, 0, 0], C = [0, 0, 0];
+  return (ax, ay, az, bx, by, bz, cx, cy, cz) => {
+    if (!(dir(ax, ay, az, A) > 1e-12 && dir(bx, by, bz, B) > 1e-12 && dir(cx, cy, cz, C) > 1e-12)) return true; // 꼭짓점이 쏘는 자리에 있다
+    let mx = A[0] + B[0] + C[0], my = A[1] + B[1] + C[1], mz = A[2] + B[2] + C[2];
+    const ml = Math.hypot(mx, my, mz);
+    if (!(ml > 1e-9)) return true;
+    mx /= ml; my /= ml; mz /= ml;
+    const spread = Math.acos(Math.max(-1, Math.min(1, Math.min(mx * A[0] + my * A[1] + mz * A[2], mx * B[0] + my * B[1] + mz * B[2], mx * C[0] + my * C[1] + mz * C[2]))));
+    if (!(spread < 1.4)) return true; // 쏘는 자리를 거의 감싼 큰 삼각형
+    return Math.acos(Math.max(-1, Math.min(1, mx * axis.x + my * axis.y + mz * axis.z))) <= half + spread + 1e-6;
+  };
+};
 // LO: 아래 가장자리 각도 [어깨 끝, 가장 낮은 곳, 끝으로 갈수록 올라가는 만큼] — 클수록 날개가 옆구리 아래까지 덮음
 // H0: 어깨 끝 위 가장자리 각도 (LO 어깨 끝과 가까울수록 날개 앞이 둥글게 모임)
 // front: 0 보다 크면 날개 앞을 이 길이(u)만큼 반원처럼 둥글게: 위·아래 가장자리가 어깨 끝 한 점(L0=H0)에서 둥글게 벌어짐 (앞이 잘린 듯 세로로 끊기지 않게)
@@ -61,6 +103,8 @@ export const foldShellGeo = (skin, s, key, [Z0, Z1, ZT] = [0.016, -0.036, -0.074
     const hi = THREE.MathUtils.lerp(H0, 1.22, front ? circ(u / (front * 1.4)) : ease(u / 0.32)) - ease((u - 0.8) / 0.2) * 0.12;
     const cy = 0.004;
     const ring = [];
+    // 이 단면의 광선은 모두 몸 자리 좌표로 앞뒤 자리 z 인 평면 위를 간다: 그 평면에 걸친 삼각형만 남긴 몸에 쏜다 (rayPart)
+    const slice = onBody ? rayPart(body, (ax, ay, az, bx, by, bz, cx, cy2, cz) => Math.min(az, bz, cz) <= z + 1e-5 && Math.max(az, bz, cz) >= z - 1e-5) : null;
     for (let j = 0; j <= NV; j++) {
       const a = THREE.MathUtils.lerp(lo, hi, j / NV);
       let r;
@@ -68,7 +112,7 @@ export const foldShellGeo = (skin, s, key, [Z0, Z1, ZT] = [0.016, -0.036, -0.074
         o.set(0, cy, z).applyMatrix4(skin.matrixWorld);
         d.set(s * Math.cos(a), Math.sin(a), 0).transformDirection(skin.matrixWorld);
         ray.set(o, d);
-        const hit = ray.intersectObject(body, false)[0];
+        const hit = ray.intersectObject(slice, false)[0];
         r = hit ? hit.point.clone().applyMatrix4(inv).sub(new THREE.Vector3(0, cy, z)).length() : 0.02;
         ring.push(r);
       } else r = lastR[j] * THREE.MathUtils.lerp(1, 0.5, (u - 0.72) / 0.28); // 날개 끝은 꽁지 위로 가늘게 모음 (옆으로 삐져나오지 않게)
