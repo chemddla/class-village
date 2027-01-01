@@ -55,6 +55,10 @@ import { createPenggwin, PENGGWIN_MOTIONS } from './monsters/penggwin.js';
 import { createBada, BADA_MOTIONS } from './monsters/bada.js';
 import { createWonsung, WONSUNG_MOTIONS } from './monsters/wonsung.js';
 import { createDurumi, DURUMI_MOTIONS } from './monsters/durumi.js';
+import { createYakeu, YAKEU_MOTIONS } from './monsters/yakeu.js';
+import { createPyobeom, PYOBEOM_MOTIONS } from './monsters/pyobeom.js';
+import { createAgiyong, AGIYONG_MOTIONS } from './monsters/agiyong.js';
+import { createSeorin, SEORIN_MOTIONS } from './monsters/seorin.js';
 import { createGaemi, GAEMI_MOTIONS } from './monsters/gaemi.js';
 import { createSphinx, SPHINX_MOTIONS } from './monsters/sphinx.js';
 import { createParao, PARAO_MOTIONS } from './monsters/parao.js';
@@ -6282,6 +6286,10 @@ const SETS = {
   penggwin: { list: forestRow(createPenggwin, PENGGWIN_MOTIONS, 'flap'), title: '실내화 펭귄 점검 시안', link: '?set=penggwin', cols: 4, spacing: 0.8, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.7 }, // 설산 거울 얼음 호수
   bada: { list: forestRow(createBada, BADA_MOTIONS, 'yawn'), title: '말굽자석 바다코끼리 점검 시안', link: '?set=bada', cols: 4, spacing: 0.8, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.7 }, // 설산 거울 얼음 호수
   wonsung: { list: forestRow(createWonsung, WONSUNG_MOTIONS, 'soak'), title: '알코올램프 원숭이 점검 시안', link: '?set=wonsung', cols: 4, spacing: 0.8, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.7 }, // 설산 거울 얼음 호수
+  yakeu: { list: forestRow(createYakeu, YAKEU_MOTIONS, 'mop'), title: '대걸레 야크 점검 시안', link: '?set=yakeu', cols: 4, spacing: 0.9, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.8 }, // 설산 눈보라 봉우리
+  pyobeom: { list: forestRow(createPyobeom, PYOBEOM_MOTIONS, 'stretch'), title: '형광펜 눈표범 점검 시안', link: '?set=pyobeom', cols: 4, spacing: 0.9, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.8 },
+  agiyong: { list: forestRow(createAgiyong, AGIYONG_MOTIONS, 'flutter', ['idle', 'walk', 'flutter', 'notice', 'angry', 'attack', 'skill', 'breath', 'hit', 'die']), title: '종이접기 새끼용 점검 시안', link: '?set=agiyong', cols: 4, spacing: 0.9, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.8 },
+  seorin: { list: forestRow(createSeorin, SEORIN_MOTIONS, 'pat'), title: '눈덩이 설인 점검 시안', link: '?set=seorin', cols: 4, spacing: 0.9, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.8 },
   durumi: { list: forestRow(createDurumi, DURUMI_MOTIONS, 'preen'), title: '트라이앵글 두루미 점검 시안', link: '?set=durumi', cols: 4, spacing: 0.8, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.7 }, // 설산 거울 얼음 호수
   dambi: { list: forestRow(createDambi, DAMBI_MOTIONS, 'stand'), title: '온도계 담비 점검 시안', link: '?set=dambi', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 설산 자작나무 눈밭
   mira: { list: forestRow(createMira, MIRA_MOTIONS, 'wrap'), title: '두루마리 미라냥 점검 시안', link: '?set=mira', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 유적 끝 Lv50
@@ -6377,6 +6385,10 @@ const HUNTS = [
     ['말굽자석 바다코끼리', ['bada']],
     ['알코올램프 원숭이', ['wonsung']],
     ['트라이앵글 두루미', ['durumi']],
+    ['대걸레 야크', ['yakeu']],
+    ['형광펜 눈표범', ['pyobeom']],
+    ['종이접기 새끼용', ['agiyong']],
+    ['눈덩이 설인', ['seorin']],
     ['실로폰 큰사슴 (필드보스)', ['silo']],
     ['압정 일각고래 (필드보스)', ['ilgak']],
     ['온천지기 원숭이 (던전 보스)', ['oncheon']],

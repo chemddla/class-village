@@ -36,6 +36,10 @@ import { createPenggwin } from './penggwin.js';
 import { createBada } from './bada.js';
 import { createWonsung } from './wonsung.js';
 import { createDurumi } from './durumi.js';
+import { createYakeu } from './yakeu.js';
+import { createPyobeom } from './pyobeom.js';
+import { createAgiyong } from './agiyong.js';
+import { createSeorin } from './seorin.js';
 import { createSeonin } from './seonin.js';
 import { createTtat } from './ttat.js';
 import { createDomabaem } from './domabaem.js';
@@ -130,6 +134,11 @@ const KINDS = {
   bada: { create: createBada, r: 0.05, special: 'yawn', temper: 'neutral', size: 1.45, shadow: [1.0, 1.5] }, // 말굽자석 바다코끼리: 듬직하고 길다
   wonsung: { create: createWonsung, r: 0.036, special: 'soak', temper: 'neutral', size: 1.3 }, // 알코올램프 원숭이
   durumi: { create: createDurumi, r: 0.034, special: 'preen', temper: 'neutral', size: 1.15, shadow: [0.8, 1.1] }, // 트라이앵글 두루미
+  // 설산 눈보라 봉우리 (shared/mountain.js MOUNT_ZONE_KINDS)
+  yakeu: { create: createYakeu, r: 0.055, special: 'mop', temper: 'neutral', size: 1.45, shadow: [1.1, 1.5] }, // 대걸레 야크
+  pyobeom: { create: createPyobeom, r: 0.042, special: 'stretch', temper: 'neutral', size: 1.35, shadow: [0.9, 1.5] }, // 형광펜 눈표범
+  agiyong: { create: createAgiyong, r: 0.04, special: 'flutter', temper: 'neutral', size: 1.3 }, // 종이접기 새끼용
+  seorin: { create: createSeorin, r: 0.045, special: 'pat', temper: 'neutral', size: 1.4 }, // 눈덩이 설인
   dambi: { create: createDambi, r: 0.034, special: 'stand', temper: 'neutral', size: 1.2, shadow: [0.7, 1.4] }, // 온도계 담비: 앞뒤로 길쭉
   // 모래바람 사막 붉은 바위 골짜기
   domabaem: { create: createDomabaem, r: 0.034, special: 'fan', temper: 'neutral', size: 1.25, shadow: [0.9, 1.2] }, // 색종이 도마뱀: 두 발로 섬
@@ -263,7 +272,7 @@ const SAND_SHADOW = SHADOW_MAT.clone(); // 사막 몬스터: 풀밭용 초록빛
 SAND_SHADOW.color.set(0x5a3c18);
 const SNOW_SHADOW = SHADOW_MAT.clone(); // 설산 몬스터: 눈 위에서는 푸르스름한 그림자
 SNOW_SHADOW.color.set(0x3a5670);
-const SNOW_KINDS = new Set(['tokki', 'bunpil', 'alpaka', 'dambi', 'penggwin', 'bada', 'wonsung', 'durumi']);
+const SNOW_KINDS = new Set(['tokki', 'bunpil', 'alpaka', 'dambi', 'penggwin', 'bada', 'wonsung', 'durumi', 'yakeu', 'pyobeom', 'agiyong', 'seorin']);
 const SAND_KINDS = new Set(['yeou', 'jeongal', 'seonin', 'ttat', 'domabaem', 'sapo', 'doksuri', 'sanyang', 'kobeura', 'soettong', 'jakal', 'mira']);
 const BLOB_R = 0.45; // blobGeometry 반지름 (m)
 const BLEND = 0.18; // 동작이 바뀔 때 앞 자세에서 새 동작으로 이만큼(초)에 걸쳐 스르륵 넘어감 (물구나무 → 맞음처럼 자세가 툭 튀지 않게)
