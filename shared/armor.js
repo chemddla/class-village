@@ -109,7 +109,7 @@ export const betterArmor = (worn, id) => {
 
 // 효과를 한 줄로 (작업대 설명·장비 창)
 export function armorText(a) {
-  const el = { fire: '불', water: '물', grass: '풀', ground: '땅', electric: '전기', ice: '얼음', dragon: '용', dark: '어둠' };
+  const el = { fire: '불', water: '물', grass: '풀', ground: '땅', electric: '전기', ice: '얼음', dragon: '용', dark: '어둠', light: '빛' };
   return [
     a.def && `방어력 +${a.def}`,
     a.hp && `최대 체력 +${a.hp}`,

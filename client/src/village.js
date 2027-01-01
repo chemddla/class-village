@@ -2663,7 +2663,7 @@ export function groundItem(f) {
     if (!groundItemCache.has(f)) {
       const slab = tint(new THREE.CylinderGeometry(0.15, 0.17, 0.05, 4), rn.color, (c, x, y) => c.multiplyScalar(y > 0 ? 1.05 : 0.72));
       const rim = tint(new THREE.CylinderGeometry(0.105, 0.115, 0.02, 4).translate(0, 0.034, 0), rn.color, (c) => c.lerp(new THREE.Color(0xffffff), 0.35));
-      const bits = [tint(new THREE.OctahedronGeometry(0.06).scale(1, 0.8, 1).translate(0, 0.06, 0), 0xffffff, (c, x, y) => c.multiplyScalar(y > 0.06 ? 1 : 0.9)), rim];
+      const bits = [tint(new THREE.OctahedronGeometry(0.06).scale(1, 0.8, 1).translate(0, 0.06, 0), rn.gem ?? 0xffffff, (c, x, y) => c.multiplyScalar(y > 0.06 ? 1 : 0.9)), rim];
       const g = mergeGeometries([slab, ...bits].map((p) => { const q = p.index ? p.toNonIndexed() : p; q.deleteAttribute('uv'); return q; }));
       g.computeVertexNormals();
       g.computeBoundingBox();

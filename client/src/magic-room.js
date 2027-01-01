@@ -88,7 +88,7 @@ function magicGeometry() {
   }
   shelf(parts, sL[0], sL[1], sL[2], sL[3], 2);
   shelf(parts, sR[0], sR[1], sR[2], sR[3], 5);
-  // ── 부여대: 돌 받침 · 보라 천을 덮은 상판 · 가운데 룬 판 · 위에 떠 있는 룬 여덟 ──
+  // ── 부여대: 돌 받침 · 보라 천을 덮은 상판 · 가운데 룬 판 · 위에 떠 있는 룬들 (속성마다 하나) ──
   { const top = FLOOR + 0.9, y = top + 0.08, f = cz + cd / 2;
     parts.push(box(cw - 0.2, top - FLOOR, cd - 0.16, cx, (top + FLOOR) / 2, cz, WALL_D), box(cw, 0.12, cd, cx, FLOOR + 0.06, cz, BEAM), box(cw + 0.08, 0.09, cd + 0.08, cx, top + 0.035, cz, BEAM));
     parts.push(box(0.9, 0.012, cd + 0.1, cx, y + 0.004, cz, CLOTH), box(0.9, 0.5, 0.02, cx, top - 0.19, f + 0.05, CLOTH), box(0.9, 0.05, 0.026, cx, top - 0.42, f + 0.05, TRIM), star(0.17, cx, top - 0.17, f + 0.06, 0xffe08a, 8, 0.42, true));

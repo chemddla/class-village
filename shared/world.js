@@ -542,8 +542,8 @@ export function abilitiesOf(s, lv = 1, job = '', sk = [], j2 = '', arm = null) {
 // 여럿이 함께하는 게임이라 일반 몬스터도 단단하게: 같은 레벨은 혼자 잡을 만하고, 레벨이 높은 몬스터는 혼자면 쓰러지기 쉬워 둘·셋이 함께 잡는 게 좋다
 export const MON_CRIT_MULT = 1.5;
 // ── 속성 ── 공격과 몬스터에 붙는다. 따로 정하지 않은 공격·몬스터는 노말 속성(neutral)
-// ELEM_BEATS: 앞 속성이 뒤 속성에 강하다 (물 → 불 → 풀·얼음, 풀 → 땅 → 전기 → 물, 얼음 → 용 → 어둠 → 노말)
-// 내 공격 속성이 몬스터 속성에 강하면(몬스터의 약점) 2배, 몬스터 속성이 내 공격 속성에 강하면 반만 (몬스터와 싸울 때만, 학생끼리는 그대로)
+// ELEM_BEATS: 앞 속성으로 때리면 뒤 속성에게 2배 (몬스터의 약점) · ELEM_DULL: 앞 속성으로 때리면 뒤 속성에게 반만. 거꾸로 짝이 아니라 따로 정한다 (docs/속성_상성.md)
+// 몬스터는 속성이 둘일 수 있다 (MONSTERS el · el2): 두 배수를 곱해 4배 · 2배 · 1배 · 반 · 반의 반이 된다. 몬스터와 싸울 때만, 학생끼리는 그대로
 export const ELEMENTS = {
   // color: 피해 숫자 색 · deep: 치명타일 때 더 진한 색 · tone: 꼬리표·무기에 칠하는 색 (없으면 color · 노말은 피해 숫자가 하얀색이라 따로)
   neutral: { name: '노말', icon: '⚪', color: '#ffffff', deep: '#ffe14d', tone: '#cdb9ad' },
@@ -555,16 +555,37 @@ export const ELEMENTS = {
   ice: { name: '얼음', icon: '❄️', color: '#bff0ff', deep: '#3fb8e0' },
   dragon: { name: '용', icon: '🐉', color: '#c79bff', deep: '#7a3fe0' },
   dark: { name: '어둠', icon: '🌑', color: '#f08fb4', deep: '#b01c56' },
+  light: { name: '빛', icon: '🌞', color: '#ffd592', deep: '#f0901c' }, // 새 속성은 맨 뒤에 (monHit 이 차례 번호로 보낸다)
 };
-export const ELEM_BEATS = { water: ['fire'], fire: ['grass', 'ice'], grass: ['ground'], ground: ['electric'], electric: ['water'], ice: ['dragon'], dragon: ['dark'], dark: ['neutral'] };
+export const ELEM_BEATS = {
+  fire: ['grass', 'ice', 'dark'],
+  water: ['fire', 'ground', 'light'],
+  grass: ['water', 'ground', 'electric'],
+  ground: ['fire', 'electric', 'ice'],
+  electric: ['water', 'ice', 'dragon'],
+  ice: ['ground', 'dragon', 'light'],
+  dragon: ['fire', 'water', 'dark'],
+  dark: ['grass', 'light', 'neutral'],
+  light: ['electric', 'dragon', 'dark'],
+};
+export const ELEM_DULL = {
+  fire: ['water', 'dragon'],
+  water: ['grass', 'ice'],
+  grass: ['fire', 'dark'],
+  ground: ['ground', 'dragon'],
+  electric: ['grass', 'ground'],
+  ice: ['water', 'ice'],
+  dragon: ['electric', 'light'],
+  dark: ['electric', 'dark'],
+  light: ['fire', 'light'],
+};
 export const ELEM_STRONG = 2; // 약점을 찔렀을 때
 export const ELEM_RESIST = 0.5; // 상대가 강할 때
-export function elemMult(atk = 'neutral', def = 'neutral') {
-  if (ELEM_BEATS[atk]?.includes(def)) return ELEM_STRONG;
-  if (ELEM_BEATS[def]?.includes(atk)) return ELEM_RESIST;
-  return 1;
+export function elemMult(atk = 'neutral', def = 'neutral', def2 = null) {
+  const one = (d) => (ELEM_BEATS[atk]?.includes(d) ? ELEM_STRONG : ELEM_DULL[atk]?.includes(d) ? ELEM_RESIST : 1);
+  return one(def) * (def2 ? one(def2) : 1);
 }
-// el: 몬스터 속성 (생김새에 맞춰). 어둠은 노말 공격을 반만 받아 모든 학생에게 단단해지므로 아직 용 속성 공격이 없는 지금은 쓰지 않는다
+// el: 몬스터 속성 (생김새에 맞춰) · el2: 둘째 속성 (없으면 이중 속성이 아님). 마법사 2차 직업은 속성을 못 바꾸므로 불·얼음·전기가 반의 반이 되는 짝은 쓰지 않는다 (world.check.js)
 // DEEP_GROW: 숲·늪 가장 깊은 구역(반딧불 숲속·안개 수렁) 몬스터의 성장 비율 (MONSTERS 의 grow). 기본 체력이 커서 MON_GROW 그대로면 기본 레벨(33~35)보다
 //   다섯 레벨만 올라도 체력이 학생 공격력보다 훨씬 빨리 붙어, Lv37~40 은 한 마리에 15~18대가 들었다 (다른 곳은 9~13대). 체력(+16% → +4%)·방어력·경험치를 덜 붙여 Lv33~40 모두 11~12대 · 레벨당 8~10마리로 (2026-12-13)
 export const DEEP_GROW = { hp: 0.04, def: 0.3, xp: 0.1 };
@@ -580,8 +601,8 @@ export const MONSTERS = {
   kkreyong: { name: '끄레용', lv: 2, hp: 130, atk: 24, def: 6, eva: 0.02, crit: 0.05, xp: 32, el: 'water' }, // 크레파스: 종이옷 덕에 단단, 느릿느릿
   banjjok: { name: '반쪽이', lv: 3, hp: 165, atk: 29, def: 10, eva: 0, crit: 0.05, xp: 40, el: 'ground' }, // 납작한 몸통: 맷집이 가장 좋지만 피하지는 못함
   kkakkak: { name: '깍깍이', lv: 3, hp: 110, atk: 32, def: 2, eva: 0.12, crit: 0.1, xp: 33, el: 'neutral' }, // 까치 깡패: 부리가 매섭고 날쌤
-  chul: { name: '철필통대장', lv: 15, hp: 900, atk: 60, def: 10, eva: 0, crit: 0.1, xp: 450, el: 'ground' }, // 2026-12-13 체력 520 → 900 · 경험치 300 → 450: 메인 퀘스트 8장 '들판의 왕'인데 Lv20 학생 혼자 21대면 쓰러져, 숲 필드보스(같은 레벨 학생 혼자 45~57대)에 가깝게 (같은 레벨 던전 보스 애기곰보다는 무르게) // 필드보스 (들판 북서쪽 끝 FIELD_BOSS 자리에 Lv20 으로): 크고 단단, 피하지는 못함
-  aegom: { name: '애기곰', lv: 10, hp: 900, atk: 52, def: 6, eva: 0.03, crit: 0.1, xp: 220, el: 'ground' }, // 들판 던전 '애기곰의 숲길' 보스 (난이도마다 Lv10·15·20·25): 철필통대장보다 체력이 훨씬 많음
+  chul: { name: '철필통대장', lv: 15, hp: 900, atk: 60, def: 10, eva: 0, crit: 0.1, xp: 450, el: 'ground', el2: 'neutral' }, // 2026-12-13 체력 520 → 900 · 경험치 300 → 450: 메인 퀘스트 8장 '들판의 왕'인데 Lv20 학생 혼자 21대면 쓰러져, 숲 필드보스(같은 레벨 학생 혼자 45~57대)에 가깝게 (같은 레벨 던전 보스 애기곰보다는 무르게) // 필드보스 (들판 북서쪽 끝 FIELD_BOSS 자리에 Lv20 으로): 크고 단단, 피하지는 못함
+  aegom: { name: '애기곰', lv: 10, hp: 900, atk: 52, def: 6, eva: 0.03, crit: 0.1, xp: 220, el: 'neutral', elecRes: 0.6 }, // 들판 던전 '애기곰의 숲길' 보스 (난이도마다 Lv10·15·20·25): 철필통대장보다 체력이 훨씬 많음
   haak: { name: '하악냥', lv: 4, hp: 125, atk: 36, def: 3, eva: 0.15, crit: 0.15, xp: 40, el: 'fire' }, // 고양이: 가장 날쌔고 할퀴기가 매서움
   // 깊은 숲 (Lv20~40, shared/forest.js FOREST_MOBS): 기본 레벨이 높아 들판 몬스터를 같은 레벨로 올린 것과 비슷한 세기
   dotori: { name: '도토리 다람쥐', lv: 20, hp: 360, atk: 95, def: 10, eva: 0.15, crit: 0.1, xp: 150, el: 'grass' }, // 숲 어귀: 작고 날쌤, 도토리를 던짐
@@ -589,46 +610,46 @@ export const MONSTERS = {
   beoseot: { name: '버섯 지우개', lv: 22, hp: 440, atk: 100, def: 12, eva: 0.05, crit: 0.08, xp: 175, el: 'grass' }, // 숲 어귀: 통통 튀며 포자를 뿌림
   ikki: { name: '이끼 나무자', lv: 26, hp: 560, atk: 120, def: 16, eva: 0.03, crit: 0.1, xp: 220, el: 'grass' }, // 이끼 골짜기: 이끼 낀 나무 자, 몸째 휘둘러 내리침
   gaeguri: { name: '개굴이', lv: 27, hp: 500, atk: 125, def: 12, eva: 0.12, crit: 0.08, xp: 225, el: 'water' }, // 이끼 골짜기: 개구리, 폴짝 뛰어 덮침
-  bueong: { name: '부엉이', lv: 28, hp: 480, atk: 135, def: 10, eva: 0.15, crit: 0.15, xp: 230, el: 'neutral' }, // 이끼 골짜기: 퍼덕 날아올라 내리꽂기, 치명타가 잦음
-  bandi: { name: '반딧불이', lv: 33, hp: 560, atk: 150, def: 14, eva: 0.18, crit: 0.1, xp: 290, el: 'electric', grow: DEEP_GROW }, // 반딧불 숲속: 가장 잘 피함, 찌릿
-  saseum: { name: '큰 사슴벌레', lv: 34, hp: 820, atk: 150, def: 26, eva: 0, crit: 0.08, xp: 320, el: 'ground', grow: DEEP_GROW }, // 반딧불 숲속: 가장 단단함, 집게로 집어 던짐
+  bueong: { name: '부엉이', lv: 28, hp: 480, atk: 135, def: 10, eva: 0.15, crit: 0.15, xp: 230, el: 'neutral', el2: 'dark' }, // 이끼 골짜기: 퍼덕 날아올라 내리꽂기, 치명타가 잦음
+  bandi: { name: '반딧불이', lv: 33, hp: 560, atk: 150, def: 14, eva: 0.18, crit: 0.1, xp: 290, el: 'electric', el2: 'light', grow: DEEP_GROW }, // 반딧불 숲속: 가장 잘 피함, 찌릿
+  saseum: { name: '큰 사슴벌레', lv: 34, hp: 820, atk: 150, def: 26, eva: 0, crit: 0.08, xp: 320, el: 'neutral', el2: 'dark', elecRes: 0.6, grow: DEEP_GROW }, // 반딧불 숲속: 가장 단단함, 집게로 집어 던짐
   neukdae: { name: '숲 늑대', lv: 35, hp: 700, atk: 170, def: 18, eva: 0.1, crit: 0.15, xp: 320, el: 'neutral', grow: DEEP_GROW }, // 반딧불 숲속: 둘이 함께 다님, 가장 아프게 물음
   // 깊은 숲 필드보스 (shared/forest.js FOREST_BOSSES): 여럿이 함께 잡는 세기. 같은 레벨 숲 몬스터보다 체력 약 3배
   // 안개 늪 (Lv20~40, shared/swamp.js SWAMP_MOBS): 깊은 숲의 같은 자리 몬스터와 같은 세기, 물이 많아 전기 공격이 유리
-  somgeum: { name: '소금쟁이', lv: 20, hp: 360, atk: 95, def: 10, eva: 0.15, crit: 0.1, xp: 150, el: 'water' }, // 갈대 어귀: 물 위를 쭉 미끄러짐, 가장 날쌤
+  somgeum: { name: '소금쟁이', lv: 20, hp: 360, atk: 95, def: 10, eva: 0.15, crit: 0.1, xp: 150, el: 'water', el2: 'light' }, // 갈대 어귀: 물 위를 쭉 미끄러짐, 가장 날쌤
   ureong: { name: '우렁이', lv: 21, hp: 480, atk: 90, def: 18, eva: 0.02, crit: 0.05, xp: 170, el: 'ground' }, // 갈대 어귀: 단단하고 껍데기에 쏙 숨음
-  akeo: { name: '왕악어', lv: 25, hp: 2400, atk: 135, def: 18, eva: 0.03, crit: 0.12, xp: 950, el: 'water' }, // 안개 늪 던전 '왕악어의 연꽃 늪' 보스 (난이도마다 Lv25·30·35·40): 연꽃 왕관을 쓴 악어, 데굴데굴 굴러 돌진. 2026-12-13 체력 3300 → 2400: 기본 레벨이 엄마곰보다 5 낮아 같은 Lv30 에서 엄마곰(4300)보다 40% 단단했다 (메인 퀘스트 10장에 둘이 함께 나옴)
+  akeo: { name: '왕악어', lv: 25, hp: 2400, atk: 135, def: 18, eva: 0.03, crit: 0.12, xp: 950, el: 'dragon' }, // 안개 늪 던전 '왕악어의 연꽃 늪' 보스 (난이도마다 Lv25·30·35·40): 연꽃 왕관을 쓴 악어, 데굴데굴 굴러 돌진. 2026-12-13 체력 3300 → 2400: 기본 레벨이 엄마곰보다 5 낮아 같은 Lv30 에서 엄마곰(4300)보다 40% 단단했다 (메인 퀘스트 10장에 둘이 함께 나옴)
   dukkeobi: { name: '왕두꺼비', lv: 30, hp: 2700, atk: 150, def: 22, eva: 0, crit: 0.1, xp: 1200, el: 'ground' }, // 버들 웅덩이 남쪽 연잎 못의 필드보스 (shared/swamp.js SWAMP_TOAD): 물감통 대장과 같은 세기, 혀로 끌어당기고 귀샘 독으로 중독 (풀에 약함)
-  manyeon: { name: '늪지기 만년필', lv: 40, hp: 3900, atk: 230, def: 24, eva: 0.05, crit: 0.15, xp: 2000, el: 'water' }, // 안개 늪 서쪽 끝 잉크 웅덩이의 필드보스 (shared/swamp.js SWAMP_BOSS): 늑대 우두머리와 같은 세기, 전기에 약함
-  gamul: { name: '가물치', lv: 26, hp: 560, atk: 120, def: 16, eva: 0.03, crit: 0.1, xp: 220, el: 'water' }, // 버들 웅덩이: 진흙 속에 숨었다가 튀어 올라 덮침
+  manyeon: { name: '늪지기 만년필', lv: 40, hp: 3900, atk: 230, def: 24, eva: 0.05, crit: 0.15, xp: 2000, el: 'water', el2: 'dark' }, // 안개 늪 서쪽 끝 잉크 웅덩이의 필드보스 (shared/swamp.js SWAMP_BOSS): 늑대 우두머리와 같은 세기, 전기에 약함
+  gamul: { name: '가물치', lv: 26, hp: 560, atk: 120, def: 16, eva: 0.03, crit: 0.1, xp: 220, el: 'water', el2: 'dark' }, // 버들 웅덩이: 진흙 속에 숨었다가 튀어 올라 덮침
   waegari: { name: '왜가리', lv: 27, hp: 500, atk: 125, def: 12, eva: 0.12, crit: 0.15, xp: 225, el: 'neutral' }, // 버들 웅덩이: 긴 부리로 멀리 콕, 치명타가 잦음
-  meok: { name: '먹물 벼루', lv: 28, hp: 480, atk: 135, def: 10, eva: 0.08, crit: 0.08, xp: 230, el: 'water' }, // 버들 웅덩이: 벼루(학용품)에서 먹물을 쏨
+  meok: { name: '먹물 벼루', lv: 28, hp: 480, atk: 135, def: 10, eva: 0.08, crit: 0.08, xp: 230, el: 'water', el2: 'dark' }, // 버들 웅덩이: 벼루(학용품)에서 먹물을 쏨
   jangeo: { name: '찌릿 장어', lv: 33, hp: 560, atk: 150, def: 14, eva: 0.18, crit: 0.1, xp: 290, el: 'electric', grow: DEEP_GROW }, // 안개 수렁: 가장 잘 피함, 찌릿
   geobuk: { name: '바위 거북', lv: 34, hp: 820, atk: 150, def: 26, eva: 0, crit: 0.08, xp: 320, el: 'ground', grow: DEEP_GROW }, // 안개 수렁: 가장 단단함, 바위인 척하다 기습
   geomi: { name: '테이프 거미', lv: 35, hp: 700, atk: 170, def: 18, eva: 0.1, crit: 0.15, xp: 320, el: 'neutral', grow: DEEP_GROW }, // 안개 수렁: 투명 테이프(학용품) 거미, 둘이 함께 다님
   mulpul: { name: '물풀이', lv: 22, hp: 440, atk: 100, def: 12, eva: 0.05, crit: 0.08, xp: 175, el: 'grass' }, // 갈대 어귀: 물풀 통이자 물풀, 끈적 풀을 찍 쏨
   // 모래바람 사막 (Lv40~50, shared/desert.js DESERT_MOBS · docs/사막_몬스터_설계.md 1장)
   yeou: { name: '사막여우', lv: 40, hp: 720, atk: 275, def: 16, eva: 0.15, crit: 0.1, xp: 480, el: 'neutral', grow: DESERT_GROW }, // 모래 언덕 어귀: 귀가 몸만 함, 모래를 뿌려 눈을 가림
-  jeongal: { name: '컴퍼스 전갈', lv: 41, hp: 1020, atk: 265, def: 28, eva: 0.02, crit: 0.1, xp: 520, el: 'ground', grow: DESERT_GROW }, // 어귀: 가장 단단함, 꼬리 컴퍼스(학용품)로 동그라미를 그음
+  jeongal: { name: '컴퍼스 전갈', lv: 41, hp: 1020, atk: 265, def: 28, eva: 0.02, crit: 0.1, xp: 520, el: 'ground', el2: 'dark', grow: DESERT_GROW }, // 어귀: 가장 단단함, 꼬리 컴퍼스(학용품)로 동그라미를 그음
   seonin: { name: '선인장 연필꽂이', lv: 42, hp: 900, atk: 285, def: 20, eva: 0, crit: 0.08, xp: 520, el: 'grass', grow: DESERT_GROW }, // 어귀: 색연필 가시(학용품)를 세 갈래로 쏨
   ttat: { name: '스포이트 땃쥐', lv: 43, hp: 790, atk: 305, def: 16, eva: 0.18, crit: 0.1, xp: 560, el: 'water', grow: DESERT_GROW }, // 어귀 끝: 코가 스포이트(과학실), 가장 잘 피하고 물방울을 똑똑똑
-  domabaem: { name: '색종이 도마뱀', lv: 44, hp: 850, atk: 315, def: 18, eva: 0.12, crit: 0.1, xp: 590, el: 'fire', grow: DESERT_GROW }, // 골짜기: 목도리가 색종이(학용품), 활짝 펴고 불꽃을 뿜음
+  domabaem: { name: '색종이 도마뱀', lv: 44, hp: 850, atk: 315, def: 18, eva: 0.12, crit: 0.1, xp: 590, el: 'fire', el2: 'dragon', grow: DESERT_GROW }, // 골짜기: 목도리가 색종이(학용품), 활짝 펴고 불꽃을 뿜음
   sapo: { name: '사포 가오리', lv: 45, hp: 980, atk: 320, def: 22, eva: 0.08, crit: 0.08, xp: 620, el: 'electric', grow: DESERT_GROW }, // 골짜기: 등이 사포(학용품), 모래에 숨었다가 스쳐 지나가며 감전
   doksuri: { name: '빙빙 독수리', lv: 46, hp: 900, atk: 340, def: 18, eva: 0.15, crit: 0.15, xp: 630, el: 'neutral', grow: DESERT_GROW }, // 골짜기: 하늘에서 그림자를 드리우다 내리꽂음
-  sanyang: { name: '각도기 산양', lv: 47, hp: 1280, atk: 335, def: 30, eva: 0.03, crit: 0.1, xp: 710, el: 'ground', grow: DESERT_GROW }, // 골짜기 끝: 뿔이 각도기(학용품), 바닥에 뜬 각도만큼 들이받음
+  sanyang: { name: '각도기 산양', lv: 47, hp: 1280, atk: 335, def: 30, eva: 0.03, crit: 0.1, xp: 710, el: 'neutral', elecRes: 0.6, grow: DESERT_GROW }, // 골짜기 끝: 뿔이 각도기(학용품), 바닥에 뜬 각도만큼 들이받음
   kobeura: { name: '돋보기 코브라', lv: 47, hp: 980, atk: 360, def: 20, eva: 0.08, crit: 0.12, xp: 690, el: 'fire', grow: DESERT_GROW }, // 유적: 펼친 목덜미가 돋보기(과학실), 햇빛을 모아 빛점으로 쏨
-  soettong: { name: '지우개 쇠똥구리', lv: 48, hp: 1320, atk: 350, def: 32, eva: 0, crit: 0.08, xp: 740, el: 'ground', grow: DESERT_GROW }, // 유적: 지우개 가루(학용품)를 뭉친 큰 공을 굴림, 가장 단단함
-  jakal: { name: '석상 자칼', lv: 49, hp: 1120, atk: 385, def: 24, eva: 0.1, crit: 0.15, xp: 750, el: 'neutral', grow: DESERT_GROW }, // 유적: 석상인 척하다 둘이 함께 깨어남
-  mira: { name: '두루마리 미라냥', lv: 50, hp: 1260, atk: 380, def: 24, eva: 0.05, crit: 0.08, xp: 790, el: 'grass', grow: DESERT_GROW }, // 유적 끝: 두루마리 휴지로 감은 고양이, 펼쳤다 되감음
-  sorage: { name: '나침반 소라게', lv: 42, hp: 4300, atk: 245, def: 26, eva: 0, crit: 0.1, xp: 2300, el: 'water' }, // 어귀 필드보스 (shared/desert.js DESERT_CRAB): 묻힌 배에서 주운 나침반 껍데기, 방향을 읽는 기믹
-  julja: { name: '줄자 모래지렁이', lv: 45, hp: 5000, atk: 275, def: 24, eva: 0.03, crit: 0.12, xp: 2700, el: 'ground' }, // 골짜기 필드보스 (shared/desert.js DESERT_WORM): 몸이 줄자, 길이를 읽는 보스
-  sphinx: { name: '수수께끼 스핑크스', lv: 50, hp: 6200, atk: 320, def: 30, eva: 0, crit: 0.12, xp: 3400, el: 'neutral' }, // 유적 필드보스 (shared/desert.js DESERT_SPHINX): 수수께끼(shared/riddles.js)를 내는 돌 고양이
-  gaemi: { name: '모래시계 개미귀신', lv: 45, hp: 9600, atk: 400, def: 26, eva: 0, crit: 0.1, xp: 3600, el: 'ground', grow: DESERT_BOSS_GROW }, // 모래시계 굴 보스 (shared/dungeon.js DUNGEONS[3]): 개미지옥 한가운데에 묻혀 모래를 안팎으로 흘림
+  soettong: { name: '지우개 쇠똥구리', lv: 48, hp: 1320, atk: 350, def: 32, eva: 0, crit: 0.08, xp: 740, el: 'ground', el2: 'light', grow: DESERT_GROW }, // 유적: 지우개 가루(학용품)를 뭉친 큰 공을 굴림, 가장 단단함
+  jakal: { name: '석상 자칼', lv: 49, hp: 1120, atk: 385, def: 24, eva: 0.1, crit: 0.15, xp: 750, el: 'neutral', el2: 'dark', grow: DESERT_GROW }, // 유적: 석상인 척하다 둘이 함께 깨어남
+  mira: { name: '두루마리 미라냥', lv: 50, hp: 1260, atk: 380, def: 24, eva: 0.05, crit: 0.08, xp: 790, el: 'neutral', el2: 'dark', grow: DESERT_GROW }, // 유적 끝: 두루마리 휴지로 감은 고양이, 펼쳤다 되감음
+  sorage: { name: '나침반 소라게', lv: 42, hp: 4300, atk: 245, def: 26, eva: 0, crit: 0.1, xp: 2300, el: 'water', el2: 'ground' }, // 어귀 필드보스 (shared/desert.js DESERT_CRAB): 묻힌 배에서 주운 나침반 껍데기, 방향을 읽는 기믹
+  julja: { name: '줄자 모래지렁이', lv: 45, hp: 5000, atk: 275, def: 24, eva: 0.03, crit: 0.12, xp: 2700, el: 'dragon', elecRes: 0.6 }, // 골짜기 필드보스 (shared/desert.js DESERT_WORM): 몸이 줄자, 길이를 읽는 보스
+  sphinx: { name: '수수께끼 스핑크스', lv: 50, hp: 6200, atk: 320, def: 30, eva: 0, crit: 0.12, xp: 3400, el: 'neutral', el2: 'light' }, // 유적 필드보스 (shared/desert.js DESERT_SPHINX): 수수께끼(shared/riddles.js)를 내는 돌 고양이
+  gaemi: { name: '모래시계 개미귀신', lv: 45, hp: 9600, atk: 400, def: 26, eva: 0, crit: 0.1, xp: 3600, el: 'ground', el2: 'neutral', grow: DESERT_BOSS_GROW }, // 모래시계 굴 보스 (shared/dungeon.js DUNGEONS[3]): 개미지옥 한가운데에 묻혀 모래를 안팎으로 흘림
   parao: { name: '파라오 고양이', lv: 49, hp: 11000, atk: 460, def: 26, eva: 0.03, crit: 0.12, xp: 4600, el: 'fire', grow: DESERT_BOSS_GROW }, // 모래 피라미드 보스 (shared/dungeon.js DUNGEONS[4]): 손님을 시험하는 고양이 왕. 한낮의 해를 부름
   mulgam: { name: '물감통 대장', lv: 30, hp: 2700, atk: 150, def: 20, eva: 0, crit: 0.1, xp: 1200, el: 'water' }, // 이끼 골짜기 끝 웅덩이: 물감을 뿌려 느리게 하고 웅덩이를 남김 (전기에 약함)
-  udu: { name: '늑대 우두머리', lv: 40, hp: 3900, atk: 230, def: 24, eva: 0.05, crit: 0.15, xp: 2000, el: 'neutral' }, // 가장 깊은 공터: 숲에서 가장 센 필드보스, 일직선으로 달려들어 물고 늑대를 부름
-  daram: { name: '대왕 다람쥐', lv: 25, hp: 3300, atk: 135, def: 16, eva: 0.05, crit: 0.12, xp: 950, el: 'grass' }, // 옛 깊은 숲 던전 '도토리 굴' 보스 (던전은 없앰 · 몸·싸움 코드와 황금 도토리 부산물 이름표로 남김): 볼이 빵빵한 큰 다람쥐, 도토리 더미에 숨는다
-  eomgom: { name: '엄마곰', lv: 30, hp: 4300, atk: 175, def: 20, eva: 0.02, crit: 0.1, xp: 1300, el: 'ground' }, // 깊은 숲 던전 '엄마곰의 굴' 보스 (난이도마다 Lv30·35·40·45): 애기곰보다 크고 느리지만 한 대가 아픔
+  udu: { name: '늑대 우두머리', lv: 40, hp: 3900, atk: 230, def: 24, eva: 0.05, crit: 0.15, xp: 2000, el: 'neutral', el2: 'dark' }, // 가장 깊은 공터: 숲에서 가장 센 필드보스, 일직선으로 달려들어 물고 늑대를 부름
+  daram: { name: '대왕 다람쥐', lv: 25, hp: 3300, atk: 135, def: 16, eva: 0.05, crit: 0.12, xp: 950, el: 'grass', el2: 'neutral' }, // 옛 깊은 숲 던전 '도토리 굴' 보스 (던전은 없앰 · 몸·싸움 코드와 황금 도토리 부산물 이름표로 남김): 볼이 빵빵한 큰 다람쥐, 도토리 더미에 숨는다
+  eomgom: { name: '엄마곰', lv: 30, hp: 4300, atk: 175, def: 20, eva: 0.02, crit: 0.1, xp: 1300, el: 'neutral', elecRes: 0.6 }, // 깊은 숲 던전 '엄마곰의 굴' 보스 (난이도마다 Lv30·35·40·45): 애기곰보다 크고 느리지만 한 대가 아픔
 };
 // 레벨이 다른 몬스터: 위 값은 그 종류의 기본 레벨(lv) 값이고, 레벨이 그보다 1 높을 때마다
 //   체력 +16% · 공격력 +13% · 방어력 +0.6 · 경험치 +20% (기본 값에 더해 감, 회피·치명타는 그대로)
@@ -1386,20 +1407,22 @@ export const PLAYER_STATUS = ['stun', 'slow', 'bleed', 'shock', 'poison', 'dizzy
 export const BOSS_KINDS = new Set(['chul', 'aegom', 'akeo', 'manyeon', 'dukkeobi', 'sorage', 'julja', 'sphinx', 'gaemi', 'parao', 'mulgam', 'udu', 'daram', 'eomgom']);
 // 처형 (SKILLS.execute): 남은 체력이 이 값 이하면 처형할 수 있다 · hpMax: 몬스터 전체 체력 · atk: 내 한 대 공격력
 export const executeAt = (hpMax, atk, boss = false) => Math.max(hpMax * (boss ? SKILLS.execute.bossCut : SKILLS.execute.hpCut), atk * SKILLS.execute.atkCut);
+export const monEls = (kind) => { const m = MONSTERS[kind]; return m ? [m.el ?? 'neutral', ...(m.el2 ? [m.el2] : [])] : []; }; // 몬스터 속성 하나 또는 둘
+const elRes = (table, kind, el) => Math.max(table[el] ?? 0, table[MONSTERS[kind]?.el2] ?? 0); // 이중 속성이면 더 잘 버티는 쪽
 export const FIRE_RES_EL = { fire: 0.6, water: 0.3 };
-export const fireRes = (kind, el = MONSTERS[kind]?.el) => Math.min(0.9, Math.max(MONSTERS[kind]?.fireRes ?? FIRE_RES_EL[el] ?? 0, BOSS_KINDS.has(kind) ? 0.4 : 0));
+export const fireRes = (kind, el = MONSTERS[kind]?.el) => Math.min(0.9, Math.max(MONSTERS[kind]?.fireRes ?? elRes(FIRE_RES_EL, kind, el), BOSS_KINDS.has(kind) ? 0.4 : 0));
 // 화상 굴리기: fireAtk 불 속성 공격력(0.445 = +44.5%) · res 화염 내성 → { chance, time } (불 속성 공격력이 높을수록 잘·오래, 내성이 높을수록 덜·짧게)
 export function burnRoll(fireAtk = 0, res = 0) { return statusRoll(STATUS.burn, fireAtk, res); }
 // 빙결 내성 (0 ~ 0.9): 빙결이 걸릴 확률과 시간을 이만큼 줄인다. 얼음 몬스터 0.6 · 물 몬스터 0.2 · 필드보스·던전 보스 0.5 (더 큰 쪽)
 export const ICE_RES_EL = { ice: 0.6, water: 0.2 };
-export const iceRes = (kind, el = MONSTERS[kind]?.el) => Math.min(0.9, Math.max(MONSTERS[kind]?.iceRes ?? ICE_RES_EL[el] ?? 0, BOSS_KINDS.has(kind) ? 0.5 : 0));
+export const iceRes = (kind, el = MONSTERS[kind]?.el) => Math.min(0.9, Math.max(MONSTERS[kind]?.iceRes ?? elRes(ICE_RES_EL, kind, el), BOSS_KINDS.has(kind) ? 0.5 : 0));
 // 빙결 굴리기: iceAtk 얼음 속성 공격력 · res 빙결 내성 → { chance, time } (화상과 같은 셈)
 // chill: 한기(빙결술사 Lv 40)를 배웠으면 확률·시간이 늘고 시간 한도도 SKILLS.chill.cap 초로
 export function freezeRoll(iceAtk = 0, res = 0, chill = false) { const C = SKILLS.chill; return chill ? statusRoll(STATUS.freeze, iceAtk, res, C.odds, C.last, C.cap) : statusRoll(STATUS.freeze, iceAtk, res); }
 export const FREEZE_MAX = Math.max(STATUS.freeze.max, SKILLS.chill.cap); // 서버가 믿어 주는 가장 긴 빙결 (초)
-// 전기 내성 (0 ~ 0.9): 감전이 걸릴 확률과 시간을 이만큼 줄인다. 전기 몬스터 0.6 · 땅 몬스터 0.6 (전기를 막는다) · 필드보스·던전 보스 0.5 (더 큰 쪽)
+// 전기 내성 (0 ~ 0.9): 감전이 걸릴 확률과 시간을 이만큼 줄인다. 전기 몬스터 0.6 · 땅 몬스터 0.6 (전기를 막는다) · 따로 정한 몬스터는 MONSTERS elecRes · 필드보스·던전 보스 0.5 (더 큰 쪽)
 export const ELEC_RES_EL = { electric: 0.6, ground: 0.6 };
-export const elecRes = (kind, el = MONSTERS[kind]?.el) => Math.min(0.9, Math.max(MONSTERS[kind]?.elecRes ?? ELEC_RES_EL[el] ?? 0, BOSS_KINDS.has(kind) ? 0.5 : 0));
+export const elecRes = (kind, el = MONSTERS[kind]?.el) => Math.min(0.9, Math.max(MONSTERS[kind]?.elecRes ?? elRes(ELEC_RES_EL, kind, el), BOSS_KINDS.has(kind) ? 0.5 : 0));
 // 감전 굴리기: elecAtk 전기 속성 공격력 · res 전기 내성 → { chance, time } (화상·빙결과 같은 셈)
 export function shockRoll(elecAtk = 0, res = 0) { return statusRoll(STATUS.shock, elecAtk, res); }
 // 정전기 (전격술사 Lv 40): 감전이 곁의 적에게 번질 확률. 그 적의 전기 내성(res)만큼 줄어든다

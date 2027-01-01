@@ -9,7 +9,7 @@ export const BANDI_MOTIONS = {
   walk: { label: '날기 (둥실)', loop: true },
   glow: { label: '반짝반짝 빙그르르', dur: 2.4 },
   attack: { label: '공격 (찌릿 들이받기)', dur: 1.4 },
-  skill: { label: '스킬 (찌릿 번개 고리)', dur: 2.6 },
+  skill: { label: '스킬 (찌릿 빛 고리)', dur: 2.6 },
   air: { label: '숲 나들이 (높이 날기)', loop: true }, // 부엉이처럼 숲을 날아다님: 높이·빠르기는 게임이 setAir 로 (plaza-monsters.js)
   perch: { label: '나무 위에 앉아 쉬기', loop: true }, // 나뭇가지에 내려앉아 날개 접고 등불만 깜박 // 0.8초에 번쩍 → 1.5초 불이 꺼져 지침 (monskill.js SKILL_HIT)
 };

@@ -54,6 +54,7 @@ assert.equal(cannotMagic('bearMail', 'water', { ...base, magic: 5, mg: { bearMai
 assert.equal(resistPct(10), 12);
 assert.deepEqual(pickParts(bag, 'water', 10), [['loot_crayon', 7], ['loot_ink', 3]]);
 for (const el of RESIST_ELS) assert.ok(RESIST_PARTS[el].length >= 2, el);
+assert.ok(RESIST_ELS.includes('light') && !RESIST_ELS.includes('dragon') && !RESIST_ELS.includes('ice'), '그 속성으로 때리는 몬스터가 있어야 내성이 있다');
 for (const a of ARMORS) assert.ok(magicCost(a.id, 'fire').parts > 0 && magicCost(a.id, 'fire').price >= 100);
 for (const w of WEAPONS) assert.ok(magicCost(w, 'fire', 10).price * 2 >= magicCost(w, 'fire', 1).price && magicCost(w, 'fire').rune === 'rune_fire');
 
@@ -96,10 +97,12 @@ assert.ok(Math.abs(withWeaponUp({ neutral: 0 }, nm, 'woodSword').neutral - 2 * U
 assert.deepEqual([resistPct(1, 'neutral'), resistPct(10, 'neutral')], [3, 6]);
 assert.ok(Math.abs(armorBonus(['bearMail'], {}, magicResist(nm)).resist.neutral - 0.04) < 1e-9);
 
-// 룬: 몬스터 속성 룬 · 어둠은 어둠 기술을 쓰는 몬스터 · 아주 낮은 확률
+// 룬: 몬스터 속성 룬 (이중 속성이면 둘을 따로) · 어둠은 더 드물게 · 아주 낮은 확률
 assert.equal(runeOfKill('nalgae', false, () => 0), 'rune_grass');
 assert.equal(runeOfKill('gugu', false, () => 0), 'rune_neutral');
-assert.deepEqual([runeOfKill('bueong', false, () => 0), runeOfKill('bueong', false, () => 0.001)], ['rune_dark', 'rune_neutral']);
+const rolls = (...v) => () => v.shift(); // 차례로 나오는 주사위
+assert.deepEqual([runeOfKill('bueong', false, () => 0), runeOfKill('bueong', false, rolls(0.5, 0.0005)), runeOfKill('bueong', false, rolls(0.5, 0.001))], ['rune_neutral', 'rune_dark', null]);
+assert.equal(runeOfKill('bandi', false, rolls(0.5, 0.001)), 'rune_light');
 assert.equal(runeOfKill('nalgae', false, () => 0.01), null);
 assert.equal(runeOfKill('nope', false, () => 0), null);
 for (const k in MONSTERS) assert.ok(runeOfKill(k, true, () => 0), k);

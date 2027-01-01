@@ -256,16 +256,26 @@ assert.ok(abilitiesOf(statsOf(10, 'archer'), 10, 'archer').spread < abilitiesOf(
   assert.equal(shareXp(() => 20, new Map(), new Map()).size, 0);
 }
 console.log('world.check (스텟): ok');
-// 속성: 앞이 뒤에 강하다 (물 → 불 → 풀·얼음, 풀 → 땅 → 전기 → 물, 얼음 → 용 → 어둠 → 노말)
+// 속성: 2배(ELEM_BEATS)와 반(ELEM_DULL)은 따로 정한 표 · 이중 속성은 두 배수를 곱한다 (docs/속성_상성.md)
 {
-  const { elemMult, ELEMENTS, ELEM_BEATS, MONSTERS: M } = await import('./world.js');
+  const { elemMult, monEls, fireRes, iceRes, elecRes, JOB2, ELEMENTS, ELEM_BEATS, ELEM_DULL, MONSTERS: M } = await import('./world.js');
   assert.equal(elemMult('fire', 'grass'), 2); assert.equal(elemMult('fire', 'ice'), 2); assert.equal(elemMult('fire', 'water'), 0.5);
   assert.equal(elemMult('water', 'fire'), 2); assert.equal(elemMult('electric', 'water'), 2); assert.equal(elemMult('ground', 'electric'), 2);
   assert.equal(elemMult('grass', 'ground'), 2); assert.equal(elemMult('ice', 'dragon'), 2); assert.equal(elemMult('dragon', 'dark'), 2);
-  assert.equal(elemMult('dark', 'neutral'), 2); assert.equal(elemMult('neutral', 'dark'), 0.5);
+  assert.equal(elemMult('dark', 'neutral'), 2); assert.equal(elemMult('neutral', 'dark'), 1);
   assert.equal(elemMult('neutral', 'neutral'), 1); assert.equal(elemMult('fire', 'fire'), 1); assert.equal(elemMult('fire', 'ground'), 1);
   assert.equal(elemMult(), 1);
-  for (const [a, list] of Object.entries(ELEM_BEATS)) { assert.ok(ELEMENTS[a]); for (const d of list) assert.ok(ELEMENTS[d]); }
+  // 이중 속성: 4배 · 1배(2배와 반) · 반의 반
+  assert.equal(elemMult('dragon', 'water', 'dark'), 4); assert.equal(elemMult('fire', 'grass', 'dragon'), 1); assert.equal(elemMult('dragon', 'electric', 'light'), 0.25); assert.equal(elemMult('dark', 'neutral', 'dark'), 1);
+  // 균형: 노말 말고는 모두 셋에게 2배 · 둘에게 반, 겹치지 않고, 어느 속성이든 약점이 있다
+  for (const T of [ELEM_BEATS, ELEM_DULL]) for (const [a, list] of Object.entries(T)) { assert.ok(ELEMENTS[a]); assert.equal(new Set(list).size, T === ELEM_BEATS ? 3 : 2, a); for (const d of list) assert.ok(ELEMENTS[d]); }
+  for (const e of Object.keys(ELEMENTS)) { assert.ok(e === 'neutral' ? !ELEM_BEATS[e] && !ELEM_DULL[e] : !ELEM_BEATS[e].some((d) => ELEM_DULL[e].includes(d)), e); assert.ok(Object.values(ELEM_BEATS).some((l) => l.includes(e)), `${e} 약점`); }
+  // 몬스터 속성: 있는 속성이고 둘이 서로 다르다 · 속성을 못 바꾸는 마법사 2차 직업이 반의 반만 들어가는 몬스터는 없다
+  for (const k in M) {
+    const E = monEls(k); assert.ok(E.length === new Set(E).size && E.every((e) => ELEMENTS[e]), k);
+    for (const J of Object.values(JOB2)) if (J.base === 'mage' && J.el) assert.ok(elemMult(J.el, ...E) >= 0.5, `${J.name ?? J.el} → ${M[k].name}`);
+  }
+  assert.deepEqual([fireRes('meok'), iceRes('meok'), fireRes('domabaem'), elecRes('bandi'), elecRes('soettong'), elecRes('saseum')], [0.3, 0.2, 0.6, 0.6, 0.6, 0.6]); // 이중 속성이면 더 잘 버티는 쪽
   for (const [k, m] of Object.entries(M)) assert.ok(ELEMENTS[m.el], `${k} 속성`);
   console.log('world.check (속성): ok');
 }

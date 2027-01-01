@@ -1505,16 +1505,16 @@ function rollHit(mine = false, mon = null, crit = 0, critDmg = 0) { // crit: 더
 const atkOf = (mine, weapon, el = 'neutral') => (mine ? (ab.attack[weaponStat(weapon, myJob)] + weaponAtk(weapon, myUp) + enhAtk(weapon, myUp, myEn[weapon]) + (myBless?.atk ?? 0) + (ab.atkAdd ?? 0) + (el === 'neutral' ? 0 : ab.elemAdd ?? 0)) * ab.dmg : STAT.hit) * (WEAPON_MULT[weapon] ?? 1); // 돌 무기는 공격력을 더한다 (shared/world.js weaponAtk)
 // 피해 숫자: 공격 속성의 색 (ELEMENTS color, 노말은 하얀색), 치명타(k > 1)면 그 속성의 더 진한 색(deep)에 '!' · 빗나가면 '빗나감'
 // dmg: 실제로 깎인 체력 (방어력까지 뺀 것) · em: 속성 배수 (elemMult) · el: 공격 속성
-// 글은 붙이지 않고 크기로만 알린다: 약점을 찌르면(2배) 크게, 상대가 강하면(반감) 작게. 치명타도 크게
+// 글은 붙이지 않고 크기로만 알린다: 약점을 찌르면(2배) 크게, 두 속성이 다 약하면(4배) 더 크게, 상대가 강하면(반·반의 반) 작게. 치명타도 크게
 function showDamage(dmg, k, x, y, z, em = 1, el = 'neutral') {
   const n = Math.max(1, Math.round(dmg));
   if (!k) { FX.damage('빗나감', x, y, z, '#d8d0c4'); return; }
   const E = ELEMENTS[el] ?? ELEMENTS.neutral;
-  const size = (k > 1 ? 1.4 : 1) * (em > 1 ? 1.4 : em < 1 ? 0.7 : 1);
+  const size = (k > 1 ? 1.4 : 1) * (em > 2 ? 1.75 : em > 1 ? 1.4 : em < 0.5 ? 0.55 : em < 1 ? 0.7 : 1);
   FX.damage(k > 1 ? `${n}!` : `${n}`, x, y, z, k > 1 ? E.deep : E.color, size);
 }
 // 몬스터를 칠 때 속성 배수: 공격 속성(el, 없으면 노말) → 몬스터 속성 (shared/world.js ELEM_BEATS)
-const elemOn = (mon, el = 'neutral') => elemMult(el, mon?.stats?.el ?? 'neutral');
+const elemOn = (mon, el = 'neutral') => elemMult(el, mon?.stats?.el ?? 'neutral', mon?.stats?.el2);
 // 내 무기 공격의 속성: 마법사 2차 직업은 직업 속성(화염술사 불 …) · 그 밖은 그 무기에 마법탑에서 부여한 속성
 const myEl = (weapon = TOOLS[local.tool]) => weaponEl(myJ2, myMg, weapon);
 // 내 속성 공격력: 능력치 + 그 무기의 속성 강화

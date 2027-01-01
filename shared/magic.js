@@ -10,7 +10,8 @@
 // - 룬은 몬스터 사냥·던전 보상 상자·생활에서 아주 낮은 확률로 나온다 (runeOf…)
 // - 무기가 부서지거나 팔고 버리면 부여도 사라진다. 곰 무기로 바꾸는 것은 같은 무기라 그대로 남는다
 // 서버 Player.mg = 무기 'id:속성' · 'id:속성:강화 단계' · 방어구 'id:속성:내성%' 를 쉼표로 ('woodSword:fire:2,bearMail:water:8')
-import { ELEMENTS, ELEM_BEATS, MONSTERS, WEAPONS, JOB2, JOB2_TOOL, ELEM_ATK_MAX } from './world.js';
+import { ELEMENTS, MONSTERS, monEls, elemMult, WEAPONS, JOB2, JOB2_TOOL, ELEM_ATK_MAX } from './world.js';
+import { MON_SKILLS } from './monskill.js';
 import { RECIPES, MONEY, makePrice, LACK, lvGa, bagRoom } from './shop.js';
 import { ARMOR_BY_ID } from './armor.js';
 import { LOOT } from './loot.js';
@@ -20,7 +21,7 @@ import { eun } from './josa.js';
 export { RUNES, RUNE_BY_EL };
 export const MAGIC_MAX = 10;
 // 속성 → 다룰 수 있는 마법탑 레벨 (전기가 처음인 까닭: 예전 장어 가죽 전기 손잡이 대신 받은 전기 룬을 곧바로 쓸 수 있게)
-export const MAGIC_OPEN = { neutral: 1, electric: 1, fire: 1, water: 2, grass: 3, ground: 4, ice: 6, dark: 7, dragon: 9 };
+export const MAGIC_OPEN = { neutral: 1, electric: 1, fire: 1, water: 2, grass: 3, ground: 4, ice: 6, dark: 7, light: 8, dragon: 9 };
 // 방어구 한 벌에 부여하는 내성 % (마법탑 레벨 1~10)
 export const RESIST_PCT = [6, 6, 6, 6, 8, 8, 8, 10, 10, 12];
 // 노말 내성은 절반: 몬스터의 보통 공격이 모두 노말이라 다른 내성보다 훨씬 자주 든다
@@ -31,9 +32,10 @@ const HALF_LV = 10; // 이 레벨부터 부여하는 돈이 절반
 export const magicKind = (id) => (WEAPONS.includes(id) ? 'weapon' : Object.hasOwn(ARMOR_BY_ID, id) ? 'armor' : null);
 
 // ── 내성 재료: 그 속성 몬스터의 부산물 (보스 것은 빼고 아무 것이나 섞어서) ──
-// 부엉이·먹물 벼루는 어둠 기술을 쓰므로 어둠 내성 재료로도 친다. 얼음·용은 그 속성으로 때리는 몬스터가 아직 없어 내성이 없다
-const DARK_MON = ['bueong', 'meok'];
-export const RESIST_PARTS = Object.fromEntries(Object.keys(MAGIC_OPEN).map((el) => [el, LOOT.filter((l) => l.mon && !l.boss && (el === 'dark' ? DARK_MON.includes(l.mon) : (MONSTERS[l.mon].el ?? 'neutral') === el)).map((l) => l.id)]));
+// 몸 속성(이중 속성이면 둘 다)과 기술 속성을 모두 친다. 그 속성 기술로 때리는 몬스터가 없으면 막을 것이 없으므로 내성도 없다 (지금은 얼음·용)
+const hits = (el) => el === 'neutral' || Object.values(MON_SKILLS).some((s) => s.el === el);
+const partOf = (el) => (l) => l.mon && !l.boss && (monEls(l.mon).includes(el) || MON_SKILLS[l.mon]?.el === el);
+export const RESIST_PARTS = Object.fromEntries(Object.keys(MAGIC_OPEN).map((el) => [el, hits(el) ? LOOT.filter(partOf(el)).map((l) => l.id) : []]));
 export const RESIST_ELS = Object.keys(MAGIC_OPEN).filter((el) => RESIST_PARTS[el].length);
 const PART_N = { wood: 6, field: 8, bear: 10, forest: 12, swamp: 15, desert: 20 };
 export const partCount = (bag, el) => RESIST_PARTS[el].reduce((n, id) => n + (bag?.get(id) ?? 0), 0);
@@ -47,8 +49,8 @@ export function pickParts(bag, el, n) {
   return out;
 }
 
-// 이 속성에 약한 몬스터가 지금 있나 (창에서 알려 준다: 얼음은 용, 용은 어둠 몬스터가 나와야 두 배)
-export const hasPrey = (el) => Object.values(MONSTERS).some((m) => ELEM_BEATS[el]?.includes(m.el ?? 'neutral'));
+// 이 속성에 약한 몬스터가 지금 있나 (창에서 알려 준다)
+export const hasPrey = (el) => Object.values(MONSTERS).some((m) => elemMult(el, m.el, m.el2) > 1);
 
 // ── 속성 강화 ──
 export const UP_MAX = 5;
@@ -158,8 +160,8 @@ export function cannotClear(id, { own = [], mg = {}, magic = 0, shop = 0, bag, b
 }
 
 // ── 룬이 나올 확률 ── (모두 아주 낮게, 학생마다 따로 굴린다)
-export const RUNE_KILL = 0.002; // 속성 몬스터 한 마리: 그 속성 룬
-export const RUNE_KILL_DARK = 0.0007; // 어둠 기술을 쓰는 몬스터(DARK_MON) 한 마리: 어둠 룬도 따로 (노말에 두 배라 가장 귀하다)
+export const RUNE_KILL = 0.002; // 속성 몬스터 한 마리: 그 속성 룬 (이중 속성이면 두 룬을 따로 굴린다)
+export const RUNE_KILL_DARK = 0.0007; // 어둠 룬만 더 드물게 (노말에 두 배라 가장 귀하다)
 export const RUNE_BOSS = 0.03; // 필드보스: 그 속성 룬
 export const RUNE_DUNGEON = [0.03, 0.05, 0.07, 0.1]; // 던전 보상 상자: 난이도마다
 // 생활 한 번: 찍고 줍는 빠르기에 맞춰, 어느 것이든 꼬박 한 시간 반쯤 하면 하나 (벌목·채광은 1초에 한 번, 낚시·곤충은 15초에 하나쯤이라 확률이 다르다)
@@ -173,7 +175,7 @@ export const LIFE_RUNE = {
   flower: [['grass', 7], ['water', 3]],
   fossil: [['ground', 6], ['dragon', 4]],
 };
-const DUNGEON_RUNE = [['neutral', 13], ['fire', 13], ['water', 13], ['grass', 13], ['ground', 13], ['electric', 13], ['ice', 9], ['dark', 7], ['dragon', 6]];
+const DUNGEON_RUNE = [['neutral', 13], ['fire', 13], ['water', 13], ['grass', 13], ['ground', 13], ['electric', 13], ['ice', 9], ['light', 9], ['dark', 7], ['dragon', 6]];
 function pickEl(list, rand) {
   let r = rand() * list.reduce((n, [, w]) => n + w, 0);
   return RUNE_BY_EL[(list.find(([, w]) => (r -= w) < 0) ?? list[0])[0]].id;
@@ -181,8 +183,8 @@ function pickEl(list, rand) {
 // 모두 룬 id 또는 null
 export function runeOfKill(kind, boss = false, rand = Math.random) {
   if (!Object.hasOwn(MONSTERS, kind)) return null;
-  if (DARK_MON.includes(kind) && rand() < RUNE_KILL_DARK) return RUNE_BY_EL.dark.id;
-  return rand() < (boss ? RUNE_BOSS : RUNE_KILL) ? RUNE_BY_EL[MONSTERS[kind].el ?? 'neutral']?.id ?? null : null;
+  for (const el of monEls(kind)) if (rand() < (boss ? RUNE_BOSS : el === 'dark' ? RUNE_KILL_DARK : RUNE_KILL)) return RUNE_BY_EL[el].id;
+  return null;
 }
 export const runeOfDungeon = (diff, rand = Math.random) => (rand() < (RUNE_DUNGEON[diff] ?? 0) ? pickEl(DUNGEON_RUNE, rand) : null);
 export const runeOfLife = (what, rand = Math.random) => (LIFE_RUNE[what] && rand() < RUNE_LIFE[what] ? pickEl(LIFE_RUNE[what], rand) : null);

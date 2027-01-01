@@ -1,6 +1,6 @@
 // 마법탑 부여대 창: [무기 속성] 속성 부여 · 속성 강화 · 해제 / [방어구 내성] 내성 부여 (규칙은 shared/magic.js)
 // 위에서 속성을 고르고, 아래 목록에서 무기·방어구마다 단추를 누른다
-import { ELEMENTS } from '../../shared/world.js';
+import { ELEMENTS, ELEM_BEATS, ELEM_DULL } from '../../shared/world.js';
 import { MONEY, makePrice, LACK } from '../../shared/shop.js';
 import { ARMOR_BY_ID } from '../../shared/armor.js';
 import { enhKind, enhName } from '../../shared/forge.js';
@@ -15,6 +15,7 @@ const pic = (id, up) => toolSvg(id, up.includes(id)) ?? armorSvg(ARMOR_BY_ID[id]
 const chip = (text, lack = false, cls = '') => `<span class="${lack ? 'lack' : cls}">${esc(text)}</span>`;
 const tone = (e) => ELEMENTS[e].tone ?? ELEMENTS[e].color;
 const tag = (m) => `<span class="el-tag" style="--el:${tone(m.el)}">${esc(magicLabel(m))}</span>`;
+const els2 = (list) => list.map((e) => ELEMENTS[e].name).join('·');
 const pctUp = (el, n) => Math.round(upAtk(el) * n * 100);
 
 export function renderMagicPanel(el, o) {
@@ -32,7 +33,7 @@ export function renderMagicPanel(el, o) {
       return `<button type="button" data-el="${e}" class="${e === pick ? 'on' : ''}${lock ? ' lock' : ''}" style="--el:${tone(e)}">${lock ? ICO.lock : itemSvg(RUNE_BY_EL[e].id)}<b>${ELEMENTS[e].name}</b><small>${lock ? `Lv${MAGIC_OPEN[e]}` : `${have(e)}개`}</small></button>`;
     }).join('') + '</div>';
   if (arm) h += `<p class="inv-help">${name} 내성 재료: ${LOOT.filter((l) => RESIST_PARTS[pick].includes(l.id)).map((l) => esc(l.name)).join(' · ')}<br>아무것이나 섞어서 낼 수 있어요.${pick === 'neutral' ? '<br>몬스터의 보통 공격은 모두 노말 속성이에요. 자주 막는 만큼 내성은 절반이에요.' : ''}</p>`;
-  else h += `<p class="inv-help">${esc(rune.name)}: ${esc(rune.from)}에서 아주 드물게 나와요.${pick === 'neutral' ? '<br>부여하지 않은 무기는 모두 노말 속성이에요. 바로 속성 강화를 할 수 있어요.<br>두 배로 때릴 상대가 없는 대신 강화가 더 세요.' : hasPrey(pick) ? '' : `<br>${name} 속성에 약한 몬스터는 아직 없어요.`}</p>`;
+  else h += `<p class="inv-help">${esc(rune.name)}: ${esc(rune.from)}에서 아주 드물게 나와요.${pick === 'neutral' ? '<br>부여하지 않은 무기는 모두 노말 속성이에요. 바로 속성 강화를 할 수 있어요.<br>두 배로 때릴 상대가 없는 대신 강화가 더 세요.' : `<br>${els2(ELEM_BEATS[pick])} 몬스터에게는 2배, ${els2(ELEM_DULL[pick])} 몬스터에게는 반만 들어가요.<br>몬스터 속성이 둘이면 두 배수를 곱해요.${hasPrey(pick) ? '' : `<br>${name} 속성에 약한 몬스터는 아직 없어요.`}`}</p>`;
 
   const row = (id, body, label = '') => `<div class="shop-row"><div class="nm">${pic(id, up)} ${en[id] ? `<b>+${en[id]}</b> ` : ''}${esc(enhName(id, up))}${label}</div>${body}</div>`;
   const btn = (kind, id, text, why) => `<button type="button" data-${kind}="${esc(id)}" ${why ? 'disabled' : ''}>${text}</button>`;
