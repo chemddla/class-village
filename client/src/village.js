@@ -23,6 +23,7 @@ import {
 } from './materials.js';
 import { propParts, stoneGeometry, shadeFacets } from './props.js';
 import { grassBlade } from './grass.js';
+import { groundTex, GROUND_GLSL } from './ground-tex.js';
 import { makeLabel } from './label.js';
 import { anisoAt } from './villager/textures.js';
 
@@ -744,7 +745,8 @@ export function snowGround(mat, water = false) {
     base(shader, r);
     shader.fragmentShader = '#define NO_OBJ_SNOW\n' + shader.fragmentShader; // 땅은 아래 얼룩 눈으로 따로 칠한다
     shader.uniforms.uGroundSnow = SEASON.ground;
-    shader.uniforms.uSpeck = LINES.k; // 가벼운 모드에서는 잔돌을 안 그린다
+    shader.uniforms.uSpeck = LINES.k; // 가벼운 모드에서는 넓은 얼룩을 뺀다
+    shader.uniforms.uGroundTex = { value: groundTex() }; // 짧은 풀·흙·눈의 결 (ground-tex.js)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aPath;\nvarying vec4 vPath;\nvarying vec2 vSnowW;' + (water ? '\nattribute vec4 aWater;\nvarying vec4 vWater;' : ''))
       .replace('#include <fog_vertex>', '#include <fog_vertex>\nvPath = aPath;\nvSnowW = (modelMatrix * vec4(position, 1.0)).xz;' + (water ? '\nvWater = aWater;' : ''));
@@ -765,28 +767,18 @@ vec3 edgeLayer(vec3 base, vec3 color, float d, float aa, float rim) {
   base *= 1.0 - 0.16 * smoothstep(-0.3, 0.0, d);
   return mix(base, color * mix(rim, 1.0, smoothstep(0.08, 0.26, d)), smoothstep(-aa, aa, d));
 }
-// 땅에 흩어진 잔돌·풀 자국 (칸마다 하나, 셋에 하나꼴): px 는 한 화소의 칸 폭, 멀면 사라져 자글거리지 않는다
-float speck(vec2 p, vec2 size, float px) {
-  float aa = px / min(size.x, size.y);
-  if (aa > 1.2) return 0.0;
-  vec3 h = fract(floor(p).xyx * vec3(0.1031, 0.1030, 0.0973));
-  h += dot(h, h.yzx + 33.33);
-  h = fract((h.xxy + h.yzz) * h.zyx);
-  if (h.z > 0.35) return 0.0;
-  float d = length((fract(p) - 0.5 - (h.xy - 0.5) * 0.6) / (size * (0.6 + 0.7 * h.x)));
-  return (1.0 - smoothstep(1.0 - aa, 1.0 + aa, d)) * (1.0 - smoothstep(0.4, 1.2, aa));
-}`)
+${GROUND_GLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 float dPath = 3.0 - vPath.a * 6.0;
-diffuseColor.rgb = edgeLayer(diffuseColor.rgb, vPath.rgb, dPath, max(fwidth(dPath), 0.015), 0.88);
-vec2 worldPx = fwidth(vSnowW);
-if (uSpeck > 0.0 && abs(dPath) > 0.3) // 길 가장자리 줄에는 안 놓는다
-  diffuseColor.rgb *= 1.0 - 0.13 * (dPath > 0.0 ? speck(vSnowW * 1.1, vec2(0.12, 0.08), max(worldPx.x, worldPx.y)) : speck(vSnowW * 1.3, vec2(0.05, 0.13), max(worldPx.x, worldPx.y)));
+vec4 bed = groundTexel(vSnowW);
+diffuseColor.rgb = edgeLayer(diffuseColor.rgb, vPath.rgb, dPath - bed.r * greenOf(diffuseColor.rgb) * 0.55, max(fwidth(dPath), 0.015), 0.88); // 풀밭에 난 길은 가장자리로 풀잎이 삐죽 나온다
+vec2 worldPx = fwidth(vSnowW); // desert.js 가 이 줄 뒤에 수레 자국을 끼워 넣는다
+diffuseColor.rgb = groundDetail(diffuseColor.rgb, bed, vSnowW, uSpeck);
 ${water ? 'float dWater = 3.0 - vWater.a * 6.0;\ndiffuseColor.rgb = edgeLayer(diffuseColor.rgb, vWater.rgb, dWater, max(fwidth(dWater), 0.015), 1.35);' : ''}
 if (uGroundSnow > 0.0) {
   float n = 0.5 + 0.25 * sin(vSnowW.x * 0.9 + sin(vSnowW.y * 0.7) * 2.0) + 0.25 * sin(vSnowW.y * 1.1 + sin(vSnowW.x * 0.5) * 2.0);
   float cover = smoothstep(n - 0.2, n + 0.2, uGroundSnow * 1.4 - 0.2) * 0.85${water ? ' * (1.0 - smoothstep(-0.1, 0.1, dWater))' : ''}${water === 'mud' ? ' * (1.0 - 0.75 * smoothstep(-0.1, 0.1, dPath))' : ''}; // 물에는 안 쌓인다 (어디까지 땅인지 보이게)
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 1.0) * (0.92 + n * 0.08), cover);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 1.0) * (0.92 + n * 0.08 + bed.b * 0.3), cover); // bed.b: 바람에 쓸린 눈결
 }`);
   };
   mat.customProgramCacheKey = () => (water ? `curved-toon-snow-water-${water}` : 'curved-toon-snow');
