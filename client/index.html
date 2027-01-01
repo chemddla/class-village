@@ -12,7 +12,42 @@
 <body>
   <canvas id="game"></canvas>
   <!-- 로딩 화면: 마을을 다 만들고 첫 장면을 그릴 때까지 (main.js 가 지운다) -->
-  <div id="loading" role="status"><div class="spin"></div><p>마을을 준비하고 있어요…</p></div>
+  <!-- 글(p)은 하나만: 오류 안내(아래)와 지역 이동 가림막(main.js coverZone)이 이 p 를 바꿔 쓴다. 도움말은 span -->
+  <div id="loading" class="ld" role="status">
+    <div class="ld-mid">
+      <h1 class="ld-title">우리 반 마을</h1>
+      <div class="ld-bar"><i></i></div>
+      <p>마을을 준비하고 있어요…</p>
+      <div class="ld-tips" aria-hidden="true">
+        <span>나무를 흔들면 열매가 떨어져요</span>
+        <span>모은 것은 상인에게 팔 수 있어요</span>
+        <span>마을 고양이에게 말을 걸어 보세요</span>
+        <span>벽에 끼었으면 메뉴의 ‘끼임 탈출’을 눌러요</span>
+      </div>
+    </div>
+    <!-- 구름 둘: 하늘을 천천히 흘러간다 (선 떨림은 아래 풍경의 거르개를 같이 쓴다) -->
+    <svg class="ld-cloud a" viewBox="0 0 130 70" aria-hidden="true"><path d="M40 62c-14 0-22-9-20-19 2-11 14-15 23-11 3-13 17-19 29-14 9 4 13 12 12 19 12-2 21 6 20 15-1 7-8 10-15 10z" fill="#fffaf0" stroke="#4a3525" stroke-width="3" stroke-linejoin="round" filter="url(#ld-wob)"/></svg>
+    <svg class="ld-cloud b" viewBox="0 0 130 70" aria-hidden="true"><path d="M40 62c-14 0-22-9-20-19 2-11 14-15 23-11 3-13 17-19 29-14 9 4 13 12 12 19 12-2 21 6 20 15-1 7-8 10-15 10z" fill="#fffaf0" stroke="#4a3525" stroke-width="3" stroke-linejoin="round" filter="url(#ld-wob)"/></svg>
+    <!-- 아래 풍경 (가운데 200~600 이 늘 보이고 양옆은 화면이 넓은 만큼 더 보인다. 지역 이동 가림막은 ld-art 안을 그 지역 풍경으로 바꾼다: src/zone-art.js): 색연필로 그린 언덕·집·나무 (선은 떨림 거르개로 손그림처럼). -->
+    <svg class="ld-scene" viewBox="200 0 400 240" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+      <defs><filter id="ld-wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5"/></filter></defs>
+      <g class="ld-art" stroke="#4a3525" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" filter="url(#ld-wob)">
+        <path d="M-600 260V185C-540 190-470 176-400 170S-150 215-20 168c90-46 210-58 330-30 80 18 150 20 230 2 90-20 190-14 280 26C960 206 1100 120 1300 140L1400 146V260z" fill="#b5dd96"/>
+        <path d="M-600 260V218C-540 222-470 210-400 205S-140 235-20 206c120-34 250-40 380-18 150 26 300 12 460-24C900 152 1000 200 1200 200L1400 192V260z" fill="#93cf74"/>
+        <path d="M430 170c-4 20-44 26-80 46" fill="none" stroke="#fffaf0" stroke-width="11"/>
+        <path d="M430 170c-4 20-44 26-80 46" fill="none" stroke-dasharray="1 13"/>
+        <path d="M398 168v-40h64v40z" fill="#fffaf0"/>
+        <path d="M388 130l42-34 42 34z" fill="#f27a63"/>
+        <path d="M422 168v-22h16v22z" fill="#ffce54"/>
+        <path d="M264 186v-30" fill="none" stroke-width="6"/>
+        <circle cx="264" cy="138" r="26" fill="#7cc46a"/>
+        <path d="M566 170v-26" fill="none" stroke-width="6"/>
+        <circle cx="566" cy="128" r="21" fill="#7cc46a"/>
+        <path d="M612 176v-18" fill="none" stroke-width="5"/>
+        <circle cx="612" cy="148" r="14" fill="#a9d88c"/>
+      </g>
+    </svg>
+  </div>
   <script>
     // 로딩에서 멈춘 까닭을 학생 화면에 보인다 (2026-12-10 테스트판에서 '무한 로딩'인데 기기에서 무슨 오류인지 알 길이 없었다).
     // 게임 코드 파일을 못 받으면(배포 뒤 예전 첫 화면이 남음) 한 번만 저절로 새로 고친다

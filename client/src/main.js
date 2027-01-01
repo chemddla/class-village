@@ -1,5 +1,6 @@
 // 우리 반 마을 - 1단계 시제품 (이동 + 동시 접속)
 import { ei, emojiHtml } from './emoji-icons.js';
+import { ZONE_ART } from './zone-art.js';
 import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
@@ -4190,13 +4191,17 @@ function desertTick(now) {
     });
     desertQueue.sort((a, b) => a[0] - b[0]);
   }
-  if (desertQueue.length) { // 장면마다 한 마리
+  while (desertQueue.length) { // 장면마다 한 마리 (가림막 뒤에서는 여러 마리)
     const i = desertQueue.shift()[1], m = DESERT_MOBS[i];
     const mon = createPlazaMonsters(scene, { ...monsterOpts, id: `e${i}`, x: m.x, z: m.z, r: m.r, kind: m.kind, lv: m.lv, phase: i * 7.3 }); // 'e': 사막
     desertMade.set(i, mon);
     desertMonsters.push(mon);
+    if (performance.now() >= hurry()) break;
   }
 }
+// 로딩 화면·지역 이동 가림막이 덮은 동안은 이때까지 한 장면에 여러 마리를 만든다 (어차피 안 보이니 빨리 끝낸다). 게임 중이면 0: 한 마리만
+let hurryUntil = 0;
+const hurry = () => hurryUntil;
 const raidMonsters = []; // 레이드 보스 하나 (들어가면 만들고 나가면 치운다)
 const fieldShown = () => onField && !onDungeon && !onForest && !onSwamp && !onRaid && !onDesert; // 들판 풍경·몬스터가 보이는지
 // 지금 있는 맵의 날개콩만 (다른 맵 몬스터는 숨기고 움직이지 않는다)
@@ -10888,14 +10893,61 @@ let coverReady = false; // 걷을 준비가 끝남: 그 상태로 한 장면을 
 let waitMeUntil = 0; // 0 이 아니면 이때(performance.now)까지 로딩 화면을 덮어 둔다 (너무 오래 걸리면 그냥 걷는다)
 function coverUntilMe() {
   coverReady = false;
+  zoneCover = false;
+  loading.classList.remove('zone');
+  loading.style.removeProperty('--zone');
+  loadingArt.innerHTML = VILLAGE_ART;
+  loadingText.textContent = LOADING_TEXT;
   if (!loading.isConnected) document.body.append(loading);
   waitMeUntil = performance.now() + 10000;
 }
 function uncover() {
   loading.remove();
-  uncoveredAt = performance.now();
   waitMeUntil = 0;
+  if (zoneCover) { // 지역 이동 가림막: 스르르 밝아진다. 들어올 때와 달리 자동 화질 30초 쉬기(uncoveredAt)는 걸지 않는다
+    zoneCover = false;
+    const d = loading.cloneNode(true); // 같은 모습 그대로 흐려진다 (이름이 이미 떠 있었으면 이름도 함께)
+    d.removeAttribute('id');
+    d.classList.add('ld-out');
+    d.classList.toggle('shown', performance.now() - zoneCoverAt > 500);
+    document.body.append(d);
+    requestAnimationFrame(() => requestAnimationFrame(() => { d.style.opacity = '0'; }));
+    setTimeout(() => d.remove(), 500);
+    return;
+  }
+  uncoveredAt = performance.now();
 }
+// ── 지역 이동 가림막: 포탈로 다른 지역(마을·들판·숲·늪·사막·던전…)에 넘어가면 화면을 어둡게 덮고, 그 지역 땅·둘레 몬스터·친구를 다 만든 뒤에 걷는다 ──
+// 예전에는 가림막 없이 넘어가 숲 땅이 뒤늦게 깔리거나 몬스터가 장면마다 한 마리씩 나타나는 것이 그대로 보였다.
+// 입장 때 로딩 화면을 그대로 쓴다 (loading.isConnected 인 동안 그리지 않고 한 장면에 여러 개씩 만드는 것이 따라온다). 모양만 어둡게 (style.css #loading.zone)
+// 준비가 다 돼 있으면 두세 장면 만에 걷혀 살짝 어두워졌다 밝아지고, 덜 됐으면 0.4초 뒤 지역 이름이 뜬다. ZONE_WAIT 가 지나면 그냥 걷는다
+const ZONE_WAIT = 5000; // ms
+const loadingText = loading.querySelector('p');
+const LOADING_TEXT = loadingText.textContent;
+let zoneCover = false; // 지금 덮은 것이 지역 이동 가림막인가
+let zoneNow = null; // 지금 있는 지역 이름 (frame)
+let zoneHeld = false; // 이번 장면에 가림막만 올리고 지역 바꾸기는 미뤘나 (frame)
+// 차례는 지도·일일 퀘스트가 지역을 가리는 차례와 같게 (설산이 숲·늪보다 먼저). 달리기장·대결장은 마을 쪽 자리(들판 아님)에 있다
+const zoneAt = (x, z) => inRace(x, z) ? '장애물 달리기' : inArena(x, z) ? '활쏘기 대결장' : !inField(x, z) ? '우리 반 마을' : inDungeon(x, z) ? '던전' : inRaid(x, z) ? '레이드 싸움터'
+  : inDesert(x, z) ? '모래바람 사막' : inForest(x, z) ? '깊은 숲' : inSwamp(x, z) ? '안개 늪' : '들판';
+const loadingArt = loading.querySelector('.ld-art'); // 아래 풍경: 지역마다 바꿔 그린다 (zone-art.js)
+const VILLAGE_ART = loadingArt.innerHTML;
+let zoneCoverAt = 0; // 가림막을 올린 때
+function coverZone(name) {
+  zoneCover = true;
+  coverReady = false;
+  loading.classList.add('zone');
+  loading.style.setProperty('--zone', ZONE_ART[name]?.sky ?? '');
+  loadingArt.innerHTML = ZONE_ART[name]?.art ?? VILLAGE_ART;
+  zoneCoverAt = performance.now();
+  loadingText.textContent = name;
+  document.body.append(loading);
+  waitMeUntil = performance.now() + ZONE_WAIT;
+}
+// 가림막 뒤에서 기다릴 것: 내 둘레(보이는 거리)의 그 지역 몬스터
+const nearLeft = (queue) => queue.some((m) => Math.hypot(m.x - me.x, m.z - me.z) < VIEW.reach + 5);
+const zoneBusy = () => !!me && ((onForest && (forestBossQueue.length || nearLeft(forestQueue))) || (onSwamp && (swampBossQueue.length || nearLeft(swampQueue)))
+  || (onDesert && desertQueue.length > 0) || (onDungeon && dgQueue.length > 0));
 let firstDrawn = false;
 let firstDrawnAt = 0; // 첫 장면을 그린 때: 로딩 화면 제한 시간은 여기서부터 잰다 (frame)
 const viewMatrix = new THREE.Matrix4();
@@ -11056,12 +11108,19 @@ function frame() {
   balloonSpots.clear();
   for (const [id, p] of village.balloons.all()) if (p) balloonSpots.set(id, p); // viewFrustum 은 앞 장면 것 (구덩이 가림용, 여유를 두고 견준다)
   field.update(now / 1000);
+  // 지역이 바뀌었으면 이번 장면에는 가림막만 올리고, 지역 바꾸기(땅·몬스터 만들기로 멈출 수 있다)는 가림막이 화면에 나온 다음 장면에 한다
+  hurryUntil = loading.isConnected ? now + 60 : 0;
+  const zone = me ? zoneAt(me.x, me.z) : zoneNow;
+  zoneHeld = zone !== zoneNow && zoneNow !== null && !loading.isConnected;
+  if (zoneHeld) coverZone(zone); else zoneNow = zone;
+  if (!zoneHeld) {
   if (me && inField(me.x, me.z) !== onField) showMap(!onField);
   if (me && inDungeon(me.x, me.z) !== onDungeon) showDungeon(!onDungeon);
   if (me && inForest(me.x, me.z) !== onForest) showForest(!onForest);
   if (me && inSwamp(me.x, me.z) !== onSwamp) showSwamp(!onSwamp);
   if (me && inRaid(me.x, me.z) !== onRaid) showRaid(!onRaid);
   if (me && inDesert(me.x, me.z) !== onDesert) showDesert(!onDesert);
+  }
   forestBuild();
   forest.update(now / 1000);
   swamp.update(now / 1000);
@@ -11070,14 +11129,14 @@ function frame() {
   if (onDesert && me) desertPlace(me);
   raidMap.update(now / 1000);
   if (forestBossQueue.length) forestMonsters.push(forestBoss(forestBossQueue.shift()));
-  else if (onForest) { const m = takeNear(forestQueue); if (m) forestMake(m); }
+  else if (onForest) do { const m = takeNear(forestQueue); if (!m) break; forestMake(m); } while (performance.now() < hurry());
   if (swampBossQueue.length) swampMonsters.push(forestBoss(swampBossQueue.shift(), swampMonsters, () => onSwamp));
-  else if (onSwamp) { const m = takeNear(swampQueue); if (m) swampMake(m); }
+  else if (onSwamp) do { const m = takeNear(swampQueue); if (!m) break; swampMake(m); } while (performance.now() < hurry());
   desertTick(now);
   fieldTick(now);
   dungeon.update(now / 1000, realDt, me, onDungeon ? { ...trapOps, sid: monCtx.sid, people: trapPeople(), monsters: dungeonMonsters } : null);
   if (onDungeon) {
-    if (dgQueue.length) dgMake(dgQueue.shift());
+    while (dgQueue.length) { dgMake(dgQueue.shift()); if (performance.now() >= hurry()) break; }
     for (let i = dungeonMonsters.length; i--;) if (dungeonMonsters[i].swept ?? dungeonMonsters[i].gone) dgRemove(dungeonMonsters[i]); // 쓰러져 사라짐: 먼지가 가라앉으면 치우고(swept, 보스는 gone 이 그때다) 다시 나타나지 않는다 (뒤에서부터: 빼도 차례가 안 꼬인다)
   }
   if (me && (roomAt(me.x, me.z) !== inRoom || roomFloor(me.x, me.z) !== inFloor)) showRoom(roomAt(me.x, me.z), roomFloor(me.x, me.z));
@@ -11398,9 +11457,10 @@ function frame() {
   // 화면을 연 때가 아니라 첫 장면부터 잰다: 태블릿은 게임 코드를 처음 돌리는 데만 25~40초가 걸려, 준비가 하나도 안 됐는데 첫 장면에서 바로 걷혔다.
   // 그래서 남은 준비(셰이더·그림 200장)를 게임 중에 하느라 들어온 뒤 30초 동안 1초씩 여러 번 멈췄다 (2026-12-23 테스트판2 기록: 멈춤 73번 중 55번이 들어온 지 1분 안)
   // 입장 버튼으로 들어갈 때(waitMeUntil)도 내 캐릭터와 둘레 친구들까지 그린 뒤에 걷는다 (coverUntilMe). 10초가 지나면 그냥 걷는다
+  // 지역 이동 가림막(zoneCover)은 둘레 친구들을 기다리지 않는다: 친구가 많은 마을로 돌아올 때마다 몇 초씩 덮였다. 친구는 걷힌 뒤 장면마다 조금씩 만들어져 나타난다
   const waitMe = autoResume || waitMeUntil > 0;
   // villageBuild: 마을 건물·꾸밈을 처음 세우는 것(태블릿 0.4~0.6초)도 로딩 화면 뒤에서 (2026-12-16 테스트 서버 기록 [멈춤] '통신 village' 1위)
-  if (loading.isConnected && ((warm.done && !(onForest && !forest.ready) && !fieldBusy && (!waitMe || (me && !pendingChars.size && villageBuild && !decorView.busy()))) || (waitMeUntil ? now > waitMeUntil : now > firstDrawnAt + 40000)
+  if (loading.isConnected && ((warm.done && !(onForest && !forest.ready) && !fieldBusy && !(zoneCover && (zoneHeld || zoneBusy())) && (!waitMe ||(me && (zoneCover || !pendingChars.size) && villageBuild && !decorView.busy()))) || (waitMeUntil ? now > waitMeUntil : now > firstDrawnAt + 40000)
     || (autoResume && !room && now > firstDrawnAt + 8000))) {
     if (coverReady) uncover(); else coverReady = true;
   }

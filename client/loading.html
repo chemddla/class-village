@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>로딩 화면 · 지역 이동 가림막 펼쳐 보기</title>
+  <link rel="stylesheet" href="/src/style.css" />
+  <style>
+    /* 확인용 쪽: 입장 로딩 화면과 지역 이동 가림막(src/zone-art.js)을 한 화면에 펼친다. 주소 끝에 ?z=깊은 숲 처럼 붙이면 그 하나만 화면 가득 */
+    html, body { overflow: auto; touch-action: auto; background: #fff; }
+    #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 6px; padding: 6px; }
+    #grid > div { position: relative; height: 300px; overflow: hidden; }
+    #grid.one { display: block; padding: 0; }
+    #grid.one > div { height: 100vh; }
+    #grid .ld { position: absolute; z-index: 0; }
+    #grid:not(.one) .ld-scene { height: 55%; }
+    #grid:not(.one) .ld.zone p, #grid:not(.one) .ld-title { font-size: 26px; }
+  </style>
+</head>
+<body>
+  <div id="grid"></div>
+  <script type="module">
+    import { ZONE_ART } from '/src/zone-art.js';
+    const doc = new DOMParser().parseFromString(await (await fetch('/index.html')).text(), 'text/html');
+    const src = doc.getElementById('loading');
+    const grid = document.getElementById('grid');
+    const only = new URLSearchParams(location.search).get('z');
+    grid.classList.toggle('one', !!only);
+    for (const name of ['입장', '우리 반 마을', ...Object.keys(ZONE_ART)]) {
+      if (only && only !== name) continue;
+      const ld = document.importNode(src, true);
+      ld.removeAttribute('id');
+      if (name !== '입장') {
+        ld.classList.add('zone', 'ld-out', 'shown');
+        ld.style.setProperty('--zone', ZONE_ART[name]?.sky ?? '');
+        if (ZONE_ART[name]) ld.querySelector('.ld-art').innerHTML = ZONE_ART[name].art;
+        ld.querySelector('p').textContent = name;
+      }
+      const cell = document.createElement('div');
+      cell.append(ld);
+      grid.append(cell);
+    }
+  </script>
+</body>
+</html>
