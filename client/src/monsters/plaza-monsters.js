@@ -190,7 +190,7 @@ const ATTACK_REACH = 0.55; // 몸 가장자리에서 이만큼 안이면 공격 
 const ATTACK_COOL = 1.6; // 공격 사이 쉬는 시간 (초)
 // 고양이 용병 (ctx.mercs, sid 는 'merc:번호'): 먼저 노리지는 않고, 때린 용병에게만 반격한다
 const isMerc = (sid) => !!sid?.startsWith('merc:');
-const MERC_DRAW = 0.35; // 학생과 싸우던 몬스터가 용병에게 맞고 용병 쪽으로 돌아설 확률
+const MERC_DRAW = 0.5; // 학생과 싸우던 몬스터가 용병에게 맞고 용병 쪽으로 돌아설 확률 (용병은 2.4초에 한 번쯤 친다. 0.35 는 돌아서기 전에 쓰러지는 몬스터가 많았다)
 const MERC_HOLD = 4000; // 그렇게 돌아서면 이만큼(ms)은 학생이 때려도 용병을 계속 상대한다
 const STRIKE_AT = 0.47; // 공격 동작에서 부리·심·몸통이 닿는 순간 (초)
 const FLINCH_GUARD = 1.4; // 한 번 움찔한 뒤 이만큼(초)은 맞아도 움찔하지 않고 버팀 (그 사이 공격을 시작할 수 있게)

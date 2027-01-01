@@ -240,7 +240,7 @@ on.mercHit(client, [f1, 'f1']); assert.equal(cast.length, 0);
 room.monOwner.set('f1', { sid: 's' }); room.monOwner.set('s1', { sid: 's' });
 on.mercHit(client, [f1, 's1']); assert.equal(cast.length, 0, '다른 사냥터 몬스터');
 room.monFight.set('f1', { at: Date.now() }); on.mercHit(client, [f1, 'f1']); assert.equal(cast.length, 0, '학생이 싸우는 중');
-room.monFight.clear(); on.mercHit(client, [f1, 'f1']); on.mercHit(client, [f1, 'f1']); assert.equal(cast.length, 1);
+room.monFight.clear(); on.mercHit(client, [f1, 'f1']); on.mercHit(client, [f1, 'f1']); assert.equal(cast.length, 1); assert.equal(cast[0][1][0], `merc:${f1}`, '누가 쳤는지 알려 몬스터가 그 용병에게 덤빈다');
 for (const bad of [null, [], [99, 'f1'], [f1, 5], [cap, 'f1']]) on.mercHit(client, bad);
 assert.equal(cast.length, 1);
 // 이야기하는 사이 콩이가 사무소로 떠나도 하던 말은 끝낼 수 있다 · 사무소에 있는 동안은 사냥터 몬스터를 못 친다
