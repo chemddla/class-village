@@ -481,7 +481,7 @@ export const FX = {
     let sp = this.spareNums.pop();
     if (!sp) {
       const c = document.createElement('canvas');
-      c.width = 256; c.height = 80; // '빗나감' 세 글자가 들어가는 폭
+      c.width = 256; c.height = 80; // '빗나감' 세 글자가 들어가는 폭. 더 긴 글은 아래에서 글자를 줄여 넣는다
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
       sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
@@ -490,10 +490,14 @@ export const FX = {
     const tex = sp.material.map;
     const ctx = tex.image.getContext('2d');
     ctx.clearRect(0, 0, 256, 80);
-    ctx.font = 'bold 64px "Maplestory","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+    const font = (px) => `bold ${px}px "Maplestory","Apple SD Gothic Neo","Malgun Gothic",sans-serif`;
+    ctx.font = font(64);
+    // 길면(+12345 XP · 보호막 +120) 테두리까지 그림판에 다 들어가게 글자를 줄인다
+    const px = Math.min(64, Math.floor((64 * 240) / ctx.measureText(String(n)).width));
+    ctx.font = font(px);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.lineWidth = 10;
+    ctx.lineWidth = Math.max(6, (10 * px) / 64);
     ctx.lineJoin = 'round';
     ctx.strokeStyle = '#3d2f22';
     ctx.strokeText(String(n), 128, 42);
