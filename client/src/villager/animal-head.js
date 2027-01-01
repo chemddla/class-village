@@ -173,7 +173,6 @@ function* furRows(coat, k) {
   const cream = hex(coat.cream);
   const white = hex(coat.white);
   const blush = hex('#f4a3ae');
-  const c = new THREE.Color();
   // 둥근 붓터치: p0 → p2 로 휘는 2차 곡선(p1 이 휘는 쪽). 가운데가 굵고 양 끝이 가늘다 · 좌표는 [a, th(π 배수)]
   // 붓 범위(세 점을 감싼 네모 + 굵기) 밖은 바로 0: 그림 전체 200만 칸마다 곡선을 24번씩 재느라 머리 하나 만드는 데 5초가 걸렸다
   const brush = (a, th, p0, p1, p2, w) => {
@@ -221,63 +220,71 @@ function* furRows(coat, k) {
   const BROWS = [-1, 1].map((k) => [stroke([k * 0.2, 0.1], [k * 0.19, 0.24], [k * 0.13, 0.38], 0.042), stroke([k * 0.42, 0.16], [k * 0.4, 0.27], [k * 0.33, 0.37], 0.034)]);
   const CHEEKS = [stroke([0.48, 0.57], [0.75, 0.55], [1.1, 0.5], 0.04), stroke([0.62, 0.65], [0.95, 0.62], [1.35, 0.58], 0.04), stroke([0.78, 0.72], [1.05, 0.7], [1.4, 0.67], 0.035)];
   const alt = hex(coat.alt ?? coat.stripe), mk = { s: 0, alt: 0, w: 0, top: 0 }; // coat.marks: 줄무늬 대신 저마다의 무늬 (s 줄무늬 색 · alt 둘째 털색 · w 흰 털 · top 흰 주둥이 위에 긋는 줄)
-  for (let y = 0; y < H; y++) {
+  // 한 줄 칠하기는 보통 함수로 따로 둔다: 조각내어 만드는 함수(function*) 안에서 칸마다 돌리면 브라우저가 빠른 코드로 못 바꿔 몇 배 느리다
+  const data = img.data;
+  // 색 섞기는 색 객체(THREE.Color) 없이 숫자 셋으로 한다 (수식은 Color.lerp 와 같아 그림은 그대로): 칸마다 객체를 거치면 그림 한 장이 세 배 느리다
+  const furR = fur.r, furG = fur.g, furB = fur.b, stripeR = stripe.r, stripeG = stripe.g, stripeB = stripe.b, creamR = cream.r, creamG = cream.g, creamB = cream.b;
+  const whiteR = white.r, whiteG = white.g, whiteB = white.b, blushR = blush.r, blushG = blush.g, blushB = blush.b, altR = alt.r, altG = alt.g, altB = alt.b;
+  // 털 설정값도 칸마다 다시 찾지 않게 미리 꺼내 둔다
+  const solid = !!coat.solid, ticked = !!coat.ticked, wrinkle = !!coat.wrinkle, points = !!coat.points, mitted = !!coat.mitted, softFace = !!coat.softFace, cheekTufts = !!coat.cheekTufts;
+  const marksOn = !!coat.marks, blushOn = coat.face === 'smile' || !!coat.blush;
+  const paintRow = (y) => {
     const th = ((y + 0.5) / H) * PI;
     for (let x = 0; x < W; x++) {
       let a = ((x + 0.5) / W) * 2 * PI - PI / 2;
       if (a > PI) a -= 2 * PI;
       const aa = Math.abs(a);
-      c.copy(fur);
+      let r = furR, g = furG, b = furB;
       // 얼굴 가운데(눈 사이~볼)는 옅은 크림색으로 번진다
-      c.lerp(cream, 0.4 * smooth(1, 0.2, hyp(a / 0.6, (th - PI * 0.66) / (PI * 0.12))));
+      { const k_ = 0.4 * smooth(1, 0.2, hyp(a / 0.6, (th - PI * 0.66) / (PI * 0.12))); r += (creamR - r) * k_; g += (creamG - g) * k_; b += (creamB - b) * k_; }
       let s = 0;
-      if (coat.solid) {
+      if (solid) {
         // 온몸 한 빛깔: 주둥이·턱 둘레만 살짝 밝게 번지고, 정수리 쪽은 아주 조금 짙게
         const mz = Math.min(
           hyp(aa / 0.3, (th - PI * 0.675) / (PI * 0.06)),
           hyp(aa / 0.6, (th - PI * 0.86) / (PI * 0.17)),
         );
-        c.lerp(cream, 0.6 * smooth(1.4, 0.5, mz));
-        c.lerp(stripe, 0.25 * smooth(PI * 0.45, PI * 0.1, th));
-        if (coat.ticked) {
-          c.lerp(stripe, 0.4 * tick(Math.floor(x / dot), Math.floor(y / dot)) * smooth(PI * 0.7, PI * 0.5, th)); // 털끝 점: 주둥이·턱은 깨끗하게
+        { const k_ = 0.6 * smooth(1.4, 0.5, mz); r += (creamR - r) * k_; g += (creamG - g) * k_; b += (creamB - b) * k_; }
+        { const k_ = 0.25 * smooth(PI * 0.45, PI * 0.1, th); r += (stripeR - r) * k_; g += (stripeG - g) * k_; b += (stripeB - b) * k_; }
+        if (ticked) {
+          { const k_ = 0.4 * tick(Math.floor(x / dot), Math.floor(y / dot)) * smooth(PI * 0.7, PI * 0.5, th); r += (stripeR - r) * k_; g += (stripeG - g) * k_; b += (stripeB - b) * k_; } // 털끝 점: 주둥이·턱은 깨끗하게
           // 이마 M 자 무늬 · 눈꼬리에서 뻗는 아이라인
           let m = Math.max(TICKED[0](a, th), TICKED[1](aa, th));
           m = Math.max(m, TICKED[2](aa, th));
-          c.lerp(stripe, 0.85 * m);
+          { const k_ = 0.85 * m; r += (stripeR - r) * k_; g += (stripeG - g) * k_; b += (stripeB - b) * k_; }
         }
-        if (coat.wrinkle) { // 스핑크스: 이마 가로 주름 셋 · 미간 세로 주름
+        if (wrinkle) { // 스핑크스: 이마 가로 주름 셋 · 미간 세로 주름
           let w = 0;
           for (const f of WRINKLES) w = Math.max(w, f(aa, th));
-          c.lerp(stripe, 0.42 * w);
+          { const k_ = 0.42 * w; r += (stripeR - r) * k_; g += (stripeG - g) * k_; b += (stripeB - b) * k_; }
         }
         const i = (y * W + x) * 4;
-        img.data[i] = c.r * 255;
-        img.data[i + 1] = c.g * 255;
-        img.data[i + 2] = c.b * 255;
-        img.data[i + 3] = 255;
+        data[i] = r * 255;
+        data[i + 1] = g * 255;
+        data[i + 2] = b * 255;
+        data[i + 3] = 255;
         continue;
       }
-      if (coat.points) {
+      if (points) {
         // 샴 가면: 코를 가운데로 눈·주둥이를 덮는 진한 갈색 타원. 이마·뒤통수로 갈수록 크림색으로 부드럽게 옅어진다
         const mk = hyp(a / 0.78, (th - PI * 0.64) / (PI * (th < PI * 0.64 ? 0.2 : 0.26)));
-        c.lerp(cream, 0.5 * smooth(1.2, 2.2, aa) * smooth(PI * 0.15, PI * 0.5, th)); // 뒤통수는 살짝 짙은 크림
-        c.lerp(stripe, 0.95 * smooth(1.2, 0.45, mk));
-        if (coat.mitted) { // 랙돌: 코 밑 주둥이·턱은 하얗게
+        { const k_ = 0.5 * smooth(1.2, 2.2, aa) * smooth(PI * 0.15, PI * 0.5, th); r += (creamR - r) * k_; g += (creamG - g) * k_; b += (creamB - b) * k_; } // 뒤통수는 살짝 짙은 크림
+        { const k_ = 0.95 * smooth(1.2, 0.45, mk); r += (stripeR - r) * k_; g += (stripeG - g) * k_; b += (stripeB - b) * k_; }
+        if (mitted) { // 랙돌: 코 밑 주둥이·턱은 하얗게
           const m = Math.min(hyp(aa / 0.22, (th - PI * 0.69) / (PI * 0.05)), hyp(aa / 0.5, (th - PI * 0.87) / (PI * 0.15)));
-          c.lerp(white, smooth(1.3, 0.6, m));
+          { const k_ = smooth(1.3, 0.6, m); r += (whiteR - r) * k_; g += (whiteG - g) * k_; b += (whiteB - b) * k_; }
         }
         const i = (y * W + x) * 4;
-        img.data[i] = c.r * 255;
-        img.data[i + 1] = c.g * 255;
-        img.data[i + 2] = c.b * 255;
-        img.data[i + 3] = 255;
+        data[i] = r * 255;
+        data[i + 1] = g * 255;
+        data[i + 2] = b * 255;
+        data[i + 3] = 255;
         continue;
       }
-      if (coat.marks) {
+      if (marksOn) {
         mk.s = mk.alt = mk.w = mk.top = 0;
         coat.marks(mk, (p0, p1, p2, w) => brush(a, th, p0, p1, p2, w), (p0, p1, p2, w) => brush(aa, th, p0, p1, p2, w), a, th / PI);
-        c.lerp(alt, Math.min(1, mk.alt)).lerp(stripe, Math.min(1, mk.s)).lerp(white, Math.min(1, mk.w));
+        { const k_ = Math.min(1, mk.alt); r += (altR - r) * k_; g += (altG - g) * k_; b += (altB - b) * k_; } { const k_ = Math.min(1, mk.s); r += (stripeR - r) * k_; g += (stripeG - g) * k_; b += (stripeB - b) * k_; } { const k_ = Math.min(1, mk.w); r += (whiteR - r) * k_; g += (whiteG - g) * k_; b += (whiteB - b) * k_; }
       } else {
       // 이마: 가운데 굵은 호랑이 줄 (정수리에서 미간으로 내려오며 가늘어짐) + 양옆으로 퍼지는 굵은 줄 (치즈 태비)
       if (aa < 0.7 && th < PI * 0.52) {
@@ -286,7 +293,7 @@ function* furRows(coat, k) {
           s = Math.max(s, 0.95 * f(a, th));
           s = Math.max(s, 0.85 * g2(a, th));
         }
-        if (coat.softFace) s *= smooth(PI * 0.44, PI * 0.31, th); // 줄 끝이 뭉툭하지 않고 옅어지게
+        if (softFace) s *= smooth(PI * 0.44, PI * 0.31, th); // 줄 끝이 뭉툭하지 않고 옅어지게
       }
       // 눈꼬리에서 옆으로 굵게 뻗는 줄 + 볼 옆 굵은 가로줄 둘
       s = Math.max(s, CHEEKS[0](aa, th));
@@ -298,26 +305,26 @@ function* furRows(coat, k) {
         const f = ((th / (PI * 0.09)) % 1 + 1) % 1;
         s = Math.max(s, 0.85 * smooth(0.05, 0, Math.abs(f - 0.5) - 0.15 * w));
       }
-      if (coat.cheekTufts) s *= 1 - smooth(0.7, 0.95, aa) * smooth(2.45, 2.1, aa) * smooth(PI * 0.36, PI * 0.48, th); // 긴 털 볼에는 줄무늬 없이
-      c.lerp(stripe, s);
+      if (cheekTufts) s *= 1 - smooth(0.7, 0.95, aa) * smooth(2.45, 2.1, aa) * smooth(PI * 0.36, PI * 0.48, th); // 긴 털 볼에는 줄무늬 없이
+      { const k_ = s; r += (stripeR - r) * k_; g += (stripeG - g) * k_; b += (stripeB - b) * k_; }
       }
       // 주둥이·턱: 코 옆에서 턱 밑까지 하얗게 번진다 (경계 없이 부드럽게)
       const m = Math.min(
-        hyp(aa / (coat.softFace ? 0.4 : 0.26), (th - PI * 0.675) / (PI * (coat.softFace ? 0.066 : 0.05))), // softFace: 주둥이 덩어리보다 넓게 번져 흰 경계가 가면처럼 끊기지 않게
+        hyp(aa / (softFace ? 0.4 : 0.26), (th - PI * 0.675) / (PI * (softFace ? 0.066 : 0.05))), // softFace: 주둥이 덩어리보다 넓게 번져 흰 경계가 가면처럼 끊기지 않게
         hyp(aa / 0.6, (th - PI * 0.86) / (PI * 0.17)),
       );
-      c.lerp(white, smooth(1.35, 0.6, m));
-      if (mk.top) c.lerp(stripe, Math.min(1, mk.top));
+      { const k_ = smooth(1.35, 0.6, m); r += (whiteR - r) * k_; g += (whiteG - g) * k_; b += (whiteB - b) * k_; }
+      if (mk.top) { const k_ = Math.min(1, mk.top); r += (stripeR - r) * k_; g += (stripeG - g) * k_; b += (stripeB - b) * k_; }
       // 웃는 얼굴: 눈 아래 볼에 옅은 분홍 홍조
-      if (coat.face === 'smile' || coat.blush) c.lerp(blush, 0.45 * smooth(1, 0.2, hyp((aa - 0.5) / 0.16, (th - PI * 0.655) / (PI * 0.035))));
+      if (blushOn) { const k_ = 0.45 * smooth(1, 0.2, hyp((aa - 0.5) / 0.16, (th - PI * 0.655) / (PI * 0.035))); r += (blushR - r) * k_; g += (blushG - g) * k_; b += (blushB - b) * k_; }
       const i = (y * W + x) * 4;
-      img.data[i] = c.r * 255;
-      img.data[i + 1] = c.g * 255;
-      img.data[i + 2] = c.b * 255;
-      img.data[i + 3] = 255;
+      data[i] = r * 255;
+      data[i + 1] = g * 255;
+      data[i + 2] = b * 255;
+      data[i + 3] = 255;
     }
-    if (y % 4 === 3) yield;
-  }
+  };
+  for (let y = 0; y < H; y++) { paintRow(y); if (y % 4 === 3) yield; }
   g.putImageData(img, 0, 0);
   const X = (a) => ((a + PI / 2) / (2 * PI)) * W;
   const Y = (th) => (th / PI) * H;
@@ -1017,17 +1024,21 @@ function coatTexture(coat, paint, S = 256) {
   const stripe = hex(coat.stripe);
   const white = hex(coat.white);
   const cream = hex(coat.cream);
-  const c = new THREE.Color();
+  // 색 섞기는 숫자 셋으로 (furRows 와 같은 까닭, 수식은 Color.lerp 그대로)
+  const data = img.data, ticked = !!coat.ticked;
   for (let y = 0; y < S; y++) {
     for (let x = 0; x < S; x++) {
-      const [s, w, cr = 0] = paint((x + 0.5) / S, 1 - (y + 0.5) / S);
-      c.copy(fur).lerp(cream, cr).lerp(stripe, s).lerp(white, w);
-      if (coat.ticked) c.lerp(stripe, 0.4 * tick(x, y));
+      const p = paint((x + 0.5) / S, 1 - (y + 0.5) / S), s = p[0], w = p[1], cr = p[2] === undefined ? 0 : p[2];
+      let r = fur.r, gr = fur.g, b = fur.b;
+      r += (cream.r - r) * cr; gr += (cream.g - gr) * cr; b += (cream.b - b) * cr;
+      r += (stripe.r - r) * s; gr += (stripe.g - gr) * s; b += (stripe.b - b) * s;
+      r += (white.r - r) * w; gr += (white.g - gr) * w; b += (white.b - b) * w;
+      if (ticked) { const k = 0.4 * tick(x, y); r += (stripe.r - r) * k; gr += (stripe.g - gr) * k; b += (stripe.b - b) * k; }
       const i = (y * S + x) * 4;
-      img.data[i] = c.r * 255;
-      img.data[i + 1] = c.g * 255;
-      img.data[i + 2] = c.b * 255;
-      img.data[i + 3] = 255;
+      data[i] = r * 255;
+      data[i + 1] = gr * 255;
+      data[i + 2] = b * 255;
+      data[i + 3] = 255;
     }
   }
   g.putImageData(img, 0, 0);
@@ -1090,12 +1101,12 @@ const COAT_PAINT = {
   // 몸통: 가슴에서 배까지 하얀 털, 등에는 가로 줄무늬
   // 하얀 털 둘레는 머리 얼굴처럼 크림색으로 번져 털빛과 부드럽게 섞인다 (크림은 흰 배 양옆에만)
   상의: (u, v, y) => {
-    const d = Math.hypot(fromFront(u) / 0.11, Math.max(0, v - 0.45) / 0.55); // 아래쪽은 엉덩이의 하얀 배와 같은 너비로 끊김 없이
+    const d = hyp(fromFront(u) / 0.11, Math.max(0, v - 0.45) / 0.55); // 아래쪽은 엉덩이의 하얀 배와 같은 너비로 끊김 없이
     return [backBands(u, y), smooth(1.08, 0.85, d), 0.5 * smooth(1.6, 1.0, fromFront(u) / 0.11)];
   },
   // 엉덩이: 하얀 배가 아래로 이어진다
   바지허리: (u, v, y) => {
-    const d = Math.hypot(fromFront(u) / 0.11, (v - 1) / 0.75);
+    const d = hyp(fromFront(u) / 0.11, (v - 1) / 0.75);
     // 크림은 아래(다리와 맞닿는 쪽)로 갈수록 빠져 다리 털색과 경계 없이 이어진다
     return [backBands(u, y), smooth(1.08, 0.85, d), 0.5 * smooth(1.6, 1.0, fromFront(u) / 0.11) * smooth(0.35, 0.75, v)];
   },
@@ -1116,7 +1127,7 @@ const MITTED_PAINT = {
 // 아메리칸숏헤어(bullseye): 등줄기 세 줄 + 옆구리에 굵은 소용돌이(과녁) 무늬
 const bull = (u, y) => {
   const f = fromFront(u);
-  const sd = Math.hypot((f - 0.29) / 0.12, (y + 0.12) / 0.085);
+  const sd = hyp((f - 0.29) / 0.12, (y + 0.12) / 0.085);
   let s = Math.max(smooth(0.42, 0.3, sd), smooth(0.13, 0.06, Math.abs(sd - 0.85)));
   for (const k of [0, 0.045]) s = Math.max(s, smooth(0.014, 0.007, Math.abs(0.5 - f - k)));
   return 0.9 * s * smooth(0.12, 0.2, f);
@@ -1140,7 +1151,7 @@ const spotAt = (u, y, sp, cells) => {
     let cell = cells.get(key);
     if (!cell) cells.set(key, (cell = [0.5 * (tick(wx, iy) - 0.5), 0.5 * (tick(iy + 31, wx) - 0.5), 0.3 + 0.12 * tick(wx + 7, iy + 3)]));
     const ox = ix + 0.5 + cell[0], oy = iy + 0.5 + cell[1];
-    const d = Math.hypot((cu - ox) * 0.8, cy - oy) / cell[2];
+    const d = hyp((cu - ox) * 0.8, cy - oy) / cell[2];
     const dot = smooth(1, 0.75, d);
     s = Math.max(s, sp.ring ? dot * (0.4 + 0.6 * smooth(0.35, 0.62, d)) : dot);
   }

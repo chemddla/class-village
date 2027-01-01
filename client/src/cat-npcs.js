@@ -540,10 +540,12 @@ function atlasParts(root, skipUnder) {
 }
 
 // def.dress: 앞치마 대신 입힐 것 (용병 mercs.js)
+// 고양이 뼈대 (몸은 makeCatSteps 가 만든다) · 곡면 칸 수: 학생보다 한 단계 낮게 (늘 몇 m 떨어져 보이고 10마리가 함께 보인다. 0.5 → 0.35 → 0.28)
+const catChar = (def) => new Character(def.name, 0, {}, { deferToon: true, seg: 0.28, lazy: true });
 export function makeCat(def) { const it = makeCatSteps(def); for (;;) { const r = it.next(); if (r.done) return r.value; } }
 // 조각내어 만들기 (next() 한 번에 한 조각, 마지막에 고양이를 돌려준다): 용병은 노는 중에 만들어서, 한꺼번에 만들면 사냥터에 들어설 때 학생 기기가 1초 넘게 멈췄다
-export function* makeCatSteps(def) {
-  const c = new Character(def.name, 0, {}, { deferToon: true, seg: 0.28, lazy: true }); // 곡면 칸 수: 학생보다 한 단계 낮게 (늘 몇 m 떨어져 보이고 10마리가 함께 보인다. 0.5 → 0.35 → 0.28)
+// c: 미리 만들어 둔 뼈대 (catChar). 마을 고양이는 뼈대만 먼저 세워 두고 몸은 나중에 이어서 만든다 (createCatNpcs late)
+export function* makeCatSteps(def, c = catChar(def)) {
   const v = c.villager;
   const holder = v.root.parent;
   const s = v.root.scale.x * (def.size ?? 1); // 메인쿤처럼 덩치 큰 고양이
@@ -611,6 +613,7 @@ const PUTTER = { odds: 0.18, near: 1.4, far: 3.2, side: 0.6 };
 // 낮잠 자리: 아무 맵도 아닌 곳 (집 안 줄보다 북쪽, 미용실·옷가게·집 방·대결장 밖). 모든 화면이 자리만 보고 숨긴다
 const NAP = { x: -60, z: -325 };
 const napping = (x, z) => inRooms(x, z) && !roomAt(x, z);
+const LATE_MS = { rush: 8, spare: 12, calm: 3 }; // 나중에 만드는 몸: 한 장면에 쓸 시간 (ms) · 보여야 할 고양이가 있을 때 · 들어오기 전(이름 고르는 화면) · 평소
 const POST_SAY = {
   go: ['일하러 가야지냥', '가게 문 열 시간이다냥', '손님 기다리겠다냥!'],
   leave: ['잠깐 볼일 보고 올게냥', '금방 다녀오겠다냥', '쉬는 시간이다냥~'],
@@ -865,14 +868,17 @@ export function createCatNpcs(parent, env = {}) {
   const sameHome = {}; // 건물마다 담당 고양이 몇 번째인지 (일하는 자리를 나눠 선다)
 
   const cats = CATS.map((def, idx) => {
-    const char = makeCat(def);
+  // 처음에 집에서 자는 고양이는 뼈대만 세워 두고 몸은 들어온 뒤 장면마다 조금씩 만든다 (late · buildLate):
+  // 19마리를 한꺼번에 만드느라 로딩이 이 PC 에서 4초, 태블릿은 몇 배 길었는데 들어왔을 때 바깥에 보이는 것은 몇 마리뿐이다 (2027-01-01)
+  const late = []; // 몸을 아직 다 안 만든 고양이들
+    const char = idx >= PLAZA_CATS ? catChar(def) : makeCat(def);
     let at = ringPoint(def.angle, 5);
     if (!standable(at.x, at.z)) at = ringPoint(def.angle, 3.6);
     const nap = idx >= PLAZA_CATS; // 처음부터 광장이 붐비지 않게: 넘치는 고양이는 집에서 자다가 나온다 (맡은 건물이 서 있으면 곧장 일하러)
     if (nap) at = { x: NAP.x + idx * 2, z: NAP.z };
     char.setPose(at.x, at.z, faceTo(PLAZA.x - at.x, PLAZA.z - at.z)); // 처음엔 광장 가운데를 바라본다
     char.root.rotation.y = char.targetRot;
-    group.add(char.root);
+    if (!nap) group.add(char.root); // 몸을 만드는 중인 고양이는 어디에도 붙이지 않는다: 안 그려지고, 막힘·말 걸기·새 앉기도 없는 고양이로 친다 (모두 root.parent 를 본다)
     const cat = {
       def, char, idx, mood: moodOf(def),
       mode: nap ? 'nap' : 'idle', wait: 1 + Math.random() * 4,
@@ -902,12 +908,58 @@ export function createCatNpcs(parent, env = {}) {
       cat.act('grab', id);
     };
     return cat;
+    if (nap) {
+      cat.making = lateSteps(cat);
+      char.setOutline = (on) => { char.noLine = !on; }; // 만드는 중에는 적어만 둔다 (main.js 가 장면마다 부른다): 반쯤 만든 몸의 외곽선을 건드리지 않게
+      late.push(cat);
+    }
   });
   let people = [];
+  // 몸 만들기 한 벌 (next() 한 번에 한 조각) · 그림·셰이더까지 그래픽 장치에 올린 뒤에 끝난다 (env.warm: 처음 보일 때 멈추지 않게)
+  function* lateSteps(cat) {
+    yield* makeCatSteps(cat.def, cat.char);
+    if (env.warm) {
+      let ready = false;
+      env.warm(cat.char.root).finally(() => { ready = true; });
+      while (!ready) yield 'wait';
+    }
+  }
+  // 그 자리의 고양이가 붙을 그룹: 들판에 가 있으면 들판 그룹 (마을 그룹과 함께 숨지 않게) · 방 안이면 그 방 그룹 · 낮잠이면 숨긴 그룹
+  const groupAt = (x, z) => { const lot = roomAt(x, z); return napping(x, z) ? napGroup : lot ? roomGroup(lot) : env.field && inField(x, z) ? env.field : group; };
+  const shown = (g) => { for (let o = g; o; o = o.parent) if (!o.visible) return false; return true; };
+  const wanted = (cat) => shown(groupAt(cat.char.x, cat.char.z)); // 지금 화면에 나와야 하는 자리에 있나
+  // 장면마다 조금씩: 지금 보여야 하는 고양이부터, 나머지는 쉬엄쉬엄 (안 보이니 급하지 않다). 한 마리를 다 만든 뒤 다음 고양이로
+  // 만드는 동안은 몸을 원점에 둔다 (자리는 잠깐 옮겼다 되돌린다): 로딩 때 한꺼번에 만들던 것과 똑같은 모양이 나오게
+  function buildLate() {
+    if (!late.length) return;
+    const rush = late.some(wanted);
+    const cat = late.find((c) => c.begun) ?? late.find(wanted) ?? late[0];
+    const until = performance.now() + (rush ? LATE_MS.rush : env.spare?.() ? LATE_MS.spare : LATE_MS.calm);
+    const { root } = cat.char, x = root.position.x, y = root.position.y, z = root.position.z, rot = root.rotation.y;
+    root.position.set(0, 0, 0);
+    root.rotation.y = 0;
+    root.matrix.identity();
+    root.matrixWorld.identity();
+    cat.begun = true;
+    let done = false;
+    try {
+      do { const r = cat.making.next(); done = r.done; if (done || r.value === 'wait') break; } while (performance.now() < until);
+    } catch (e) { // 이 고양이만 못 만든 채로 둔다 (안 보인다): 그대로 두면 장면마다 같은 오류가 난다
+      console.error(e);
+      late.splice(late.indexOf(cat), 1);
+    }
+    root.position.set(x, y, z);
+    root.rotation.y = rot;
+    if (!done) return;
+    late.splice(late.indexOf(cat), 1);
+    cat.making = null;
+    delete cat.char.setOutline;
+    if (cat.char.noLine) cat.char.setOutline(false); // 만드는 동안 꺼 달라고 한 외곽선
+  }
   const unseen = new Map(); // 맡은 화면: 고양이 곁에 있지만 이 화면에는 안 보이는 학생 sessionId → { x, z, sid } (서버 catNear, server/cats.js)
 
   // 돌아봐도 안 보일 만큼 멀거나 다른 맵에 있는 고양이(resting, main.js)는 말풍선을 그리지 않는다: 들판에 있는 태블릿도 마을 고양이가 말할 때마다 그림을 새로 그렸다
-  const bubble = (cat, text, secs) => { if (!cat.char.resting) cat.char.say(text, secs); };
+  const bubble = (cat, text, secs) => { if (!cat.char.resting && !cat.making) cat.char.say(text, secs); };
   const say = (cat, text, secs) => {
     bubble(cat, text, secs);
     if (host) env.send?.('catSay', [cat.idx, text, secs]);
@@ -1711,7 +1763,7 @@ export function createCatNpcs(parent, env = {}) {
     if (k === 1) char.root.rotation.y = net.rot;
     if (net.seq !== cat.seq) { cat.seq = net.seq; char.setAnim(ANIM.IDLE); }
     char.setAnim(net.anim);
-    char.setTool(net.tool);
+    if (!cat.making) char.setTool(net.tool);
     return net.head;
   }
 
@@ -1723,13 +1775,16 @@ export function createCatNpcs(parent, env = {}) {
     if (host) { separate(); weatherReact(dt); }
     flyBalls(dt);
     for (const cat of cats) {
+    buildLate();
       const { char } = cat;
       const headYaw = host ? think(cat, dt) : myTalk?.cat === cat ? faceMine(cat) : follow(cat, dt);
-      if (host) char.setTool(inField(char.x, char.z) ? TOOLS.indexOf(catWeapon(cat.def, catLevel(env.hall?.()))) : 0); // 마을에선 맨손, 들판에서만 직업 무기 (고양이 Lv30 을 넘으면 2차 무기) (일할 때는 동작마다 생활 도구로 바꿔 쥔다)
+      // 몸을 만드는 중(making)이어도 생각·자리·동작은 그대로 흐른다 (안 보이는 고양이처럼 시간만, character.js rest): 맡은 화면이 멈춰 두면 모두의 화면에서 그 고양이가 집에 머문다.
+      // 도구를 쥐고 그룹에 붙는 것만 다 만든 뒤부터 (도구를 쥐면 반쯤 만든 몸에 외곽선을 입힌다)
+      const making = !!cat.making;
+      if (host && !making) char.setTool(inField(char.x, char.z) ? TOOLS.indexOf(catWeapon(cat.def, catLevel(env.hall?.()))) : 0); // 마을에선 맨손, 들판에서만 직업 무기 (고양이 Lv30 을 넘으면 2차 무기) (일할 때는 동작마다 생활 도구로 바꿔 쥔다)
       // 들판에 가 있으면 들판 그룹에 (마을 그룹과 함께 숨지 않게) · 방 안이면 그 방 그룹 · 낮잠이면 숨긴 그룹
-      const lot = roomAt(char.x, char.z);
-      const g = napping(char.x, char.z) ? napGroup : lot ? roomGroup(lot) : env.field && inField(char.x, char.z) ? env.field : group;
-      if (char.root.parent !== g) g.add(char.root);
+      const g = groupAt(char.x, char.z);
+      if (!making && char.root.parent !== g) g.add(char.root);
       if (g === napGroup) { char.clearTrails(); continue; } // 자는 동안은 자세를 계산하지 않는다
       // 화면 밖·먼 고양이는 몇 장면에 한 번만 자세를 계산한다 (그동안 흐른 시간을 모아서): 한 마리 0.3ms 라 다섯이면 크다. animEvery 는 main.js 가 정한다
       cat.lag = (cat.lag ?? 0) + dt;
@@ -1737,7 +1792,7 @@ export function createCatNpcs(parent, env = {}) {
       if (cat.tick % (char.animEvery ?? 1)) continue;
       const step = Math.min(cat.lag, 0.25);
       cat.lag = 0;
-      if (char.resting) { char.rest(step); continue; } // 보이는 거리 밖·다른 맵: 시간만 흐른다
+      if (char.resting || making) { char.rest(step); continue; } // 보이는 거리 밖·다른 맵: 시간만 흐른다
       // 지난 장면에 더한 고개 돌림을 먼저 빼 둔다: 동작이 머리를 지금 값에서 목표로 서서히 옮기는 식이면, 빼지 않을 때 계속 쌓인다
       const head = char.villager.rig.head;
       head.rotation.y -= cat.headAdd ?? 0;

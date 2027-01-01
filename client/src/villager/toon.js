@@ -361,21 +361,32 @@ function skinnedBatch(list, material, part, root) {
 // 다른 뼈·다른 면 방향(앞뒤)·다른 그림 조각의 꼭짓점은 묶지 않는다: 얇은 옷·귀 앞뒤가 붙거나, 굳은 부품(batchRigid: 부품마다 제 자리 기준)끼리 섞이지 않게.
 // ratio: 남길 삼각형 비율 어림 (칸 크기를 몇 번 고쳐 맞춘다) · uvSplit: false 면 uv 조각을 나누지 않는다 (그림 없는 몬스터 재질: 칸이 크게 묶여 더 준다. 캐릭터는 그림 없이도 uv 를 써서 늘 나눔) · maxCell: 가장 큰 칸 (묶음 크기 대비, 크면 모양이 무너진다) · 돌려주는 값: 새 index 를 단 BufferGeometry (속성은 geo 것을 그대로 씀) 또는 null (줄지 않음)
 // line: 외곽선 껍데기. 묶다가 뒤집힌 삼각형은 뺀다 (안쪽 면만 그리는 껍데기라 뒤집힌 것이 겉으로 나와 머리카락에 갈색 금이 갔다)
+// 속성 값을 숫자 배열로: getX 로 하나씩 꺼내면 몇 배 느리다 (가벼운 몸 만들기가 로딩에서 1.4초였다, 2027-01-01).
+// 정수로 눌러 담았거나(normalized) 섞어 담은 속성만 풀어서 옮긴다. 값은 getX 와 같다
+const plainOf = (a) => {
+  if (!a.normalized && !a.isInterleavedBufferAttribute) return a.array;
+  const s = a.itemSize, out = new Float64Array(a.count * s);
+  for (let i = 0; i < a.count; i++) for (let k = 0; k < s; k++) out[i * s + k] = a.getComponent(i, k);
+  return out;
+};
 export function lodGeometry(geo, ratio = 0.4, uvSplit = true, maxCell = 1 / 15, line = false) {
   const pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv;
   const si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight, idx = geo.index.array;
   const n = pos.count, tris = idx.length / 3;
   if (tris < 300) return null;
   const col = geo.attributes.color;
+  const P = plainOf(pos), N = plainOf(nor), U = uv && uvSplit ? plainOf(uv) : null, us = uv?.itemSize;
+  const SI = si ? plainOf(si) : null, SW = si ? plainOf(sw) : null, ss = si?.itemSize, ws = sw?.itemSize;
+  const C = col ? plainOf(col) : null, cs = col?.itemSize;
   const cls = new Int32Array(n); // 칸을 뺀 묶음 열쇠: 주 뼈 · 면 방향(6쪽) · 그림 조각(uv 1/8 칸) · 꼭짓점 색 (칠한 묶음: 색이 다른 조각끼리 섞이면 얼룩진다)
   const ids = new Map(); // 묶음 열쇠 → 0부터 빽빽한 번호
   for (let i = 0; i < n; i++) {
     let b = 0;
-    if (si) { let w = sw.getX(i); b = si.getX(i); for (let k = 1; k < 4; k++) { const wk = sw.getComponent(i, k); if (wk > w) { w = wk; b = si.getComponent(i, k); } } } // 뼈 없는 굳은 묶음은 한 덩어리
-    const x = nor.getX(i), y = nor.getY(i), z = nor.getZ(i), ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
+    if (SI) { let w = SW[i * ws]; b = SI[i * ss]; for (let k = 1; k < 4; k++) { const wk = SW[i * ws + k]; if (wk > w) { w = wk; b = SI[i * ss + k]; } } } // 뼈 없는 굳은 묶음은 한 덩어리
+    const x = N[i * 3], y = N[i * 3 + 1], z = N[i * 3 + 2], ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
     const dir = ax >= ay && ax >= az ? (x > 0 ? 0 : 1) : ay >= az ? (y > 0 ? 2 : 3) : (z > 0 ? 4 : 5);
-    const g = uv && uvSplit ? Math.floor(uv.getX(i) * 8) * 8 + Math.floor(uv.getY(i) * 8) : 0;
-    const c = col ? Math.round(col.getX(i) * 15) * 256 + Math.round(col.getY(i) * 15) * 16 + Math.round(col.getZ(i) * 15) : 0;
+    const g = U ? Math.floor(U[i * us] * 8) * 8 + Math.floor(U[i * us + 1] * 8) : 0;
+    const c = C ? Math.round(C[i * cs] * 15) * 256 + Math.round(C[i * cs + 1] * 15) * 16 + Math.round(C[i * cs + 2] * 15) : 0;
     const k = ((b * 6 + dir) * 4096 + (g & 4095)) * 4096 + c;
     cls[i] = ids.get(k) ?? ids.set(k, ids.size).get(k);
   }
@@ -383,7 +394,7 @@ export function lodGeometry(geo, ratio = 0.4, uvSplit = true, maxCell = 1 / 15, 
   const { min } = geo.boundingBox;
   const size = geo.boundingBox.getSize(new THREE.Vector3()).length();
   const rel = new Float64Array(n * 3); // 묶음 모서리에서 잰 자리
-  for (let i = 0; i < n; i++) { rel[i * 3] = pos.getX(i) - min.x; rel[i * 3 + 1] = pos.getY(i) - min.y; rel[i * 3 + 2] = pos.getZ(i) - min.z; }
+  for (let i = 0; i < n; i++) { rel[i * 3] = P[i * 3] - min.x; rel[i * 3 + 1] = P[i * 3 + 1] - min.y; rel[i * 3 + 2] = P[i * 3 + 2] - min.z; }
   // 칸 → 대표 꼭짓점 찾기는 Map 대신 숫자 배열로 만든 표로: 고양이·몬스터를 만들 때 수십만 번 찾아 로딩의 큰 몫이었다 (2026-12-26)
   // 표 한 칸에는 그 칸에 처음 온 꼭짓점 번호(first)를 넣고, 대표(rep)·거리(best)는 그 번호 자리에 적는다. 같은 칸인지는 칸 번호(cells)와 cls 로 가린다
   let cap = 16;
@@ -402,20 +413,25 @@ export function lodGeometry(geo, ratio = 0.4, uvSplit = true, maxCell = 1 / 15, 
     if (table[h] < 0) table[h] = i;
   }
   const flipped = (a, b, c) => { // 면이 꼭짓점 법선들과 반대쪽을 보나
-    const ux = pos.getX(b) - pos.getX(a), uy = pos.getY(b) - pos.getY(a), uz = pos.getZ(b) - pos.getZ(a);
-    const vx = pos.getX(c) - pos.getX(a), vy = pos.getY(c) - pos.getY(a), vz = pos.getZ(c) - pos.getZ(a);
-    return (uy * vz - uz * vy) * (nor.getX(a) + nor.getX(b) + nor.getX(c)) + (uz * vx - ux * vz) * (nor.getY(a) + nor.getY(b) + nor.getY(c))
-      + (ux * vy - uy * vx) * (nor.getZ(a) + nor.getZ(b) + nor.getZ(c)) <= 0;
+    a *= 3; b *= 3; c *= 3;
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
+    const vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+    return (uy * vz - uz * vy) * (N[a] + N[b] + N[c]) + (uz * vx - ux * vz) * (N[a + 1] + N[b + 1] + N[c + 1])
+      + (ux * vy - uy * vx) * (N[a + 2] + N[b + 2] + N[c + 2]) <= 0;
   };
-  const build = (cell) => {
+  // 면 방향이 없는 꼭짓점(찌그러진 면·안 쓰는 점)은 맨 나중에: 대표가 되면 그 둘레가 까맣게 칠해진다 (단발머리 옆·후드티). 칸 크기와 상관없으니 한 번만 잰다
+  const flat = new Uint8Array(n);
+  for (let i = 0; i < n; i++) flat[i] = N[i * 3] || N[i * 3 + 1] || N[i * 3 + 2] ? 0 : 4;
+  // 삼각형 목록은 미리 잡아 둔 두 배열(이번 것 cur · 가장 나은 것 kept)에 번갈아 쓴다: 칸 크기를 여덟 번 바꿔 보는 동안 목록을 새로 늘려 가며 만들지 않게
+  let cur = new Uint32Array(idx.length), kept = new Uint32Array(idx.length), keptLen = -1;
+  const build = (cell) => { // 돌려주는 값: cur 에 쓴 길이
     table.fill(-1);
     for (let i = 0; i < n; i++) {
       const fx = rel[i * 3] / cell, fy = rel[i * 3 + 1] / cell, fz = rel[i * 3 + 2] / cell; // 칸 번호는 0~400 (cell 은 크기의 1/400 이상)
       const ix = Math.floor(fx), iy = Math.floor(fy), iz = Math.floor(fz);
       const at = (ix * 512 + iy) * 512 + iz, c = cls[i];
       const d = fx - ix - 0.5, e = fy - iy - 0.5, f = fz - iz - 0.5; // 칸 가운데에 가장 가까운 꼭짓점이 대표
-      const flat = nor.getX(i) || nor.getY(i) || nor.getZ(i) ? 0 : 4; // 면 방향이 없는 꼭짓점(찌그러진 면·안 쓰는 점)은 맨 나중에: 대표가 되면 그 둘레가 까맣게 칠해진다 (단발머리 옆·후드티)
-      const dd = d * d + e * e + f * f - seam[i] + flat; // 이음매 꼭짓점이 먼저 대표가 된다: 양쪽이 같은 자리로 모인다
+      const dd = d * d + e * e + f * f - seam[i] + flat[i]; // 이음매 꼭짓점이 먼저 대표가 된다: 양쪽이 같은 자리로 모인다
       cells[i] = at;
       let h = Math.imul(at, 0x9e3779b1) ^ Math.imul(c, 0x85ebca6b);
       h = (h ^ (h >>> 15)) & (cap - 1);
@@ -424,22 +440,22 @@ export function lodGeometry(geo, ratio = 0.4, uvSplit = true, maxCell = 1 / 15, 
       if (s < 0) { table[h] = s = i; rep[i] = i; best[i] = dd; } else if (dd < best[s]) { rep[s] = i; best[s] = dd; }
       first[i] = s;
     }
-    const out = [];
+    let len = 0;
     for (let t = 0; t < idx.length; t += 3) {
       const a = rep[first[idx[t]]], b = rep[first[idx[t + 1]]], c = rep[first[idx[t + 2]]];
-      if (a !== b && b !== c && a !== c && !(line && flipped(a, b, c))) out.push(a, b, c);
+      if (a !== b && b !== c && a !== c && !(line && flipped(a, b, c))) { cur[len] = a; cur[len + 1] = b; cur[len + 2] = c; len += 3; }
     }
-    return out;
+    return len;
   };
-  let lo = size / 400, hi = size * maxCell, out = null;
+  let lo = size / 400, hi = size * maxCell;
   for (let k = 0; k < 8; k++) { // 칸 크기를 반씩 좁혀 목표 비율에 맞춘다
-    const mid = Math.sqrt(lo * hi), o = build(mid);
-    if (o.length / 3 > tris * ratio) lo = mid; else { hi = mid; out = o; }
+    const mid = Math.sqrt(lo * hi), len = build(mid);
+    if (len / 3 > tris * ratio) lo = mid; else { hi = mid; const t = kept; kept = cur; cur = t; keptLen = len; }
   }
-  if (!out || out.length / 3 > tris * 0.8) return null;
+  if (keptLen < 0 || keptLen / 3 > tris * 0.8) return null;
   const g = new THREE.BufferGeometry();
   for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
-  g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(out) : new Uint16Array(out), 1));
+  g.setIndex(new THREE.BufferAttribute(n > 65535 ? kept.slice(0, keptLen) : new Uint16Array(kept.subarray(0, keptLen)), 1));
   return g;
 }
 
@@ -456,7 +472,11 @@ export function shareArrays(geo) {
     const key = `${arr.constructor.name}:${arr.length}:${h}`;
     const old = ARRAYS.get(key)?.deref();
     if (!old) ARRAYS.set(key, new WeakRef(arr));
-    else if (old !== arr && old.every((v, i) => v === arr[i])) a.array = old;
+    else if (old !== arr) { // 내용이 정말 같은지 (콜백 없이 바로 견준다: 고양이 19마리 몸 배열을 견주는 데만 로딩에서 0.1초였다)
+      let i = 0;
+      while (i < arr.length && old[i] === arr[i]) i++;
+      if (i === arr.length) a.array = old;
+    }
   }
 }
 
