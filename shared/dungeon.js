@@ -5,6 +5,7 @@
 import { FOREST_DG } from './forest.js';
 import { SWAMP_DG } from './swamp.js';
 import { DESERT_CAVE, PYRAMID, PYRAMID_DOOR } from './desert.js';
+import { SPRING_CAVE } from './mountain.js';
 //
 // ── 규칙 (1단계: 길과 구역) ──
 // 1. 들판 가운데 공터 곁의 '애기곰의 숲길' 포탈(DG_GATE)로 들어가면 던전 0구역(입구)에 선다
@@ -47,7 +48,7 @@ export const DG_DIFFS = [
 ];
 export const dgDiffOk = (d) => Number.isInteger(d) && d >= 0 && d < DG_DIFFS.length;
 // 클리어 기록 (학생 저장 항목 dc, uint32): 던전마다 4비트, 깬 난이도마다 비트 하나 (docs/숲_사냥터_설계.md 3장)
-//   던전 0 = 애기곰의 숲길 (비트 0~3) · 1 = 엄마곰의 굴 (4~7) · 2 = 왕악어의 연꽃 늪 (8~11) · 3 = 모래시계 굴 (12~15) · 4 = 모래 피라미드 (16~19). 도토리 굴(옛 1)을 없애며 엄마곰의 굴이 2 → 1 로 당겨졌다 (예전 4~11 비트는 아직 아무 데도 안 써서 옮기지 않음)
+//   던전 0 = 애기곰의 숲길 (비트 0~3) · 1 = 엄마곰의 굴 (4~7) · 2 = 왕악어의 연꽃 늪 (8~11) · 3 = 모래시계 굴 (12~15) · 4 = 모래 피라미드 (16~19) · 5 = 김 서린 온천 굴 (20~23). 도토리 굴(옛 1)을 없애며 엄마곰의 굴이 2 → 1 로 당겨졌다 (예전 4~11 비트는 아직 아무 데도 안 써서 옮기지 않음)
 export const DC_MAX = 0xffffffff; // 저장을 읽을 때의 한도 (server/index.js): 이보다 좁으면 잘려 나가며 다른 던전까지 깬 것으로 바뀐다
 export const dgClearBit = (dungeon, diff) => 1 << (dungeon * DG_DIFFS.length + diff);
 export const dgCleared = (dc, dungeon, diff) => ((dc ?? 0) & dgClearBit(dungeon, diff)) !== 0;
@@ -58,6 +59,11 @@ export const forestOpen = (dc) => dgCleared(dc, 0, DG_DIFFS.length - 1);
 export const DESERT_READY = true;
 export const desertNeeds = (dc) => [1, 2].filter((k) => !dgCleared(dc, k, DG_DIFFS.length - 1)); // 사막에 가려면 아직 매우 어려움을 깨야 하는 던전 번호들
 export const desertOpen = (dc) => DESERT_READY && !desertNeeds(dc).length;
+// 눈꽃 설산은 사막의 모래시계 굴과 모래 피라미드를 둘 다 '매우 어려움'으로 깬 학생만 들어간다 (2027-01-01 사용자가 정함)
+// MOUNT_READY: 설산 전체를 여닫는 스위치. 아직 빈 땅이라(몬스터 없음) 꺼 둔다: 시험 서버에서 /go mount 로만 들어간다 (docs/설산_사냥터_설계.md 8장)
+export const MOUNT_READY = false;
+export const mountNeeds = (dc) => [3, 4].filter((k) => !dgCleared(dc, k, DG_DIFFS.length - 1)); // 설산에 가려면 아직 매우 어려움을 깨야 하는 던전 번호들
+export const mountOpen = (dc) => MOUNT_READY && !mountNeeds(dc).length;
 
 // ── 던전 정의 ── 던전마다: 이름 · 보스 이름 · 난이도별 입장 레벨 lv · 나가면 가는 맵 이름 out · 들어가는 포탈 gate · 구역
 // 구역: 가운데(dx, dz: 칸 가운데에서) · 반지름 r · 몬스터 무리 [dx, dz(구역 가운데에서), 도는 반지름, [종류, 레벨 더하기, 'elite'|'boss'|'cub'?], …]
@@ -78,9 +84,11 @@ export const desertOpen = (dc) => DESERT_READY && !desertNeeds(dc).length;
 //   torch 어두운 복도 { } : 한 마리 잡을 때마다 횃불이 하나씩 켜짐
 //   mirror 거울 { pads 거울 발판 [[dx, dz], …], stay 초 서면 돌아감, 모두 돌리면 방의 몬스터가 stun 초 멈춤, cool 초 뒤 다시, beams 비우면 가운데 거울로 빛이 오는 구역들 [달빛, 햇빛] }
 //   sun 햇빛 { every 초마다, warn 초 예고, mul 아픔, pillars 그림자가 생기는 blocks 번호들, len 그림자 길이, pads·stay·stun 거울을 돌려놓으면 번쩍일 때 몬스터가 멈춤 }
+//   ice 얼음 바닥 { pads 화로 발판 [[dx, dz, 'fire']], stay 초 서면 켜져 둘레 melt m 가 off 초 녹음 } : 방 바닥이 모두 미끄럽다 (rocks 의 ice: 바위 대신 고드름)
+//   temp 온도 { at 'cold' 화로(fire)를 모두 켜면 몬스터가 stun 초 노곤 · 'hot' 김으로 흐림, 고드름(ice) 발판에 서면 clear 초 걷힘 · 'swing' every 초마다 뜨거움↔차가움, 뜨거우면 고드름·차가우면 화로를 밟으면 stun 초 노곤 }
 //   wind 바람 { every 초마다, warn 초 예고, dist m 밀림 } : 동쪽으로 붊. rock 번째 blocks 뒤(동쪽)가 안전
 // den: 보스가 자는 굴 속이 있음 (애기곰 곰굴 DG_DEN) · creek: 3구역 개울 (DG_CREEK) — 둘 다 애기곰의 숲길만
-function makeDungeon(id, def) {
+export function makeDungeon(id, def) {
   const zones = def.zones;
   const mobs = zones.flatMap((zn, zone) => zn.mobs.flatMap(([x, z, r, ...list]) =>
     list.map(([kind, up, tag], k) => ({ zone, kind, up, elite: tag === 'elite', boss: tag === 'boss', cub: tag === 'cub', dx: zn.dx + x, dz: zn.dz + z, r: k ? r / 2 : r }))));
@@ -268,9 +276,40 @@ export const DUNGEONS = [
       ...PARAO_ROOM.pillars.map(([x, z]) => ({ dx: x, dz: -57 + z, r: PARAO_ROOM.r, look: 'pillar' }))],
     clear: { dx: 0, dz: -67.5, rot: 0 }, // 옥좌 뒤 북쪽 벽 앞
   }),
+  // 김 서린 온천 굴: 눈꽃 설산 온천 쉼터 뒤(SPRING_CAVE) 포탈. 눈밭·호수 몬스터 · 보스 온천지기 원숭이 (docs/설산_사냥터_설계.md 5-1)
+  // 얼음방을 비우면 찬물 방·뜨거운 김 방이 함께 열리고(차례 자유), 둘을 모두 비워야 김 서린 다리가 열린다. 방 기믹(화로 켜기 · 고드름 떨구기 · 온도계 읽기)은 보스 기믹의 연습
+  // (몸·싸움은 client/src/monsters/oncheon.js · forestboss.js · tempgimmick.js: 온도계 바늘을 초록 칸에 머물게 하면 무너짐)
+  makeDungeon(5, {
+    key: 'oncheon', name: '김 서린 온천 굴', icon: '♨️', bossName: '온천지기 원숭이', out: '눈꽃 설산', lv: [50, 52, 54, 56],
+    gate: { map: 'mount', x: SPRING_CAVE.x, z: SPRING_CAVE.z, rot: SPRING_CAVE.rot, front: true },
+    rock: true, icy: true, door: '얼음문이 열렸어요!', // icy: 굴 모습을 눈·얼음 빛으로 (client/src/dungeon-cave.js)
+    zones: [
+      { name: '굴 입구', dx: 0, dz: 64, r: 7, mobs: [] },
+      { name: '고드름 길', dx: 0, dz: 43, r: 9, trap: { kind: 'rocks', every: 8, warn: 1.5, n: 3, r: 1.7, mul: 0.6, stun: 2, ice: true }, mobs: [
+        [-3.5, -2, 1.6, ['dambi', 0], ['dambi', 0]], [3.2, 2.6, 1.8, ['penggwin', 0], ['penggwin', 0], ['penggwin', 0]],
+      ] },
+      { name: '미끄럼 얼음방', dx: 0, dz: 20, r: 10, trap: { kind: 'ice', pads: [[0, 20, 'fire']], stay: 1.5, melt: 5, off: 10 }, mobs: [
+        [-4.5, -3, 1.8, ['penggwin', 1], ['penggwin', 1], ['penggwin', 1]], [4.5, 3, 1.8, ['penggwin', 1], ['penggwin', 1], ['penggwin', 1]],
+      ] },
+      { name: '찬물 방', dx: -20, dz: -3, r: 8, trap: { kind: 'temp', at: 'cold', pads: [[-25.4, -3, 'fire'], [-15.2, -6.4, 'fire']], stay: 1.5, stun: 3, cool: 12 }, mobs: [ // 화로 둘을 켜면 노곤
+        [-1.5, -3.6, 1.2, ['bada', 2]], [2.6, 2.6, 1.7, ['penggwin', 2], ['penggwin', 2], ['penggwin', 2]], [-2.6, 2.4, 1.1, ['dambi', 3, 'elite']],
+      ] },
+      { name: '뜨거운 김 방', dx: 20, dz: -3, r: 8, trap: { kind: 'temp', at: 'hot', pads: [[25.4, -3, 'ice']], stay: 1.5, clear: 12 }, mobs: [ // 김으로 흐림 · 고드름을 떨구면 걷힘
+        [-2.6, -3, 1.6, ['wonsung', 2], ['wonsung', 2]], [2.8, 2.4, 1.3, ['wonsung', 2]], [-2, 3.4, 1.2, ['durumi', 3]],
+      ] },
+      { name: '김 서린 다리', dx: 0, dz: -26, r: 9, trap: { kind: 'temp', at: 'swing', every: 10, pads: [[-6.4, -26, 'fire'], [6.4, -26, 'ice']], stay: 1.5, stun: 3, cool: 6 }, mobs: [ // 온도계를 읽고 맞는 발판을
+        [-3.4, -3.6, 1.5, ['wonsung', 4], ['wonsung', 4]], [0, 1.2, 1.1, ['bada', 4]], [3.4, -3.6, 1.5, ['durumi', 4], ['durumi', 4]],
+      ] },
+      { name: '온천탕', dx: 0, dz: -56, r: 14, mobs: [[0, 0, 0, ['oncheon', 5, 'boss']]] }, // 보스방: 온천지기가 탕 한가운데 앉아 존다 (움직이지 않음)
+    ],
+    links: [
+      [0, 1, { need: [] }], [1, 2, { need: [1] }], [2, 3, { need: [2] }], [2, 4, { need: [2] }], [2, 5, { need: [3, 4] }], [5, 6, { need: [5] }],
+    ],
+    clear: { dx: 9.5, dz: -62, rot: -Math.PI / 2 },
+  }),
 ];
 // 학생에게 열린 던전만 (칭호 '모든 던전'처럼 다 모아야 하는 것이 아직 닫힌 사막 던전 때문에 막히지 않게)
-export const dgOpenKinds = () => DUNGEONS.filter((D) => D.gate.map !== 'desert' || DESERT_READY).map((D) => D.id);
+export const dgOpenKinds = () => DUNGEONS.filter((D) => (D.gate.map !== 'desert' || DESERT_READY) && (D.gate.map !== 'mount' || MOUNT_READY)).map((D) => D.id);
 export const dgKindOk = (k) => Number.isInteger(k) && k >= 0 && k < DUNGEONS.length;
 // 칸마다 지금 펼쳐 둔 던전 (DUNGEONS 차례): 서버는 판 상태로, 화면은 서버가 알려 준 대로 채운다 (isBlocked 가 본다)
 export const DG_KIND = DG_SLOTS.map(() => 0);
@@ -288,6 +327,7 @@ export const DG_FEE = [
   [300, 500, 800, 1200], // 왕악어의 연꽃 늪
   [650, 950, 1400, 2000], // 모래시계 굴
   [900, 1300, 1900, 2750], // 모래 피라미드
+  [1200, 1700, 2500, 3600], // 김 서린 온천 굴
 ];
 export const dgFee = (kind, d, shopLv = 1) => (shopLv >= 1 ? DG_FEE[kind]?.[d] ?? 0 : 0);
 export const dgMobLv = (D, i, d) => D.lv[d] + D.mobs[i].up;

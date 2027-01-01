@@ -39,6 +39,7 @@ export const DUSTS = {
   sand: { cloud: [m('#f1dfb8'), m('#e8d09f'), m('#dcbf87')], dirt: [m('#dcc293'), m('#d1b482'), m('#c5a572'), m('#e6d3a9')] },
   red: { cloud: [m('#f0d3ac'), m('#e6c194'), m('#dab07f')], dirt: [m('#d9a877'), m('#cb9462'), m('#bd8352'), m('#e6bf92')] }, // 붉은 바위 골짜기
   stone: { cloud: [m('#e6dccb'), m('#d6c9b4'), m('#c5b59c')], dirt: [m('#d8c6a4'), m('#b9a88e'), m('#a89880'), m('#cbb48c')] },
+  snow: { cloud: [m('#ffffff'), m('#eef5fb'), m('#dfeaf4')], dirt: [m('#e3edf6'), m('#d3e0ec'), m('#c6d6e4'), m('#f1f6fa')] }, // 눈밭: 푸르스름한 눈가루
   paper: { cloud: [m('#fdf8ec'), m('#f3e9d5'), m('#e6d9bf')], dirt: [m('#dcc293'), m('#d1b482'), m('#e6d3a9'), m('#ebdfc8')] },
 };
 

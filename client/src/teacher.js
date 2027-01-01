@@ -178,6 +178,18 @@ function render() {
   $('join-url').textContent = `마을 주소: ${location.origin}/`;
   if (!village || village.code !== cls.code) { village = null; loadVillage(); }
   $('count').textContent = `${cls.students.length}명`;
+  { // 몬스터 러시 순위표 (서버가 준 cls.rush: [[이름, 최고 라운드, 용병과 함께면 1]…] 10위까지) · 학생 명단 아래
+    let box = $('rush-rank');
+    if (!box) { box = document.createElement('p'); box.id = 'rush-rank'; box.className = 'hint'; $('students').closest('table').after(box); }
+    const rows = cls.rush ?? [];
+    box.textContent = rows.length ? `몬스터 러시 순위: ${rows.map(([name, r, cat], i) => `${i + 1}위 ${name} ${r}라운드${cat ? '(고양이 용병과 함께)' : ''}`).join(' · ')}` : '몬스터 러시 순위: 아직 기록이 없어요';
+  }
+  { // 지하 던전 순위표 (서버가 준 cls.abyss: [[이름, 가장 깊이 간 층]…] 10위까지) · 러시 순위 아래
+    let box = $('abyss-rank');
+    if (!box) { box = document.createElement('p'); box.id = 'abyss-rank'; box.className = 'hint'; $('rush-rank').after(box); }
+    const rows = cls.abyss ?? [];
+    box.textContent = rows.length ? `지하 던전 순위: ${rows.map(([name, f], i) => `${i + 1}위 ${name} 지하 ${f}층`).join(' · ')}` : '지하 던전 순위: 아직 기록이 없어요';
+  }
   const on = new Set(cls.online ?? []);
   $('students').replaceChildren(...cls.students.map((s) => {
     const tr = document.createElement('tr');

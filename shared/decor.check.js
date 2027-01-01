@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { WORLD, PLOTS, waterAt, plotSign, inLot, PORTALS, VILLAGE_MOBS, onRoad, isBlocked, SPAWN, PLAZA, inPlaza, planRoadLv, townLotAt } from './world.js';
 import { PLAY_PORTAL } from './race.js';
+import { RUSH_PORTAL } from './rush.js';
 import { PLAN_ROADS, roadDist, roadPath } from './town-plan.js';
 import { LAMP_GAP } from './decor.js';
 import { MATS } from './ages.js';
@@ -35,7 +36,7 @@ for (const s of DECOR_SPOTS) {
     if (Math.hypot(s.x - g.x, s.z - g.z) < r + 0.8) why.push(`${p.name} 표지판`);
   }
   if (inLot(s.x, s.z, r)) why.push('집 짓는 구역');
-  for (const p of [...PORTALS, PLAY_PORTAL]) if (Math.hypot(s.x - p.x, s.z - p.z) < r + 2.2) why.push(`${p.name} 포탈`);
+  for (const p of [...PORTALS, PLAY_PORTAL, RUSH_PORTAL]) if (Math.hypot(s.x - p.x, s.z - p.z) < r + 2.2) why.push(`${p.name} 포탈`);
   for (const m of VILLAGE_MOBS ?? []) if (Math.hypot(s.x - m.x, s.z - m.z) < r + (m.r ?? 2.2) + 1.5) why.push('몬스터 길');
   for (let a = 0; a < 8; a++) if (isBlocked(s.x + Math.sin(a * Math.PI / 4) * r, s.z + Math.cos(a * Math.PI / 4) * r, 0.05)) { why.push('막힌 땅(물·강·바다·지형)'); break; }
   for (const o of DECOR_SPOTS) if (o !== s && !isFloor(o.cat) && Math.hypot(s.x - o.x, s.z - o.z) < r + (o.cat === 'arch' ? 0.3 : reach(o)) + 0.3) why.push(`자리 ${o.id}`);

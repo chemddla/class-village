@@ -7,6 +7,7 @@ import { lvGa, LACK } from './shop.js';
 import { DECOR_BENCH, PLAZA, WORLD, PLOTS, plotBody, CAFE_TERRACE, TOWN_LOTS, HOUSE_ZONES, plotSign, inLot, inPlaza, onRoad, ROADS, planRoadLv, townLotAt, isBlocked, waterAt, riverCenterZ, RIVER_HALF_WIDTH, lakeDist, PORTALS, VILLAGE_MOBS } from './world.js';
 import { PLAN_ROADS, PLAN_SQUARES, roadPath, roadDist } from './town-plan.js';
 import { PLAY_PORTAL } from './race.js';
+import { RUSH_PORTAL } from './rush.js';
 import { eul, iga } from './josa.js';
 
 // 분류: 자리마다 받는 분류가 하나 (의자 자리에는 의자 종류만)
@@ -184,7 +185,7 @@ function yardSpots() {
       return rects.some((r) => r !== me && r.id !== id && Math.abs(x - r.x) - r.w / 2 <= mine && Math.abs(z - r.z) - r.d / 2 <= mine && gap(r, x, z) <= mine); // 한쪽으로만 봐도 더 먼 터는 바로 거른다
     }; // 남의 터 쪽 (사이 가운데 선 너머)
     const stop = (x, z) => waterAt(x, z) || rects.some((r) => r !== me && r.id === id && gap(r, x, z) <= 0) // 제 울타리 밭은 그 안만 피한다 (관리 건물이 붙어 있다)
-      || [...PORTALS, PLAY_PORTAL].some((q) => Math.hypot(x - q.x, z - q.z) < 2.2);
+      || [...PORTALS, PLAY_PORTAL, RUSH_PORTAL].some((q) => Math.hypot(x - q.x, z - q.z) < 2.2);
     let [x0, x1, z0, z1] = [b.x - b.w / 2, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2];
     // 한쪽 넓히기: side 'w' 'e' 'n' 's' · 그 쪽 가장자리를 따라 0.25m 마다 짚어 0.05m 씩 내민다
     const grow = (side) => {
@@ -227,7 +228,7 @@ function fillSpots() {
   const inR = (q, x, z, m = 0) => Math.abs(x - q.x) < q.w / 2 + m && Math.abs(z - q.z) < q.d / 2 + m;
   const body = (q) => ({ x: q.x, z: q.z, w: q.w - 1.4, d: q.d - 1.4 });
   const walls = [...PLOTS.map((p) => (p.hut ? p : body(p))), ...PLOTS.filter((p) => p.hut).map((p) => body(p.hut)), ...EMPTY_LOTS]; // 울타리 밭은 통째로 · 건물은 몸통만
-  const portals = [...PORTALS, PLAY_PORTAL];
+  const portals = [...PORTALS, PLAY_PORTAL, RUSH_PORTAL];
   const roads = ROADS.filter(([x0, x1, z0, z1]) => DECOR_SPOTS.some((o) => o.cat === 'pave' && paveCovers(o, (x0 + x1) / 2, (z0 + z1) / 2, 0.1))); // 길 바닥이 없는 짧은 길(마을회관 앞길)은 동네 정비가 덮는다
   const open = new Map(); // 칸 번호 → [칸 가운데 x, z]
   const P = PLAZA.r + 9, zones = [...yards.map((y) => y.area.rects[0]), [PLAZA.x - P + D, PLAZA.x + P - D, PLAZA.z - P + D, PLAZA.z + P - D]]; // 광장 둘레 모퉁이 땅도 (길과 광장 사이 세모난 풀)
@@ -266,7 +267,7 @@ function planSpots(old) {
     && !PLOTS.some((p) => [p, p.hut].some((q) => q && Math.abs(x - q.x) < q.w / 2 + r + 0.3 && Math.abs(z - q.z) < q.d / 2 + r + 0.3))
     && !PLOTS.some((p) => { const g = plotSign(p); return Math.hypot(x - g.x, z - g.z) < r + 1; })
     && !WORLD.colliders.some((c) => Math.hypot(x - c.x, z - c.z) < r + c.r + 0.4)
-    && ![...PORTALS, PLAY_PORTAL].some((q) => Math.hypot(x - q.x, z - q.z) < r + 2.4)
+    && ![...PORTALS, PLAY_PORTAL, RUSH_PORTAL].some((q) => Math.hypot(x - q.x, z - q.z) < r + 2.4)
     && !VILLAGE_MOBS.some((m) => Math.hypot(x - m.x, z - m.z) < r + m.r + 1.7)
     && ![0, 1, 2, 3, 4, 5, 6, 7].some((a) => isBlocked(x + Math.sin(a * Math.PI / 4) * r, z + Math.cos(a * Math.PI / 4) * r, 0.05));
   // 가운데 꾸밈: 광장 성격 (꽃 광장 화단 · 분수 광장 우물·모닥불 · 공원·별 광장 기념물 · 놀이동산 광장 놀이터 · 다리 앞 이정표)

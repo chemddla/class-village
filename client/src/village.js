@@ -840,6 +840,10 @@ function buildTrees(group) {
     base[i] = { pos: new THREE.Vector3(t.x, 0, t.z), q: q.clone(), s: t.s };
   });
   // 줄기·잎은 칸으로 나눠 화면에 드는 칸만 그린다 (마을이 넓어 한 덩어리로는 안 보이는 나무까지 다 그린다)
+  // 들판·깊은 숲·안개 늪의 베는 나무는 외곽선을 가까운 칸(8m)만: 들판 보스 싸움터에서 나무 외곽선이 장면 삼각형의 16%였다 (2027-01-01, 둘레 장식 나무는 field.js FIELD_LINE_NEAR). 깊은 숲 어귀에서도 20%였다. 마을·사막은 그대로
+  const FOREST_TREE_CELL = 15; // m: 깊은 숲·들판의 베는 나무 칸 크기 (그 밖은 30m, 들판에서 잰 값: field.js FIELD_TREE_CELL). 빽빽한 숲은 칸이 작아야 가까운 나무만 곱게 그린다 (잰 값: forest.js TREE_CELL). 안개 늪은 줄여도 그대로였다
+  const treeCell = (x, z) => (inForest(x, z) || (inField(x, z) && !inSwamp(x, z) && !inDesert(x, z)) ? FOREST_TREE_CELL : 30);
+  const treeLine = (x, z) => (inField(x, z) && !inDesert(x, z) ? 8 : LOD_NEAR); // inField: 마을 밖 (들판·깊은 숲·안개 늪)
   const trunkGeo = trunkGeometry();
   const trunkMat = toon(0xc0905c);
   const trunkTint = new THREE.Color();
@@ -851,7 +855,7 @@ function buildTrees(group) {
       mesh.setMatrixAt(j, m.compose(base[i].pos, base[i].q, s.setScalar(base[i].s)));
       const k = WORLD.trees[i].kind; // 늪 채집 나무 줄기는 칙칙하게 (줄기 색 0xc0905c 에 선형 색 공간에서 곱함 → 버드나무 0x7a6248 갈색 · 고사목 0x7a7670 잿빛)
       mesh.setColorAt(j, k === 5 ? trunkTint.setRGB(0.37, 0.44, 0.6) : k === 6 ? trunkTint.setRGB(0.37, 0.65, 1.5) : k === 9 ? trunkTint.setRGB(0.5, 0.66, 0.85) : trunkTint.setRGB(1, 1, 1));
-    }, { tall: TREE_TALL, lo: [trunkGeometry(true), trunkGeometry(2)] });
+    }, { tall: TREE_TALL, lo: [trunkGeometry(true), trunkGeometry(2)], line: treeLine, cell: treeCell });
   plain.forEach((i, n) => { trunkAt[i] = plainAt[n]; });
   // 야자나무: 휜 줄기와 잎이 한 몸이라 같은 재질로 함께 흔들린다. 잎은 앞뒤 두 겹이라 외곽선 없이
   {
@@ -904,7 +908,7 @@ function buildTrees(group) {
       const h = ((t.x * 7.1) % 1 + 1) % 1;
       const h2 = ((t.z * 3.7) % 1 + 1) % 1;
       mesh.setColorAt(j, tintOf(k, h, h2, t));
-    }, { tall: TREE_TALL, lo: far[k] });
+    }, { tall: TREE_TALL, lo: far[k], line: treeLine, cell: treeCell });
   });
   // 과일나무: 한 그루씩 따로 그려, 남은 과일 수에 맞는 모양으로 바꿔 끼운다 (잎 색은 미리 칠해 둠)
   const fruitMeshes = new Map(); // 나무 번호 → 잎+과일 덩어리
@@ -2384,6 +2388,122 @@ const LOOT_MODEL = {
       tint(strip.translate(0, 0, 0.065), C, (c, X, Y) => c.multiplyScalar(0.82 + Y * 9)),
     ];
   },
+  // 수정테이프 바퀴 (설산 눈토끼): 하늘색 케이스 안에 하얀 테이프 릴, 풀린 테이프 한 가닥
+  loot_tapewheel(C) {
+    const up = (g) => g.rotateZ(Math.PI / 2).rotateY(0.5);
+    return [
+      tint(up(new THREE.CylinderGeometry(0.085, 0.085, 0.05, 28)).translate(0, 0.087, 0), C, (c, X, Y) => c.multiplyScalar(0.8 + Y * 2.2)),
+      tint(up(new THREE.CylinderGeometry(0.058, 0.058, 0.056, 24)).translate(0, 0.087, 0), 0xfdfdf8),
+      tint(up(new THREE.CylinderGeometry(0.02, 0.02, 0.062, 14)).translate(0, 0.087, 0), 0x3f94c8),
+      tint(new THREE.BoxGeometry(0.03, 0.004, 0.13).rotateY(0.5).translate(0.06, 0.004, 0.05), 0xffffff),
+    ];
+  },
+  // 펭귄 실내화 (설산 펭귄): 흰 실내화 한 짝, 앞코에 파란 줄
+  loot_slipper(C) {
+    return [
+      tint(new THREE.SphereGeometry(0.07, 18, 12).scale(0.8, 0.28, 1.45).translate(0, 0.02, 0), 0xdfe6ee), // 밑창
+      tint(new THREE.SphereGeometry(0.062, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.85, 0.75, 0.95).translate(0, 0.03, 0.038), 0xffffff, (c, X, Y) => c.multiplyScalar(0.86 + Y * 2)), // 앞코
+      tint(new THREE.TorusGeometry(0.052, 0.008, 6, 18, Math.PI).scale(0.85, 0.75, 1).rotateY(Math.PI).translate(0, 0.032, 0.04), C), // 파란 줄
+      tint(new THREE.TorusGeometry(0.044, 0.01, 6, 18).rotateX(Math.PI / 2).scale(1, 1, 1.1).translate(0, 0.04, -0.045), 0xffffff), // 발 들어가는 테
+    ];
+  },
+  // 말굽자석 엄니 (설산 바다코끼리): 누운 말굽자석. 한쪽 다리는 빨강, 한쪽은 파랑, 끝은 은색
+  loot_magnet(C) {
+    const leg = (x, color) => [tint(new THREE.BoxGeometry(0.04, 0.04, 0.1).translate(x, 0.022, 0.03), color), tint(new THREE.BoxGeometry(0.042, 0.042, 0.04).translate(x, 0.022, 0.1), 0xd5dbe2)];
+    const bow = (from, color) => tint(new THREE.TorusGeometry(0.055, 0.02, 8, 12, Math.PI / 2).rotateX(Math.PI / 2).rotateY(from).translate(0, 0.022, -0.02), color);
+    return [...leg(-0.055, C), ...leg(0.055, 0x3f7fe0), bow(Math.PI / 2, C), bow(0, 0x3f7fe0)];
+  },
+  // 온천 조약돌 (설산 원숭이): 따뜻한 빛깔의 둥글납작한 돌 둘, 위로 김 한 줄
+  loot_hotstone(C) {
+    return [
+      tint(new THREE.SphereGeometry(0.075, 18, 12).scale(1.15, 0.5, 0.95).translate(-0.015, 0.036, 0), C, (c, X, Y) => c.multiplyScalar(0.8 + Y * 4)),
+      tint(new THREE.SphereGeometry(0.045, 14, 10).scale(1.1, 0.55, 1).translate(0.07, 0.024, 0.055), 0xd9b79a),
+      tint(new THREE.SphereGeometry(0.02, 8, 6).scale(1, 1.6, 1).translate(-0.02, 0.1, 0), 0xffffff),
+      tint(new THREE.SphereGeometry(0.014, 8, 6).scale(1, 1.6, 1).translate(0.005, 0.135, 0.01), 0xffffff),
+    ];
+  },
+  // 두루미 깃 (설산 두루미): 하얀 깃털 하나, 끝이 검다
+  // 야크 털 (설산 대걸레 야크): 나무 자루 토막에 묶인 대걸레 가닥 한 줌
+  loot_yakhair(C) {
+    return [
+      tint(new THREE.CylinderGeometry(0.02, 0.02, 0.09, 8).rotateZ(Math.PI / 2).translate(0, 0.03, -0.07), 0x8a6238),
+      ...[-0.05, -0.025, 0, 0.025, 0.05].map((x, i) => tint(new THREE.CylinderGeometry(0.012, 0.014, 0.17, 6).rotateX(Math.PI / 2).rotateY(x * 5).translate(x, 0.016, 0.02), i % 2 ? 0xc4bfb4 : C)),
+    ];
+  },
+  // 눈표범 발바닥 털 (설산 형광펜 눈표범): 폭신한 흰 털뭉치에 형광펜 점 둘
+  loot_pawfur(C) {
+    return [
+      tint(new THREE.SphereGeometry(0.075, 14, 10).scale(1.1, 0.6, 1).translate(0, 0.045, 0), 0xf3f1ec, (c, X, Y) => c.multiplyScalar(0.85 + Y * 3)),
+      tint(new THREE.SphereGeometry(0.022, 8, 6).scale(1, 0.4, 1).translate(-0.03, 0.088, 0.01), C),
+      tint(new THREE.SphereGeometry(0.018, 8, 6).scale(1, 0.4, 1).translate(0.035, 0.084, -0.02), 0xff7ab8),
+    ];
+  },
+  // 접힌 날개 종이 (설산 종이접기 새끼용): 세모로 접힌 흰 종이, 안쪽은 빨간 색종이
+  loot_foldwing(C) {
+    const tri = (color, rot, y) => tint(new THREE.ConeGeometry(0.1, 0.16, 3).scale(1, 1, 0.08).rotateX(-Math.PI / 2 + 0.25).rotateY(rot).translate(0, y, 0), color);
+    return [tri(0xffffff, 0.3, 0.03), tri(C, -0.5, 0.022)];
+  },
+  // 녹지 않는 눈 (설산 눈덩이 설인): 반짝이는 눈덩이와 작은 얼음 조각
+  loot_eversnow(C) {
+    return [
+      tint(new THREE.SphereGeometry(0.085, 14, 10).translate(0, 0.08, 0), 0xffffff, (c, X, Y) => c.multiplyScalar(0.86 + Y * 0.9)),
+      tint(new THREE.OctahedronGeometry(0.03).translate(0.09, 0.03, 0.04), C),
+      tint(new THREE.OctahedronGeometry(0.02).translate(-0.08, 0.02, 0.06), C),
+    ];
+  },
+  loot_cranefeather(C) {
+    const lay = (g) => g.rotateY(0.5).translate(0, 0.012, 0);
+    return [
+      tint(lay(new THREE.SphereGeometry(0.1, 16, 8).scale(0.32, 0.06, 1).translate(0, 0, -0.01)), 0xfbfcfd),
+      tint(lay(new THREE.SphereGeometry(0.05, 12, 8).scale(0.55, 0.14, 1).translate(0, 0.002, 0.065)), C),
+      tint(lay(new THREE.CylinderGeometry(0.005, 0.007, 0.24, 6).rotateX(Math.PI / 2).translate(0, 0.008, -0.03)), 0xe9dcc0),
+    ];
+  },
+  // 분필 토막 (설산 딱따구리): 빨간 분필 하나와 하얀 분필 하나가 엇갈려 누움, 가루 조금
+  loot_chalk(C) {
+    const stick = (color, x, z, rot, len) => tint(new THREE.CylinderGeometry(0.024, 0.027, len, 14).rotateZ(Math.PI / 2).rotateY(rot).translate(x, 0.027, z), color, (c, X, Y) => c.multiplyScalar(0.82 + Y * 6));
+    return [stick(C, -0.01, -0.03, 0.35, 0.17), stick(0xfffdf6, 0.02, 0.045, -0.5, 0.13), tint(new THREE.SphereGeometry(0.03, 8, 5).scale(1.4, 0.18, 1).translate(-0.075, 0.004, 0.06), 0xf3eee4)];
+  },
+  // 털실 뭉치 (설산 알파카): 감긴 줄이 보이는 둥근 공, 풀린 실 한 가닥
+  loot_yarn(C) {
+    const band = (rx, ry) => tint(new THREE.TorusGeometry(0.083, 0.008, 6, 26).rotateX(rx).rotateY(ry).translate(0, 0.085, 0), 0xd98a5c);
+    const tail = new THREE.TorusGeometry(0.05, 0.007, 6, 16, Math.PI * 1.1).rotateX(Math.PI / 2).translate(0.1, 0.008, 0.04);
+    return [tint(new THREE.SphereGeometry(0.082, 22, 16).translate(0, 0.085, 0), C, (c, X, Y) => c.multiplyScalar(0.8 + Y * 2.3)), band(0.5, 0), band(1.25, 0.9), band(1.9, 2.1), tint(tail, 0xd98a5c)];
+  },
+  // 온도계 눈금 (설산 담비): 비스듬히 누운 유리 온도계, 빨간 알과 빨간 줄
+  loot_thermo(C) {
+    const lay = (g) => g.rotateZ(Math.PI / 2 - 0.22).rotateY(0.45).translate(0, 0.045, 0);
+    return [
+      tint(lay(new THREE.CylinderGeometry(0.02, 0.02, 0.17, 14).translate(0, 0.03, 0)), 0xe6f5fb),
+      tint(lay(new THREE.CylinderGeometry(0.009, 0.009, 0.11, 10).translate(0, 0, 0)), C),
+      tint(lay(new THREE.SphereGeometry(0.038, 16, 12).translate(0, -0.075, 0)), C, (c, X, Y) => c.multiplyScalar(0.85 + Y * 3)),
+      tint(lay(new THREE.SphereGeometry(0.02, 12, 8).translate(0, 0.115, 0)), 0xe6f5fb),
+    ];
+  },
+  // 따뜻한 조약돌 (온천 굴 온천지기 원숭이): 김이 오르는 둥글납작한 돌
+  loot_warmpebble(C) {
+    return [
+      tint(new THREE.SphereGeometry(0.1, 14, 10).scale(1.1, 0.55, 0.9).translate(0, 0.055, 0), C, (c, X, Y) => c.multiplyScalar(0.8 + Y * 3.5)),
+      ...[-0.04, 0.01, 0.055].map((x, i) => tint(new THREE.SphereGeometry(0.018, 8, 6).scale(1, 1.8, 1).translate(x, 0.16 + 0.03 * (i % 2), 0), 0xffffff)),
+    ];
+  },
+  // 일각 뿔 조각 (설산 압정 일각고래): 나선 무늬 은색 뿔 토막과 압정 머리 같은 빨간 원판
+  loot_tuskshard(C) {
+    const lay = (g) => g.rotateZ(Math.PI / 2 - 0.12).rotateY(0.4).translate(0, 0.04, 0);
+    return [
+      tint(lay(new THREE.ConeGeometry(0.026, 0.2, 10).translate(0, 0.06, 0)), 0xd5dbe2, (c, X, Y) => c.multiplyScalar(0.85 + Y * 3)),
+      ...[-0.01, 0.03, 0.07].map((y) => tint(lay(new THREE.TorusGeometry(0.02 - (y + 0.01) * 0.09, 0.004, 5, 12).rotateX(Math.PI / 2 + 0.35).translate(0, y, 0)), 0xa9b4c0)),
+      tint(lay(new THREE.CylinderGeometry(0.06, 0.06, 0.022, 18).translate(0, -0.05, 0)), C, (c, X, Y) => c.multiplyScalar(0.85 + Y * 3)),
+    ];
+  },
+  // 고드름 건반 (설산 실로폰 큰사슴): 길이가 다른 건반 셋이 나란히 누움 (빨강 · 노랑 · 파랑)
+  loot_chimebar(C) {
+    const bar = (color, z, len) => [
+      tint(new THREE.CylinderGeometry(0.026, 0.03, len, 6).rotateZ(Math.PI / 2).translate(len / 2 - 0.1, 0.03, z), color, (c, X, Y) => c.multiplyScalar(0.82 + Y * 6)),
+      tint(new THREE.ConeGeometry(0.026, 0.04, 6).rotateZ(-Math.PI / 2).translate(len - 0.08, 0.03, z), color),
+    ];
+    return [...bar(0xe8554d, -0.065, 0.2), ...bar(0xf2d24a, 0, 0.15), ...bar(C, 0.065, 0.11)];
+  },
   // 나침반 바늘: 빨강·하양 큰 바늘, 가운데 금빛 축 · 놋쇠 테 조각 위에 비스듬히
   loot_needle(C) {
     const p = [tint(new THREE.TorusGeometry(0.075, 0.011, 8, 26, Math.PI * 1.2).rotateX(Math.PI / 2).translate(0, 0.012, 0), 0xd9a548, (c, X, Y) => c.multiplyScalar(0.8 + Y * 12))];
@@ -2537,6 +2657,8 @@ const LOOT_LEN = {
   // 모래바람 사막
   loot_foxear: 0.34, loot_sting: 0.36, loot_cactus: 0.3, loot_droplet: 0.28, loot_needle: 0.42, loot_tapelink: 0.42, loot_timesand: 0.4, loot_goldbeard: 0.4, loot_sphinxnose: 0.38,
   loot_frill: 0.36, loot_sandpaper: 0.34, loot_vulture: 0.4, loot_goathorn: 0.36, loot_lens: 0.4, loot_scarab: 0.34, loot_statue: 0.36, loot_wrap: 0.36,
+  // 눈꽃 설산
+  loot_yakhair: 0.38, loot_pawfur: 0.38, loot_foldwing: 0.38, loot_eversnow: 0.38, loot_slipper: 0.38, loot_magnet: 0.38, loot_hotstone: 0.38, loot_cranefeather: 0.4, loot_warmpebble: 0.4, loot_tuskshard: 0.4, loot_chimebar: 0.4, loot_tapewheel: 0.36, loot_chalk: 0.36, loot_yarn: 0.36, loot_thermo: 0.36,
 };
 // 애기곰 보상 상자: 나무 보물 상자 (둥근 뚜껑 · 금빛 띠 · 자물쇠), 난이도가 높을수록 띠·자물쇠 색이 화려함
 const DG_BOX_LOOK = [[0x9c6b3c, 0xd8d0c0], [0x9c6b3c, 0xffd35a], [0x7d4a2a, 0xffd35a], [0x5c2f6b, 0xffd35a]];

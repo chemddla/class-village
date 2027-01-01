@@ -17,6 +17,7 @@ const KEYS = [[0, 'night'], [0.08, 'dawn'], [0.2, 'day'], [0.55, 'day'], [0.68, 
 // 날씨가 하늘에 주는 것: 흐림(회색으로 섞는 정도) · 빛 줄임 · 안개 짙어짐
 const OVERCAST = { clear: 0, rain: 0.35, snow: 0.85, petals: 0, leaves: 0.05 };
 const GRAY = new THREE.Color('#9aa3ad');
+const FROST_AIR = new THREE.Color('#e6eef8'); // 설산 하늘가의 눈안개
 const SAND_AIR = new THREE.Color('#f6dfae'); // 사막 하늘가의 모래 먼지 (밤에는 어둡게 눌러 쓴다)
 const MIST = new THREE.Color('#c3cfbd'); // 안개 늪 물안개 (푸르스름한 회녹색, 밤에는 어둡게 눌러 쓴다)
 
@@ -390,6 +391,7 @@ export function createWeather(scene, { hemi, sun, clouds = null }) {
   const api = {
     fogMul: 1, // 안개 짙기 배율 (비·눈 오는 날 짙어짐)
     mist: 0, // 안개 늪 물안개 0~1 (main.js 가 늪에 들어가면 스르르 올린다): 안개·하늘 아래쪽을 회녹색으로, 햇빛은 조금 약하게
+    frost: 0, // 설산 눈안개 0~1 (main.js 가 설산에 들어가면 올린다, 눈보라 때 1): 지평선 쪽 하늘과 먼 곳을 흰빛으로
     sand: 0, // 사막 모래 먼지 0~1 (main.js 가 사막에 들어가면 올린다): 지평선 쪽 하늘과 먼 곳을 모래빛으로
     night: 0, // 밤 정도 0~1 (집 안은 0): 가로등·모닥불 빛을 밝힌다
     dark: 0, // 창 불을 켤 만큼 어두운 정도 0~1 (건물·집 창 불빛)
@@ -406,7 +408,7 @@ export function createWeather(scene, { hemi, sun, clouds = null }) {
       shownTod = ((shownTod + d * Math.min(1, dt * 1.5)) % 1 + 1) % 1;
       lookAt(indoor ? PHASE_DAY : shownTod, L);
       // 흐림은 날씨만 따라 25초에 걸쳐 고르게 바뀐다 (집 안은 흐림 없이 보일 뿐)
-      const goal = OVERCAST[wx] ?? 0;
+      const goal = api.frost > 0 ? 0.3 : OVERCAST[wx] ?? 0; // 설산은 눈이 와도 하늘이 밝다 (눈밭이 잿빛으로 가라앉지 않게)
       over += Math.max(-dt / 25, Math.min(dt / 25, goal - over));
       const ov = indoor ? 0 : over;
       // 흐린 날은 회색으로 섞고 빛을 줄인다
@@ -426,6 +428,13 @@ export function createWeather(scene, { hemi, sun, clouds = null }) {
         fogC.lerp(mistC, api.sand * 0.7);
         skyLow.lerp(mistC, api.sand * 0.85);
         skyMid.lerp(mistC, api.sand * 0.4);
+      }
+      if (api.frost > 0 && !indoor) {
+        mistC.copy(FROST_AIR).multiplyScalar(Math.min(1, 0.22 + L.hemiI / 1.65 * 0.78));
+        fogC.lerp(mistC, Math.min(1, 0.5 + api.frost * 0.5));
+        skyLow.lerp(mistC, Math.min(1, 0.6 + api.frost * 0.4));
+        skyMid.lerp(mistC, api.frost * 0.6);
+        skyTop.lerp(mistC, api.frost * 0.25);
       }
       if (indoor) { skyTop.copy(INDOOR_VOID); skyMid.copy(INDOOR_VOID); skyLow.copy(INDOOR_VOID); fogC.copy(INDOOR_VOID); } // 건물 안: 하늘 없이 어둠
       scene.fog.color.copy(fogC);
@@ -448,7 +457,7 @@ export function createWeather(scene, { hemi, sun, clouds = null }) {
         cloudDir.set(0, 0, 0).addScaledVector(sunMoon.sunDir, sunMoon.sunK).addScaledVector(sunMoon.moonDir, sunMoon.moonK * (1 - sunMoon.sunK));
         clouds.mood({
           lit: cloudLit.copy(L.cloud).lerp(cloudGray, co * 0.45), shade: cloudShade.copy(L.shade).lerp(cloudGray, co * 0.75), haze: skyLow, sunCol: L.sun, sunDir: cloudDir,
-          glow: Math.max(sunMoon.sunK, sunMoon.moonK * sunMoon.lit * 0.5) * (1 - ov), over: co, veil: Math.max(api.mist * 0.75, api.sand * 0.35), wx, tod: shownTod, day,
+          glow: Math.max(sunMoon.sunK, sunMoon.moonK * sunMoon.lit * 0.5) * (1 - ov), over: co, veil: Math.max(api.mist * 0.75, api.sand * 0.35, api.frost * 0.6), wx, tod: shownTod, day,
         });
       }
       CLOUD_SHADE.value = indoor ? 0 : (1 - ov) * (1 - L.star * 0.85); // 땅의 구름 그림자: 흐리거나 밤이면 옅어지고 건물 안에는 없다

@@ -222,6 +222,10 @@ const KINDS = {
   stone: { colors: [0xc9c4ba, 0xa9a398, 0xe4e0d8], size: [0.04, 0.08], g: 16, drag: 1, life: [0.5, 0.8], speed: [1.6, 3.4], up: [2, 3.8] },
   petal: { colors: [0xff9fb8, 0xfff07a, 0xffffff, 0xc7a8ff], size: [0.04, 0.06], g: 1.6, drag: 3.5, life: [0.8, 1.2], speed: [0.6, 1.5], up: [1, 2.2], flat: true },
   bleed: { colors: [0xd8323c, 0xa81e2a, 0xff5a5f], size: [0.035, 0.06], g: 12, drag: 1.2, life: [0.4, 0.65], speed: [0.5, 1.4], up: [1, 2] }, // 출혈 핏방울 (어쌔신)
+  snowpuff: { colors: [0xffffff, 0xe4eef8, 0xcfdfee], puff: true, lump: true, size: [0.1, 0.2], g: -0.1, drag: 3.2, life: [0.45, 0.8], speed: [0.6, 1.6], up: [0.3, 1] }, // 설산: 발에 차인 눈가루
+  chalk: { colors: [0xffffff, 0xf4f1ea, 0xe6e2d8, 0xf6c9c4], puff: true, lump: true, size: [0.12, 0.24], g: -0.25, drag: 2.6, life: [0.7, 1.2], speed: [0.8, 2.2], up: [0.3, 1.1] }, // 분필 가루 (딱따구리)
+  frost: { colors: [0xd8f4ff, 0xffffff, 0xa9e0f6], puff: true, size: [0.12, 0.24], g: -0.3, drag: 3, life: [0.6, 1], speed: [0.9, 2.2], up: [0.1, 0.6] }, // 찬 김 (담비)
+  yarn: { colors: [0xf0b48a, 0xd98a5c, 0xf7d3b5], size: [0.05, 0.09], g: 6, drag: 2, life: [0.6, 1], speed: [0.8, 2], up: [1, 2.4], flat: true }, // 털실 보푸라기 (알파카)
   splash: { colors: [0xbfe8ff, 0xffffff, 0x8fd3f7], size: [0.04, 0.075], g: 12, drag: 1.2, life: [0.45, 0.7], speed: [0.8, 2], up: [2.5, 4.2] },
   surf: { colors: [0x8fd3f7, 0xbfe8ff, 0x5fb4e4, 0xffffff], size: [0.09, 0.17], g: 12, drag: 1.1, life: [0.55, 0.85], speed: [1.4, 3], up: [2.6, 4.6] }, // 소라게 파도의 굵은 물방울
   foam: { colors: [0xffffff, 0xeaf8ff, 0xcdeaf8], puff: true, lump: true, size: [0.14, 0.26], g: -0.2, drag: 3.2, life: [0.5, 0.85], speed: [1, 2.2], up: [0.2, 0.7] }, // 물거품

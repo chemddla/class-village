@@ -244,6 +244,7 @@ export function setupParty(room) {
     gone(sid) { asks.delete(sid); reqs.delete(sid); hpOf.delete(sid); shOf.delete(sid); remove(sid); },
     // 같은 파티 친구 sid 들 모두 (나 빼고, 어디 있든)
     members(sid) { return (parties.get(partyOf.get(sid))?.members ?? []).filter((o) => o !== sid); },
+    leader(sid) { return parties.get(partyOf.get(sid))?.leader ?? null; }, // 그 학생 파티의 파티장 sid (파티가 없으면 null · 몬스터 러시 출발에 쓴다)
     hp(sid) { return hpOf.get(sid) ?? 100; }, // 체력 % (0 이면 쓰러져 있음)
     // sid 둘레(같은 맵, PARTY_NEAR m 안)에 있는 같은 파티 친구 sid 들 (나 빼고)
     mates(sid) {

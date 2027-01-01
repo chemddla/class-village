@@ -98,6 +98,8 @@ function* buildGround(low) {
 
 // 장식 나무: 둘레를 빽빽이 두르는 숲 · 덤불 덩이를 채우는 나무 · 띄엄띄엄 선 큰 나무 (부딪힘은 shared/forest.js)
 // 깊을수록 뾰족한 나무가 많고 잎이 어둡다
+const TREE_CELL = 10; // m: 장식 나무 칸 크기 (들판은 20m). 고운 모양·외곽선을 칸째로 고르므로 빽빽한 숲은 칸이 작아야 가까운 나무만 곱게 그린다.
+// 숲 어귀에서 잰 값 (장식 나무 · 베는 나무 · 덤불 칸 → 장면 삼각형 · 그리기 횟수, 2027-01-01): 20·30·20m 42만·171회 → 14·20·14m 31만·197회 → 10·15·10m 26만·241회 → 7·10·7m 23만·283회
 const LINE_NEAR = 8; // m: 깊은 숲 나무 외곽선은 칸 가장자리가 이만큼 안일 때만 (들판은 LOD_NEAR 20m). 빽빽한 숲에서 외곽선이 장면 삼각형의 3분의 1이었다
 function* buildTrees(group, low, from, live) {
   const rand = seeded(20261209);
@@ -135,11 +137,11 @@ function* buildTrees(group, low, from, live) {
   for (const t of [...FOREST_MAP.trees, ...FOREST_GATHER.deco]) list.push({ x: t.x, z: t.z, s: t.s, dark: darkOf(t.x, t.z), look: t.look });
   for (const t of list) { t.s *= 1.3; t.h = 1.35; } // 깊은 숲 나무는 들판보다 크고 높게 (키 약 1.75배, 부딪힘 원은 그대로: 밑동만 조금 굵어짐)
   yield;
-  return yield* treeSteps(group, list, { lineNear: LINE_NEAR, far: 32, from, live });
+  return yield* treeSteps(group, list, { lineNear: LINE_NEAR, far: 32, from, live, cell: TREE_CELL });
 }
 
 // 덤불 밑동: 덩이마다 낮고 둥근 덤불을 둘러 (나무 사이가 비어 보이지 않게)
-const PROP_CELL = 20; // 40m 였을 때 화면 구석에 조금만 걸친 칸도 통째로 그려, 숲 한가운데 장면 삼각형의 3분의 1이 덤불·버섯이었다
+const PROP_CELL = 10; // 20m 에서 다시 절반으로 (위 TREE_CELL 에서 잰 값). 40m 였을 때 화면 구석에 조금만 걸친 칸도 통째로 그려, 숲 한가운데 장면 삼각형의 3분의 1이 덤불·버섯이었다
 function* buildUnder(group) {
   const rand = seeded(20261210);
   const props = [];

@@ -28,6 +28,8 @@ const snowmen = (p) => dexOf(p).find(([k]) => k === 'snowman')?.[1] ?? 0;
 //   raceWin 달리기 1등 (3명 이상) · raceLast 꼴찌 (3명 이상) · raceGrab 친구 잡기 · duelWin 대결 이김 · duelTdm 데스매치 이김 · duelLose 대결 짐
 //   burgerTop 햄버거 5단계에서 코인 가장 많이 받은 판 · donTotal 기부한 돈 모두 · donBig 한 번에 가장 많이 낸 돈 · donFeast 내 기부로 잔치가 열린 수
 //   pvpHit 친구 때림 · pvpHurt 친구에게 맞음 · pvpCuff 수갑 참 · balloon 선물 풍선 터뜨림 · catGift 고양이에게 선물 받음 · snowFriend 친구와 함께 만든 눈사람
+//   rushBest 몬스터 러시 최고 라운드 · rushAt 그 기록을 세운 때(초) · rushClear 몬스터 러시를 끝까지 깬 수
+//   abyssBest 지하 던전에서 가장 깊이 지난 층 · abyssAt 그 기록을 세운 때(초)
 //   daily 일일 퀘스트 보상 받음 · dgParty 4명 파티로 던전 보스 · dgSolo 혼자 매우 어려움 던전 보스
 export const stOf = (p, k) => (p.st?.get ? p.st.get(k) : p.st?.[k]) ?? 0;
 export function stBump(p, k, n = 1) { if (p?.st) p.st.set(k, Math.min(4e9, stOf(p, k) + n)); }
@@ -103,6 +105,12 @@ add('adv', [
     `dg${i}hard`, `${d.name}의 악몽`, `${d.name} ${DG_DIFFS[HARD].name} 깨기`, DG_FX[i] ?? { def: 2 }, (p) => cleared(p, i, HARD)]),
   ['dgAllHard', '던전 마스터', `모든 던전 ${DG_DIFFS[HARD].name} 깨기`, { hp: 60, def: 4, crit: 0.02 }, (p) => dgOpenKinds().every((i) => cleared(p, i, HARD))],
   ['dgParty', '든든한 파티원', '4명 파티로 던전 보스 20번 쓰러뜨리기', { hp: 30, def: 2 }, st('dgParty', 20)],
+  ['rush10', '풋내기 파수꾼', '몬스터 러시 10라운드 깨기', { hp: 20 }, st('rushBest', 10)],
+  ['rush20', '든든한 파수꾼', '몬스터 러시 20라운드 깨기', { hp: 30, def: 2 }, st('rushBest', 20)],
+  ['rush30', '야영지 지킴이', '몬스터 러시 30라운드를 모두 깨기', { hp: 50, def: 3, crit: 0.02 }, st('rushBest', 30)],
+  ['abyss5', '굴 탐험가', '지하 던전 5층 지나기', { hp: 20 }, st('abyssBest', 5)],
+  ['abyss10', '깊은 굴 탐험가', '지하 던전 10층 지나기', { hp: 30, def: 2 }, st('abyssBest', 10)],
+  ['abyss20', '땅속 끝을 본 사람', '지하 던전 20층 지나기', { hp: 50, def: 3, crit: 0.02 }, st('abyssBest', 20)],
   ['dgSolo', '고독한 영웅', `혼자서 ${DG_DIFFS[HARD].name} 던전 보스 쓰러뜨리기`, { crit: 0.03, avoid: 3 }, st('dgSolo', 1)],
 ]);
 const SET_FX = { bear: { hp: 40 }, forest: { resist: { grass: 0.05 }, avoid: 2 }, swamp: { resist: { water: 0.05, dark: 0.03 }, def: 2 },

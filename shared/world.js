@@ -1,12 +1,15 @@
 // 마을 지도 데이터 (화면과 서버가 함께 사용)
 // 같은 시드로 만들기 때문에 지도 자체를 네트워크로 보낼 필요가 없다.
 import { inRace, raceBlocked, PLAY_PORTAL } from './race.js';
+import { RUSH_PORTAL, inRush, rushBlocked } from './rush.js';
+import { inAbyss, abyssBlocked } from './abyss.js';
 import { PLAN_ROADS, PLAN_SQUARES, PLAN_PLOTS, PLAZA_PLAN, roadPath } from './town-plan.js';
 import { inArena, arenaBlocked } from './duel.js';
-import { inDungeon, dungeonBlocked, DG_GATE, DUNGEONS, DESERT_READY } from './dungeon.js';
+import { inDungeon, dungeonBlocked, DG_GATE, DUNGEONS, DESERT_READY, forestOpen, desertOpen, mountOpen } from './dungeon.js';
 import { inRaid, raidBlocked, RAID_EXIT, RAID_PILLARS } from './raid.js';
 import { inSwamp, swampBlocked, SWAMP_ENTRY, addSwampCollider, SWAMP, SWAMP_MAP, SWAMP_DG, SWAMP_MONSTERS, nearSwampBoss, swampEdge, swampPathDist, SWAMP_PATH_HALF, swampDepth, swampZone } from './swamp.js';
 import { inDesert, desertBlocked, desertHeight, desertEdge, desertZone, desertPathDist, openDist, DESERT_PATH_HALF, DESERT_MAP, DESERT_MONSTERS, DESERT_BOSSES, STOPS, OASES, DESERT, DESERT_ENTRY, addDesertCollider } from './desert.js';
+import { inMount, mountBlocked, mountHeight, MOUNT, MOUNT_ENTRY, addMountCollider } from './mountain.js';
 import { inForest, forestBlocked, FOREST_ENTRY, addForestCollider, FOREST_SPRINGS, forestSpringAt, FOREST, forestEdge, forestDepth, forestZone, forestPathDist, FOREST_PATH_HALF, FOREST_DEEP, FOREST_POND, FOREST_DG, FOREST_BOSSES, FOREST_MONSTERS, FOREST_WALLS, FOREST_MOBS, FOREST_ZONES } from './forest.js';
 
 export const WORLD_SIZE = 240; // 한 변 240m (넓이는 처음 60m 마을의 16배). 바닷가가 가운데에서 약 HALF + 11m 라 들판(z 137m~)과 겹치지 않는 가장 큰 크기
@@ -66,6 +69,7 @@ export const ANIM = {
   EAT: 155, DRINK: 156, // 소모품 쓰기: 과일을 입에 가져가 냠냠 세 번 · 물약병을 들어 고개를 젖히고 꿀꺽 (손에 든 그림은 character.js eatIcon)
   FOSSIL_SHOW: 67, // 화석을 캐면 화석 돌을 두 손으로 얼굴 앞에 번쩍 들고 콩콩 좋아하기
   SIT: 68, // 나무 밑동에 걸터앉기 (방향키를 누르면 일어난다)
+  SLED: 171, // 설산 썰매를 타고 있기 (서 있을 때도 미끄러질 때도 같은 번호, client/src/sled.js)
   CAMEL: 254, // 사막 낙타를 타고 있기 (서 있을 때도 달릴 때도 같은 번호: 걸음은 움직이는 빠르기로, client/src/camel.js)
   SIT_DOWN: 69, // 밑동에 털썩 앉는 순간 (이어서 SIT)
   SIT_EAT: 157, SIT_DRINK: 158, SIT_STRAW: 159, SIT_READ: 160, // 카페 의자에 앉아 디저트 한 입씩 냠냠 · 잔을 두 손으로 들어 홀짝 · 빨대로 쪽 · 책 읽기 (다리는 앉은 자세 SIT 그대로)
@@ -593,6 +597,8 @@ export function elemMult(atk = 'neutral', def = 'neutral', def2 = null) {
 export const DEEP_GROW = { hp: 0.04, def: 0.3, xp: 0.1 };
 // DESERT_GROW: 사막(Lv40~50) 몬스터. 학생 공격력·체력은 이 구간에 레벨마다 2~3%만 오르므로 공격력도 13% 대신 3%씩 (docs/사막_몬스터_설계.md 1장)
 export const DESERT_GROW = { hp: 0.04, atk: 0.03, def: 0.3, xp: 0.05 };
+// MOUNT_GROW: 설산(Lv50~60) 몬스터. 학생 공격력·체력이 이 구간에 레벨마다 1.6%쯤만 오르므로 공격력은 2.3%씩 (docs/설산_사냥터_설계.md 3장)
+export const MOUNT_GROW = { hp: 0.04, atk: 0.023, def: 0.3, xp: 0.05 };
 export const DESERT_BOSS_GROW = { hp: 0.1, atk: 0.06, def: 0.4, xp: 0.12 }; // 사막 던전 보스 (난이도마다 레벨이 2씩 오르므로 필드보스보다 가파르게)
 export const MONSTERS = {
   nalgae: { name: '날개콩', lv: 1, hp: 90, atk: 19, def: 0, eva: 0.08, crit: 0.05, xp: 20, el: 'grass' }, // 작고 말랑한 콩: 파닥여서 조금 잘 피함
@@ -603,7 +609,7 @@ export const MONSTERS = {
   kkreyong: { name: '끄레용', lv: 2, hp: 130, atk: 24, def: 6, eva: 0.02, crit: 0.05, xp: 32, el: 'water' }, // 크레파스: 종이옷 덕에 단단, 느릿느릿
   banjjok: { name: '반쪽이', lv: 3, hp: 165, atk: 29, def: 10, eva: 0, crit: 0.05, xp: 40, el: 'ground' }, // 납작한 몸통: 맷집이 가장 좋지만 피하지는 못함
   kkakkak: { name: '깍깍이', lv: 3, hp: 110, atk: 32, def: 2, eva: 0.12, crit: 0.1, xp: 33, el: 'neutral' }, // 까치 깡패: 부리가 매섭고 날쌤
-  chul: { name: '철필통대장', lv: 15, hp: 900, atk: 60, def: 10, eva: 0, crit: 0.1, xp: 450, el: 'ground', el2: 'neutral' }, // 2026-12-13 체력 520 → 900 · 경험치 300 → 450: 메인 퀘스트 8장 '들판의 왕'인데 Lv20 학생 혼자 21대면 쓰러져, 숲 필드보스(같은 레벨 학생 혼자 45~57대)에 가깝게 (같은 레벨 던전 보스 애기곰보다는 무르게) // 필드보스 (들판 북서쪽 끝 FIELD_BOSS 자리에 Lv20 으로): 크고 단단, 피하지는 못함
+  chul: { name: '철필통대장', lv: 15, hp: 990, atk: 64, def: 10, eva: 0, crit: 0.1, xp: 540, el: 'ground', el2: 'neutral' }, // 2026-12-31 체력 900 → 990 · 공격 60 → 64 · 경험치 450 → 540 (필드보스 모두: 같은 레벨 일반 몬스터보다 아프게 · 체력을 늘린 만큼 경험치는 더 후하게) // 2026-12-13 체력 520 → 900 · 경험치 300 → 450: 메인 퀘스트 8장 '들판의 왕'인데 Lv20 학생 혼자 21대면 쓰러져, 숲 필드보스(같은 레벨 학생 혼자 45~57대)에 가깝게 (같은 레벨 던전 보스 애기곰보다는 무르게) // 필드보스 (들판 북서쪽 끝 FIELD_BOSS 자리에 Lv20 으로): 크고 단단, 피하지는 못함
   aegom: { name: '애기곰', lv: 10, hp: 900, atk: 52, def: 6, eva: 0.03, crit: 0.1, xp: 220, el: 'neutral', elecRes: 0.6 }, // 들판 던전 '애기곰의 숲길' 보스 (난이도마다 Lv10·15·20·25): 철필통대장보다 체력이 훨씬 많음
   haak: { name: '하악냥', lv: 4, hp: 125, atk: 36, def: 3, eva: 0.15, crit: 0.15, xp: 40, el: 'fire' }, // 고양이: 가장 날쌔고 할퀴기가 매서움
   // 깊은 숲 (Lv20~40, shared/forest.js FOREST_MOBS): 기본 레벨이 높아 들판 몬스터를 같은 레벨로 올린 것과 비슷한 세기
@@ -616,13 +622,13 @@ export const MONSTERS = {
   bandi: { name: '반딧불이', lv: 33, hp: 560, atk: 150, def: 14, eva: 0.18, crit: 0.1, xp: 290, el: 'electric', el2: 'light', grow: DEEP_GROW }, // 반딧불 숲속: 가장 잘 피함, 찌릿
   saseum: { name: '큰 사슴벌레', lv: 34, hp: 820, atk: 150, def: 26, eva: 0, crit: 0.08, xp: 320, el: 'neutral', el2: 'dark', elecRes: 0.6, grow: DEEP_GROW }, // 반딧불 숲속: 가장 단단함, 집게로 집어 던짐
   neukdae: { name: '숲 늑대', lv: 35, hp: 700, atk: 170, def: 18, eva: 0.1, crit: 0.15, xp: 320, el: 'neutral', grow: DEEP_GROW }, // 반딧불 숲속: 둘이 함께 다님, 가장 아프게 물음
-  // 깊은 숲 필드보스 (shared/forest.js FOREST_BOSSES): 여럿이 함께 잡는 세기. 같은 레벨 숲 몬스터보다 체력 약 3배
+  // 필드보스 (숲 FOREST_BOSSES · 늪 SWAMP_BOSSES · 사막 DESERT_BOSSES): 여럿이 함께 잡는 세기. 같은 레벨 일반 몬스터보다 체력 4.6~6.6배 · 보통 공격 1.1배 · 경험치 7.5~9배 (2026-12-31: 체력 약 1.3배 · 공격 약 1.3배 · 경험치 약 2배로 올림. 체력 한 칸에 일반 몬스터의 1.4~1.6배 경험치)
   // 안개 늪 (Lv20~40, shared/swamp.js SWAMP_MOBS): 깊은 숲의 같은 자리 몬스터와 같은 세기, 물이 많아 전기 공격이 유리
   somgeum: { name: '소금쟁이', lv: 20, hp: 360, atk: 95, def: 10, eva: 0.15, crit: 0.1, xp: 150, el: 'water', el2: 'light' }, // 갈대 어귀: 물 위를 쭉 미끄러짐, 가장 날쌤
   ureong: { name: '우렁이', lv: 21, hp: 480, atk: 90, def: 18, eva: 0.02, crit: 0.05, xp: 170, el: 'ground' }, // 갈대 어귀: 단단하고 껍데기에 쏙 숨음
   akeo: { name: '왕악어', lv: 25, hp: 2400, atk: 135, def: 18, eva: 0.03, crit: 0.12, xp: 950, el: 'dragon' }, // 안개 늪 던전 '왕악어의 연꽃 늪' 보스 (난이도마다 Lv25·30·35·40): 연꽃 왕관을 쓴 악어, 데굴데굴 굴러 돌진. 2026-12-13 체력 3300 → 2400: 기본 레벨이 엄마곰보다 5 낮아 같은 Lv30 에서 엄마곰(4300)보다 40% 단단했다 (메인 퀘스트 10장에 둘이 함께 나옴)
-  dukkeobi: { name: '왕두꺼비', lv: 30, hp: 2700, atk: 150, def: 22, eva: 0, crit: 0.1, xp: 1200, el: 'ground' }, // 버들 웅덩이 남쪽 연잎 못의 필드보스 (shared/swamp.js SWAMP_TOAD): 물감통 대장과 같은 세기, 혀로 끌어당기고 귀샘 독으로 중독 (풀에 약함)
-  manyeon: { name: '늪지기 만년필', lv: 40, hp: 3900, atk: 230, def: 24, eva: 0.05, crit: 0.15, xp: 2000, el: 'water', el2: 'dark' }, // 안개 늪 서쪽 끝 잉크 웅덩이의 필드보스 (shared/swamp.js SWAMP_BOSS): 늑대 우두머리와 같은 세기, 전기에 약함
+  dukkeobi: { name: '왕두꺼비', lv: 30, hp: 3500, atk: 190, def: 22, eva: 0, crit: 0.1, xp: 2700, el: 'ground' }, // 버들 웅덩이 남쪽 연잎 못의 필드보스 (shared/swamp.js SWAMP_TOAD): 물감통 대장과 같은 세기, 혀로 끌어당기고 귀샘 독으로 중독 (풀에 약함)
+  manyeon: { name: '늪지기 만년필', lv: 40, hp: 5000, atk: 300, def: 24, eva: 0.05, crit: 0.15, xp: 4000, el: 'water', el2: 'dark' }, // 안개 늪 서쪽 끝 잉크 웅덩이의 필드보스 (shared/swamp.js SWAMP_BOSS): 늑대 우두머리와 같은 세기, 전기에 약함
   gamul: { name: '가물치', lv: 26, hp: 560, atk: 120, def: 16, eva: 0.03, crit: 0.1, xp: 220, el: 'water', el2: 'dark' }, // 버들 웅덩이: 진흙 속에 숨었다가 튀어 올라 덮침
   waegari: { name: '왜가리', lv: 27, hp: 500, atk: 125, def: 12, eva: 0.12, crit: 0.15, xp: 225, el: 'neutral' }, // 버들 웅덩이: 긴 부리로 멀리 콕, 치명타가 잦음
   meok: { name: '먹물 벼루', lv: 28, hp: 480, atk: 135, def: 10, eva: 0.08, crit: 0.08, xp: 230, el: 'water', el2: 'dark' }, // 버들 웅덩이: 벼루(학용품)에서 먹물을 쏨
@@ -643,13 +649,30 @@ export const MONSTERS = {
   soettong: { name: '지우개 쇠똥구리', lv: 48, hp: 1320, atk: 350, def: 32, eva: 0, crit: 0.08, xp: 740, el: 'ground', el2: 'light', grow: DESERT_GROW }, // 유적: 지우개 가루(학용품)를 뭉친 큰 공을 굴림, 가장 단단함
   jakal: { name: '석상 자칼', lv: 49, hp: 1120, atk: 385, def: 24, eva: 0.1, crit: 0.15, xp: 750, el: 'neutral', el2: 'dark', grow: DESERT_GROW }, // 유적: 석상인 척하다 둘이 함께 깨어남
   mira: { name: '두루마리 미라냥', lv: 50, hp: 1260, atk: 380, def: 24, eva: 0.05, crit: 0.08, xp: 790, el: 'neutral', el2: 'dark', grow: DESERT_GROW }, // 유적 끝: 두루마리 휴지로 감은 고양이, 펼쳤다 되감음
-  sorage: { name: '나침반 소라게', lv: 42, hp: 4300, atk: 245, def: 26, eva: 0, crit: 0.1, xp: 2300, el: 'water', el2: 'ground' }, // 어귀 필드보스 (shared/desert.js DESERT_CRAB): 묻힌 배에서 주운 나침반 껍데기, 방향을 읽는 기믹
-  julja: { name: '줄자 모래지렁이', lv: 45, hp: 5000, atk: 275, def: 24, eva: 0.03, crit: 0.12, xp: 2700, el: 'dragon', elecRes: 0.6 }, // 골짜기 필드보스 (shared/desert.js DESERT_WORM): 몸이 줄자, 길이를 읽는 보스
-  sphinx: { name: '수수께끼 스핑크스', lv: 50, hp: 6200, atk: 320, def: 30, eva: 0, crit: 0.12, xp: 3400, el: 'neutral', el2: 'light' }, // 유적 필드보스 (shared/desert.js DESERT_SPHINX): 수수께끼(shared/riddles.js)를 내는 돌 고양이
+  // 눈꽃 설산 (Lv50~60, shared/mountain.js MOUNT_MOBS · docs/설산_사냥터_설계.md 3장)
+  tokki: { name: '수정테이프 눈토끼', lv: 50, hp: 890, atk: 370, def: 18, eva: 0.18, crit: 0.1, xp: 800, el: 'neutral', grow: MOUNT_GROW }, // 자작나무 눈밭: 꼬리가 수정테이프 바퀴, 깡충 뛰며 하얀 줄을 그음
+  bunpil: { name: '분필 딱따구리', lv: 51, hp: 960, atk: 385, def: 20, eva: 0.12, crit: 0.12, xp: 840, el: 'ground', grow: MOUNT_GROW }, // 눈밭: 볏과 부리가 분필(학용품), 분필 가루로 눈을 가림
+  alpaka: { name: '털실 알파카', lv: 52, hp: 1280, atk: 380, def: 30, eva: 0.02, crit: 0.08, xp: 930, el: 'grass', grow: MOUNT_GROW }, // 눈밭: 몸이 털실 뭉치, 가장 단단함, 털실을 퉤
+  // 설산 거울 얼음 호수 (docs/설산_사냥터_설계.md 3장)
+  penggwin: { name: '실내화 펭귄', lv: 54, hp: 920, atk: 405, def: 20, eva: 0.08, crit: 0.08, xp: 920, el: 'water', grow: MOUNT_GROW }, // 흰 실내화를 신고 셋씩 다님, 배로 미끄러져 들이받음 (얼음 위에서는 더 멀리)
+  bada: { name: '말굽자석 바다코끼리', lv: 55, hp: 1350, atk: 415, def: 34, eva: 0, crit: 0.08, xp: 1040, el: 'electric', grow: MOUNT_GROW }, // 엄니가 빨강·파랑 말굽자석, 끌어당긴 뒤 쿵
+  wonsung: { name: '알코올램프 원숭이', lv: 56, hp: 1090, atk: 440, def: 22, eva: 0.12, crit: 0.1, xp: 1000, el: 'fire', grow: MOUNT_GROW }, // 머리 위에 알코올램프 불꽃, 바가지로 뜨거운 물을 끼얹음
+  yakeu: { name: '대걸레 야크', lv: 57, hp: 1430, atk: 435, def: 36, eva: 0, crit: 0.08, xp: 1130, el: 'ground', grow: MOUNT_GROW }, // 긴 털이 대걸레 가닥, 쓱싹 밀고 간 자리가 얼어 미끄럽다 (눈보라 봉우리)
+  pyobeom: { name: '형광펜 눈표범', lv: 58, hp: 1180, atk: 470, def: 24, eva: 0.15, crit: 0.18, xp: 1100, el: 'neutral', grow: MOUNT_GROW }, // 점무늬가 형광펜 자국, 한 번 꺾인 줄을 긋고 따라 덮침
+  agiyong: { name: '종이접기 새끼용', lv: 59, hp: 1250, atk: 465, def: 26, eva: 0.08, crit: 0.1, xp: 1160, el: 'dragon', grow: MOUNT_GROW }, // 흰 종이로 접은 용, 날개를 접으면 날아들고 펴면 찬 숨
+  seorin: { name: '눈덩이 설인', lv: 60, hp: 1440, atk: 475, def: 30, eva: 0.03, crit: 0.1, xp: 1270, el: 'ice', grow: MOUNT_GROW }, // 둥글둥글한 흰 털, 큰 눈덩이가 떨어지고 작은 것 넷이 십자로 튐
+  durumi: { name: '트라이앵글 두루미', lv: 57, hp: 1140, atk: 445, def: 20, eva: 0.1, crit: 0.15, xp: 1050, el: 'ice', grow: MOUNT_GROW }, // 목에 건 트라이앵글을 챙— 치면 고리 둘이 차례로 울림
+  dambi: { name: '온도계 담비', lv: 53, hp: 990, atk: 410, def: 20, eva: 0.15, crit: 0.1, xp: 900, el: 'ice', grow: MOUNT_GROW }, // 눈밭 끝: 등에 온도계(과학실), 눈금이 뚝 떨어지면 둘레가 얼어붙음
+  ilgak: { name: '압정 일각고래', lv: 56, hp: 9400, atk: 480, def: 28, eva: 0, crit: 0.12, xp: 9600, el: 'water' }, // 설산 얼음 호수 필드보스 (shared/mountain.js MOUNT_WHALE): 뿔이 커다란 압정, 얼음 밑으로 숨어 솟구치는 보스
+  silo: { name: '실로폰 큰사슴', lv: 52, hp: 8400, atk: 440, def: 28, eva: 0, crit: 0.1, xp: 8000, el: 'grass' }, // 설산 자작나무 빈터 필드보스 (shared/mountain.js MOUNT_ELK): 뿔에 고드름 건반 다섯, 울린 차례를 따라 밟는 보스
+  sorage: { name: '나침반 소라게', lv: 42, hp: 5500, atk: 310, def: 26, eva: 0, crit: 0.1, xp: 4500, el: 'water', el2: 'ground' }, // 어귀 필드보스 (shared/desert.js DESERT_CRAB): 묻힌 배에서 주운 나침반 껍데기, 방향을 읽는 기믹
+  julja: { name: '줄자 모래지렁이', lv: 45, hp: 6400, atk: 345, def: 24, eva: 0.03, crit: 0.12, xp: 5500, el: 'dragon', elecRes: 0.6 }, // 골짜기 필드보스 (shared/desert.js DESERT_WORM): 몸이 줄자, 길이를 읽는 보스
+  sphinx: { name: '수수께끼 스핑크스', lv: 50, hp: 8000, atk: 415, def: 30, eva: 0, crit: 0.12, xp: 7200, el: 'neutral', el2: 'light' }, // 유적 필드보스 (shared/desert.js DESERT_SPHINX): 수수께끼(shared/riddles.js)를 내는 돌 고양이
   gaemi: { name: '모래시계 개미귀신', lv: 45, hp: 9600, atk: 400, def: 26, eva: 0, crit: 0.1, xp: 3600, el: 'ground', el2: 'neutral', grow: DESERT_BOSS_GROW }, // 모래시계 굴 보스 (shared/dungeon.js DUNGEONS[3]): 개미지옥 한가운데에 묻혀 모래를 안팎으로 흘림
+  oncheon: { name: '온천지기 원숭이', lv: 55, hp: 12500, atk: 500, def: 28, eva: 0, crit: 0.1, xp: 4800, el: 'fire', grow: DESERT_BOSS_GROW }, // 김 서린 온천 굴 보스 (shared/dungeon.js DUNGEONS[5]): 탕 한가운데 앉아 온도를 지키는 원숭이
   parao: { name: '파라오 고양이', lv: 49, hp: 11000, atk: 460, def: 26, eva: 0.03, crit: 0.12, xp: 4600, el: 'fire', grow: DESERT_BOSS_GROW }, // 모래 피라미드 보스 (shared/dungeon.js DUNGEONS[4]): 손님을 시험하는 고양이 왕. 한낮의 해를 부름
-  mulgam: { name: '물감통 대장', lv: 30, hp: 2700, atk: 150, def: 20, eva: 0, crit: 0.1, xp: 1200, el: 'water' }, // 이끼 골짜기 끝 웅덩이: 물감을 뿌려 느리게 하고 웅덩이를 남김 (전기에 약함)
-  udu: { name: '늑대 우두머리', lv: 40, hp: 3900, atk: 230, def: 24, eva: 0.05, crit: 0.15, xp: 2000, el: 'neutral', el2: 'dark' }, // 가장 깊은 공터: 숲에서 가장 센 필드보스, 일직선으로 달려들어 물고 늑대를 부름
+  mulgam: { name: '물감통 대장', lv: 30, hp: 3500, atk: 190, def: 20, eva: 0, crit: 0.1, xp: 2700, el: 'water' }, // 이끼 골짜기 끝 웅덩이: 물감을 뿌려 느리게 하고 웅덩이를 남김 (전기에 약함)
+  udu: { name: '늑대 우두머리', lv: 40, hp: 5000, atk: 300, def: 24, eva: 0.05, crit: 0.15, xp: 4000, el: 'neutral', el2: 'dark' }, // 가장 깊은 공터: 숲에서 가장 센 필드보스, 일직선으로 달려들어 물고 늑대를 부름
   daram: { name: '대왕 다람쥐', lv: 25, hp: 3300, atk: 135, def: 16, eva: 0.05, crit: 0.12, xp: 950, el: 'grass', el2: 'neutral' }, // 옛 깊은 숲 던전 '도토리 굴' 보스 (던전은 없앰 · 몸·싸움 코드와 황금 도토리 부산물 이름표로 남김): 볼이 빵빵한 큰 다람쥐, 도토리 더미에 숨는다
   eomgom: { name: '엄마곰', lv: 30, hp: 4300, atk: 175, def: 20, eva: 0.02, crit: 0.1, xp: 1300, el: 'neutral', elecRes: 0.6 }, // 깊은 숲 던전 '엄마곰의 굴' 보스 (난이도마다 Lv30·35·40·45): 애기곰보다 크고 느리지만 한 대가 아픔
 };
@@ -660,8 +683,8 @@ export const MONSTERS = {
 // 같은 레벨 학생이 몽둥이로 치면 레벨이 올라가도 날개콩은 열 대쯤, 단단한 반쪽이는 열일고여덟 대쯤에 쓰러지고, 한 대에 체력의 10~30%쯤 아프게 맞춘 값
 // (학생은 레벨마다 공격력이 Lv1 값의 +18%씩 (주스텟 +3 × 6%), 체력 약 +9~10, 방어력 +0.6~2 가 오른다)
 export const MON_GROW = { hp: 0.16, atk: 0.13, def: 0.6, xp: 0.2 };
-export const MON_MAX_LV = 50; // 들판·숲·늪·사막 몬스터와 목장 펫의 가장 높은 레벨 (사막 Lv40~50)
-export const MON_TOP_LV = 55; // 능력치를 셈하는 가장 높은 레벨 (사막 던전 '모래 피라미드' 매우 어려움까지, docs/사막_몬스터_설계.md)
+export const MON_MAX_LV = 60; // 들판·숲·늪·사막·설산 몬스터와 목장 펫의 가장 높은 레벨 (설산 Lv50~60)
+export const MON_TOP_LV = 65; // 능력치를 셈하는 가장 높은 레벨 (설산 던전 '바람 끝 둥지' 매우 어려움까지, docs/설산_사냥터_설계.md). 지하 던전(ABYSS.top)·몬스터 러시(TOP_LV)도 같은 값 (2027-01-01 사용자가 정함)
 export function monsterStats(kind, lv) {
   const b = MONSTERS[kind];
   const L = Math.max(1, Math.min(MON_TOP_LV, Math.round(lv ?? b.lv)));
@@ -1438,11 +1461,13 @@ export const STATUS = {
   // blind 시야 가림 (만년필 먹물 방울 · 물감통 뿌리기): 화면 가장자리에 먹물이 번져 잘 안 보인다
   //   time: 몬스터 스킬(사막여우 모래 뿌리기)로 걸릴 때의 시간. 보스는 저마다 초를 준다
   blind: { name: '시야 가림', icon: '🌫', color: '#5a6478', time: 2 },
+  // slip 미끄러짐 (설산: 눈토끼의 하얀 줄 · 얼어붙은 자리): time 초 동안 얼음판 위처럼 가던 쪽으로 밀린다 (shared/mountain.js MOUNT_ICE · client main.js iceStep)
+  slip: { name: '미끄러짐', icon: '🧊', color: '#9fdcf5', time: 1 },
 };
 // 학생에게 걸려 친구 화면에도 보이는 상태 (서버 'status' 메시지가 이 이름만 전한다). 몬스터 스킬 st (shared/monskill.js) · 보스 상태 이상 (forestboss.js) 로 걸린다
-export const PLAYER_STATUS = ['stun', 'slow', 'bleed', 'shock', 'poison', 'dizzy', 'blind'];
+export const PLAYER_STATUS = ['stun', 'slow', 'bleed', 'shock', 'poison', 'dizzy', 'blind', 'slip'];
 // 화염 내성 (0 ~ 0.9): 화상이 걸릴 확률과 시간을 이만큼 줄인다. 불 몬스터 0.6 · 물 몬스터 0.3 · 필드보스·던전 보스 0.4 (더 큰 쪽)
-export const BOSS_KINDS = new Set(['chul', 'aegom', 'akeo', 'manyeon', 'dukkeobi', 'sorage', 'julja', 'sphinx', 'gaemi', 'parao', 'mulgam', 'udu', 'daram', 'eomgom']);
+export const BOSS_KINDS = new Set(['chul', 'aegom', 'akeo', 'manyeon', 'dukkeobi', 'sorage', 'julja', 'sphinx', 'silo', 'ilgak', 'gaemi', 'parao', 'oncheon', 'mulgam', 'udu', 'daram', 'eomgom']);
 // 처형 (SKILLS.execute): 남은 체력이 이 값 이하면 처형할 수 있다 · hpMax: 몬스터 전체 체력 · atk: 내 한 대 공격력
 export const executeAt = (hpMax, atk, boss = false) => Math.max(hpMax * (boss ? SKILLS.execute.bossCut : SKILLS.execute.hpCut), atk * SKILLS.execute.atkCut);
 export const monEls = (kind) => { const m = MONSTERS[kind]; return m ? [m.el ?? 'neutral', ...(m.el2 ? [m.el2] : [])] : []; }; // 몬스터 속성 하나 또는 둘
@@ -2247,18 +2272,31 @@ export const VILLAGE_MOBS = VILLAGE_MONSTERS.flatMap((s) => s.mobs.map((m, k) =>
 export const PORTAL = { reach: 0.7, arrive: 2.0, half: 0.85, pillar: 0.22 };
 const SWAMP_GATE_AT = { x: 72, z: 40 }; // 안개 늪 포탈: 들판 가운데에서 서쪽 x · 남쪽 z (m)
 export const PORTALS = [
-  { name: '들판', x: 3.6, z: 14.9, rot: Math.atan2(PLAZA.x - 3.6, PLAZA.z - 14.9), to: 1, gen: [5.4, 8.4] }, // 넓힌 광장 남쪽 큰길 어귀 동쪽 (놀이터 포탈과 마주 선 문 한 쌍), 광장 가운데를 바라봄 · gen: 예전 자리 (숲 만들기)
+  // 사냥터 포탈 (2027-01-01): 들어서면 갈 사냥터를 고른다 (HUNT_AREAS, 열린 곳만 보인다). 열린 곳이 들판뿐이면 고르지 않고 바로 들판으로 (to: 1)
+  { name: '사냥터', x: 3.6, z: 14.9, rot: Math.atan2(PLAZA.x - 3.6, PLAZA.z - 14.9), to: 1, gen: [5.4, 8.4] }, // 넓힌 광장 남쪽 큰길 어귀 동쪽 (놀이터 포탈과 마주 선 문 한 쌍), 광장 가운데를 바라봄 · gen: 예전 자리 (숲 만들기)
   { name: '마을', x: FIELD.x, z: FIELD.z + 62, rot: Math.PI, to: 0 }, // 들판 남쪽 끝, 들판 안쪽(-z)을 바라봄
   // 깊은 숲 (shared/forest.js): 들판 북동쪽(오른쪽 위) 가장자리 (몬스터 자리·보스 싸움터에서 떨어진 곳, 서쪽 안개 늪 포탈과 따로), 들판 가운데를 바라봄.
-  // lock: 애기곰의 숲길 매우 어려움을 깬 학생만 지나간다 (shared/dungeon.js forestOpen, 서버도 막음)
-  { name: '깊은 숲', x: FIELD.x + 52, z: FIELD.z - 48, rot: Math.atan2(-52, 48), to: 3, lock: 'forest' },
-  { name: '들판', x: FOREST_ENTRY.x, z: FOREST_ENTRY.z, rot: Math.atan2(-1, -1), to: 2 }, // 깊은 숲 남동쪽 끝 입구, 숲 안쪽(북서)을 바라봄
+  // gone: 사냥터끼리 잇는 포탈은 없앴다 (2027-01-01). 서 있지도 않고 지나갈 수도 없다. 칸은 그대로 둔다: 들판 나무·몬스터 자리를 뽑을 때 이 자리를 피했고(지우면 저장된 나무 번호가 바뀐다), 입구 포탈이 to 로 제 짝을 가리킨다
+  // home: 사냥터 입구의 포탈은 마을 사냥터 포탈 앞으로 나간다 (to 는 짝 번호일 뿐 가는 곳이 아니다)
+  { name: '깊은 숲', x: FIELD.x + 52, z: FIELD.z - 48, rot: Math.atan2(-52, 48), to: 3, lock: 'forest', gone: true },
+  { name: '마을', x: FOREST_ENTRY.x, z: FOREST_ENTRY.z, rot: Math.atan2(-1, -1), to: 2, home: true }, // 깊은 숲 남동쪽 끝 입구, 숲 안쪽(북서)을 바라봄
   // 안개 늪 (shared/swamp.js): 들판 서쪽 가장자리. 잠금은 깊은 숲과 같다
-  { name: '안개 늪', x: FIELD.x - SWAMP_GATE_AT.x, z: FIELD.z + SWAMP_GATE_AT.z, rot: Math.atan2(SWAMP_GATE_AT.x, -SWAMP_GATE_AT.z), to: 5, lock: 'forest' },
-  { name: '들판', x: SWAMP_ENTRY.x, z: SWAMP_ENTRY.z, rot: -Math.PI / 2, to: 4 }, // 안개 늪 동쪽 가운데 입구, 늪 안쪽(서쪽)을 바라봄
+  { name: '안개 늪', x: FIELD.x - SWAMP_GATE_AT.x, z: FIELD.z + SWAMP_GATE_AT.z, rot: Math.atan2(SWAMP_GATE_AT.x, -SWAMP_GATE_AT.z), to: 5, lock: 'forest', gone: true },
+  { name: '마을', x: SWAMP_ENTRY.x, z: SWAMP_ENTRY.z, rot: -Math.PI / 2, to: 4, home: true }, // 안개 늪 동쪽 가운데 입구, 늪 안쪽(서쪽)을 바라봄
   // 레이드 (shared/raid.js): 들어가는 포탈은 없다 (오른쪽 ⚔️ 레이드 단추 → 서버 'raidGo'). 싸움터 남쪽 끝의 나가는 포탈은 마을 광장으로 (ESC 메뉴로도 나간다)
   { name: '마을', ...RAID_EXIT, to: 0, raidOut: true },
 ];
+// 포탈을 지나면 나오는 곳: 사냥터 입구(home)는 마을 사냥터 포탈 앞 · 없앤 포탈(gone)은 null
+export const portalDest = (p) => (!p || p.gone ? null : p.home ? PORTALS[0] : PORTALS[p.to]);
+// 사냥터 포탈에서 고르는 곳: 열린 곳만 보인다 (open) · gate() 그 사냥터 입구의 포탈 (그 앞에 내린다)
+export const HUNT_AREAS = [
+  { key: 'field', name: '들판', lv: 'Lv 1~20', open: () => true, gate: () => PORTALS[1] },
+  { key: 'forest', name: '깊은 숲', lv: 'Lv 20~40', open: forestOpen, gate: () => PORTALS[PORTALS.find((p) => p.name === '깊은 숲').to] },
+  { key: 'swamp', name: '안개 늪', lv: 'Lv 20~40', open: forestOpen, gate: () => PORTALS[PORTALS.find((p) => p.name === '안개 늪').to] },
+  { key: 'desert', name: '모래바람 사막', lv: 'Lv 40~50', open: desertOpen, gate: () => PORTALS[PORTALS.find((p) => p.name === '사막').to] },
+  { key: 'mount', name: '눈꽃 설산', lv: 'Lv 50~60', open: mountOpen, gate: () => PORTALS.find((p) => p.mount) },
+];
+export const huntAreas = (dc) => HUNT_AREAS.filter((a) => a.open(dc));
 export const portalArrive = (p) => ({ x: p.x + Math.sin(p.rot) * PORTAL.arrive, z: p.z + Math.cos(p.rot) * PORTAL.arrive, rot: p.rot });
 const portalPillars = (p) => [-1, 1].map((k) => ({ x: p.x + Math.cos(p.rot) * PORTAL.half * k, z: p.z - Math.sin(p.rot) * PORTAL.half * k, r: PORTAL.pillar }));
 // 들판 던전 '애기곰의 숲길' 들어가는 포탈 (shared/dungeon.js): 들판 가운데 공터 곁 흙길 옆, 들판 가운데를 바라봄
@@ -2363,7 +2401,7 @@ export function outcropStones(o) {
 
 // 한 번만 만들어 두고 함께 쓴다
 export const WORLD = generateWorld();
-WORLD.colliders.push(...portalPillars(PORTALS[0]), ...portalPillars(PLAY_PORTAL));
+WORLD.colliders.push(...portalPillars(PORTALS[0]), ...portalPillars(PLAY_PORTAL), ...portalPillars(RUSH_PORTAL));
 // 마을 부딪힘 원을 4m 칸에 나눠 둔다: 나무·바위가 2천 개 가까이라 걸을 때마다 다 훑지 않고 둘레 칸만 본다
 const CELL = 4;
 const cellKey = (cx, cz) => cx * 4096 + cz;
@@ -2390,14 +2428,13 @@ WORLD.fruitKinds.push(...FIELD_MAP.fruitKinds);
 WORLD.trees.push(...FIELD_MAP.trees);
 WORLD.rocks.push(...FIELD_MAP.rocks);
 WORLD.flowers.push(...FIELD_MAP.flowers);
-FIELD_MAP.colliders.push(...portalPillars(PORTALS[2])); // 깊은 숲 포탈 기둥 (뒤에 붙여 나무·바위 번호는 그대로)
 for (const c of portalPillars(PORTALS[3])) addForestCollider(c);
-FIELD_MAP.colliders.push(...portalPillars(PORTALS[4])); // 안개 늪 포탈 기둥
 RAID_PILLARS.push(...portalPillars(PORTALS.find((p) => p.raidOut))); // 레이드 나가는 포탈 기둥 (들판에는 레이드 포탈이 없다)
 for (const c of portalPillars(PORTALS[5])) addSwampCollider(c);
 for (const g of DG_ENTRY_GATES.filter((_, k) => DUNGEONS[k].gate.map === 'forest')) for (const c of portalPillars(g)) addForestCollider(c); // 숲 던전 포탈 기둥
 for (const g of DG_ENTRY_GATES.filter((_, k) => DUNGEONS[k].gate.map === 'swamp')) for (const c of portalPillars(g)) addSwampCollider(c); // 늪 던전 포탈 기둥
 for (const g of DG_ENTRY_GATES.filter((_, k) => DUNGEONS[k].gate.map === 'desert')) for (const c of portalPillars(g)) addDesertCollider(c); // 사막 던전 포탈 기둥
+for (const g of DG_ENTRY_GATES.filter((_, k) => DUNGEONS[k].gate.map === 'mount')) for (const c of portalPillars(g)) addMountCollider(c); // 설산 던전 포탈 기둥
 FIELD_MAP.colliders.push(...portalPillars(FIELD_DG_GATE)); // 던전 포탈 기둥 (들판 지도를 만든 뒤에 붙여 나무·바위 자리와 번호는 그대로)
 // ── 깊은 숲 채집: 벨 수 있는 숲 나무 · 캘 수 있는 숲 바위 ── (docs/숲_사냥터_설계.md 6장)
 // 숲 꾸밈 나무(FOREST_MAP.trees)와 따로, 들판처럼 마을 목록 뒤(들판 다음)에 이어 붙인다: 벌목·바위 깨기·도토리가 번호 하나로 똑같이 돈다
@@ -2620,7 +2657,10 @@ export function isBlocked(x, z, radius = PLAYER_RADIUS) {
   if (inRace(x, z)) return raceBlocked(x, z, radius);
   if (inDungeon(x, z)) return dungeonBlocked(x, z, radius); // 들판 던전 (들판과 z 가 같아 들판보다 먼저 본다)
   if (inRaid(x, z)) return raidBlocked(x, z, radius); // 레이드 싸움터 (들판과 z 가 같아 들판보다 먼저 본다)
+  if (inAbyss(x, z)) return abyssBlocked(x, z, radius); // 지하 던전 칸 (들판과 z 가 같아 들판보다 먼저 본다)
+  if (inRush(x, z)) return rushBlocked(x, z, radius); // 몬스터 러시 야영지 (들판과 z 가 같아 들판보다 먼저 본다)
   if (inDesert(x, z)) return desertBlocked(x, z, radius) || forestGatherBlocked(x, z, radius); // 사막 (들판과 z 가 같아 들판보다 먼저 본다)
+  if (inMount(x, z)) return mountBlocked(x, z, radius); // 눈꽃 설산 (들판과 z 가 같아 들판보다 먼저 본다. 채집 나무·바위는 아직 없다)
   if (inSwamp(x, z)) return swampBlocked(x, z, radius) || forestGatherBlocked(x, z, radius); // 안개 늪 (들판과 z 가 같아 들판보다 먼저 본다)
   if (inForest(x, z)) return forestBlocked(x, z, radius) || forestGatherBlocked(x, z, radius) || !!forestSpringAt(x, z, -radius * 0.3); // 깊은 숲 (들판과 z 가 같아 들판보다 먼저 본다)
   if (inField(x, z)) return fieldBlocked(x, z, radius) || forestGatherBlocked(x, z, radius); // 들판 체리나무도 (과일 전용 나무 FRUIT_GROVE)
@@ -3354,6 +3394,7 @@ export const plantKind = (key) => {
 export function groundKind(x, z, yard = null) {
   if (yard && Math.abs(x - yard.x) < yard.w / 2 - 0.5 && Math.abs(z - yard.z) < yard.d / 2 - 0.5) return isBlocked(x, z, 0.35) ? null : 'grass';
   if (z < ROOMS_Z) return null; // 집 안 마루는 못 판다
+  if (inMount(x, z)) return null; // 눈꽃 설산: 아직 팔 것이 없다
   if (inField(x, z)) return isBlocked(x, z, 0.35) ? null : inDesert(x, z) ? 'sand' : 'grass';
   if (isBlocked(x, z, 0.35)) return null;
   if (inPlaza(x, z, 0.3) || onRoad(x, z, 0.2) || planRoadLv(x, z, 0.2)) return null; // 광장 돌바닥·흙길 (계획 길은 열리기 전에도: 나중에 길 위에 꽃이 남지 않게)
@@ -3378,6 +3419,16 @@ export function desertTerrainData() {
   desertGrid = new Float32Array(n * n);
   for (let iz = 0; iz < n; iz++) for (let ix = 0; ix < n; ix++) desertGrid[iz * n + ix] = desertHeight(x0 + ix * step, z0 + iz * step);
   return desertGrid;
+}
+// 설산의 단과 절벽 (shared/mountain.js mountHeight): 설산에 있는 동안 셰이더가 이 격자를 읽는다
+export const MOUNT_TERRAIN = { x0: MOUNT.x0 - 72, z0: MOUNT.z0 - 42, step: 2, n: TERRAIN.n };
+let mountGrid = null;
+export function mountTerrainData() {
+  if (mountGrid) return mountGrid;
+  const { x0, z0, step, n } = MOUNT_TERRAIN;
+  mountGrid = new Float32Array(n * n);
+  for (let iz = 0; iz < n; iz++) for (let ix = 0; ix < n; ix++) mountGrid[iz * n + ix] = mountHeight(x0 + ix * step, z0 + iz * step);
+  return mountGrid;
 }
 const smooth01 = (e0, e1, v) => { const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 const rectDist = (x, z, x0, x1, z0, z1) => Math.max(x0 - x, x - x1, z0 - z, z - z1);
@@ -3423,14 +3474,14 @@ export function terrainData() {
   }
   return terrainGrid;
 }
-// (x, z) 땅 높이 (m). 들판·섬 바깥은 0 (사막은 모래 언덕)
+// (x, z) 땅 높이 (m). 들판·섬 바깥은 0 (사막은 모래 언덕 · 설산은 단과 절벽)
 export function terrainH(x, z) {
-  const sand = inDesert(x, z);
-  const { x0, z0, step, n } = sand ? DESERT_TERRAIN : TERRAIN;
+  const sand = inDesert(x, z), snow = !sand && inMount(x, z);
+  const { x0, z0, step, n } = sand ? DESERT_TERRAIN : snow ? MOUNT_TERRAIN : TERRAIN;
   const gx = (x - x0) / step;
   const gz = (z - z0) / step;
   if (!(gx >= 0 && gz >= 0 && gx < n - 1 && gz < n - 1)) return 0;
-  const g = sand ? desertGrid ?? desertTerrainData() : terrainGrid ?? terrainData();
+  const g = sand ? desertGrid ?? desertTerrainData() : snow ? mountGrid ?? mountTerrainData() : terrainGrid ?? terrainData();
   const ix = Math.floor(gx);
   const iz = Math.floor(gz);
   const fx = gx - ix;
@@ -3711,15 +3762,21 @@ function addSpots(spots, want, seed, { x0, x1, z0, z1, gap, ok, lvRange, rMax = 
   FOREST_MOBS.push(...mobsOf(extra));
 }
 
-// ── 사막 포탈 (shared/desert.js) ── 들판 남동쪽, 마을 포탈 곁 ↔ 사막 서쪽 끝 입구
+// ── 사막 포탈 (shared/desert.js) ── 사막 서쪽 끝 입구 → 마을. 들판 남동쪽에 있던 '사막' 포탈은 없앴다 (gone, 사냥터 포탈에서 고른다)
 // 들판 나무·몬스터·과일나무를 다 놓은 뒤에 붙인다: PORTALS 를 피해 자리를 뽑으므로 먼저 넣으면 저장된 나무 번호가 바뀐다 (자리가 비었는지는 desert.check.js 가 본다)
 // lock 'desert': 엄마곰의 굴·왕악어의 연꽃 늪 매우 어려움을 둘 다 깬 학생만 (shared/dungeon.js desertOpen, 서버가 막음)
 {
   const at = { x: 37.8, z: 282.9 }, k = PORTALS.length;
   PORTALS.push(
-    { name: '사막', ...at, rot: Math.atan2(FIELD.x - at.x, FIELD.z - at.z), to: k + 1, lock: 'desert' },
-    { name: '들판', x: DESERT_ENTRY.x, z: DESERT_ENTRY.z, rot: Math.PI / 2, to: k },
+    { name: '사막', ...at, rot: Math.atan2(FIELD.x - at.x, FIELD.z - at.z), to: k + 1, lock: 'desert', gone: true },
+    { name: '마을', x: DESERT_ENTRY.x, z: DESERT_ENTRY.z, rot: Math.PI / 2, to: k, home: true },
   );
-  FIELD_MAP.colliders.push(...portalPillars(PORTALS[k]));
   for (const c of portalPillars(PORTALS[k + 1])) addDesertCollider(c);
+}
+// ── 설산 포탈 (shared/mountain.js) ── 설산 남쪽 끝 입구 → 마을. 들어갈 때는 마을 사냥터 포탈에서 고른다 (HUNT_AREAS 'mount', 짝 포탈 없음)
+// 모래시계 굴·모래 피라미드 매우 어려움을 둘 다 깬 학생만 (shared/dungeon.js mountOpen, 서버가 막음)
+{
+  const gate = { name: '마을', x: MOUNT_ENTRY.x, z: MOUNT_ENTRY.z, rot: Math.PI, to: 0, home: true, mount: true }; // 산 쪽(북쪽)을 바라봄
+  PORTALS.push(gate);
+  for (const c of portalPillars(gate)) addMountCollider(c);
 }

@@ -49,5 +49,20 @@ export const MON_SKILLS = {
   kobeura: { name: '햇빛 모으기', icon: '🔍', el: 'fire', warn: 0.9, cool: 10, mul: 0.4, range: 7, r: 1.0, beam: 2.4, chase: 2.2, every: 0.8 }, // 빛점이 beam 초 동안 초속 chase m 로 따라오며 every 초마다 태움 (걸으면 따돌림)
   soettong: { name: '가루 공 굴리기', icon: '🪲', el: 'ground', warn: 0.9, cool: 10, mul: 1.4, range: 8, len: 9, halfW: 0.6, run: 1.5, daze: 2 }, // 공이 run 초 동안 len m 굴러옴 · 굴러오는 공을 때려 부수면 쇠똥구리가 daze 초 멍
   jakal: { name: '함께 깨어나기', icon: '🗿', el: 'dark', warn: 0.8, cool: 11, soloCool: 8, mul: 1.3, range: 6, len: 6, halfW: 0.6, run: 0.35, mate: 0.3, pant: 1.0, mateR: 6 }, // 늑대와 같은 틀: 짝은 mate 초 늦게
+  // 눈꽃 설산 자작나무 눈밭 (docs/설산_사냥터_설계.md 3장)
+  tokki: { name: '하얀 줄 긋기', icon: '🐇', el: 'neutral', warn: 1.0, cool: 9, mul: 1.0, range: [2, 6], len: 7, halfW: 0.5, run: 0.35, pant: 0.8, strip: 4 }, // 학생 쪽 직선으로 len m 깡충 → 지나간 자리에 하얀 줄이 strip 초 남고, 밟으면 미끄러짐 (STATUS.slip)
+  bunpil: { name: '톡톡톡 가루', icon: '🪶', el: 'ground', warn: 1.0, cool: 8, mul: 0.8, range: 3.6, r: 4.0, half: 0.6, st: { blind: 0.7 } }, // 앞 부채꼴(반각 half)로 분필 가루 → 시야 가림 (사막여우와 같은 틀)
+  alpaka: { name: '털실 퉤', icon: '🧶', el: 'grass', warn: 1.0, cool: 8, mul: 1.1, range: 7, len: 8, halfW: 0.45, stuck: 0.6, slow: 2 }, // 제자리에서 앞으로 직선 → 맞으면 slow 초 느려짐
+  dambi: { name: '뚝 떨어진 온도', icon: '🌡️', el: 'ice', warn: 1.1, cool: 9, mul: 1.2, range: 2.6, r: 3.0, slow: 2 }, // 제 둘레 원 → 맞으면 slow 초 느려짐 (빨간 눈금이 다 내려가기 전에 물러서기)
+  // 설산 거울 얼음 호수
+  penggwin: { name: '배 미끄럼', icon: '🐧', el: 'water', warn: 1.0, cool: 10, mul: 1.0, range: [2.5, 8], len: 9, halfW: 0.55, run: 0.45, pant: 0.8 }, // 배를 깔고 직선 len m (얼음판에서 시작하면 MOUNT_ICE.dash 배). 셋이 저마다 쓴다
+  bada: { name: '끌어당기기', icon: '🧲', el: 'electric', warn: 1.2, cool: 11, mul: 1.3, range: 6, r: 7, half: 0.6, pullTo: 1.2, slam: 1.0, slamR: 2.5 }, // 앞 부채꼴(반지름 r · 반각 half) 안의 학생을 pullTo m 앞까지 끌어옴(아프지 않음) → slam 초 뒤 제 둘레 slamR 에 쿵
+  wonsung: { name: '뜨거운 물 끼얹기', icon: '♨️', el: 'fire', warn: 1.0, cool: 9, mul: 0.7, range: 6, r: 1.4, n: 3, gap: 3.2 }, // 학생 자리와 그 좌우 세 자리에 뜨거운 물 (사이로 피함)
+  // ── 눈보라 봉우리 (docs/설산_사냥터_설계.md 3장) ──
+  yakeu: { name: '쓱싹 밀기', icon: '🧹', el: 'ground', warn: 1.1, cool: 10, mul: 1.4, range: [2.5, 8], len: 10, halfW: 0.7, run: 0.6, pant: 1.1, freeze: 3, strip: 5 }, // 직선 len m 를 밀고 감 → 젖은 길이 freeze 초 뒤 얼어 strip 초 동안 미끄럽다 (비킨 뒤 그 길을 밟지 않기)
+  pyobeom: { name: '밑줄 쫙', icon: '🖍️', el: 'neutral', warn: 1.0, cool: 11, mul: 1.5, range: [3, 9], legs: [6, 5], bend: 1.0, halfW: 0.55, run: 0.5, pant: 1.2 }, // 한 번 꺾인 줄(legs m, bend 라디안)을 긋고 그 줄을 따라 덮침 (줄 밖으로 나갔다가 헐떡일 때 때리기)
+  agiyong: { name: '접었다 폈다', icon: '🐉', el: 'dragon', warn: 1.0, cool: 10, mul: 1.3, range: [2, 7], len: 9, halfW: 0.55, run: 0.4, pant: 1.0, r: 5, half: 0.6 }, // 날개를 접으면 직선 len m 로 날아들고, 펴면 부채꼴(반지름 r · 반각 half) 찬 숨. 어느 쪽인지는 겨눈 자리로 정해 모든 화면이 같다
+  seorin: { name: '눈덩이 던지기', icon: '⛄', el: 'ice', warn: 1.2, cool: 11, mul: 1.4, range: 8, r: 2.5, arm: 3, armW: 0.6, armMul: 0.7, gap: 0.4 }, // 겨눈 자리(반지름 r)에 큰 눈덩이 → gap 초 뒤 작은 눈덩이 넷이 십자로 arm m 튐 (대각선 쪽으로 피하기)
+  durumi: { name: '챙—', icon: '🔔', el: 'ice', warn: 1.0, cool: 10, mul: 1.2, range: 4.5, rings: [[1.5, 3], [3.5, 5.5]], gap: 0.6 }, // 안쪽 고리가 먼저 울리고 gap 초 뒤 바깥 고리 (안이 울릴 때 바깥에, 바깥이 울릴 때 안으로)
   mira: { name: '두루마리 풀기', icon: '🧻', el: 'dark', warn: 0.9, cool: 10, mul: 0.8, range: 6, len: 7, halfW: 0.5, hold: 1.4, again: 0.7, slow: 1.5 }, // 직선으로 펼쳤다가 hold 초 뒤 되감으며 한 번 더 (되감기 예고는 again 초)
 };

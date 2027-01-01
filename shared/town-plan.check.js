@@ -3,6 +3,7 @@
 // 강은 다리 자리에서만 건넌다 · 겹치는 마을 몬스터 자리는 옮길 목록으로 알려 준다 (실패 아님)
 import { PLOTS, HOUSE_ZONES, lakeDist, riverCenterZ, RIVER_HALF_WIDTH, islandN, shoreN, BEACH, ROADS, VILLAGE_MONSTERS, BRIDGE, PORTALS } from './world.js';
 import { PLAY_PORTAL } from './race.js';
+import { RUSH_PORTAL } from './rush.js';
 import { DECOR_SPOTS } from './decor.js';
 import { PLAN_ROADS, PLAN_PLOTS, PLAN_SQUARES, PLAN_BRIDGES, DROP_ROADS, MOVE_DECOR, PLAZA_PLAN, roadPath, roadDist, movedPlots } from './town-plan.js';
 
@@ -31,7 +32,7 @@ for (const r of PLAN_ROADS) {
     if (lakeDist(x, z) < h + 0.8) say('호수에 빠짐');
     if (Math.abs(z - riverCenterZ(x)) < RIVER_HALF_WIDTH + h + 0.5 && !BRIDGES.some((bx) => Math.abs(x - bx) < 3)) say(`다리 없이 강을 건넘 (x ${x.toFixed(0)})`);
     if (!land(x, z, BEACH.walk + h)) say('바다에 빠짐');
-    for (const q of [PORTALS[0], PLAY_PORTAL]) if (Math.hypot(x - q.x, z - q.z) < h + 1.5) say(`${q.name} 포탈과 겹침`);
+    for (const q of [PORTALS[0], PLAY_PORTAL, RUSH_PORTAL]) if (Math.hypot(x - q.x, z - q.z) < h + 1.5) say(`${q.name} 포탈과 겹침`);
     for (const s of decor) if (Math.hypot(x - s.x, z - s.z) < h + 0.6) say(`장식 자리 ${s.id} 와 겹침`);
     for (const [k, m] of VILLAGE_MONSTERS.entries()) if (Math.hypot(x - m.x, z - m.z) < m.r + h + 1) mobsToMove.add(k);
   }
@@ -60,7 +61,7 @@ for (const p of all) {
   if (roadHit && !isBridge) say(`${roadHit} 위에 걸침`);
   if (water && !isBridge) say('강·호수에 걸침');
   if (sea && !isBridge && p.id !== 'lighthouse') say('바닷가(모래)에 걸침');
-  for (const q of [PORTALS[0], PLAY_PORTAL]) if (inBox(p, q.x, q.z, 1.5)) say(`${q.name} 포탈과 겹침`);
+  for (const q of [PORTALS[0], PLAY_PORTAL, RUSH_PORTAL]) if (inBox(p, q.x, q.z, 1.5)) say(`${q.name} 포탈과 겹침`);
   for (const s of decor) if (inBox(p, s.x, s.z, 0.5)) say(`장식 자리 ${s.id} 와 겹침`);
   // 문 쪽 가장자리 가운데에서 길(그 레벨까지 난 새 길·지금 길·광장)까지 4m 안
   if (!p.door || pen) continue;

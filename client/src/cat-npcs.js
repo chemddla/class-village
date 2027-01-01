@@ -26,6 +26,7 @@ import {
   riverCenterZ, waterNear, inField, isBlocked, toCm, angleToByte, byteToAngle,
 } from '../../shared/world.js';
 import { PLAY_PORTAL } from '../../shared/race.js';
+import { RUSH_PORTAL } from '../../shared/rush.js';
 import { CATS, CAT_POSTS, PLAZA_CATS, catLevel, catWeapon } from '../../shared/cats.js';
 import { roomAt, inRooms, VISITS, visitOf } from '../../shared/house.js';
 import { lyingSpot } from '../../shared/snow.js';
@@ -57,7 +58,7 @@ const STUCK = 1.5; // 막혀서 이만큼(초) 못 가면 다른 곳을 고른�
 const WALK_MAX = 25; // 이만큼(초) 걸어도 못 닿으면 그만둔다
 const HEAD_TURN = 0.7; // 쳐다볼 때 몸보다 고개를 더 돌리는 최대 각도
 const [GATE_V, GATE_F] = PORTALS; // 마을 → 들판 포탈 · 들판 → 마을 포탈
-const AVOID = [...PORTALS, PLAY_PORTAL, FIELD_DG_GATE].map((p) => ({ x: p.x, z: p.z, r: 2.4 })) // 포탈 둘레는 가지 않는다
+const AVOID = [...PORTALS, PLAY_PORTAL, RUSH_PORTAL, FIELD_DG_GATE].map((p) => ({ x: p.x, z: p.z, r: 2.4 })) // 포탈 둘레는 가지 않는다
   .concat({ x: FIELD_BOSS.x, z: FIELD_BOSS.z, r: FIELD_BOSS.arena }); // 필드보스 싸움터
 const PICK_GAP = 0.42; // 재료를 주울 때 재료에서 이만큼 떨어져 선다 (줍는 손이 닿는 거리)
 const GRAB_AT = 0.5; // 줍기 동작(POCKET 1.7초)에서 손이 땅에 닿는 순간 (초)

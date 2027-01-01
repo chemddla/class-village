@@ -196,6 +196,19 @@ export function openJobPick({ name, look, onPick }) {
   });
 }
 
+// 지하 던전 들머리의 직업 고르기 (client/src/abyss.js): 그 판에서만 쓰는 직업이라 고른 것을 적어 두지 않는다 · onPick(job)
+export function openAbyssJobPick({ look, onPick }) {
+  openPick({
+    head: '지하 던전: 이번 판에 쓸 직업을 눌러 보세요',
+    look, pics: IDS.map((j) => [j, JOBS[j].weapon, JOB_POSE[j]]),
+    cards: IDS.map((j) => ({ id: j, emblem: JOB_INFO[j].icon, color: JOB_INFO[j].color, name: JOBS[j].name, en: JOB_INFO[j].en, wp: JOB_INFO[j].weapon, alt: `${JOB_INFO[j].obj} 든 ${JOBS[j].name}` })),
+    detail: (j) => `<p><b style="color:color-mix(in srgb, ${JOB_INFO[j].color} 70%, var(--ink))">${JOBS[j].name}</b><br>${JOB_INFO[j].text.replaceAll('. ', '.<br>')}</p>
+      <p class="jp-warn">지하 던전 안에서만 이 직업이에요.<br>밖으로 나오면 내 직업·레벨은 그대로예요.<br>출발하기 전에는 다시 고를 수 있어요.</p>`,
+    go: (j) => `${JOBS[j].name}로 내려가기`,
+    onGo: onPick,
+  });
+}
+
 // 1차 직업 설명 아래: 그 직업이 Lv 30에 고를 2차 갈래들 (2차 무기를 든 내 캐릭터 그림 · 이름 · 무기 · 한 줄 설명)
 // 앞으로 이 길로 자란다는 느낌만 주는 미리보기라 누를 것은 없다
 const NEXT_TEXT = {

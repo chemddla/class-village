@@ -89,6 +89,11 @@ function buildPond(group) {
 }
 
 const TREE_CELL = 20;
+// m: 들판 나무 외곽선은 칸 가장자리가 이만큼 안일 때만 (깊은 숲과 같다: forest.js LINE_NEAR). 20m(LOD_NEAR)일 때 들판 어귀에서 외곽선이 장면 삼각형의 19%였다 (2027-01-01)
+const FIELD_LINE_NEAR = 8;
+// m: 들판 둘레 장식 나무 칸 (기본 TREE_CELL 의 절반). 고운 모양·외곽선을 칸째로 고르므로 칸이 작아야 가까운 나무만 곱게 그린다 (깊은 숲과 같다: forest.js TREE_CELL)
+// 잰 값 (장식 나무 · 베는 나무 · 지형지물 칸 20·30·40m → 10·15·20m, 2027-01-01): 보스 싸움터 장면 삼각형 43만 → 30만 (그리기 203 → 205회) · 어귀 36만 → 26만 (211 → 241회) · 동쪽 끝 46만 → 42만 (229 → 279회)
+const FIELD_TREE_CELL = 10;
 // 둥근 지평선 너머라 땅에 가려 안 보이는 먼 칸은 안 그린다 (보이는 거리 VIEW.reach 에 키만큼 더함, materials.js)
 // 둘레 숲 나무는 키가 커서 멀리서도 꼭대기가 보인다(TREE_TALL) (포탈 앞에서 삼각형 310만 → 150만)
 // 나무: 가장자리를 빽빽이 두르는 숲(장식, 어차피 못 들어감). 들판 안 나무는 village.js 가 그린다
@@ -108,7 +113,7 @@ function buildTrees(group, low) {
       list.push({ x: FIELD.x + ux * d, z: FIELD.z + uz * d, s, look: rand() < 0.45 ? 1 : rand() < 0.5 ? 2 : 0 });
     }
   }
-  return instancedTrees(group, list);
+  return instancedTrees(group, list, { lineNear: FIELD_LINE_NEAR, cell: FIELD_TREE_CELL });
 }
 // 장식 나무 목록 [{ x, z, s, look(0 둥근 · 1 뾰족 · 2 길쭉), dark?(0~1 잎을 어둡게), h?(키 배율) }] 을 칸으로 나눠 한꺼번에 그린다 (깊은 숲도 씀, forest.js)
 // 돌려주는 것: 매 장면 부르는 함수 (지평선 너머 칸 빼기 · 먼 칸은 거친 모양)
@@ -123,6 +128,7 @@ export function instancedTrees(group, list, kit = {}) {
 // kit.from { x, z }: 이 자리에서 가까운 칸부터 · kit.live(함수): 다 만들기 전에도 부를 '먼 칸 빼기' 함수를 먼저 알려 준다
 export function* treeSteps(group, list, kit = {}) {
   const lineNear = kit.lineNear ?? LOD_NEAR;
+  const cell = kit.cell ?? TREE_CELL; // 칸 크기 (m): 빽빽한 숲은 더 작게 (forest.js)
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const sc = new THREE.Vector3();
@@ -136,7 +142,7 @@ export function* treeSteps(group, list, kit = {}) {
   // 나무 수백 그루를 한 덩어리로 두면 화면 밖 나무까지 늘 다 그린다 (삼각형 150만 개): TREE_CELL(m) 칸으로 나눠 화면 밖 칸은 빠지게 한다
   const cells = new Map();
   for (const t of list) {
-    const key = `${Math.floor(t.x / TREE_CELL)},${Math.floor(t.z / TREE_CELL)}`;
+    const key = `${Math.floor(t.x / cell)},${Math.floor(t.z / cell)}`;
     if (!cells.has(key)) cells.set(key, []);
     cells.get(key).push(t);
   }
@@ -207,9 +213,9 @@ export function* treeSteps(group, list, kit = {}) {
 // 칸 목록([{ x, z }, …] 의 목록)을 from 에서 가까운 차례로
 export const nearFirst = (cells, { x, z }) => cells.sort((a, b) => (a[0].x - x) ** 2 + (a[0].z - z) ** 2 - (b[0].x - x) ** 2 - (b[0].z - z) ** 2);
 
-// 지형지물: 종류마다 모양을 칠해 40m 칸마다 한 덩어리로 (마을 숲의 지형지물과 같이). 자리·크기·부딪힘은 shared/world.js generateField
+// 지형지물: 종류마다 모양을 칠해 칸(PROP_CELL)마다 한 덩어리로 (마을 숲의 지형지물과 같이). 자리·크기·부딪힘은 shared/world.js generateField
 // 칸으로 나눠야 화면 밖·지평선 너머 칸이 빠지고 먼 칸은 외곽선을 뺀다 (cullMesh): 한 덩어리일 때는 들판 어디서나 삼각형 6.6만 개 + 외곽선 6.6만 개를 다 그렸다
-const PROP_CELL = 40;
+const PROP_CELL = 20; // 40m 에서 절반으로 (위 FIELD_TREE_CELL 에서 잰 값)
 function buildProps(group) {
   const cells = new Map();
   for (const p of FIELD_MAP.props) {
@@ -297,16 +303,7 @@ export function buildField(scene, { low = false } = {}) {
   const portal = buildPortal(GATE);
   group.add(portal.group, portal.label);
   labels.push(portal.label);
-  // 깊은 숲 포탈 (북동쪽 가장자리): 애기곰의 숲길 매우 어려움을 깨야 지나간다 (서버가 막고 알림을 보냄)
-  const woods = buildPortal(PORTALS.find((p) => p.lock === 'forest'));
-  group.add(woods.group, woods.label);
-  labels.push(woods.label);
-  const marsh = buildPortal(PORTALS.find((p) => p.name === '안개 늪')); // 안개 늪 포탈 (서쪽 가장자리, 잠금은 깊은 숲과 같다)
-  group.add(marsh.group, marsh.label);
-  labels.push(marsh.label);
-  const sands = buildPortal(PORTALS.find((p) => p.name === '사막')); // 사막 포탈 (남동쪽, 마을 포탈 곁. 잠금은 shared/dungeon.js desertOpen)
-  group.add(sands.group, sands.label);
-  labels.push(sands.label);
+  // 깊은 숲·안개 늪·사막으로 가는 포탈은 없앴다 (2027-01-01): 마을 사냥터 포탈에서 고른다
   group.visible = false;
   scene.add(group);
   group.userData.map = true; // 자리 계산은 보이는 것만 (materials.js updateShown)
@@ -314,7 +311,7 @@ export function buildField(scene, { low = false } = {}) {
     group,
     labels,
     monsterSpots: FIELD_MONSTERS,
-    update(t) { if (group.visible) { portal.update(t); woods.update(t); marsh.update(t); sands.update(t); cullTrees(); } },
+    update(t) { if (group.visible) { portal.update(t); cullTrees(); } },
     setLow() { for (const m of thinned) m.count = Math.ceil(m.count / 2); thinned.length = 0; },
   };
 }

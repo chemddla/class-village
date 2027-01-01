@@ -58,7 +58,7 @@ import { RUNES, RUNE_BY_ID, RUNE_BY_EL } from '../../shared/runes.js';
 import { renderMagicPanel } from './magic-panel.js';
 import { createMagicView } from './magic-room.js';
 import { MAGIC_LOT } from '../../shared/house.js';
-import { MAGIC_BENCH } from '../../shared/world.js';
+import { MAGIC_BENCH, huntAreas } from '../../shared/world.js';
 import { ownList, SHOP_REACH, GOOD_BY_ID, RECIPE_BY_ID, RECIPES, itemName, bagRoom, bagSlots, bagUsed, fullText, BAG_INF, BAG_TIP, POTIONS, POTION_CD, setBagFree, sellPrice } from '../../shared/shop.js';
 import { LOOT, LOOT_BY_ID, dgBoxDiff, dgBoxOf, DG_BOX, DG_BOXES } from '../../shared/loot.js';
 import { buildVillage, fishModel, bugModel, treePerch, SEASON, setTownHall } from './village.js';
@@ -67,7 +67,10 @@ import { buildForest, forestSamples } from './forest.js';
 import { buildSwamp } from './swamp.js';
 import { buildRaid } from './raid.js';
 import { buildDesert } from './desert.js';
+import { buildMount } from './mountain.js';
+import { inMount, mountZone, cliffZ, MOUNT_ZONES, MOUNT_MOBS, mountDriftAt, MOUNT_DRIFT_SLOW, byFire, FIRE_WARM, MOUNT_BOSSES, sledSpeed, RESTS, MOUNT_ICE, mountIceAt } from '../../shared/mountain.js';
 import { STOPS, CAMEL, stopNear, stopMenu } from './oasis.js';
+import { MOUNT_STOPS, mstopNear, mstopMenu } from './sled.js';
 import { inDesert, DESERT_ZONES, zoneDepth, DESERT_MOBS, DESERT_BOSSES, DESERT_SPOTS, DESERT_MAP, FIND_NEAR, OASES } from '../../shared/desert.js';
 import { createRaidBoss } from './monsters/raidboss.js';
 import { inRaid, RAID_EXIT, RAID_CAM, RAID_PITCH, RAID_BOSSES, RAID_BOSS_NOW, RAID_PATTERN_KEYS, raidRage } from '../../shared/raid.js';
@@ -128,8 +131,13 @@ import { buffCells } from './buff-cells.js';
 import { createTrade } from './trade.js';
 import { createRace } from './race.js';
 import { inRace, PLAY_PORTAL } from '../../shared/race.js';
+import { createRush, RUSH_DROP } from './rush.js';
+import { createRushMerc } from './rush-merc.js';
+import { createAbyss } from './abyss.js';
+import { inAbyss, ABYSS, ABYSS_RELICS } from '../../shared/abyss.js';
+import { inRush, RUSH_PORTAL, RUSH_EXIT, RUSH, RUSH_PHASE, rushSlot, rushRound, rushWave, rushMobId, rushSpawn, rushBossSpawn, rushDropAt } from '../../shared/rush.js';
 import { createDungeon } from './dungeon.js';
-import { dgBossHp, forestOpen, desertOpen, inDungeon, dgSlot, DG, DG_SLOTS, DG_CREEK, creekAt, creekHalf, dgMudAt, dgBridgeAt, DG_ELITE, dgMobId, dgMobLv, dgMobMul, dgWorld, dgExitPortal, DG_PORTAL, DUNGEONS, dgOf } from '../../shared/dungeon.js';
+import { dgBossHp, forestOpen, desertOpen, mountOpen, inDungeon, dgSlot, DG, DG_SLOTS, DG_CREEK, creekAt, creekHalf, dgMudAt, dgBridgeAt, DG_ELITE, dgMobId, dgMobLv, dgMobMul, dgWorld, dgExitPortal, DG_PORTAL, DUNGEONS, dgOf } from '../../shared/dungeon.js';
 import { createDuel, coverRay } from './duel.js';
 import { createBurger } from './burger.js';
 import { createFpsBow } from './fps-bow.js';
@@ -372,7 +380,7 @@ const mercs = createMercs({
   open: () => !!villageBuild && buildLevel(villageBuild, 'mercs') >= 1, sid: () => room?.sessionId, charOf: (sid) => charOf(sid),
   foe: (sid) => { const f = foeOf.get(sid); return f && performance.now() - f.at < 6000 && monAlive(f.mon) ? f.mon : null; }, girth: (m) => monRadius(m),
   answer: (i, yes) => { room?.send('mercAnswer', [i, yes]); party.mercDone(i); },
-  here: () => (onDungeon || onRaid || onRace || onArena ? null : inRoom ? (inRoom === MERC_LOT ? 'office' : null) : onDesert ? 'desert' : onForest ? 'forest' : onSwamp ? 'swamp' : onField ? 'field' : 'village'),
+  here: () => (onDungeon || onRaid || onRush || onAbyss || onRace || onArena ? null : inRoom ? (inRoom === MERC_LOT ? 'office' : null) : onDesert ? 'desert' : onMount ? 'mount' : onForest ? 'forest' : onSwamp ? 'swamp' : onField ? 'field' : 'village'),
   monsters: () => hereMonsters(), alive: (m) => monAlive(m), owns: (id) => ownedMons.has(id),
   me: () => me, lv: () => levelOf(myXp).lv, own: () => ownTools, ready: () => dailyOpen(), paced: (xp) => pacedNow(xp),
   puff: (x, z) => FX.burst('cloud', 8, x, 0.3, z, { floor: 0, spread: Math.PI, power: 0.5 }),
@@ -380,7 +388,11 @@ const mercs = createMercs({
   main: (id) => crewItem(id), mainOn: (id) => !!crewNow(id),
 });
 const foeOf = new Map(); // 학생 sid → { mon 방금 때린 몬스터, at }: 함께 싸우는 용병이 같은 몬스터를 친다
-const CAT_LISTS = [catNpcs.cats, mercs.cats]; // 막힘·그리기를 함께 챙길 고양이들
+const rushMerc = createRushMerc({ // 몬스터 러시에 함께 온 고양이 용병 (client/src/rush-merc.js)
+  scene, send: (type, msg) => room?.send(type, msg), puff: (x, z) => FX.burst('cloud', 8, x, 0.3, z, { floor: 0, spread: Math.PI, power: 0.5 }),
+  warm: (root) => { uploadTextures(root); return compiled(root); }, monsters: () => rushMonsters, alive: (m) => monAlive(m), girth: (m) => monRadius(m),
+});
+const CAT_LISTS = [catNpcs.cats, mercs.cats, rushMerc.cats]; // 막힘·그리기를 함께 챙길 고양이들
 // 메인 퀘스트에서 지금 이 용병에게 말을 걸 차례면 맨 위 고르기 한 칸 (단계 shared/world.js crew · 대사 talks.js crew). 이야기하면 깃발을 세워 단계를 넘긴다
 function crewNow(id) { // 지금 단계가 이 용병에게 말을 거는 단계면 그 단계 (머리 위 ! 표시도 이것으로)
   const st = MAIN_FLAT[mqStep];
@@ -406,6 +418,26 @@ function talkMerc(i) { // 용병과 이야기 (대화창·카메라는 고양이
 // 사막 이정표와 낙타 (client/src/oasis.js · 서버 server/oasis.js): H 로 갈 곳을 고르거나 낙타를 타고, 타고 있을 때 H 는 내리기
 let oasisSeen = 0; // 가 본 오아시스 비트 (서버가 알려 준다)
 const stopHere = () => (onDesert && !onDungeon && me ? stopNear(me.x, me.z) : -1);
+// 설산 이정표와 썰매 (client/src/sled.js · 서버 server/oasis.js): 사막과 같은 틀. 타고 있을 때 H 는 내리기
+let restSeen = 0; // 가 본 쉼터 비트
+const restHere = () => (onMount && !onDungeon && me ? mstopNear(me.x, me.z) : -1);
+function talkRest(k) {
+  const s = MOUNT_STOPS[k];
+  closeShop();
+  closeBuild();
+  const at = { x: s.x, z: s.z };
+  me.setPose(me.x, me.z, Math.atan2(at.x - me.x, at.z - me.z));
+  holdTool(0);
+  local.talk = { stop: STOPS.length + 1 + k, char: { ...at, groundY: me.groundY, unsay() {} } };
+  aimTalkCam(local.talk.char);
+  const m = mstopMenu(k, restSeen, { go: (i) => room?.send('restGo', i), ride: () => room?.send('sled', 1) });
+  talk.open(m.name, m.line, m.items);
+}
+function sledOff() {
+  if (!local.sled) return;
+  local.sled = false;
+  room?.send('sled', 0);
+}
 function talkStop(k) {
   const s = STOPS[k];
   closeShop();
@@ -417,6 +449,20 @@ function talkStop(k) {
   aimTalkCam(local.talk.char);
   const m = stopMenu(k, oasisSeen, { go: (i) => room?.send('oasisGo', i), ride: () => room?.send('camel', 1) });
   talk.open(m.name, m.line, m.items);
+}
+// 사냥터 포탈 (마을 광장): 들어서면 갈 사냥터를 고른다. 열린 곳만 보인다 (shared/world.js HUNT_AREAS · 서버 'hunt')
+// 이정표처럼 고양이가 아닌 것과의 대화라 local.talk.stop 에 번호를 넣는다 (0 이상이면 대화가 끝날 때 할 일이 없다)
+function talkHunt() {
+  const g = PORTALS[0];
+  closeShop();
+  closeBuild();
+  const at = { x: g.x - Math.sin(g.rot) * 1.2, z: g.z - Math.cos(g.rot) * 1.2 }; // 문 안쪽
+  me.setPose(me.x, me.z, Math.atan2(at.x - me.x, at.z - me.z));
+  holdTool(0);
+  local.talk = { stop: STOPS.length, char: { ...at, groundY: me.groundY, unsay() {} } };
+  aimTalkCam(local.talk.char);
+  if (forestOpen(myDc) && !forest.ready) forest.build(3); // 깊은 숲을 미리 만들기 시작 (forestBuild 가 이어서)
+  talk.open('사냥터 포탈', '어디로 갈까요?', [...huntAreas(myDc).map((a) => ({ label: `${a.name} · ${a.lv}`, run: () => room?.send('hunt', a.key) })), { label: '그만두기' }]);
 }
 function camelOff() {
   if (!local.camel) return;
@@ -520,6 +566,28 @@ const dungeon = createDungeon({
 });
 // 놀이터: 광장의 놀이터 포탈 · 놀이 고르기 창 · 섬 동쪽 하늘의 장애물 달리기 경주장 (client/src/race.js)
 const race = createRace({ scene, toast, getRoom: () => room, villageGroup: village.group, villageLabels: village.labels });
+// 몬스터 러시: 광장의 포탈과 안내 창 (임시, client/src/rush.js)
+const monRush = createRush({ scene, toast, villageGroup: village.group, villageLabels: village.labels, onAbyss: () => abyss.openMenu(), send: (type, msg) => room?.send(type, msg), mySid: () => room?.sessionId ?? null });
+// 지하 던전 (client/src/abyss.js): 광장 포탈의 지하 던전 창 · 굴 · 몬스터 · 카드. 내 능력치를 지하 캐릭터로 바꿔 셈하는 것은 abyssHeroSet
+const abyss = createAbyss({ scene, toast, send: (type, msg) => room?.send(type, msg),
+  mob: (o) => { const m = createPlazaMonsters(scene, { ...monsterOpts, ...o }); m.root.visible = onAbyss; return m; },
+  // 보스: 첫 구역은 철필통대장, 그 밖에는 숲·늪·사막의 필드보스 (싸움터는 보스 방 · 졸개는 부르지 않는다: 몬스터 러시 rushMake 와 같음)
+  boss: (o) => {
+    const before = new Set(scene.children);
+    const b = o.kind === 'chul' ? createChulBoss(scene, { ...monsterOpts, ...o })
+      : createForestBoss(scene, { ...monsterOpts, ...o, onSpill: () => true, summon: () => null, unsummon: () => {}, onSlow: honeySlow, onDrag: dragMe });
+    for (const c of scene.children) if (!before.has(c)) { c.updateMatrixWorld(true); compiled(c); uploadTextures(c); } // 처음 보일 때 화면이 멈추지 않게
+    b.root.visible = onAbyss;
+    return b;
+  },
+  sid: () => room?.sessionId ?? null,
+  isDown: () => isDown(),
+  rise: (k) => abyssRise(k),
+  friend: (sid) => others.get(sid)?.char ?? null,
+  forget: (id) => ownedMons.delete(id),
+  onHero: (h) => abyssHeroSet(h),
+  heal: (k, mana) => { if (isDown()) return; stats.hp = Math.min(ab.hpMax, stats.hp + ab.hpMax * k); if (mana) stats.mp = ab.mpMax; },
+  look: () => myLook() });
 // 땅 높이: 경주장 시소·기둥 · 대결장 올라서는 곳 (짚단·망루). 대결장은 오르내릴 때 툭 튀지 않게 잠깐 부드럽게 따라간다
 // 사냥꾼 사냥개 (hunt-dog.js): 내 개는 내 화면이 움직이고, 친구 개는 dogSync 로 따라간다
 const huntDogs = createHuntDogs(scene, { send: (t, m) => room?.send(t, m), ground: (x, z) => bridgeY(x, z) });
@@ -1074,6 +1142,9 @@ function useMana(n) {
 }
 // 경험치 줄: 오르면 머리 위에 +XP, 레벨이 오르면 알려 준다 (prev 가 없으면 처음 들어온 것)
 let myXp = 0;
+let abyssCast = null; // 지하 던전: 방금 쓴 스킬 { id, until } (스킬 강화 카드의 피해 배수를 그 스킬을 쓴 뒤 잠깐 동안 준다)
+let abyssBreath = false; // 지하 던전 유물 '두 번째 숨'을 이번 판에 썼나
+let abyssSave = null; // 지하 던전에 있는 동안: 들어가기 전의 내 셈 값 (abyssHeroSet). 있으면 스킬 칸·빠른 칸·내구도·화살을 서버에 알리지 않는다
 let myJob = ''; // 직업 (서버가 정함, 비어 있으면 모험가)
 // 2차 전직 (서버 Player.j2 · jq · js · jn, server/job2.js): 2차 직업 · 진행 중인 갈래 · 단계 · 지금 단계에 쌓은 양
 let myJ2 = '';
@@ -1116,7 +1187,7 @@ const songText = (atk, song) => Object.entries({ atk: '공격력', elemAtk: '속
   .map(([k, name]) => `${name} +${k === 'atk' || k === 'elemAtk' ? songAdd(atk, song, k) : `${Math.round(songAdd(atk, song, k) * 100)}%`}`).join(' · ');
 // 노래로 오르는 이동 속도 배수 · 공격 속도(Character.tempo: 땅에서 하는 기본 공격): 가락과 신속의 노래는 더한다. 대결장·경주장에서는 공격 속도가 오르지 않는다 (이동은 걷는 곳에서 뺀다)
 const songMove = () => 1 + songSum('move');
-const songTempo = () => (onArena || onRace ? 1 : 1 + songSum('aspd'));
+const songTempo = () => (onArena || onRace ? 1 : (1 + songSum('aspd')) * (onAbyss ? ab.aspd ?? 1 : 1)); // 지하 던전: 공격 속도 카드도 같은 자리에 곱한다
 function withSong() { // calcAb 의 끝: 더하는 공격력(atkAdd)·속성 공격력(elemAdd, 둘 다 축복처럼 atkOf 가 더한다) · 이동 속도 (공격 속도는 rogueStep 이 장면마다)
   if (heard.tune || heard.song || heard.swift) ab = { ...ab, atkAdd: songSum('atk'), move: ab.move * songMove(), elemAdd: songSum('elemAtk') };
 }
@@ -1129,7 +1200,7 @@ function hear(kind, sec, atk = 0) { // sec 0: 그친다 · atk 부른 음유시�
 }
 let myBless = null; // 받고 있는 축복 { until, hp, atk, def } (힐러 SKILLS.bless, 서버가 정한 양). atk 는 atkOf 가 더한다
 let myWard = null; // 받고 있는 보호의 체력·방어력 { until, hp, def } (사제 SKILLS.protect). 보호막은 myShield 가 따로 센다: 다 깎여도 이것은 남는다
-const calcAb = () => { const lv = levelOf(myXp).lv; ab = abilitiesOf(statsOf(lv, myJob), lv, myJob, mySkills, myJ2, withTitle(armorBonus(myWorn, myEn, magicResist(myMg)), myTitle)); for (const b of [myBless, myWard]) if (b) ab = { ...ab, hpMax: ab.hpMax + b.hp, def: Math.round((ab.def + b.def) * 10) / 10 }; withSong(); }; // 단 칭호 효과도 방어구처럼 더한다 // 2차 직업 몫 (화염술사 불 속성 공격력) · 입은 방어구
+const calcAb = () => { const lv = levelOf(myXp).lv; ab = (abyssSave && abyss.ab()) || abilitiesOf(statsOf(lv, myJob), lv, myJob, mySkills, myJ2, withTitle(armorBonus(myWorn, myEn, magicResist(myMg)), myTitle)); for (const b of [myBless, myWard]) if (b) ab = { ...ab, hpMax: ab.hpMax + b.hp, def: Math.round((ab.def + b.def) * 10) / 10 }; withSong(); }; // 단 칭호 효과도 방어구처럼 더한다 // 2차 직업 몫 (화염술사 불 속성 공격력) · 입은 방어구
 // 좌측 상단: 고리 안 레벨 + 쪽지 "어쌔신 홍길동" (2차 전직을 했으면 2차 직업 이름)
 function renderWho() {
   const w = $id('who');
@@ -1219,7 +1290,7 @@ function updateStats(dt) {
     if (mpSpent >= 1 && SKILL_QUESTS[myPassive()]?.by === 'mp') room?.send('mpUse', Math.floor(mpSpent));
     mpSpent %= 1;
   }
-  if (!isDown()) stats.hp = Math.min(ab.hpMax, stats.hp + ab.hpRegen * dt); // 쓰러져 있는 동안은 0 그대로
+  if (!isDown()) stats.hp = Math.min(ab.hpMax, stats.hp + ab.hpRegen * dt * (onMount && me && byFire(me.x, me.z) ? FIRE_WARM.heal : 1)); // 쓰러져 있는 동안은 0 그대로 · 설산 모닥불 곁에서는 2배
   const zapping = local.act === ANIM.STORM_ZAP && local.actLeft > 0; // 전격을 내뿜는 동안도 차지 않는다 (차오르는 양이 드는 양을 메워 줄지 않던 것)
   const spinning = (local.act === ANIM.GREAT_WHIRL || local.act === ANIM.ICE_STORM) && local.actLeft > 0; // 대회전·아이스스톰 동안도
   if (!guarding() && !zapping && !spinning) stats.mp = Math.min(ab.mpMax, stats.mp + ab.mpRegen * dt); // 기사 방패 들기 동안은 마나가 차지 않는다
@@ -1517,7 +1588,7 @@ function rollHit(mine = false, mon = null, crit = 0, critDmg = 0) { // crit: 더
   return r < miss ? 0 : r < miss + a.crit + (mine ? crit : 0) ? a.critMult + (mine ? critDmg : 0) : 1;
 }
 // 몬스터를 칠 때 한 대 공격력: 무기가 쓰는 스텟의 공격력 × 무기 배수(WEAPON_MULT). 남이 친 것은 기본값 × 무기 배수
-const atkOf = (mine, weapon, el = 'neutral') => (mine ? (ab.attack[weaponStat(weapon, myJob)] + weaponAtk(weapon, myUp) + enhAtk(weapon, myUp, myEn[weapon]) + (myBless?.atk ?? 0) + (ab.atkAdd ?? 0) + (el === 'neutral' ? 0 : ab.elemAdd ?? 0)) * ab.dmg : STAT.hit) * (WEAPON_MULT[weapon] ?? 1); // 돌 무기는 공격력을 더한다 (shared/world.js weaponAtk)
+const atkOf = (mine, weapon, el = 'neutral') => (mine ? (ab.attack[weaponStat(weapon, myJob)] + weaponAtk(weapon, myUp) + enhAtk(weapon, myUp, myEn[weapon]) + (myBless?.atk ?? 0) + (ab.atkAdd ?? 0) + (el === 'neutral' ? 0 : ab.elemAdd ?? 0)) * ab.dmg * (abyssCast && performance.now() < abyssCast.until ? ab.skillDmg?.[abyssCast.id] ?? 1 : 1) : STAT.hit) * (WEAPON_MULT[weapon] ?? 1); // 돌 무기는 공격력을 더한다 (shared/world.js weaponAtk)
 // 피해 숫자: 공격 속성의 색 (ELEMENTS color, 노말은 하얀색), 치명타(k > 1)면 그 속성의 더 진한 색(deep)에 '!' · 빗나가면 '빗나감'
 // dmg: 실제로 깎인 체력 (방어력까지 뺀 것) · em: 속성 배수 (elemMult) · el: 공격 속성
 // 글은 붙이지 않고 크기로만 알린다: 약점을 찌르면(2배) 크게, 두 속성이 다 약하면(4배) 더 크게, 상대가 강하면(반·반의 반) 작게. 치명타도 크게
@@ -1557,12 +1628,13 @@ const monTags = createMonTags(scene); // 내가 때린 몬스터 머리 위 레�
 // bd: 덫에 묶는 시간 (초, 사냥꾼). 서버가 1/10초로 친구에게 전해 맡은 화면도 묶는다
 function reportHit(mon, h, ax, az, k, st = 0, burn = 0, el = 'neutral', frz = 0, shk = 0, bd = 0) {
   noteMultiHit(mon, h);
+  if (onAbyss && h.dmg > 0 && !isDown() && abyss.relics.includes('fang')) stats.hp = Math.min(ab.hpMax, stats.hp + (h.dmg - (h.over ?? 0)) * ABYSS_RELICS.find((r) => r.id === 'fang').leech); // 지하 던전 유물 '흡혈 이빨'
   if (!onRaid) monTags.hit(mon, h.lv ?? mon.stats?.lv, levelOf(myXp).lv); // 레이드 보스 이름은 화면 위 체력 막대에 늘 있다
   if (h.dmg > 0 && burn !== -1 && mon.id) foeOf.set(room?.sessionId, { mon, at: performance.now() });
   const tail = [Math.round(st * 100), burn === -1 ? -1 : Math.round(burn * 10), Math.max(0, ELEM_IDS.indexOf(el)), Math.round(frz * 10), Math.round(shk * 10), Math.round(bd * 10), Math.round((h.over ?? 0) * 10)]; // over: 남은 체력을 넘친 피해 (경험치 나누기에서 뺀다)
   while (tail.length && !tail.at(-1)) tail.pop(); // 뒤의 0 은 보내지 않는다
   if (mon.id) room?.send('monHit', [mon.id, toCm(ax), toCm(az), Math.round((h.dmg ?? 0) * 10), k > 1 ? 2 : k ? 1 : 0, ...tail]);
-  if (h.dead) { room?.send('kill', { kind: h.kind, lv: h.lv, id: mon.id ?? undefined, x: toCm(mon.root.position.x), z: toCm(mon.root.position.z) }); tutFlags.hunted = true; tutFlags[`boss_${h.kind}`] = true; renderTut(); } // 튜토리얼: 사냥했다 · 메인 퀘스트: 필드보스를 쓰러뜨렸다 (boss_종류) · x·z: 부산물이 떨어질 자리
+  if (h.dead) { room?.send('kill', { kind: h.kind, lv: h.lv, id: mon.id ?? undefined, x: toCm(mon.root.position.x), z: toCm(mon.root.position.z) }); if (!onAbyss) { tutFlags.hunted = true; tutFlags[`boss_${h.kind}`] = true; } renderTut(); } // 튜토리얼: 사냥했다 · 메인 퀘스트: 필드보스를 쓰러뜨렸다 (boss_종류) · x·z: 부산물이 떨어질 자리
 }
 // 함께 싸우는 고양이 용병의 한 대 (server/mercteam.js mercAid): sid 는 'merc:용병 번호:함께 싸우는 학생'. 몬스터는 그 학생을 계속 쫓는다
 // 내 용병이 쓰러뜨리면 내가 처치를 알린다 (m: 1 = 마지막 한 대는 내가 아님 · 경험치와 재료는 때린 학생들 몫 그대로)
@@ -1997,6 +2069,11 @@ function getHit(fromX, fromZ, mon = null, id = null) {
   if (blocked) { FX.damage('막음!', me.x, me.groundY + 2.35, me.z, '#ffe08a', 1.1); shieldFlash(me); }
   if (!k) { if (id) room?.send('monDodge', id); return false; } // 빗나가면 안 아프고 움찔하지도 않는다 (피한 것도 도적 패시브 퀘스트에 셈)
   if (id) room?.send('monHurt', [id, Math.round(dmg * 10)]); // 몸으로 막아 준 것도 기여도
+  const foe = onAbyss && id && dmg > 0 && abyss.relics.includes('thorn') ? monById(id) : null; // mon 은 공격 숫자 묶음이라 몬스터는 이름으로 찾는다
+  if (foe && !foe.gone) { // 지하 던전 유물 '가시 갑옷': 받은 피해의 일부를 돌려준다
+    const back = foe.applyHit(me.x, me.z, dmg * ABYSS_RELICS.find((r) => r.id === 'thorn').thorn);
+    if (back) { showDamage(back.dmg, 1, back.x, (me.groundY ?? 0) + back.y + 0.5, back.z, 1, 'neutral'); reportHit(foe, back, me.x, me.z, 1); }
+  }
   if (loseHp(dmg)) return true;
   if (guard) { if (!local.guardTurned) me.setPose(me.x, me.z, Math.atan2(fromX - me.x, fromZ - me.z)); return true; } // 방패 들기: 자세 그대로 버틴다. 때린 쪽을 보되, 방향키로 직접 돌렸으면 그쪽을 지킨다
   if (blocked) { // 기사 방패 막기: 움찔하는 대신 때린 쪽으로 돌아서 방패를 세워 받아 낸다
@@ -2017,9 +2094,17 @@ const DOWN_SEC = 5;
 const isDown = () => (local.downUntil ?? 0) > 0;
 const downHud = $id('down-hud');
 function downTick() {
+  if (!local.downUntil) return; // 지하 던전에서 친구 덕에 이미 일어났다 (abyssRise)
+  if (onAbyss && abyss.waiting) { // 지하 던전: 서 있는 친구가 있으면 그 방을 비울 때까지 누워 있는다
+    downHud.innerHTML = '쓰러졌어요!<small>친구가 이 방을 비우면 다시 일어나요</small>';
+    downHud.classList.remove('hidden');
+    local.downUntil = Math.max(local.downUntil, performance.now() + 1500);
+    setTimeout(downTick, 500);
+    return;
+  }
   const left = local.downUntil - performance.now();
   if (left > 0) {
-    downHud.innerHTML = `쓰러졌어요!<div class="big">${Math.ceil(left / 1000)}</div><small>${onDungeon ? '곧 던전 입구에서 다시 일어나요' : '곧 마을에서 다시 깨어나요'}</small>`;
+    downHud.innerHTML = `쓰러졌어요!<div class="big">${Math.ceil(left / 1000)}</div><small>${onAbyss ? '지하 던전은 여기까지! 곧 광장에서 일어나요' : onDungeon ? '곧 던전 입구에서 다시 일어나요' : onRush ? '곧 야영지 쉼터에서 다시 일어나요' : '곧 마을에서 다시 깨어나요'}</small>`;
     downHud.classList.remove('hidden');
     setTimeout(downTick, left % 1000 || 1000); // 숫자가 바뀌는 때마다
     return;
@@ -2032,10 +2117,24 @@ function downTick() {
   local.revive = !!room;
   room?.send('revive');
 }
+// 지하 던전: 누워 있다가 그 자리에서 일어난다 (친구가 방을 비웠거나 한 층 내려감 · 서버 'abUp'). k: 찰 체력 비율
+function abyssRise(k) {
+  if (!isDown()) return;
+  local.downUntil = 0;
+  downHud.classList.add('hidden');
+  stats.hp = Math.max(1, Math.round(ab.hpMax * k));
+  clearMyStatus();
+  local.hurt = local.actLeft = 0.5; // 잠깐 더 누워 있다가 일어난다 (그 사이에 맞지 않게)
+}
 // 체력이 dmg 만큼 닳음. 다 닳으면 쓰러진다 (돌려줌: 쓰러졌으면 true)
 function loseHp(dmg) {
   if (isDown()) return true;
   stats.hp = Math.max(0, stats.hp - myShield.absorb(dmg)); // 보호막이 먼저 깎인다
+  if (stats.hp <= 0 && onAbyss && !abyssBreath && abyss.relics.includes('breath')) { // 지하 던전 유물 '두 번째 숨': 한 판에 한 번, 체력 30%로 버틴다
+    abyssBreath = true;
+    stats.hp = Math.max(1, Math.round(ab.hpMax * ABYSS.revive));
+    toast('두 번째 숨! 쓰러지지 않고 버텼어요');
+  }
   if (stats.hp > 0) return false;
   if (local.fishing) stopFishing();
   if (local.sitting) standUp();
@@ -3361,7 +3460,7 @@ function dischargeStep(now) {
 // 매 장면: 전격을 내뿜는 캐릭터마다 손끝 → 몬스터들로 번개 줄기 (없으면 앞으로 2.5m 허공에 지글) + 감전 번개
 const zapV = new THREE.Vector3();
 function zapStep(t, now) {
-  for (const [key, char] of [['me', me], ...[...others].map(([sid, o]) => [sid, o.char]), ...mercs.cats.map((c) => [`merc${c.i}`, c.char])]) { // 용병 번개도 전격술사
+  for (const [key, char] of [['me', me], ...[...others].map(([sid, o]) => [sid, o.char]), ...mercs.cats.map((c) => [`merc${c.i}`, c.char]), ...rushMerc.cats.map((c) => [`rushMerc${c.i}`, c.char])]) { // 용병 번개도 전격술사 (러시에 함께 온 번개도)
     if (!char || char.anim !== ANIM.STORM_ZAP || !char.root.visible) continue;
     if (char === me && !(local.act === ANIM.STORM_ZAP && local.actLeft > 0)) continue;
     if (char.current !== 'bandZap' || char.actSec < ZAP_OUT) continue; // 손을 당겼다가 다 뻗은 순간부터 나간다
@@ -3457,6 +3556,7 @@ const drinkPotion = (r) => eatHeal({ ...r, icon: '🧪', verb: '마셨어요', c
 function eatHeal(r) {
   if (!me) return r.note;
   if (isDown()) return '쓰러져 있는 동안은 먹거나 마실 수 없어요';
+  if (onAbyss) { toast('지하 던전에서는 가방 물건을 쓸 수 없어요. 카드와 샘으로 회복해요'); return '지하 던전에서는 가방 물건을 쓸 수 없어요'; }
   const hp = Math.min(r.hp ?? 0, ab.hpMax - stats.hp), mp = Math.min(r.mp ?? 0, ab.mpMax - stats.mp);
   if (hp <= 0 && mp <= 0) return `${r.name} ×${bag.get(r.id)}: ${r.note}. 지금은 ${r.hp && r.mp ? '체력과 마나가' : r.hp ? '체력이' : '마나가'} 가득해요`;
   const wait = r.cd ? POTION_CD - (performance.now() - drinkAt) : 0;
@@ -3498,7 +3598,7 @@ local.mag = JOB2.cross.mag;
 let ammoReady = false; // 서버 값을 받기 전에는 알리지 않는다 (0 으로 덮어쓰지 않게)
 // 서버에 알림 (쏘거나 만들거나 받을 때마다). 대결장 화살통은 저장하지 않고 들어가기 전 화살 수를 알린다
 function sendAmmo() {
-  if (!ammoReady) return;
+  if (!ammoReady || abyssSave) return; // 지하 던전의 화살통은 저장하지 않는다
   const arrows = onArena ? local.duelSave?.arrows ?? local.arrows : local.arrows;
   room?.send('ammo', [arrows, local.bolts]);
 }
@@ -3547,7 +3647,7 @@ const readDura = (saved) => Object.fromEntries(WEAR_TOOLS.map((k) => {
 }));
 local.dura = readDura({});
 let duraReady = false; // 서버 값을 받기 전에는 알리지 않는다 (새것으로 덮어쓰지 않게)
-const saveDura = () => { if (duraReady) room?.send('dura', local.dura); };
+const saveDura = () => { if (duraReady && !abyssSave) room?.send('dura', local.dura); };
 // 서버가 알려 준 내구도로. 예전 저장이라 서버가 모르면(old) 이 브라우저에 남은 기록을 한 번 옮겨 온다
 // 브라우저에 남은 기록은 옮기든 말든 지운다 (같은 컴퓨터로 들어온 다른 캐릭터가 이어받지 않게)
 function takeDura(du, old) {
@@ -3578,6 +3678,7 @@ function setInvItems(list) {
 }
 // 생활 도구를 한 번 썼다: 닳게 하고, 다 닳으면 부서진다 (낚싯대는 그 낚시를 마친 뒤에 부서진다)
 function wearTool(name) {
+  if (abyssSave) return; // 지하 던전에서는 닳지 않는다
   if (!WEAR_TOOLS.includes(name) || local.dura[name] <= 0) return;
   local.dura[name] -= 1;
   saveDura();
@@ -3950,6 +4051,23 @@ function dragMe(dx, dz) {
   const [nx, nz] = resolveMove(me.x, me.z, me.x + dx, me.z + dz, blockers(true, false));
   me.setPose(nx, nz, me.targetRot);
 }
+// 설산 얼음판 (shared/mountain.js MOUNT_ICE) · 미끄러짐 상태(STATUS.slip): 빠르기가 grip 초에 걸쳐 따라와서, 멈추거나 방향을 바꾸면 가던 쪽으로 밀린다
+// 지난 장면에 걸어서 옮긴 만큼을 '가려던 빠르기'로 보고, 실제 빠르기(ice.vx·vz)와의 차이만큼 더 민다. 얼음 밖에서는 걷는 빠르기를 그대로 따라가 두어 얼음에 들어설 때 이어진다
+const ice = { vx: 0, vz: 0, px: 0, pz: 0, on: false, puff: 0 };
+function iceStep(dt) {
+  if (!me || dt <= 0) return;
+  const wx = (me.x - ice.px) / dt, wz = (me.z - ice.pz) / dt, jump = Math.hypot(wx, wz) > 16; // 순간 이동·밀려남은 빠르기로 치지 않는다
+  const icy = !jump && !local.push && !local.slip && !local.sled && !isDown() && !local.cuffed && (onDungeon ? dungeon.iceAt(me.x, me.z) : (onMount && mountIceAt(me.x, me.z)) || hasStatus('slip')); // 설산 호수 · 온천 굴 얼음방 · 미끄러짐 상태
+  if (!icy) { ice.vx = jump ? 0 : wx; ice.vz = jump ? 0 : wz; ice.on = false; ice.px = me.x; ice.pz = me.z; return; }
+  const k = Math.min(1, dt / MOUNT_ICE.grip);
+  ice.vx += (wx * MOUNT_ICE.fast - ice.vx) * k;
+  ice.vz += (wz * MOUNT_ICE.fast - ice.vz) * k;
+  ice.on = true;
+  dragMe((ice.vx - wx) * dt, (ice.vz - wz) * dt);
+  const slide = Math.hypot(ice.vx - wx, ice.vz - wz);
+  if (slide > 1.5 && (ice.puff -= dt) <= 0) { ice.puff = 0.09; FX.burst('snowpuff', 2, me.x, me.groundY + 0.05, me.z, { floor: me.groundY, power: 0.5, dir: [-ice.vx, -ice.vz], spread: 0.6 }); } // 밀리는 동안 발밑에 얼음 가루
+  ice.px = me.x; ice.pz = me.z;
+}
 // 애기곰이 깨어나며 낸 파동에 밀려남: (x, z) 에서 바깥쪽으로 dist m 만큼 미끄러짐 (아프지 않음)
 const PUSH_TIME = 0.45;
 function wavePush(x, z, dist) {
@@ -4022,7 +4140,7 @@ const dizzyTwist = (now) => (statusOn('dizzy', now) ? Math.sin(now / 230) * 0.75
 const statusFx = $id('status-fx');
 let statusFxKey = '';
 let mudToastAt = 0; // 진흙물 알림은 늪에 한 번 들어올 때마다 한 번만 (늪을 나가면 0)
-const inMud = (c) => !!c && (onSwamp ? swampMudAt(c.x, c.z) : onDungeon && dgMudAt(c.x, c.z)); // 진흙물 (안개 늪 · 연꽃 늪 던전)
+const inMud = (c) => !!c && (onSwamp ? swampMudAt(c.x, c.z) : onAbyss ? abyss.mudAt(c.x, c.z) : onDungeon && dgMudAt(c.x, c.z)); // 진흙물 (안개 늪 · 연꽃 늪 던전)
 function statusFxTick(now) {
   statusStep(now);
   const mud = inMud(me);
@@ -4085,7 +4203,7 @@ function sendStatus(kind, until) {
 // 학생 체력은 내 화면이 세므로 상태도 내 화면에서 돈다: 출혈·중독은 tick 초마다 건 몬스터 공격력 × 배수 (방어력·그 스킬 속성 내성만큼 덜)
 // 감전은 걸음 STATUS.shock.move 배 (느려짐과 겹치면 센 쪽) · 전기 속성 스킬을 STATUS.shock.dmg 만큼 더 아프게 맞음 (getHit). 다시 걸리면 시간만 새로
 const myStatus = {}; // 이름 → { until, next, n, atk, el } (ms)
-const MSG_ON = { bleed: '피가 나요! 잠깐 아파요', shock: '감전됐어요! 찌릿찌릿 느려지고 전기에 더 아파요', poison: '중독됐어요! 갈수록 아파요' };
+const MSG_ON = { slip: '미끄러워요! 가던 쪽으로 밀려요', bleed: '피가 나요! 잠깐 아파요', shock: '감전됐어요! 찌릿찌릿 느려지고 전기에 더 아파요', poison: '중독됐어요! 갈수록 아파요' };
 const hasStatus = (kind) => myStatus[kind]?.until > performance.now();
 function statusMe(st, mon, from) {
   if (!me || !st) return;
@@ -4205,7 +4323,7 @@ function launchNet(char) {
 const MON_CLAIM = 30; // 이만큼(m) 안의 몬스터만 알림 (서버 MON_CLAIM 과 같게)
 const ownedMons = new Set(); // 서버가 이 화면에 맡긴 몬스터 id
 let monNearAt = 0;
-const monById = (id) => plazaMonsters.find((m) => m.id === id) ?? fieldMonsters.find((m) => m.id === id) ?? villageMonsters.find((m) => m.id === id) ?? dungeonMonsters.find((m) => m.id === id) ?? forestMonsters.find((m) => m.id === id) ?? swampMonsters.find((m) => m.id === id) ?? desertMonsters.find((m) => m.id === id) ?? raidMonsters.find((m) => m.id === id);
+const monById = (id) => plazaMonsters.find((m) => m.id === id) ?? fieldMonsters.find((m) => m.id === id) ?? villageMonsters.find((m) => m.id === id) ?? dungeonMonsters.find((m) => m.id === id) ?? forestMonsters.find((m) => m.id === id) ?? swampMonsters.find((m) => m.id === id) ?? desertMonsters.find((m) => m.id === id) ?? mountMonsters.find((m) => m.id === id) ?? raidMonsters.find((m) => m.id === id) ?? rushMonsters.find((m) => m.id === id) ?? abyss.monsters.find((m) => m.id === id);
 // 몬스터가 상대할 수 있는 학생: 나와 같은 맵에 있는 학생들 (다른 학생은 화면에 그리는 자리로)
 const monCtx = { sid: null, people: [], hidden: [], taunt: null, mon: null, freeTaunt() { taunts.end(monCtx.mon); } }; // taunt: 지금 움직일 몬스터(mon)를 도발한 기사 sid · freeTaunt: 그 도발을 푼다 · hidden: 은신한 학생 (몬스터가 알아보지 못함 · 맞으면 경계, 보스는 마구잡이 공격)
 const monSpots = [];
@@ -4217,10 +4335,11 @@ function monPeople() {
   // 칸은 다시 쓴다 (몬스터는 이 목록을 그 장면 안에서만 본다): 매 장면 학생 수만큼 새 물체를 만들지 않게
   let k = 0;
   const put = (sid, x, z, hide) => { const p = monSpots[k++] ??= { sid: null, x: 0, z: 0 }; p.sid = sid; p.x = x; p.z = z; (hide ? monCtx.hidden : monCtx.people).push(p); };
-  if (me) put(room.sessionId, me.x, me.z, stealthOn(me));
+  const watching = (sid) => onRush && monRush.state.down.has(sid); // 몬스터 러시에서 쓰러져 쉼터에서 구경하는 학생: 몬스터가 노리지 않는다
+  if (me) put(room.sessionId, me.x, me.z, stealthOn(me) || watching(room.sessionId));
   for (const [sid, o] of others) {
     const c = o.char;
-    if (c.root.parent && inField(c.x, c.z) === onField && inForest(c.x, c.z) === onForest && inSwamp(c.x, c.z) === onSwamp && inRaid(c.x, c.z) === onRaid && inDesert(c.x, c.z) === onDesert) put(sid, c.x, c.z, stealthOn(c)); // 숲·늪도 들판 쪽이라 따로 본다
+    if (c.root.parent && inField(c.x, c.z) === onField && inForest(c.x, c.z) === onForest && inSwamp(c.x, c.z) === onSwamp && inRaid(c.x, c.z) === onRaid && inDesert(c.x, c.z) === onDesert && inMount(c.x, c.z) === onMount) put(sid, c.x, c.z, stealthOn(c) || watching(sid)); // 숲·늪도 들판 쪽이라 따로 본다
   }
   return monCtx;
 }
@@ -4255,7 +4374,108 @@ let onForest = false; // 지금 깊은 숲에 있는지 (숲도 들판으로 친
 let onSwamp = false; // 지금 안개 늪에 있는지 (늪도 들판으로 친다: onField 도 참)
 const SWAMP_GATE = PORTALS[PORTALS.find((p) => p.name === '안개 늪').to]; // 늪 → 들판 포탈 (늪 입구)
 let onRaid = false; // 지금 레이드 싸움터에 있는지 (레이드도 들판으로 친다: onField 도 참)
+let onRush = false; // 지금 몬스터 러시 야영지에 있는지 (야영지도 들판으로 친다: onField 도 참)
+let onAbyss = false; // 지금 지하 던전 칸에 있는지 (지하 던전도 들판으로 친다: onField 도 참)
+const rushMonsters = []; // 야영지 몬스터 (rushSync 가 만들고 치운다)
+// 빼기 (dgRemove 와 같은 까닭: 살아 있으면 먼저 조용히 쓰러뜨려 몬스터끼리 부딪힘 목록에서 몸을 치운다)
+function rushRemove(m) {
+  if (!m.gone) { m.applyHit(m.root.position.x, m.root.position.z, 1e9); m.update(0.001, null); }
+  const i = rushMonsters.indexOf(m);
+  if (i >= 0) rushMonsters.splice(i, 1);
+  if (m.id) ownedMons.delete(m.id);
+  m.root.removeFromParent();
+  m.dispose?.();
+}
+// 몬스터 러시 몬스터 맞추기: 서버가 알려 준 판 상태(monRush.state: 라운드 · 나온 수 · 쓰러진 차례)대로 만들고 치운다
+// 떼 구성은 씨앗과 라운드로 모든 화면이 똑같이 셈한다 (shared/rush.js rushWave). 다른 판·지난 라운드 것은 빼고, 쓰러졌다고 알려 온 것은 쓰러뜨린다
+function rushSync() {
+  const st = monRush.state, k = me ? rushSlot(me.x, me.z) : -1;
+  const on = onRush && k >= 0 && st.round > 0;
+  for (const m of [...rushMonsters]) {
+    if (!on || m.ruK !== k || m.ruR !== st.round || m.ruSeed !== st.seed) rushRemove(m);
+    else if (st.dead.has(m.ruI) && !m.gone && !m.dying && !m.ruFell) { m.ruFell = true; m.applyHit(m.root.position.x, m.root.position.z, 1e9); if (!m.ruBoss && !m.dying) rushRemove(m); } // 친구가 잡음: 쓰러지는 모습을 보여 준 뒤 장면 갱신에서 치운다
+  }
+  const key = `${k}:${st.round}:${st.seed}`;
+  if (!on || st.phase !== RUSH_PHASE.fight || key !== rushDropKey) rushDrops.clear(); // 지난 라운드·다른 판의 떨어지는 예고는 버린다
+  rushDropKey = key;
+  if (!on || st.phase !== RUSH_PHASE.fight) return;
+  const have = new Set(rushMonsters.map((m) => m.ruI));
+  const wave = rushWave(st.seed, st.round, st.base);
+  for (let i = 0; i < Math.min(st.out, wave.length); i++) {
+    if (st.dead.has(i) || have.has(i) || rushDrops.has(i)) continue;
+    if (wave[i].sky) { // 하늘에서: 예고 원 → 떨어짐 → 그 자리에 세운다 (장면 갱신의 rushLand)
+      const at = rushDropAt(k, st.seed, st.round, i);
+      monRush.dropFx(at.x, at.z);
+      rushDrops.set(i, { at, due: performance.now() + (RUSH_DROP.warn + RUSH_DROP.fall) * 1000 });
+    } else rushMake(k, i, wave[i], wave[i].boss ? rushBossSpawn(k) : rushSpawn(k, wave[i].cave, i));
+  }
+}
+const rushDrops = new Map(); // 떼 안 차례 → { at 떨어질 자리, due 닿는 때 }
+let rushDropKey = '';
+// 다 떨어진 것을 세운다 (장면마다)
+function rushLand() {
+  const st = monRush.state, k = me ? rushSlot(me.x, me.z) : -1, now = performance.now();
+  for (const [i, d] of rushDrops) {
+    if (now < d.due) continue;
+    rushDrops.delete(i);
+    if (k < 0 || st.dead.has(i)) continue;
+    rushMake(k, i, rushWave(st.seed, st.round, st.base)[i], d.at);
+    FX.burst('dust', 14, d.at.x, 0.3, d.at.z, { floor: 0, power: 1.4, ring: true });
+  }
+}
+// 러시 몬스터 한 마리 (w: 떼 구성의 그 차례 · at: 세울 자리). 보스는 사냥터 보스를 그대로 쓴다: 싸움터를 넓게 줘 제자리로 돌아가지 않게 하고, 바로 깨운다
+// 보스의 졸개 부르기는 끈다 (떼가 따로 나온다 · 불려 나온 졸개는 처치하면 경험치가 생긴다)
+function rushMake(k, i, w, at) {
+  const st = monRush.state, R = rushRound(st.round, st.base, st.n, st.merc >= 0), id = rushMobId(k, st.round, i);
+  let m;
+  if (w.boss) {
+    const before = new Set(scene.children);
+    const opts = { ...monsterOpts, id, x: at.x, z: at.z, lv: R.bossLv, hpMul: R.bossHp, heading: at.rot, onSpill: () => true, summon: () => null, unsummon: () => {} };
+    m = w.kind === 'chul' ? createChulBoss(scene, { ...opts, r: 60 }) : createForestBoss(scene, { ...opts, kind: w.kind, arena: 60, onSlow: honeySlow, onDrag: dragMe });
+    for (const o of scene.children) if (!before.has(o)) { o.updateMatrixWorld(true); compiled(o); uploadTextures(o); } // 처음 보일 때 화면이 멈추지 않게 (dgMake 와 같음)
+    m.applyHit(at.x - 1, at.z, 0.01); // 자고 있지 않게 깨움 (아프지 않을 만큼)
+  } else m = createPlazaMonsters(scene, { ...monsterOpts, id, x: at.x, z: at.z, r: 1, kind: w.kind, lv: R.lv, temper: 'aggro', phase: i * 7.3 + st.round, stay: true, horde: true, hpMul: R.hpMul });
+  Object.assign(m, { ruI: i, ruK: k, ruR: st.round, ruSeed: st.seed, ruBoss: !!w.boss });
+  rushMonsters.push(m);
+}
 let onDesert = false; // 지금 사막에 있는지 (사막도 들판으로 친다: onField 도 참)
+let mount = null; // 눈꽃 설산 (shared/mountain.js): 넓어서 처음 들어갈 때 만든다 (showMount)
+let onMount = false; // 지금 설산에 있는지 (설산도 들판으로 친다: onField 도 참)
+const MOUNT_GATE = PORTALS.find((p) => p.mount); // 설산 → 마을 포탈 (설산 입구)
+// 눈꽃 설산 몬스터 (shared/mountain.js MOUNT_MOBS): 사막처럼 가까운 무리만 만들고 멀어지면 치운다
+const mountMonsters = [];
+const mountMade = new Map(); // MOUNT_MOBS 번호 → 만든 몬스터
+let mountQueue = [];
+let mountScanAt = 0;
+function mountClear() {
+  mountQueue = [];
+  mountMade.clear();
+  for (const m of mountMonsters.splice(0)) { ownedMons.delete(m.id); m.dispose(); }
+}
+function mountTick(now) {
+  if (!onMount || !me) return;
+  if (!mountMonsters.some((m) => m.id === MOUNT_BOSSES[0].id)) for (const b of MOUNT_BOSSES) mountMonsters.push(forestBoss(b, mountMonsters, () => onMount)); // 필드보스는 멀어도 늘 있다 (다시 나타나는 시각을 셈)
+  if (now >= mountScanAt) {
+    mountScanAt = now + 250;
+    mountQueue = [];
+    MOUNT_MOBS.forEach((m, i) => {
+      const d = Math.hypot(m.x - me.x, m.z - me.z), mon = mountMade.get(i);
+      if (!mon) { if (d < DESERT_NEAR) mountQueue.push([d, i]); return; }
+      if (d < DESERT_FAR || !mon.calm || ownedMons.has(mon.id)) return;
+      mountMade.delete(i);
+      mountMonsters.splice(mountMonsters.indexOf(mon), 1);
+      mon.dispose();
+    });
+    mountQueue.sort((a, b) => a[0] - b[0]);
+  }
+  while (mountQueue.length) { // 장면마다 한 마리 (가림막 뒤에서는 여러 마리)
+    const i = mountQueue.shift()[1], m = MOUNT_MOBS[i];
+    const mon = createPlazaMonsters(scene, { ...monsterOpts, id: `i${i}`, x: m.x, z: m.z, r: m.r, kind: m.kind, lv: m.lv, phase: i * 7.3 }); // 'i': 설산
+    mountMade.set(i, mon);
+    mountMonsters.push(mon);
+    if (performance.now() >= hurry()) break;
+  }
+}
 const DESERT_GATE = PORTALS[PORTALS.find((p) => p.name === '사막').to]; // 사막 → 들판 포탈 (사막 입구)
 // 모래바람 사막 몬스터 (shared/desert.js DESERT_MOBS): 마릿수가 숲의 두 배가 넘어 가까운 무리만 만들고 멀어지면 치운다 (태블릿)
 // 0.25초마다 45m 안의 것을 가까운 차례로 줄 세워 장면마다 두 마리씩 만들고, 60m 넘게 떨어져 한가한(calm) 것은 치운다
@@ -4299,7 +4519,7 @@ function desertTick(now) {
 let hurryUntil = 0;
 const hurry = () => hurryUntil;
 const raidMonsters = []; // 레이드 보스 하나 (들어가면 만들고 나가면 치운다)
-const fieldShown = () => onField && !onDungeon && !onForest && !onSwamp && !onRaid && !onDesert; // 들판 풍경·몬스터가 보이는지
+const fieldShown = () => onField && !onDungeon && !onForest && !onSwamp && !onRaid && !onRush && !onAbyss && !onDesert && !onMount; // 들판 풍경·몬스터가 보이는지
 // 지금 있는 맵의 날개콩만 (다른 맵 몬스터는 숨기고 움직이지 않는다)
 // 마을에서 광장 몬스터까지 함께 줄 때는 배열 하나를 다시 쓴다 (한 장면에 여러 번 불려 매번 새 배열을 만들면 메모리 정리 멈춤이 는다)
 const hereAll = [];
@@ -4308,7 +4528,10 @@ const hereMonsters = () => {
   if (onForest) return forestMonsters;
   if (onSwamp) return swampMonsters;
   if (onRaid) return raidMonsters;
+  if (onAbyss) return abyss.monsters;
+  if (onRush) return rushMonsters;
   if (onDesert) return desertMonsters;
+  if (onMount) return mountMonsters;
   if (onField) return fieldMonsters;
   if (!plazaMonsters.length) return villageMonsters;
   hereAll.length = 0;
@@ -4350,7 +4573,10 @@ function showMap(f) {
   forest.group.visible = f && onForest;
   swamp.group.visible = f && onSwamp;
   raidMap.group.visible = f && onRaid;
+  monRush.show(f && onRush);
+  abyss.show(f && onAbyss);
   if (desert) desert.group.visible = f && onDesert;
+  if (mount) mount.group.visible = f && onMount;
   for (const m of plazaMonsters) m.root.visible = !f;
   for (const m of villageMonsters) m.root.visible = !f;
   for (const m of fieldMonsters) m.root.visible = fieldShown();
@@ -4364,16 +4590,15 @@ function showForest(on) {
   if (on) forest.build(0, me, true); // 미리 만들지 못했으면 땅부터
   showMap(onField);
 }
-// 깊은 숲 만들기: 들판에서 숲 포탈에 다가가면 미리 조금씩(3ms), 다 되기 전에 들어섰으면 조금 더 빨리. 들어갈 일이 없는 학생은 만들지 않는다
-const TO_FOREST = PORTALS.find((p) => p.name === '깊은 숲'); // 들판 → 숲 포탈
-const FOREST_AHEAD = 70; // m: 뛰어서 10초 남짓 거리
+// 깊은 숲 만들기: 사냥터 포탈의 고르는 창이 뜨면 미리 조금씩(3ms, talkHunt), 다 되기 전에 들어섰으면 조금 더 빨리. 들어갈 일이 없는 학생은 만들지 않는다
 function forestBuild() {
   if (forest.ready || !me) return;
   if (onForest) forest.build(loading.isConnected ? 40 : 9, me);
-  else if (forest.started || (forestOpen(myDc) && Math.hypot(me.x - TO_FOREST.x, me.z - TO_FOREST.z) < FOREST_AHEAD)) forest.build(3);
+  else if (forest.started) forest.build(3);
 }
 // 안개 늪에 들어가고 나옴: 늪만 보이고 들판은 숨긴다
 // 안개 늪 물안개: 안개 짙기 배율(1 + 이만큼) · 화면 가장자리를 덮는 물안개 (천천히 흘러감, style.css #swamp-mist)
+const MOUNT_FOG = 0.9; // 눈보라가 한창일 때 안개가 이만큼 더 짙다 (평소에도 눈 오는 날만큼은 흐리다: weather.js OVERCAST.snow)
 const SWAMP_FOG = 0.65; // 기본 시점에서 내 캐릭터는 17%쯤, 20m 앞은 절반, 40m 앞은 거의 묻힌다
 const swampMist = document.createElement('div');
 swampMist.id = 'swamp-mist';
@@ -4399,6 +4624,24 @@ function showDesert(on) {
   setTerrain(on);
   showMap(onField);
 }
+// 설산에 들어가고 나옴: 설산만 보이고 들판은 숨긴다. 땅 높이 지도도 설산의 단과 절벽으로 갈아 끼운다. 설산에는 늘 눈이 온다 (날씨를 'snow' 로 친다)
+let mountAt = 0;
+function showMount(on) {
+  onMount = on;
+  mountAt = 0; // 들어올 때는 눈밭에서 시작
+  if (on) { if (!mount) { mount = buildMount(scene, { low: LOW }); dungeon.attach('mount', mount); } weather.trees.snow = weather.trees.ground = 1; } // 눈은 처음부터 다 쌓여 있다
+  else if (room?.state.wx !== 'snow') weather.trees.snow = weather.trees.ground = 0; // 산에서 쌓인 눈이 마을까지 따라오지 않게
+  if (!on) mountClear();
+  setTerrain(on ? 'mount' : onDesert);
+  showMap(onField);
+}
+// 설산의 단이 바뀌면 이름과 알맞은 레벨을 알린다. 절벽 줄에서 8m 넘게 벗어나야 바뀐 것으로 친다
+function mountPlace(c) {
+  const z = mountZone(c.x, c.z);
+  if (z === mountAt || Math.abs(c.z - cliffZ(Math.min(z, mountAt), c.x)) < 8) return;
+  mountAt = z;
+  toast(`${MOUNT_ZONES[z].name} · Lv ${MOUNT_ZONES[z].lv[0]}~${MOUNT_ZONES[z].lv[1]}`);
+}
 // 사막 구역이 바뀌면 이름과 알맞은 레벨을 알린다. 경계에서 왔다 갔다 해도 자꾸 뜨지 않게 8m 넘게 들어가야 바뀐 것으로 친다
 let desertAt = 0;
 // 메인 퀘스트에서 찾아가는 곳에 왔나: 묻힌 배 · 유적 오아시스 · 숨은 볼거리 아무거나 (tutFlags sand_*)
@@ -4416,6 +4659,78 @@ function desertPlace(c) {
   desertAt = DESERT_ZONES.findIndex((z) => d < z.to);
   const z = DESERT_ZONES[desertAt];
   toast(`${z.name} · Lv ${z.lv[0]}~${z.lv[1]}`);
+}
+// 몬스터 러시 야영지에 들어가고 나옴: 야영지만 보이고 들판은 숨긴다
+// 지하 던전 칸에 들어가고 나옴: 굴만 보이고 들판은 숨긴다. 나오면 지하 캐릭터를 벗는다
+function showAbyss(on) {
+  onAbyss = on;
+  if (!on) { abyssHeroSet(null); abyssCast = null; }
+  showMap(onField);
+  $id('minimap').classList.toggle('hidden', on || !!inRoom); // 굴 지도는 아직 없다
+}
+// 지하 캐릭터 (shared/abyss-hero.js): 지하 던전 안에서는 내 레벨·직업·스킬·장비 대신 그 판의 지하 레벨 · 고른 직업 · 카드로 셈한다
+// 서버의 내 저장 항목은 그대로다: 화면의 셈 값(myXp · myJob · mySkills · 가진 도구 …)만 바꿔 끼우고, 나오면 들어가기 전 것으로 되돌린다
+// 그동안 스킬 칸·빠른 칸·내구도·화살 수는 서버에 알리지 않고 (abyssSave 를 보는 saveSlots · saveTools · saveDura · sendAmmo), 퀘스트도 넘어가지 않는다 (renderTut)
+// h: { job, lv, xp, picks } (client/src/abyss.js) · null 이면 벗는다
+function abyssHeroSet(h) {
+  if (!me) return;
+  const fit = (hold) => { // 바뀐 값대로 능력치 · 든 무기 · 화면을 다시
+    calcAb();
+    me.setStone(myUp);
+    me.setMagic(myMg);
+    me.setArrows(local.arrows);
+    setInvItems(ownTools.map((t) => TOOLS.indexOf(t)).filter((i) => i > 0));
+    if (hold > 0 && invItems.includes(hold) && wieldable(hold)) { local.equip = hold; lastWeapon = hold; holdTool(hold); }
+    showXp(myXp, myXp);
+    showCombatBtns();
+    renderQuick();
+    renderInv();
+  };
+  if (!h) {
+    const s = abyssSave;
+    abyssBreath = false;
+    if (!s) return;
+    myXp = room?.state.players.get(room.sessionId)?.xp ?? s.xp;
+    myJob = s.job; myJ2 = s.j2; mySkills = s.sk; myEn = s.en; myMg = s.mg; myUp = s.up; myWorn = s.worn; ownTools = s.own;
+    skillSlots.splice(0, skillSlots.length, ...s.slots);
+    slotsChosen = s.chosen;
+    quick.splice(0, quick.length, ...s.quick);
+    local.arrows = s.arrows; local.bolts = s.bolts;
+    abyssSave = null;
+    fit(s.equip);
+    stats.hp = Math.min(ab.hpMax, Math.max(1, s.hp));
+    stats.mp = Math.min(ab.mpMax, s.mp);
+    return;
+  }
+  const first = !abyssSave;
+  if (first) abyssSave = { xp: myXp, job: myJob, j2: myJ2, sk: mySkills, en: myEn, mg: myMg, up: myUp, worn: myWorn, own: ownTools, slots: [...skillSlots], chosen: slotsChosen, quick: [...quick], equip: local.equip, arrows: local.arrows, bolts: local.bolts, hp: stats.hp, mp: stats.mp, key: '' };
+  local.arrows = ARROW.max; local.bolts = BOLTS.max; // 화살·볼트는 지하에서 닳지 않는다 (소식마다 다시 채운다)
+  const key = `${h.job}:${h.lv}:${h.picks.length}`; // 카드는 늘기만 한다
+  if (key === abyssSave.key) { if (myXp !== h.xp) showXp(h.xp, h.xp); me.setArrows(local.arrows); return; }
+  const jobWas = abyssSave.key.split(':')[0], hpWas = ab.hpMax, j2Was = first ? '' : myJ2;
+  abyssSave.key = key;
+  myXp = h.xp; myJob = h.job;
+  const a = abyss.ab();
+  myJ2 = a?.j2 ?? ''; mySkills = [...(a?.sk ?? [])];
+  myEn = {}; myMg = {}; myUp = []; myWorn = [];
+  const weapon = (myJ2 && JOB2[myJ2]?.tool) || JOBS[h.job].weapon; // 2차 전직 카드를 고르면 그 2차 무기로
+  ownTools = [weapon];
+  const fresh = first || jobWas !== h.job, swap = fresh || j2Was !== myJ2;
+  if (fresh) { // 직업을 (다시) 고름: 그 직업의 기본 무기와 직업 강타만
+    quick.fill(null);
+    skillSlots.fill(null); skillSlots[0] = JOB_STRIKE[h.job] ?? null;
+  }
+  if (swap) quick[0] = TOOLS.indexOf(weapon);
+  // 카드로 새로 배운 액티브 스킬은 빈 스킬 칸에 저절로 들어간다
+  for (const id of mySkills) if (SKILLS[id]?.type === 'active' && !skillSlots.includes(id)) { const i = skillSlots.indexOf(null); if (i >= 0) skillSlots[i] = id; }
+  fit(swap ? TOOLS.indexOf(weapon) : 0);
+  if (first) { stats.hp = ab.hpMax; stats.mp = ab.mpMax; } else if (ab.hpMax > hpWas) stats.hp += ab.hpMax - hpWas; // 최대 체력이 늘면 늘어난 만큼 찬다
+}
+function showRush(on) {
+  onRush = on;
+  showMap(onField);
+  $id('minimap').classList.toggle('hidden', on || !!inRoom); // 야영지 지도는 없다
+  rushSync(); // 나가면 몬스터를 모두 뺀다
 }
 // 레이드에 들어가고 나옴: 싸움터만 보이고 들판은 숨긴다. 보스는 서버가 움직이므로 들어가면 만들고('raid' 로 자리를 받음) 나가면 치운다
 let raidBossKey = RAID_BOSS_NOW; // 서버 'raidIn' 이 알려 준 이번 주 보스
@@ -4465,7 +4780,7 @@ const readQuick = (v) => {
 };
 const quick = readQuick(null);
 let toolsReady = false; // 서버 값을 받기 전에는 알리지 않는다 (처음 칸으로 덮어쓰지 않게)
-const saveTools = () => { if (toolsReady) room?.send('tools', { q: quick, l: lifeQuick, u: useQuick }); };
+const saveTools = () => { if (toolsReady && !abyssSave) room?.send('tools', { q: quick, l: lifeQuick, u: useQuick }); };
 const saveQuick = saveTools;
 // 단검을 처음 받으면 빈 퀵슬롯에 넣어 준다 (한 번만)
 if (!store.get(localStorage, 'daggerGiven')) {
@@ -5529,6 +5844,7 @@ function mainMetToast(from, to) {
   toast(`${xp ? `메인 퀘스트 경험치 +${xp} · ` : ''}${questNow.say === 'done' ? `부탁을 모두 해냈어요! ${questNow.name}에게 알려 줘요` : `다음: ${MAIN_FLAT[to]?.title ?? ''}`}`);
 }
 function renderTut() {
+  if (abyssSave) return; // 지하 던전: 지하 캐릭터의 레벨·직업으로 퀘스트가 넘어가지 않게
   if (!me || tutSaved < 0 || mqSaved < 0 || mtSaved < 0 || !villageBuild) return; // 마을 건물 상태가 오기 전에는 따지지 않는다: 건물 레벨이 0 으로 읽혀 '건물이 없으면 넘어간다' 단계가 새로 고칠 때마다 건너뛰어졌다
   const c = tutCtx();
   const next = tutAdvance(Math.max(tutStep, tutSaved), c);
@@ -5613,7 +5929,7 @@ function renderDex() {
 // ── 스킬: 액티브(키를 눌러 쓰고 마나·대기 시간이 듦)와 패시브(배우면 늘 저절로) ──
 const skillCool = {}; // 스킬 id → 다시 쓸 수 있기까지 남은 시간(초)
 // 배운 스킬: 스킬 퀘스트를 깨서 서버가 넣어 준 것 · 퀘스트가 없는 직업 스킬(회전베기)은 그 직업으로 그 레벨이 되면 저절로
-const knowsSkill = (id) => knowsSkillOf(id, mySkills, myJob, levelOf(myXp).lv, myJ2); // 2차 직업 액티브는 그 2차 직업일 때만
+const knowsSkill = (id) => (abyssSave ? mySkills.includes(id) : knowsSkillOf(id, mySkills, myJob, levelOf(myXp).lv, myJ2)); // 지하 던전: 카드로 배운 것만 (레벨로 저절로 배우지 않는다) // 2차 직업 액티브는 그 2차 직업일 때만
 // 내 직업에게 보이는 스킬 (2차 무기를 들면 그 모습: shared/world.js skillOf)
 const mySkill = (id) => skillOf(id, myJob, myJ2); // 기사 검을 들면 기사 강베기·회전베기
 // 스킬 칸: Q·W·E·R·A·S·D·F 여덟 키(화면 버튼도 여덟)에 액티브 스킬을 하나씩 넣는다. 스킬 창(K)에서 고르고, 캐릭터에 저장한다 (서버 학생 자리 ks, takeSlots)
@@ -5640,7 +5956,7 @@ function dropSlots(bad) {
   skillSlots.forEach((id, i) => { if (id && SKILLS[id] && bad(SKILLS[id])) { skillSlots[i] = null; hit = true; } });
   if (hit && slotsChosen) saveSlots();
 }
-const saveSlots = () => { slotsChosen = true; if (slotsReady) room?.send('slots', skillSlots); };
+const saveSlots = () => { if (abyssSave) return; slotsChosen = true; if (slotsReady) room?.send('slots', skillSlots); };
 // 서버가 알려 준 스킬 칸으로 (ks: 고른 적 없으면 null → 처음 칸). 예전 저장이라 서버가 모르면(old) 이 브라우저에 남은 칸을 한 번 옮겨 온다
 // 브라우저에 남은 칸은 옮기든 말든 지운다 (같은 컴퓨터로 들어온 다른 캐릭터가 이어받지 않게)
 function takeSlots(ks, old) {
@@ -5765,7 +6081,8 @@ function useSkill(id) {
   if (anim === ANIM.VOLLEY) setArrows(local.arrows - s.hits); // 연사: 세 발을 한꺼번에 꺼낸다
   if (multi) setBolts(local.bolts - s.hits); // 스트림샷 · 벅샷: 쏠 볼트를 한꺼번에 (탄창과 따로: 쓴 뒤 탄창은 그대로)
   if (anim === ANIM.GALE || anim === ANIM.TWIN_GALE || anim === ANIM.ROGUE_GALE) local.galeFrom = [me.x, me.z]; // 질풍베기: 달리기 시작한 자리 (벨 때 지나온 길을 잰다)
-  skillCool[id] = s.cool;
+  skillCool[id] = s.cool * (ab.skillCool?.[id] ?? 1); // 지하 던전의 스킬 강화 카드: 다시 쓰기까지 짧게
+  if (abyssSave) abyssCast = { id, until: performance.now() + 2500 };
   local.act = anim;
   local.actLeft = actTime(anim);
   local.charged = false;
@@ -6602,11 +6919,9 @@ function guidePlace(key) {
   if (key === 'monster') { const lv = levelOf(myXp).lv; return nearMob(1, Math.max(3, lv + 2)); }
   if (key === 'hunt') { const lv = levelOf(myXp).lv; return nearMob(Math.max(1, lv - 2), Math.max(3, lv + 2)); } // 'Lv N 되기': 내 레벨 둘레 몬스터
   if (key === 'boss') return { x: FIELD_BOSS.x, z: FIELD_BOSS.z };
-  if (key.startsWith('boss:')) { const b = [...FOREST_BOSSES, ...SWAMP_BOSSES, ...DESERT_BOSSES].find((x) => x.id === key.slice(5)); return b && { x: b.x, z: b.z }; } // 숲·늪 필드보스
-  if (key.startsWith('dgGate:')) { const k = Number(key.slice(7)); return (k > 0 && !forestOpen(myDc)) || (DUNGEONS[k].gate.map === 'desert' && !desertOpen(myDc)) ? null : { x: dgGateOf(k).x, z: dgGateOf(k).z }; } // 던전 포탈 (숲·늪 던전은 숲이 열려야)
-  if (key === 'forestGate') return { x: PORTALS[2].x, z: PORTALS[2].z }; // 들판 북동쪽 깊은 숲 포탈
-  if (key === 'swampGate') return { x: PORTALS[4].x, z: PORTALS[4].z }; // 들판 서쪽 안개 늪 포탈
-  if (key === 'desertGate') return { x: PORTALS[DESERT_GATE.to].x, z: PORTALS[DESERT_GATE.to].z }; // 들판 남동쪽 사막 포탈
+  if (key.startsWith('boss:')) { const b = [...FOREST_BOSSES, ...SWAMP_BOSSES, ...DESERT_BOSSES, ...MOUNT_BOSSES].find((x) => x.id === key.slice(5)); return b && { x: b.x, z: b.z }; } // 숲·늪 필드보스
+  if (key.startsWith('dgGate:')) { const k = Number(key.slice(7)); return (k > 0 && !forestOpen(myDc)) || (DUNGEONS[k].gate.map === 'desert' && !desertOpen(myDc)) || (DUNGEONS[k].gate.map === 'mount' && !mountOpen(myDc)) ? null : { x: dgGateOf(k).x, z: dgGateOf(k).z }; } // 던전 포탈 (숲·늪 던전은 숲이 열려야)
+  if (key === 'forestGate' || key === 'swampGate' || key === 'desertGate') return { x: PORTALS[0].x, z: PORTALS[0].z }; // 마을 사냥터 포탈에서 고른다
   if (key.startsWith('sand:')) { const s = DESERT_SPOTS[key.slice(5)]; return { x: s.x, z: s.z }; } // 사막에서 찾아가는 곳
   if (key === 'friend') return nearest([...others.values()].map((o) => o.char).filter((c) => !inDungeon(c.x, c.z)));
   if (key === 'myDoor') return myLot ? lotDoor() : null;
@@ -6659,17 +6974,10 @@ function guideTarget() {
     at = !q ? null : q.mon ? nearMob(q.mon[0], q.mon[1]) : onField ? null : { x: FIELD.x, z: FIELD.z }; // 달리기·마나 퀘스트는 들판으로만
   } else if (guideQuest === 'home') at = guidePlace('myDoor');
   if (!at) return null;
-  // 깊은 숲·안개 늪은 들판 쪽으로 치지만 포탈로만 오간다: 숲·늪 안에서 밖으로는 그 출구 포탈, 밖에서 숲·늪으로는 들판의 그 포탈로
-  const tf = inForest(at.x, at.z);
-  const ts = inSwamp(at.x, at.z);
-  if (onForest && !tf) return { x: PORTALS[3].x, z: PORTALS[3].z };
-  if (onSwamp && !ts) return { x: PORTALS[5].x, z: PORTALS[5].z };
-  const td = inDesert(at.x, at.z);
-  if (onDesert && !td) return { x: DESERT_GATE.x, z: DESERT_GATE.z };
-  if (tf && !onForest) at = { x: PORTALS[2].x, z: PORTALS[2].z };
-  else if (ts && !onSwamp) at = { x: PORTALS[4].x, z: PORTALS[4].z };
-  else if (td && !onDesert) at = guidePlace('desertGate');
-  if (sideOf(at.x, at.z) !== sideOf(me.x, me.z)) { const p = PORTALS[onField ? 1 : 0]; return { x: p.x, z: p.z }; } // 다른 곳이면 포탈로
+  // 사냥터끼리는 포탈이 없다: 다른 곳으로 가려면 지금 있는 사냥터 입구의 '마을' 포탈로 나가고, 마을에서는 사냥터 포탈에서 고른다
+  const areaOf = (x, z) => (inForest(x, z) ? 'forest' : inSwamp(x, z) ? 'swamp' : inDesert(x, z) ? 'desert' : inMount(x, z) ? 'mount' : inField(x, z) ? 'field' : 'village');
+  const here = onForest ? 'forest' : onSwamp ? 'swamp' : onDesert ? 'desert' : onMount ? 'mount' : onField ? 'field' : 'village';
+  if (areaOf(at.x, at.z) !== here) { const p = { village: PORTALS[0], field: PORTALS[1], forest: FOREST_GATE, swamp: SWAMP_GATE, desert: DESERT_GATE, mount: MOUNT_GATE }[here]; return { x: p.x, z: p.z }; }
   return at;
 }
 // 메인 퀘스트를 맡은 고양이가 있는 곳: 건물 안이면 그 건물 앞문, 낮잠 중이면 깨서 나올 문 앞
@@ -6838,7 +7146,7 @@ function renderPeekMenu() {
   if (!p) { peekMenu.classList.add('hidden'); return; }
   const a = party.actFor(peekSid);
   const tr = tradeUi.actFor(peekSid);
-  peekMenu.innerHTML = `<div class="peek-who">${escHtml(p.name)} <small>Lv ${levelOf(p.xp ?? 0).lv} · ${jobTitle(p.job, p.j2)}</small></div>
+  peekMenu.innerHTML = `<div class="peek-who">${escHtml(p.name)} <small>${abyss.heroOf(peekSid) ? `지하 Lv ${abyss.heroOf(peekSid).lv} · ${JOBS[abyss.heroOf(peekSid).job]?.name ?? '직업 고르는 중'}` : `Lv ${levelOf(p.xp ?? 0).lv} · ${jobTitle(p.job, p.j2)}`}</small></div>
     <button type="button" data-peek="info">${ei('🔍')} 세부 정보</button>
     <button type="button" data-peek="party"${a.off ? ' disabled' : ''}>${ei('🤝')} ${a.label}</button>
     <button type="button" data-peek="trade"${tr.off ? ' disabled' : ''}>${ICO.trade} ${tr.label}</button>`;
@@ -7870,6 +8178,8 @@ addEventListener('keydown', (e) => {
     if (onDungeon && !anyOpen && !(e.target instanceof HTMLInputElement)) dungeon.toggleMenu(); // 던전: 열린 창이 없으면 던전 메뉴 (던전 나가기)
     else if (onRace && !anyOpen && !(e.target instanceof HTMLInputElement)) race.toggleMenu(); // 경주장: 방 나가기 메뉴
     else if (onRaid && !anyOpen && !(e.target instanceof HTMLInputElement)) toggleRaidMenu(); // 레이드: 언제든 나가기 메뉴
+    else if (onAbyss && !anyOpen && !(e.target instanceof HTMLInputElement)) abyss.toggleLeave(); // 지하 던전: 그만하기 메뉴
+    else if (onRush && !anyOpen && !(e.target instanceof HTMLInputElement)) monRush.toggleMenu(); // 야영지: 나가기 메뉴
   }
 });
 // 가방 칸을 게임 화면(땅)으로 끌어다 놓으면 하나를 발 옆에 버린다. 다른 친구도 주울 수 있고 3분 뒤 사라진다
@@ -8070,9 +8380,12 @@ const input = createInput({
     if (name === 'quests') { toggleQuestPanel(); return; } // J: 퀘스트 창
     if (name === 'talk') { // H: 가까운 고양이와 이야기
       if (local.camel) { camelOff(); return; }
+      if (local.sled) { sledOff(); return; }
       if (onArena || onRace || !canTalk()) return;
       const stop = stopHere();
       if (stop >= 0) { talkStop(stop); return; }
+      const rest = restHere();
+      if (rest >= 0) { talkRest(rest); return; }
       const merc = mercs.near(me.x, me.z, CAT_GREET_REACH);
       if (merc >= 0) { talkMerc(merc); return; }
       const cat = catNpcs.nearCat(me.x, me.z, CAT_GREET_REACH, catWaiting);
@@ -9558,8 +9871,9 @@ function attach(r) {
     for (const [id, ...s] of list) monById(id)?.syncIn(s);
   });
   // 보스가 졸개를 쏟음 (누구 화면의 보스가 쏟으려 했든 서버가 정한 같은 종류·이름으로 모두 같이)
-  r.onMessage('bossSpill', ([id, kinds, ids]) => { if (id === 'b0') boss?.spill(kinds, ids); else if (onForest) forestMonsters.find((m) => m.id === id)?.spill(kinds, ids); else if (onSwamp) swampMonsters.find((m) => m.id === id)?.spill(kinds, ids); else if (onDesert) desertMonsters.find((m) => m.id === id)?.spill(kinds, ids); else if (onDungeon) dungeonMonsters.find((m) => m.id === id)?.spill?.(kinds, ids); }); // 숲 보스(b1·b2)는 숲에 있을 때만 (나가면 치워져 없다)
+  r.onMessage('bossSpill', ([id, kinds, ids]) => { if (id === 'b0') boss?.spill(kinds, ids); else if (onForest) forestMonsters.find((m) => m.id === id)?.spill(kinds, ids); else if (onSwamp) swampMonsters.find((m) => m.id === id)?.spill(kinds, ids); else if (onDesert) desertMonsters.find((m) => m.id === id)?.spill(kinds, ids); else if (onMount) mountMonsters.find((m) => m.id === id)?.spill(kinds, ids); else if (onDungeon) dungeonMonsters.find((m) => m.id === id)?.spill?.(kinds, ids); }); // 숲 보스(b1·b2)는 숲에 있을 때만 (나가면 치워져 없다)
   // 던전 판 상태: [칸, 열린 길목, 쓰러뜨린 몬스터 차례…] · 문이 막 열림
+  for (const t of ['ab', 'abMe', 'abCards', 'abHeal', 'abEnd', 'abQuiz', 'abQuizEnd', 'abBoon', 'abUp', 'abRank']) r.onMessage(t, (m) => abyss.take(t, m)); // 지하 던전 (client/src/abyss.js)
   r.onMessage('dg', (st) => { if (Array.isArray(st)) { dgDead = dungeon.setState(st); inkBlind.classList.toggle('sand', onDesert || dungeon.cave); dgFill(); } });
   r.onMessage('dgNo', (text) => toast(text));
   r.onMessage('dgCan', (m) => dungeon.picker.again(m));
@@ -9577,6 +9891,16 @@ function attach(r) {
   r.onMessage('mailNo', (why) => toast(why));
   r.onMessage('raidReward', (ids) => toast(`레이드 보상! ${iga([].concat(ids).map((id) => CLOTH_BY_ID[id]?.name ?? '선물').join(' · '))} 우편으로 왔어요. 메뉴 → 우편에서 받아요`, 6000));
   r.onMessage('raidKill', (name) => { raidMonsters[0]?.kill(); flashScreen(); toast(`${name}의 마지막 일격! ${RAID_BOSSES[raidBossKey]?.name ?? '레이드 보스'}를 쓰러뜨렸어요!`, 5000); });
+  // 몬스터 러시 (server/rush.js): 판 상태가 바뀔 때마다 · 라운드를 깨면 살아 있는 학생은 체력이 조금 차고 마나가 가득 찬다
+  r.onMessage('rush', (m) => {
+    const ev = monRush.setState(m);
+    if (ev.back && !isDown()) stats.hp = Math.min(stats.hp, ab.hpMax * RUSH.back); // 구경하다 돌아옴: 체력 30%로
+    else if (ev.cleared && !ev.watching && !isDown()) { stats.hp = Math.min(ab.hpMax, stats.hp + ab.hpMax * RUSH.heal); stats.mp = ab.mpMax; }
+    rushSync();
+  });
+  r.onMessage('rushEnd', ([cleared, why, pay, top]) => monRush.ended(cleared, why, pay, top));
+  r.onMessage('rushRank', (m) => monRush.setRank(m));
+  r.onMessage('rushAsk', ([sid, name]) => monRush.ask(sid, name));
   r.onMessage('raidEnd', ([dmg, why]) => {
     const n = dmg.toLocaleString();
     toast(why === 'kill' ? `레이드 승리! 보스에게 ${n} 피해를 줬어요` : why === 'time' ? `레이드 시간이 끝났어요! 보스에게 ${n} 피해를 줬어요` : `레이드에서 나왔어요. 보스에게 ${n} 피해를 줬어요`, 4000);
@@ -9791,6 +10115,18 @@ function attach(r) {
     local.camel = true;
     local.act = ANIM.IDLE;
     toast('낙타를 탔어요! H를 누르면 내려요');
+  });
+  local.sled = false;
+  r.onMessage('sled', (on) => {
+    if (!on) { local.sled = false; return; }
+    if (!me || !onMount || local.actLeft > 0 || local.hurt > 0) { r.send('sled', 0); return; }
+    local.sled = true;
+    local.act = ANIM.IDLE;
+    toast('썰매를 탔어요! 내리막에서 빨라요. H를 누르면 내려요');
+  });
+  r.onMessage('rest', ([seen, k]) => {
+    restSeen = seen;
+    if (k >= 0) toast(`${RESTS[k].name}에 닿았어요! 이제 설산 이정표에서 여기로 바로 올 수 있어요`);
   });
   r.onMessage('oasis', ([seen, k]) => {
     oasisSeen = seen;
@@ -10021,6 +10357,16 @@ function attach(r) {
       if (inRace(me.x, me.z) && !inRace(nx, nz)) landAt(nx, nz, PLAY_PORTAL.rot); // 놀이터 포탈 앞으로 나옴
       else { me.setPose(nx, nz, inRace(nx, nz) ? 0 : me.targetRot); camTarget.set(nx, 0, nz); }
       if (inRace(nx, nz) !== inRace(me.x, me.z)) toast(inRace(nx, nz) ? '장애물 달리기 대기실에 왔어요!' : '마을 광장으로 돌아왔어요!');
+    } else if (inAbyss(nx, nz) !== inAbyss(me.x, me.z) || (inAbyss(nx, nz) && Math.hypot(nx - me.x, nz - me.z) > 6)) { // 지하 던전에 들어감 · 한 층 내려감 · 나옴 (광장으로)
+      if (local.fishing) stopFishing();
+      landAt(nx, nz, inAbyss(nx, nz) ? abyss.arriveRot() : RUSH_PORTAL.rot);
+      showMap(inField(nx, nz));
+    } else if (inRush(nx, nz) !== inRush(me.x, me.z)) { // 몬스터 러시 야영지에 들어감 (광장 포탈) · 나옴 (광장으로)
+      if (local.fishing) stopFishing();
+      const into = inRush(nx, nz);
+      landAt(nx, nz, into ? RUSH_EXIT.rot : RUSH_PORTAL.rot);
+      showMap(inField(nx, nz));
+      if (!into && !local.revive) toast('마을 광장으로 돌아왔어요!');
     } else if (raidWarp) { // 레이드 참가 (마을·들판·숲·늪 어디서든) · 나가기 (마을 광장으로)
       if (local.fishing) stopFishing();
       const into = inRaid(nx, nz);
@@ -10050,11 +10396,15 @@ function attach(r) {
       const k = local.revive ? -1 : stopNear(nx, nz);
       if (k >= 0) toast(`${STOPS[k].name}에 왔어요!`);
     } else if (warp) {
-      const to = PORTALS.find((p) => inField(p.x, p.z) !== inField(me.x, me.z));
+      const to = PORTALS.find((p) => !p.gone && Math.hypot(nx - p.x, nz - p.z) < PORTAL.arrive + 1.5) ?? PORTALS[inField(nx, nz) ? 1 : 0]; // 나온 자리 바로 뒤의 포탈 (마을 ↔ 들판·깊은 숲·안개 늪·사막)
       if (local.fishing) stopFishing();
       landAt(nx, nz, to.rot); // 카메라도 바로 옮긴다 (멀리서 미끄러져 오지 않게)
       showMap(inField(nx, nz));
-      if (!local.revive) toast(`${PORTALS[to.to].name}에 왔어요!`);
+      if (!local.revive) toast(inForest(nx, nz) ? '깊은 숲에 왔어요! 흙길을 벗어나면 지도가 안 보여요. 안쪽일수록 어둡고 몬스터가 세요'
+        : inSwamp(nx, nz) ? '안개 늪에 왔어요! 진흙물에서는 걷기·공격·스킬이 느려져요. 깊은 물길은 나무 다리로 건너요'
+        : inDesert(nx, nz) ? '사막에 왔어요! 아주 넓으니 다져진 길과 바위 아치를 따라가요'
+        : inMount(nx, nz) ? '눈꽃 설산에 왔어요! 눈길과 주황 깃대를 따라 꼭대기까지 올라가요'
+        : inField(nx, nz) ? '들판에 왔어요!' : '마을에 왔어요!');
     } else if (roomAt(nx, nz) !== roomAt(me.x, me.z)) { // 집 문으로 들어가고 나옴
       if (local.fishing) stopFishing();
       const lot = roomAt(nx, nz);
@@ -10072,7 +10422,7 @@ function attach(r) {
       showRoom(roomAt(nx, nz), fl);
       toast(roomAt(nx, nz) === MUSEUM_LOT ? `🏛️ ${MUSEUM_ROOMS[fl].name}에 왔어요` : fl === 1 ? '🪜 2층에 올라왔어요' : roomFloor(me.x, me.z) === 1 ? '🪜 1층으로 내려왔어요' : `🚪 ${FLOOR_NAMES[fl] === '1층' ? '거실' : FLOOR_NAMES[fl]}에 왔어요`);
     } else me.setPose(nx, nz, me.targetRot);
-    if (local.revive) toast('마을에서 다시 깨어났어요! (경험치가 조금 줄었어요)');
+    if (local.revive) toast(inRush(nx, nz) ? '야영지 쉼터에서 다시 일어났어요!' : '마을에서 다시 깨어났어요! (경험치가 조금 줄었어요)');
     local.revive = false;
     local.last = null;
   });
@@ -10146,7 +10496,7 @@ function backToJoin(message, forget) {
   if (forget) join.forget(message); else join.bumped(message);
 }
 // 새로 들어가면 서버가 잊는 일을 하던 중인지: 이때는 화면만 이어지면 서버와 어긋나므로 새로 고친다
-const midway = () => onDungeon || onRaid || onRace || onArena || isDown() || !!(local.sitting || local.fishing || local.talk || local.fitting);
+const midway = () => onDungeon || onRaid || onRush || onAbyss || onRace || onArena || isDown() || !!(local.sitting || local.fishing || local.talk || local.fitting);
 async function tryReconnect() {
   const busy = midway(); // 끊긴 순간에
   const how = await resume();
@@ -10292,7 +10642,8 @@ function updateMe(dt) {
   const C2 = STRIKE_CHARGE[local.act]?.stage2; // 차지샷 2단계: 더 큰 기 모으기
   if (C2 && local.actLeft > 0 && !local.charged2 && actTime(local.act) - local.actLeft >= C2.at) { local.charged2 = true; chargeFx(me, local.act, C2); }
   local.dodge -= dt; // 0 아래로 내려간 만큼이 쿨타임이 지난 시간
-  if (local.camel && (local.actLeft > 0 || local.hurt > 0 || local.push || local.slip || local.fishing || local.cuffed || !onDesert || onDungeon)) camelOff(); // 공격·점프 같은 동작을 하거나 맞으면 낙타에서 내린다
+  if (local.camel && (local.actLeft > 0 || local.hurt > 0 || local.push || local.slip || local.fishing || local.cuffed || !onDesert || onDungeon)) camelOff();
+  if (local.sled && (local.actLeft > 0 || local.hurt > 0 || local.push || local.slip || local.fishing || local.cuffed || !onMount || onDungeon)) sledOff(); // 썰매도 같다 // 공격·점프 같은 동작을 하거나 맞으면 낙타에서 내린다
   if (local.talk) { // 고양이와 이야기하는 동안: 마주 보고 서서 듣는다 (말하는 중이면 끄덕임)
     if (local.hurt > 0 || local.push || local.cuffed || (local.talk.merc >= 0 || local.talk.stop >= 0 ? Math.hypot(local.talk.char.x - me.x, local.talk.char.z - me.z) : catNpcs.apart(local.talk.cat, me.x, me.z)) > TALK_AWAY) talk.end();
     else {
@@ -10365,6 +10716,7 @@ function updateMe(dt) {
     const [nx, nz] = resolveMove(me.x, me.z, me.x + Math.sin(r) * step, me.z + Math.cos(r) * step, blockers(false, false));
     me.setPose(nx, nz, me.targetRot);
   }
+  iceStep(dt); // 설산 얼음판: 지난 장면에 걸은 만큼을 보고 밀림을 더한다
   if (local.slip) slipStep(dt); // 어쌔신: 몬스터 등 뒤로 미끄러져 가는 중
   if (local.push) { // 파동에 밀려나는 동안: 방향키가 듣지 않고 바깥쪽으로 쭉 미끄러짐 (처음 빠르고 점점 느려짐)
     const p = local.push;
@@ -10494,7 +10846,7 @@ function updateMe(dt) {
     const ix = inp.x * Math.cos(tw) + inp.z * Math.sin(tw), iz = -inp.x * Math.sin(tw) + inp.z * Math.cos(tw);
     const wx = ix * c + iz * sn;
     const wz = -ix * sn + iz * c;
-    const speed = local.crouch ? WALK_SPEED * FPS.crouchSpeed : (local.camel ? RUN_SPEED * CAMEL.speed * Math.max(0.45, inp.mag) : inp.run ? RUN_SPEED : WALK_SPEED * Math.max(0.45, inp.mag)) * race.slow() * (onRace || onArena || local.camel ? 1 : ab.move * (JOB2_TOOL[TOOLS[local.tool]]?.move ?? 1) * hasteMove()) * (local.slowUntil > performance.now() ? HONEY_SLOW : hasStatus('shock') ? STATUS.shock.move : 1) ; // 안개 늪 진흙물 느림은 frame 의 mudK 가 시간째 늦춘다 (걷기·동작 모두) · 경주장에서 친구에게 잡히면 느려진다 · 도적 패시브(바람 걸음)는 경주장·대결장 밖에서만
+    const speed = local.crouch ? WALK_SPEED * FPS.crouchSpeed : (local.camel ? RUN_SPEED * CAMEL.speed * Math.max(0.45, inp.mag) : local.sled ? RUN_SPEED * sledSpeed(me.x, me.z, wx / (Math.hypot(wx, wz) || 1), wz / (Math.hypot(wx, wz) || 1)) * Math.max(0.45, inp.mag) : inp.run ? RUN_SPEED : WALK_SPEED * Math.max(0.45, inp.mag)) * race.slow() * (onRace || onArena || local.camel || local.sled ? 1 : ab.move * (JOB2_TOOL[TOOLS[local.tool]]?.move ?? 1) * hasteMove()) * (local.slowUntil > performance.now() ? HONEY_SLOW : hasStatus('shock') ? STATUS.shock.move : 1) ; // 안개 늪 진흙물 느림은 frame 의 mudK 가 시간째 늦춘다 (걷기·동작 모두) · 경주장에서 친구에게 잡히면 느려진다 · 도적 패시브(바람 걸음)는 경주장·대결장 밖에서만
     const extra = blockers(true, true); // 날개콩은 지나갈 수 없음
     // 삽으로 판 구덩이는 걸어서 못 지나간다 (뛰어오른 동안에는 넘어간다)
     const airborne = AIRBORNE.has(local.act) && local.actLeft > 0;
@@ -10806,10 +11158,10 @@ function updateMe(dt) {
     const shake = !grab && !site && !shopNear && (findFruit(me.x, me.z) || plantTreeNear(me.x, me.z));
     const catchable = onRace && race.catchable(me, others); // 경주장: 곁의 친구 잡기
     ui.pickBtn.classList.toggle('hidden', !grab && !shake && !site && !shopNear && !door && !catchable && !pitch);
-    const stopK = stopHere(), talkText = local.camel ? 'H 내리기' : stopK >= 0 ? (STOPS[stopK].sign ? 'H 이정표' : 'H 낙타') : 'H 이야기';
+    const restK = restHere(), stopK = restK >= 0 ? restK : stopHere(), talkText = local.camel || local.sled ? 'H 내리기' : restK >= 0 ? 'H 이정표' : stopK >= 0 ? (STOPS[stopK].sign ? 'H 이정표' : 'H 낙타') : 'H 이야기';
     const talkSpan = $id('talk-btn').querySelector('span');
     if ((talkSpan.dataset.text ?? 'H 이야기') !== talkText) talkSpan.textContent = talkSpan.dataset.text = talkText;
-    $id('talk-btn').classList.toggle('hidden', onArena || onRace || !!local.fishing || !!local.sitting || (!local.camel && stopK < 0 && mercs.near(me.x, me.z, CAT_GREET_REACH) < 0 && catNpcs.nearCat(me.x, me.z, CAT_GREET_REACH) < 0)); // 고양이 가까이: 이야기 단추
+    $id('talk-btn').classList.toggle('hidden', onArena || onRace || !!local.fishing || !!local.sitting || (!local.camel && !local.sled && stopK < 0 && mercs.near(me.x, me.z, CAT_GREET_REACH) < 0 && catNpcs.nearCat(me.x, me.z, CAT_GREET_REACH) < 0)); // 고양이 가까이: 이야기 단추
     if (shopOpen && (onField || (shopOpen === 'deco' ? inRoom !== myLot : shopOpen === 'home' ? !nearAt(myHome()?.at, me.x, me.z, 3) && !inMyYard(me.x, me.z, 2) : ({ museum: { dist: (x, z) => (inRoom === MUSEUM_LOT && !roomFloor(x, z) ? 0 : Infinity) }, flower: { dist: () => (inRoom === FLOWER_LOT ? 0 : Infinity) }, hall: hallDesk, job: hallDesk, shop: counter, make: bench, furn: furnBench, pharm: pharmBench, orchard: orchardBench, ranch: ranchBench, forge: forgeBench, cafe: cafeBench, gacha: gachaBench, train: trainBench, merc: mercDesk, magic: magicBench, art: easel, town: hallDesk, board: boardSpot, store: storeChest, donate: { dist: (x, z) => Math.hypot(x - DONATE.x, z - DONATE.z) } }[shopOpen]).dist(me.x, me.z) > SHOP_REACH + 1.5))) closeShop(); // 계산대·작업대에서 멀어지면 닫는다
     const shut = door?.in && door.in !== myLot && homeList.get(door.in).home.door; // 남의 집 문 표지
     const chairNear = !grab && !door && inRoom === SALON_LOT && !local.sitting && salonChairNear(me.x, me.z) >= 0;
@@ -10833,6 +11185,7 @@ function updateMe(dt) {
   }
   if (local.crouch && anim === ANIM.IDLE) anim = ANIM.CROUCH;
   if (local.camel) anim = ANIM.CAMEL;
+  if (local.sled) anim = ANIM.SLED;
   if (local.actLeft > 0) {
     local.actLeft -= dt * swingRate(me, local.act); // 공격 속도 (Character 와 같은 배)
     anim = local.act;
@@ -10840,12 +11193,17 @@ function updateMe(dt) {
   me.setAnim(anim);
 
   // 포탈: 문 가운데로 들어서는 순간 한 번 서버에 알린다 (서버가 옮겨 주면 'fix'로 받는다)
-  const gate = PORTALS.findIndex((p) => Math.hypot(me.x - p.x, me.z - p.z) < PORTAL.reach);
-  if (gate >= 0 && local.gate !== gate && room) room.send('portal', gate);
+  // 마을 사냥터 포탈(0번)은 열린 사냥터가 둘 넘으면 고르는 창을 띄운다 (들판뿐이면 바로 들판으로). 지금 말을 걸 수 없으면 다음 프레임에 다시 본다
+  let gate = PORTALS.findIndex((p) => !p.gone && Math.hypot(me.x - p.x, me.z - p.z) < PORTAL.reach);
+  if (gate >= 0 && local.gate !== gate && room) {
+    if (gate || huntAreas(myDc).length < 2) room.send('portal', gate);
+    else if (canTalk()) talkHunt();
+    else gate = -1;
+  }
   local.gate = gate;
   // 던전 포탈: 들판의 '애기곰의 숲길'에 들어서면 난이도 고르기 창(멀어지면 닫힘) · 던전 입구 구역의 '들판'은 나가기
   // 지금 맵(들판·깊은 숲)에 들어가는 포탈이 있는 던전 하나 (던전마다 맵이 달라 맵 하나에 포탈 하나)
-  const dgKind = onDungeon ? -1 : DUNGEONS.findIndex((D) => D.gate.map === (onForest ? 'forest' : onSwamp ? 'swamp' : onDesert ? 'desert' : onField ? 'field' : ''));
+  const dgKind = onDungeon ? -1 : DUNGEONS.findIndex((D) => D.gate.map === (onForest ? 'forest' : onSwamp ? 'swamp' : onDesert ? 'desert' : onMount ? 'mount' : onField ? 'field' : ''));
   const dgP = onDungeon ? dgExitPortal(dungeon.slot) : dgKind >= 0 ? dgGateOf(dgKind) : null;
   const dgD = dgP ? Math.hypot(me.x - dgP.x, me.z - dgP.z) : 99;
   const dgC = onDungeon ? dungeon.clearPortal : null; // 애기곰을 쓰러뜨리면 곰굴에 열리는 탈출 포탈
@@ -10860,6 +11218,9 @@ function updateMe(dt) {
   local.dgGate = dgGate;
   if (dungeon.picker.shown && (onDungeon || dgD > 2.5)) dungeon.picker.close();
   race.checkPlay(me);
+  monRush.check(me);
+  if (Math.hypot(me.x - RUSH_PORTAL.x, me.z - RUSH_PORTAL.z) > 3) abyss.closeMenu(); // 포탈에서 멀어지면 지하 던전 창도 닫힘
+  monRush.step(me);
   duel.step(me);
   const duelPh = onArena ? duel.phase() : null;
   if (duelPh !== duelPhWas) {
@@ -10938,7 +11299,7 @@ function updateOthers(now) {
 
 // 개발 중 점검용 (그리기 횟수 등 확인)
 // step: 화면이 가려져 그리기가 멈춘 동안에도 내 캐릭터만 정해진 시간만큼 움직여 보는 점검용
-if (import.meta.env.DEV) window.__game = { openShop, openBuild, toast, weather, LAMPS, fpsBow, field, forest, VIEW, viewReach, setCurveCenter, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, huntDogs, huntHawks, traps, flares, needles, teslaBalls, zaps, isShocked, spreadShock, setArrows, hereMonsters, fieldMonsters, showMap, stats, catNpcs, mercs, getHit, stunMe, honeySlow, statusMe, bossStatusMe, myStatus, monsterOpts, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
+if (import.meta.env.DEV) window.__game = { openShop, openBuild, toast, weather, LAMPS, fpsBow, field, forest, VIEW, viewReach, setCurveCenter, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, huntDogs, huntHawks, traps, flares, needles, teslaBalls, zaps, isShocked, spreadShock, setArrows, hereMonsters, fieldMonsters, showMap, stats, catNpcs, mercs, getHit, stunMe, honeySlow, statusMe, bossStatusMe, myStatus, monsterOpts, abyss, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
 
 // ── 매 장면 ──
 const clock = new THREE.Clock();
@@ -11027,8 +11388,8 @@ let zoneCover = false; // 지금 덮은 것이 지역 이동 가림막인가
 let zoneNow = null; // 지금 있는 지역 이름 (frame)
 let zoneHeld = false; // 이번 장면에 가림막만 올리고 지역 바꾸기는 미뤘나 (frame)
 // 차례는 지도·일일 퀘스트가 지역을 가리는 차례와 같게 (설산이 숲·늪보다 먼저). 달리기장·대결장은 마을 쪽 자리(들판 아님)에 있다
-const zoneAt = (x, z) => inRace(x, z) ? '장애물 달리기' : inArena(x, z) ? '활쏘기 대결장' : !inField(x, z) ? '우리 반 마을' : inDungeon(x, z) ? '던전' : inRaid(x, z) ? '레이드 싸움터'
-  : inDesert(x, z) ? '모래바람 사막' : inForest(x, z) ? '깊은 숲' : inSwamp(x, z) ? '안개 늪' : '들판';
+const zoneAt = (x, z) => inRace(x, z) ? '장애물 달리기' : inArena(x, z) ? '활쏘기 대결장' : !inField(x, z) ? '우리 반 마을' : inDungeon(x, z) ? '던전' : inRaid(x, z) ? '레이드 싸움터' : inRush(x, z) ? '몬스터 러시 야영지' : inAbyss(x, z) ? '지하 던전'
+  : inDesert(x, z) ? '모래바람 사막' : inMount(x, z) ? '눈꽃 설산' : inForest(x, z) ? '깊은 숲' : inSwamp(x, z) ? '안개 늪' : '들판';
 const loadingArt = loading.querySelector('.ld-art'); // 아래 풍경: 지역마다 바꿔 그린다 (zone-art.js)
 const VILLAGE_ART = loadingArt.innerHTML;
 let zoneCoverAt = 0; // 가림막을 올린 때
@@ -11046,7 +11407,7 @@ function coverZone(name) {
 // 가림막 뒤에서 기다릴 것: 내 둘레(보이는 거리)의 그 지역 몬스터
 const nearLeft = (queue) => queue.some((m) => Math.hypot(m.x - me.x, m.z - me.z) < VIEW.reach + 5);
 const zoneBusy = () => !!me && ((onForest && (forestBossQueue.length || nearLeft(forestQueue))) || (onSwamp && (swampBossQueue.length || nearLeft(swampQueue)))
-  || (onDesert && desertQueue.length > 0) || (onDungeon && dgQueue.length > 0));
+  || (onDesert && desertQueue.length > 0) || (onMount && mountQueue.length > 0) || (onDungeon && dgQueue.length > 0)); // 설산이 빠져 있어 가림막이 걷힌 뒤에 몬스터를 만드느라 멈췄다 (2027-01-01)
 let firstDrawn = false;
 let firstDrawnAt = 0; // 첫 장면을 그린 때: 로딩 화면 제한 시간은 여기서부터 잰다 (frame)
 const viewMatrix = new THREE.Matrix4();
@@ -11056,6 +11417,7 @@ const NO_DOTS = [];
 const viewSphere = new THREE.Sphere(new THREE.Vector3(), 3); // 캐릭터 + 머리 위 이름·든 물건·휘두른 궤적
 const FAR_ANIM = 9;
 const MON_FAR_ANIM = 15; // 화면 안 몬스터도 이보다 멀면 두 장면에 한 번만 움직인다 (가까이서 덤비는 몬스터는 늘 매 장면)
+const LINE_LO = 6; // 내게서 이보다 먼 몬스터는 외곽선을 성긴 모양으로 (LINE_FAR 밖은 아예 끈다). 외곽선이 몸만큼 촘촘해 곁에 온 한 마리 삼각형의 절반이었다
 const BODY_FAR = 16; // 내게서 이보다 먼 몬스터는 가벼운 몸으로 그린다. 외곽선이 꺼진 뒤라 줄인 자국이 덜 보인다
 // 학생·고양이를 얼마나 가볍게 그릴지 (character.js setLod): 카메라에서 10m 넘으면 몸도, 7m 넘으면 외곽선만 가볍게.
 // 예전에는 내 캐릭터에서 잰 거리라, 보통 시점(카메라 15m)에서 화면에 작게 보이는 고양이도 곁에 있으면 고운 몸(3.6만 삼각형)이었다 (2026-12-29)
@@ -11107,6 +11469,7 @@ function goLow() {
   forest.setLow();
   swamp.setLow();
   desert?.setLow();
+  mount?.setLow();
   toast('화면이 느려서 가벼운 모드로 바꿨어요');
 }
 // 선생님 관찰용 (tools/observe.js): 10초마다 [평균 FPS, 가장 느린 0.5초의 FPS, 가장 긴 장면 ×10ms, 화질(0 보통 · 1 가벼운 + 화질 낮춘 단계 ×2)] 을 서버로
@@ -11187,7 +11550,7 @@ let skyText = '';
 function showSky() {
   if (!room?.state) return;
   const ph = phaseOf((room.state.tod ?? 0) / 10000);
-  const w = WEATHER_BY_ID[onRace || onDesert || dungeon.cave ? 'clear' : room.state.wx] ?? WEATHER_BY_ID.clear;
+  const w = WEATHER_BY_ID[onMount ? 'snow' : onRace || onDesert || onAbyss || dungeon.cave ? 'clear' : room.state.wx] ?? WEATHER_BY_ID.clear;
   const text = `${w.id === 'clear' && ph.id === 'night' ? ph.icon : w.icon} ${ph.name}`; // 맑은 밤에는 해 대신 달 · 날씨는 그림으로만, 이름은 올려 두면
   if (text !== skyText) { skyText = text; skyPill.innerHTML = emojiHtml(text); skyPill.title = `지금은 ${ph.name}, 날씨는 ${w.name} (새벽 → 낮 → 해질녘 → 밤 순서로 흘러요)`; }
 }
@@ -11218,13 +11581,19 @@ function frame() {
   if (me && inForest(me.x, me.z) !== onForest) showForest(!onForest);
   if (me && inSwamp(me.x, me.z) !== onSwamp) showSwamp(!onSwamp);
   if (me && inRaid(me.x, me.z) !== onRaid) showRaid(!onRaid);
+  if (me && inRush(me.x, me.z) !== onRush) showRush(!onRush);
+  if (me && inAbyss(me.x, me.z) !== onAbyss) showAbyss(!onAbyss);
   if (me && inDesert(me.x, me.z) !== onDesert) showDesert(!onDesert);
+  if (me && inMount(me.x, me.z) !== onMount) showMount(!onMount);
   }
   forestBuild();
   forest.update(now / 1000);
   swamp.update(now / 1000);
   desert?.update(now / 1000, me, weather.dark, others);
   weather.sand = onDesert ? 1 : 0;
+  mount?.update(now / 1000, me, weather.dark, others);
+  weather.frost = onMount ? 0.25 + 0.75 * mount.storm : 0; // 눈안개 빛깔: 평소에도 하늘가는 희고, 눈보라 때는 온통 희다
+  if (onMount && me) mountPlace(me);
   if (onDesert && me) desertPlace(me);
   raidMap.update(now / 1000);
   if (forestBossQueue.length) forestMonsters.push(forestBoss(forestBossQueue.shift()));
@@ -11232,6 +11601,7 @@ function frame() {
   if (swampBossQueue.length) swampMonsters.push(forestBoss(swampBossQueue.shift(), swampMonsters, () => onSwamp));
   else if (onSwamp) do { const m = takeNear(swampQueue); if (!m) break; swampMake(m); } while (performance.now() < hurry());
   desertTick(now);
+  mountTick(now);
   fieldTick(now);
   dungeon.update(now / 1000, realDt, me, onDungeon ? { ...trapOps, sid: monCtx.sid, people: trapPeople(), monsters: dungeonMonsters } : null);
   if (onDungeon) {
@@ -11240,6 +11610,10 @@ function frame() {
   }
   if (me && (roomAt(me.x, me.z) !== inRoom || roomFloor(me.x, me.z) !== inFloor)) showRoom(roomAt(me.x, me.z), roomFloor(me.x, me.z));
   race.update(now / 1000);
+  monRush.update(now / 1000);
+  abyss.update(now / 1000, realDt, me, cam.yaw, onAbyss ? { ...trapOps, sid: monCtx.sid, people: trapPeople(), monsters: abyss.monsters } : null);
+  if (onRush && rushDrops.size) rushLand();
+  if (onRush) for (let i = rushMonsters.length; i--;) if (rushMonsters[i].swept ?? rushMonsters[i].gone) rushRemove(rushMonsters[i]); // 쓰러져 사라진 것은 치운다 (다시 나타나지 않는다)
   if (me && inRace(me.x, me.z) !== onRace) showRace(!onRace);
   // 체력이 가득한데 꽂힌 지 1.5초 넘은 화살은 뺀다: 다시 일어날 때 알림을 놓쳐도 (맞으면 체력은 금방 준다)
   if (onArena && me) {
@@ -11249,7 +11623,7 @@ function frame() {
   if (me && inArena(me.x, me.z) !== onArena) showArena(!onArena);
 
   // 안개 늪 진흙물: 학생의 모든 빠르기(걷기·달리기·점프·공격·스킬 동작·기 모으기)가 느려진다. 몬스터는 그대로
-  const mudK = (c) => (inMud(c) ? SWAMP_MUD_SLOW : 1);
+  const mudK = (c) => (inMud(c) ? SWAMP_MUD_SLOW : onMount && c && mountDriftAt(c.x, c.z) ? MOUNT_DRIFT_SLOW : 1); // 설산 깊은 눈더미도 같은 셈
   const myDt = dt * mudK(me);
   if (me) updateMe(myDt);
   statusFxTick(now);
@@ -11357,7 +11731,7 @@ function frame() {
   if (swampMist.style.opacity !== mistO) swampMist.style.opacity = mistO; // 바뀔 때만 (늪에 머무는 동안은 손대지 않는다)
   swampMist.classList.toggle('off', !weather.mist);
   swampMist.classList.toggle('lite', LOW); // 가벼운 모드: 흘러가는 안개 덩어리는 빼고 가장자리 뿌연 것만
-  scene.fog.density = FOG_DENSITY / Math.max(1, cam.zoom * camScale) * (onArena || onRaid ? 0.35 : 1) * weather.fogMul * (1 + weather.mist * SWAMP_FOG);
+  scene.fog.density = FOG_DENSITY / Math.max(1, cam.zoom * camScale) * (onArena || onRaid ? 0.35 : 1) * weather.fogMul * (1 + weather.mist * SWAMP_FOG) * (1 + (onMount ? mount.storm : 0) * MOUNT_FOG);
   if (inRoom) scene.fog.density = Math.max(scene.fog.density, 0.0135); // 건물 안: 카메라를 멀리 빼도 먼 바닥 끝(그리는 거리 150m)은 안개에 다 묻히게 (배경과 경계가 안 보이게) // 대결장·레이드: 맵이 넓어 멀리까지 보이게 · 비·눈 오는 날은 짙게
   setCurveCenter(camTarget.x, camTarget.z, cam.yaw);
   // 둥근 지평선의 중심을 정한 뒤에 캐릭터를 내린다 (한 프레임 늦으면 걸을 때 발이 땅과 어긋남)
@@ -11410,10 +11784,11 @@ function frame() {
     }
     catNpcs.update(dt, catPeople);
     mercs.update(dt);
+    { const st = monRush.state, k = onRush && me ? rushSlot(me.x, me.z) : -1; rushMerc.update(dt, { i: st.merc, k, me, fight: st.phase === RUSH_PHASE.fight, boss: st.round > 0 && st.round % RUSH.bossEvery === 0 }); }
   }
   museumView.tick(performance.now() / 1000); // 박물관: 물고기 헤엄 · 곤충 날기
   if (me) clothesView.update(me.x, me.z, !!clothOpen?.acc); // 옷가게 마네킹: 가까운 것만 이름표 (소품샵 창을 열면 숨긴다)
-  const wxNow = onRace || onDesert || dungeon.cave ? 'clear' : room?.state.wx;
+  const wxNow = onMount ? 'snow' : onRace || onDesert || onAbyss || dungeon.cave ? 'clear' : room?.state.wx;
   Character.rainOut = inRoom === 0 && (wxNow === 'rain' || wxNow === 'snow'); // 우산: 비·눈 오는 바깥에서 편다
   if (me) me.umbrellaShow = !!(clothOpen?.acc || clothOpen?.wardrobe); // 소품샵·옷장에서는 써 볼 때 실내에서도 편다
   checkNetBonks(); // 다른 학생들도 움직인 뒤에
@@ -11434,7 +11809,7 @@ function frame() {
     for (const b of m.root.userData.batches) {
       if (b.userData.batched || b.userData.isOutline) b.visible = seen && !(b.userData.isOutline && far > LINE_FAR); // 휘는 몸은 동작이 숨기기도 해서 건드리지 않는다. 먼 몬스터는 학생처럼 외곽선을 뺀다 (한 마리 삼각형의 절반)
       const lod = b.userData.lod; // 먼 몬스터는 가벼운 몸 (plaza-monsters.js shareBatches)
-      if (lod && seen) b.geometry = lod[far > BODY_FAR - (b.geometry === lod[1] ? 2 : 0) ? 1 : 0];
+      if (lod && seen) b.geometry = lod[far > (b.userData.isOutline ? LINE_LO : BODY_FAR) - (b.geometry === lod[1] ? 2 : 0) ? 1 : 0];
     }
     shownMon.far = far;
     return seen;
@@ -11511,7 +11886,7 @@ function frame() {
   HealerFx.update(dt);
   updateShows(dt);
 
-  for (const list of onDungeon ? [dungeon.labels] : onForest ? [forest.labels] : onSwamp ? [swamp.labels] : onRaid ? [raidMap.labels] : onDesert ? [desert.labels] : onField ? [field.labels] : [village.labels, homes.labels, race.labels, duel.labels]) {
+  for (const list of onDungeon ? [dungeon.labels] : onForest ? [forest.labels] : onSwamp ? [swamp.labels] : onRaid ? [raidMap.labels] : onAbyss ? [abyss.labels] : onRush ? [monRush.labels] : onDesert ? [desert.labels] : onMount ? [mount.labels] : onField ? [field.labels] : [village.labels, homes.labels, race.labels, duel.labels]) {
     for (const label of list) {
       const b = label.userData.base;
       label.position.set(b.x, b.y - curveDrop(b.x, b.z), b.z);
@@ -11525,7 +11900,7 @@ function frame() {
   clouds.update(now / 1000, camera, !inRoom); // 건물 안에는 하늘이 없다
   buildSites.setLights(weather.tod, weather.dark, realDt); // 밤에 건물 창 불 (영업시간이 끝나면 꺼짐)
   homes.setLights(weather.tod, weather.dark, realDt); // 집 창 불 (늦은 밤엔 꺼짐)
-  weather.update(realDt, now / 1000, dungeon.cave ? 0.35 : (room?.state.tod ?? 3500) / 10000, (onRace || onDesert || dungeon.cave ? 'clear' : room?.state.wx) || 'clear', me, camera, inRoom !== 0, room?.state.day ?? 0); // 굴 속은 늘 낮 밝기 (밤이면 보스와 바닥 표시가 안 보였다) · 경주장·사막은 날씨 없이 늘 맑음
+  weather.update(realDt, now / 1000, dungeon.cave || onAbyss ? 0.35 : (room?.state.tod ?? 3500) / 10000, (onMount ? 'snow' : onRace || onDesert || onAbyss || dungeon.cave ? 'clear' : room?.state.wx) || 'clear', me, camera, inRoom !== 0, room?.state.day ?? 0); // 굴 속은 늘 낮 밝기 (밤이면 보스와 바닥 표시가 안 보였다) · 경주장·사막은 날씨 없이 늘 맑음
   showSky();
   SEASON.mode.value = weather.trees.mode; SEASON.k.value = weather.trees.k; SEASON.snow.value = weather.trees.snow; SEASON.ground.value = weather.trees.ground;
   setObjSnow(inRoom !== 0 ? 0 : weather.trees.ground); // 집 안 가구에는 눈이 안 쌓인다
@@ -11580,7 +11955,7 @@ function frame() {
     if (!$id('minimap').classList.contains('hidden')) { // 숨긴 미니맵(던전·집 안)은 그리지 않는다
       mapChars.length = 0;
       for (const [sid, o] of others) if (!onArena || duel.ally(sid)) mapChars.push(o.char); // 대결장: 상대 팀은 미니맵에 안 보인다
-      minimap.draw(me, mapChars, cam.yaw, dots, myHome()?.at ?? null, questMarkOn && { ...questCatAt(), mark: questNow.mark }, mercs.marks(onDesert ? 'desert' : onForest ? 'forest' : onSwamp ? 'swamp' : onField ? 'field' : ''));
+      minimap.draw(me, mapChars, cam.yaw, dots, myHome()?.at ?? null, questMarkOn && { ...questCatAt(), mark: questNow.mark }, mercs.marks(onDesert ? 'desert' : onMount ? 'mount' : onForest ? 'forest' : onSwamp ? 'swamp' : onField ? 'field' : ''));
     }
   }
 

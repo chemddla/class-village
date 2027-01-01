@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { weld, indexedNormals } from './weld.js';
 export { indexedNormals };
 import { WIND } from './clouds.js';
-import { TERRAIN, terrainData, terrainH, DESERT_TERRAIN, desertTerrainData } from '../../shared/world.js';
+import { TERRAIN, terrainData, terrainH, DESERT_TERRAIN, desertTerrainData, MOUNT_TERRAIN, mountTerrainData } from '../../shared/world.js';
+import { MOUNT_TOP } from '../../shared/mountain.js';
 
 // 땅 높이(언덕): 1m 격자를 텍스처로 올려 셰이더가 정점마다 읽는다 (반정밀도 + 선형 보간이라 한 번만 읽음)
 const heightTex = (g) => {
@@ -53,11 +54,14 @@ const uniforms = {
 };
 
 // 사막에 들어가면 셰이더가 읽는 높이 지도를 사막 것으로, 나오면 마을 것으로 바꾼다 (두 곳이 한 화면에 함께 보이는 일은 없다). 사막 것은 처음 들어갈 때 만든다
-let desertTex = null;
-export function setTerrain(desert) {
-  const T = desert ? DESERT_TERRAIN : TERRAIN;
-  uniforms.uTerrain.value = desert ? desertTex ??= heightTex(desertTerrainData()) : terrainTex;
+// which: false 마을 · true 사막 · 'mount' 설산. 설산은 마을 언덕보다 훨씬 높아, 화면 밖 거르기의 둘레 공도 그만큼 위로 늘린다 (liftMax)
+let desertTex = null, mountTex = null, liftMax = TERRAIN.max;
+export function setTerrain(which) {
+  const snow = which === 'mount', T = snow ? MOUNT_TERRAIN : which ? DESERT_TERRAIN : TERRAIN;
+  uniforms.uTerrain.value = snow ? mountTex ??= heightTex(mountTerrainData()) : which ? desertTex ??= heightTex(desertTerrainData()) : terrainTex;
   uniforms.uTerrainInfo.value.set(T.x0, T.z0, T.step * T.n);
+  liftMax = snow ? MOUNT_TOP : TERRAIN.max;
+  lastCull.left = 0; // 둘레 공을 다음 장면에 다시 센다
 }
 
 // 밤 가로등 빛: 모든 툰 재질(캐릭터·물체·건물)이 가까운 등 LAMP_N 개에 실제로 밝아진다 (진짜 조명은 무거워서 대신 셰이더에서 거리만 잰다)
@@ -464,7 +468,7 @@ export function farLines(mesh, far) {
 // items: [{ x, z }] · make(n): n개짜리 InstancedMesh (addOutline 을 둘러도 됨) · init(mesh, j, i): items[i] 를 mesh 의 j 번 자리에 놓기
 // 돌려주는 값: 번호 i → { mesh, j } (나중에 그 인스턴스의 자리를 바꿀 때)
 // lo: 멀리 있는 칸에 쓸 거친 모양, 또는 [멀리, 아주 멀리(LOD_FAR)] (tall 과 함께 줄 때만 쓰임, swapLod) · near(m): '멀리'의 기준 (기본 LOD_NEAR) · far(m): '아주 멀리'의 기준 (기본 LOD_FAR)
-// line(m): 외곽선을 빼는 기준 (기본 LOD_NEAR)
+// line(m): 외곽선을 빼는 기준 (기본 LOD_NEAR). 함수 (x, z) => m 을 주면 칸 가운데 자리로 칸마다 정한다 (마을과 들판에 걸친 나무 목록: village.js)
 // cell(m): 칸 크기 (기본 CELL). 가까운 칸이 통째로 고운 모양이 되므로, 고운 모양이 아주 무거운 것은 칸을 작게
 // eye: near·far 를 내 캐릭터가 아니라 카메라 눈에서 잰다 (손바닥만 한 것: 보통 카메라가 15m 뒤라 곁에 있어도 작게 보이고, 당겨 보면 곱게)
 // shortcut: 둘레 공은 처음 놓은 자리로 한 번만 잡는다, 인스턴스를 멀리(수 m) 옮기게 되면 다시 잡아야 한다
@@ -475,7 +479,8 @@ const farCells = [];
 export function instancedCells(group, items, make, init, { tall, lo, near = LOD_NEAR, far = LOD_FAR, line = LOD_NEAR, cell = CELL, eye = false } = {}) {
   const cells = new Map();
   items.forEach((t, i) => {
-    const key = `${Math.floor(t.x / cell)},${Math.floor(t.z / cell)}`;
+    const c = typeof cell === 'function' ? cell(t.x, t.z) : cell; // 함수 (x, z) => m: 자리마다 칸 크기를 달리 (마을과 숲에 걸친 나무 목록: village.js)
+    const key = `${c}:${Math.floor(t.x / c)},${Math.floor(t.z / c)}`;
     if (!cells.has(key)) cells.set(key, []);
     cells.get(key).push(i);
   });
@@ -487,7 +492,8 @@ export function instancedCells(group, items, make, init, { tall, lo, near = LOD_
     cullCurved(mesh.boundingSphere, mesh);
     for (const o of mesh.children) if (o.isInstancedMesh) o.boundingSphere = mesh.boundingSphere; // 외곽선도 같은 공으로
     group.add(mesh);
-    if (tall !== undefined) farCells.push({ mesh, s: mesh.boundingSphere, tall, r: mesh.boundingSphere.radius, lods: [mesh.geometry, ...[].concat(lo ?? [])], near, far, line, eye }); // r: 지평선만큼 늘리기 전 반지름
+    const { x, z } = mesh.boundingSphere.center;
+    if (tall !== undefined) farCells.push({ mesh, s: mesh.boundingSphere, tall, r: mesh.boundingSphere.radius, lods: [mesh.geometry, ...[].concat(lo ?? [])], near, far, line: typeof line === 'function' ? line(x, z) : line, eye }); // r: 지평선만큼 늘리기 전 반지름
   }
   return slot;
 }
@@ -515,8 +521,8 @@ export function cullCells() {
     if (mesh && (!mesh.visible || hiddenMap(mesh))) continue;
     const { x, z } = s.center;
     const drop = Math.max(curveOnly(x, z), curveOnly(x + r, z), curveOnly(x - r, z), curveOnly(x, z + r), curveOnly(x, z - r)) * 1.5; // 칸 안 가장 많이 내려가는 곳 (어림 + 여유)
-    s.center.y = y - drop / 2 + TERRAIN.max / 2; // 언덕만큼 위로도 늘린다
-    s.radius = r + drop / 2 + TERRAIN.max / 2 + 1; // +1m: 바람에 흔들리는 잎·외곽선 두께
+    s.center.y = y - drop / 2 + liftMax / 2; // 언덕만큼 위로도 늘린다
+    s.radius = r + drop / 2 + liftMax / 2 + 1; // +1m: 바람에 흔들리는 잎·외곽선 두께
   }
 }
 function cullFar() {

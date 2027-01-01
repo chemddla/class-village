@@ -72,6 +72,7 @@ export function setupHealer(room, now = Date.now) {
       const list = [sid, ...(id === 'heal' ? mates.slice(0, 1) : mates).map(([o]) => o)]; // 힐은 가장 아픈 친구 한 명, 다수 회복은 모두
       for (const o of list) pending.set(o, { from: sid, n, until: t + GOT_TIME });
       room.broadcast('healed', [sid, list.map((o) => [o, n])]);
+      room.rush?.healed?.(sid, n * list.length); // 몬스터 러시 결과 창의 치유왕 (server/rush.js)
       return;
     }
     if (id === 'protect') {

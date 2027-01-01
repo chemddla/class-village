@@ -19,6 +19,17 @@ console.log('world.check: ok');
 import { isBlocked, PORTALS, portalArrive, FIELD, FIELD_POND, FIELD_MONSTERS, FIELD_MOBS, FIELD_BOSS, waterNear } from './world.js';
 for (const p of PORTALS) assert.ok(!isBlocked(portalArrive(p).x, portalArrive(p).z), `${p.name} 포탈 도착 자리`);
 for (const p of PORTALS) assert.ok(!isBlocked(p.x, p.z), `${p.name} 포탈 가운데는 지나갈 수 있음`);
+// 사냥터 포탈: 사냥터끼리 잇는 포탈은 없다 (gone) · 사냥터 입구의 포탈은 마을로 (home) · 고르는 곳은 열린 곳만
+{
+  const { portalDest, HUNT_AREAS, huntAreas, inField: inF } = await import('./world.js');
+  const { MOUNT_READY } = await import('./dungeon.js');
+  const live = PORTALS.filter((p) => !p.gone);
+  for (const p of live) assert.ok(inF(p.x, p.z) !== inF(portalDest(p).x, portalDest(p).z), `${p.name} 포탈이 사냥터에서 사냥터로 감`);
+  for (const p of PORTALS.filter((q) => q.gone)) assert.equal(portalDest(p), null);
+  assert.deepEqual(huntAreas(0).map((a) => a.key), ['field']);
+  assert.deepEqual(huntAreas(0xffffffff).map((a) => a.key), HUNT_AREAS.map((a) => a.key).filter((k) => k !== 'mount' || MOUNT_READY)); // 설산은 스위치가 켜져야 보인다
+  for (const a of HUNT_AREAS) assert.ok(a.gate() && !a.gate().gone && portalDest(a.gate()) === PORTALS[0], `${a.name} 입구 포탈이 마을로 안 감`);
+}
 assert.ok(!isBlocked(FIELD.x, FIELD.z));
 assert.ok(isBlocked(FIELD.x, FIELD.z - FIELD.r - 10)); // 들판 바깥 숲
 assert.ok(isBlocked(FIELD_POND.x, FIELD_POND.z));
@@ -200,7 +211,7 @@ for (const [k, m] of Object.entries(MONSTERS)) assert.ok(m.name && m.lv >= 1 && 
     const hi = monsterStats(k, MONSTERS[k].lv + 5);
     assert.ok(hi.hp > b.hp && hi.atk > b.atk && hi.def > b.def && hi.xp > b.xp, `레벨 오름 ${k}`);
   }
-  assert.equal(monsterStats('nalgae', 99).lv, 55); // MON_TOP_LV (사막 던전 매우 어려움까지)
+  assert.equal(monsterStats('nalgae', 99).lv, 65); // MON_TOP_LV (설산 던전 매우 어려움까지)
   assert.equal(killXp('nalgae', 5, 5), monsterStats('nalgae', 5).xp);
   assert.ok(killXp('nalgae', 1, 19) < killXp('nalgae', 1, 6));
   assert.ok(killXp('nalgae', 1, 19) >= 1);

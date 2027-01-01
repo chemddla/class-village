@@ -262,6 +262,22 @@ const LOOT_DRAW = {
   loot_lens: () => [P('M12.8 14.8 15.4 12.2 22 18.6 18.8 21.8z', { wash: '#3f9d8c' }), C(9.4, 9.2, 7.6, { wash: GOLD }), C(9.4, 9.2, 4.9, { wash: '#bfeaff' }), P('M6.8 8.6c.4-1.2 1.2-1.9 2.4-2.1', NO)],
   loot_scarab: (c) => [P('M4.2 11.5h15.6c.4 6-3.2 10.3-7.8 10.3S3.8 17.5 4.2 11.5z', { wash: c }), P('M4.4 11.2C4.8 6 8 2.6 12 2.6S19.2 6 19.6 11.2z', { wash: GOLD }), P('M12 11.5v10.2M8.4 7.4v.1M15.6 7.4v.1', NO)],
   loot_statue: (c) => [P('M5 21.5 3.2 13l3-10.8L10.6 9h5.6l5 6.2-3.2 6.3z', { wash: c }), P('M4 17h16.2l-2 4.5H5z', { wash: GOLD }), P('M10.6 12.8h3', NO)],
+  // 눈꽃 설산
+  loot_tapewheel: (c) => [P('M2.5 12a8.5 8.5 0 0 1 8.5-8.5h5l5.5 4.5v8a5 5 0 0 1-5 5h-5.5A8.5 8.5 0 0 1 2.5 12z', { wash: c }), C(10.5, 12, 4.6, { wash: W_ }), C(10.5, 12, 1.4, { wash: c }), P('M17.5 19.5l3.5 2', NO)],
+  loot_slipper: (c) => [P('M3.5 15c0-5 3.5-9 8.5-9s8.5 3 8.5 7.5v3.5h-17z', { wash: W_ }), P('M3.5 15c3-3.5 8-4 11-1.5', NO), P('M14.5 13.5c1.5-3 3.5-4.5 5.5-4.5', { wash: 'none' }), P('M3.5 17h17v2.5h-17z', { wash: c })],
+  loot_magnet: (c) => [P('M4 3h5.5v9a2.5 2.5 0 0 0 5 0V3H20v9a8 8 0 0 1-16 0z', { wash: c }), P('M4 3h5.5v4.5H4z', { wash: W_ }), P('M14.5 3H20v4.5h-5.5z', { wash: W_ })],
+  loot_hotstone: (c) => [P('M3 17c0-3.5 4-6 9-6s9 2.5 9 6-4 5-9 5-9-1.5-9-5z', { wash: c }), P('M8 8c-1.5-1.5 1.5-3 0-5M12.5 8c-1.5-1.5 1.5-3 0-5M17 8c-1.5-1.5 1.5-3 0-5', NO)],
+  loot_yakhair: (c) => [P('M7 3.5h10v4H7z', { wash: '#8a6238' }), P('M7.5 7.5C6 12 5.5 16 6 20.5M10.5 7.5c-.8 4.5-.8 8.5-.3 13M13.5 7.5c.8 4.5.8 8.5.3 13M16.5 7.5c1.5 4.5 2 8.5 1.5 13', NO), P('M7 7.5h10l1.5 13h-13z', { line: 'none', wash: c })],
+  loot_pawfur: (c) => [C(12, 15.5, 4.5, { wash: W_ }), C(6, 10, 2.4, { wash: W_ }), C(10, 6.5, 2.4, { wash: c }), C(14.5, 6.5, 2.4, { wash: W_ }), C(18.5, 10, 2.4, { wash: c })],
+  loot_foldwing: (c) => [P('M3 19 12 4l9 15z', { wash: W_ }), P('M12 4v15', NO), P('M12 19 7.5 11.5 3 19z', { line: 'none', wash: c }), P('M12 19l4.5-7.5', NO)],
+  loot_eversnow: (c) => [C(12, 13, 8, { wash: W_ }), P('M7 12c1.5-3 4-4.5 7-4', NO), P('M12 9v8M8.5 11l7 4M15.5 11l-7 4', { wash: 'none' }), C(17.5, 6, 1.6, { wash: c })],
+  loot_cranefeather: (c) => [P('M5 21C4 12 9 4 19 2.5c1.5 9-4 16-14 18.5z', { wash: W_ }), P('M19 2.5c1.5 5-.5 9.5-4 13l-4-6.5c2-3 4.5-5.5 8-6.5z', { line: 'none', wash: c }), P('M5 21c3-6 7-11.5 12-16', NO), P('M3 22.5l2-1.5', NO)],
+  loot_chalk: (c) => [P('M3 14.5 14.5 3l6.5 6.5L9.5 21z', { wash: c }), P('M14.5 3l6.5 6.5', NO), P('M2.5 21.5h5M4.5 18.5l-1.5 1', NO), P('M15.5 16.5l5.5 5-3-6.5z', { wash: W_ })],
+  loot_yarn: (c) => [C(11, 11.5, 8.5, { wash: c }), P('M4 8c4 1 9 4.5 13 10M3 13c4 .5 7 3 9.5 7M8.5 3.5c4 2 8 6 10 11', NO), P('M17.5 17.5c2 2.5 3.5 1 4-1.5', NO)],
+  loot_thermo: (c) => [P('M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0z', { wash: W_ }), C(12, 18, 3, { line: 'none', wash: c }), P('M10.8 16V9.5h2.4V16z', { line: 'none', wash: c }), P('M17 6h3M17 10h3', NO)],
+  loot_warmpebble: (c) => [P('M5 15.5c0-3.5 3-6 7-6s7 2.5 7 6-3 5-7 5-7-1.5-7-5z', { wash: c }), P('M8.5 7c-1-1.2 1-2 0-3.5M12 7c-1-1.2 1-2 0-3.5M15.5 7c-1-1.2 1-2 0-3.5', NO), P('M9 14.5c1-1 2.5-1.5 4-1', NO)],
+  loot_tuskshard: (c) => [P('M9.5 12.5 4 21.5l9.5-5z', { wash: '#d5dbe2' }), C(14.5, 9, 6, { wash: c }), P('M11.5 7.5c1.5-2 4-2.5 6-1', NO), P('M7 17l2 1.5M9 14.5l2 1.5', NO)],
+  loot_chimebar: (c) => [P('M3 5.5h18', NO), P('M5 5.5h4v14l-2 2.5-2-2.5z', { wash: '#e8554d' }), P('M10 5.5h4v10l-2 2.5-2-2.5z', { wash: '#f2d24a' }), P('M15 5.5h4v6.5l-2 2.5-2-2.5z', { wash: c })],
   loot_wrap: (c) => [P('M12 8.5h9.8v13l-3-1.8-3 1.8-3.8-1.6z', { wash: c }), P('M2.2 8.5c0-3.4 3-5.8 6.8-5.8h7c3.2 0 5.8 2.4 5.8 5.8v4H9c-3.8 0-6.8-.8-6.8-4z', { wash: '#fffaf0' }), C(8.6, 8.2, 2.7, { wash: '#b98a5c' })],
   loot_needle: (c) => [C(12, 12, 9.8, { wash: '#f4dc9a' }), P('M18.6 5.4 14.8 14 10 9.2z', { wash: c }), P('M5.4 18.6 9.2 10 14 14.8z', { wash: W_ })],
   // 왕두꺼비 혹: 울퉁불퉁한 혹 덩어리 위에 작은 혹 셋 (이마의 금빛 혹 왕관처럼 가운데가 높음)
@@ -780,6 +796,25 @@ const FOOD = {
   parfait: () => [P('M4.5 4.5h15l-2.3 10.5H6.8z', { wash: '#fff6f8' }), P('M5.6 7h12.8l-.4 2H6zM6.4 11h11.2l-.4 2.2H6.8z', { line: 'none', wash: '#f58aa8' }), P('M12 15v6M7.5 21.5h9', NO), C(12, 3.3, 2.3, { wash: CORAL })],
   butter: () => [P('M4 11l4-4h12v8l-4 4H4z', { wash: '#ffe39a' }), P('M4 15h12v4H4z', { line: 'none', wash: W_ }), P('M4 11h12v8M16 11l4-4M4 15h12', NO)],
 };
+// ── 지하 던전 유물 (shared/abyss.js ABYSS_RELICS, 하나하나) ──
+const ABYSS_RELIC = {
+  // 두 번째 숨: 다시 뛰는 심장
+  breath: () => [P('M12 20.5C5 15.5 2.5 12 2.5 8.5A4.8 4.8 0 0 1 12 6.5a4.8 4.8 0 0 1 9.5 2c0 3.5-2.5 7-9.5 12z', { wash: '#f79a9a' }), P('M6.5 11.5h3l1.5-3 2 5.5 1.3-2.5h3.2', NO)],
+  // 흡혈 이빨: 송곳니와 핏방울
+  fang: () => [P('M5 3.5h11c0 6-1.6 13.5-5.5 17.5C6.6 17 5 9.5 5 3.5z', { wash: '#fff6e6' }), P('M8.5 7c.3 3.2 1 6 2 8.5', NO), P('M18.5 12.5c1.6 2.1 2.6 3.6 2.6 4.9a2.6 2.6 0 0 1-5.2 0c0-1.3 1-2.8 2.6-4.9z', { wash: '#e8505a' })],
+  // 가시 갑옷: 가시 돋은 가슴막이
+  thorn: () => [P('M6 6.5 9 4h6l3 2.5 2 3-2.5 2.5V20h-11v-8L4 9.5z', { wash: '#a9c4a4' }), P('M12 8v9M9 4c.5 2 1.5 3 3 3s2.5-1 3-3', NO), P('M4.5 14.5 2 13.5M5 18.5l-2.8.8M19.5 14.5l2.5-1M19 18.5l2.8.8', NO)],
+  // 반딧불 등불: 초롱 속 반딧불
+  lamp: () => [P('M9 4.5a3 3 0 0 1 6 0', NO), P('M7 4.5h10V7H7z', { wash: WOOD }), P('M7.5 7h9l1 10.5h-11z', { wash: '#fff3a8' }), P('M6 17.5h12V21H6z', { wash: WOOD }), C(12, 12.3, 2.3, { wash: '#b9e85a' })],
+  // 행운의 동전: 별이 새겨진 금화
+  coin: () => [C(12, 12, 9.3, { wash: GOLD }), P('M12 6.8l1.5 3.3 3.6.4-2.7 2.4.8 3.5-3.2-1.9-3.2 1.9.8-3.5-2.7-2.4 3.6-.4z', { wash: '#fff6c8' })],
+};
+const relicCache = new Map();
+// 지하 던전 유물 하나 (유물 id)
+export function abyssRelicSvg(id) {
+  if (!relicCache.has(id)) { const n = ABYSS_RELIC[id]?.(); relicCache.set(id, n ? svg(n, `relic-${id}`, undefined) : undefined); }
+  return relicCache.get(id);
+}
 const foodCache = new Map();
 // 음식·과일 하나 (과일 id · 버거 재료 id · 'cheese' · 'butter' · 카페 메뉴 id)
 export function foodSvg(k) {

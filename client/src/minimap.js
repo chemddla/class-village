@@ -10,6 +10,7 @@ import { ARENA, CAVE, mapCovers, SLOT_MAP, DUEL_SLOT_X, duelSlot } from '../../s
 import { FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestPathDist, forestDepth, FOREST_PATH_HALF, inForest, FOREST_BOSSES, onForestPath } from '../../shared/forest.js';
 import { DUNGEONS } from '../../shared/dungeon.js';
 import { SWAMP_MID, SWAMP_MAP, SWAMP_NEST, NEST_WATER, SWAMP_POND, POND_WATER, SWAMP_TOAD, swampEdge, swampPathDist, swampDepth, swampMudAt, inSwampRing, SWAMP_PATH_HALF, SWAMP_RINGS, inSwamp } from '../../shared/swamp.js';
+import { MOUNT_BOSSES, MOUNT_MID, MOUNT_MAP, MOUNT_PATHS, MOUNT_TRAILS, RESTS, LAKE, SPRING, LODGE, SHELTER, MILL, TOWERS, FALLS, BIG_BONES, ICE_GATE, CREVASSE, BRIDGE as ICE_BRIDGE, SUMMIT, SUMMIT_FLAG, CAMPFIRES, mountEdge, mountZone, lakeIn, crevasseIn, cliffBlocked, inMount } from '../../shared/mountain.js';
 import { DESERT_BOSSES, DESERT_MID, DESERT_MAP, DESERT_PATHS, DESERT_TRAILS, SMALL_PYRAMIDS, SHIP, BONES, RIBS, CAMP, TENTS, TEMPLE, OASES, ARCHES, STATUE_PLAZA, PYRAMID, bedDist, STATUES, desertEdge, desertZone, inDesert } from '../../shared/desert.js';
 import { onNewBridge, NEW_BRIDGES } from '../../shared/ages.js';
 import { PLOT_ICON, spreadMarks, placeNames } from './map-marks.js';
@@ -107,7 +108,6 @@ function drawFieldBackground() {
   dots(FIELD_MAP.propCircles, '#b8a173', 1.2); // 통나무·덤불·건초더미·바위 언덕
   dots([{ ...PORTALS[1], r: 0.9 }], '#a98cff', 1);
   dots([{ ...FIELD_DG_GATE, r: 3.5 }], '#8a5cf0', 1); // 들판 던전 '애기곰의 숲길' 포탈 (보라 · 들판 한가운데라 눈에 띄게 크게)
-  dots(PORTALS.filter((p) => p.lock === 'forest').map((p) => ({ ...p, r: 2.5 })), '#3f7a4a', 1); // 깊은 숲 포탈 (짙은 초록)
   return bg;
 }
 
@@ -212,6 +212,47 @@ function drawDesertBackground() {
   return bg;
 }
 
+// 설산 미니맵 (가운데가 MOUNT_MID): 눈(단마다 색 · 비탈 그늘) · 절벽 줄 · 얼음 호수 · 길 · 나무와 바위 · 쉼터
+const MOUNT_RANGE = 252;
+const MOUNT_RES = 560;
+function drawMountBackground() {
+  const bg = document.createElement('canvas');
+  bg.width = bg.height = MOUNT_RES;
+  const g = bg.getContext('2d');
+  const img = g.createImageData(MOUNT_RES, MOUNT_RES);
+  const k = (MOUNT_RANGE * 2) / MOUNT_RES;
+  const LAND = [[244, 247, 251], [228, 238, 249], [214, 226, 243]];
+  for (let py = 0; py < MOUNT_RES; py++) {
+    for (let px = 0; px < MOUNT_RES; px++) {
+      const x = MOUNT_MID.x + (px + 0.5) * k - MOUNT_RANGE;
+      const z = MOUNT_MID.z + (py + 0.5) * k - MOUNT_RANGE;
+      const i = (py * MOUNT_RES + px) * 4;
+      if (mountEdge(x, z) < 0) { img.data.set([150, 164, 186, 255], i); continue; }
+      if (cliffBlocked(x, z) || crevasseIn(x, z) > 0) { img.data.set(crevasseIn(x, z) > 0 ? [70, 110, 160, 255] : [120, 132, 156, 255], i); continue; } // 절벽 줄 · 얼음 골짜기
+      if (lakeIn(x, z) > 0) { img.data.set([168, 216, 240, 255], i); continue; }
+      const lit = Math.max(-26, Math.min(12, (terrainH(x, z + 1.5) - terrainH(x, z - 1.5)) * 9)); // 남쪽을 보는 비탈은 어둡게 (높이 지도에서 읽는다)
+      const c = LAND[mountZone(x, z)];
+      img.data.set([c[0] + lit, c[1] + lit, c[2] + lit, 255], i);
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const s = MOUNT_RES / (MOUNT_RANGE * 2);
+  const X = (x) => (x - MOUNT_MID.x + MOUNT_RANGE) * s, Z = (z) => (z - MOUNT_MID.z + MOUNT_RANGE) * s;
+  const dot = (o, r, color) => { g.fillStyle = color; g.beginPath(); g.arc(X(o.x), Z(o.z), Math.max(1, r * s), 0, Math.PI * 2); g.fill(); };
+  g.strokeStyle = '#a9bbd4'; g.lineCap = g.lineJoin = 'round';
+  for (const { half, pts } of [...MOUNT_TRAILS, ...MOUNT_PATHS]) { g.lineWidth = (half * 2 + 0.8) * s; g.beginPath(); for (const [x, z] of pts) g.lineTo(X(x), Z(z)); g.stroke(); }
+  g.strokeStyle = '#8a5c38'; g.lineWidth = ICE_BRIDGE.half * 2 * s; g.lineCap = 'butt'; g.beginPath(); g.moveTo(X(ICE_BRIDGE.x), Z(CREVASSE.z - CREVASSE.half - 1)); g.lineTo(X(ICE_BRIDGE.x), Z(CREVASSE.z + CREVASSE.half + 1)); g.stroke(); // 출렁다리
+  for (const o of RESTS) dot(o, o.r, '#fbf3e2');
+  dot(SPRING, SPRING.water, '#6fd2c6');
+  for (const o of [...MOUNT_MAP.rocks, ...MOUNT_MAP.cliffs]) dot(o, o.r * 0.8, '#8a96ac');
+  for (const o of MOUNT_MAP.birches) dot(o, 0.9, '#c9b98f');
+  for (const o of MOUNT_MAP.firs) dot(o, 1.3, '#3f7a5c');
+  for (const o of MOUNT_MAP.spikes) dot(o, 1, '#8ccdf0');
+  for (const o of CAMPFIRES) dot(o, 1.1, '#f08a3c');
+  for (const [o, r, c] of [[LODGE, 3.4, '#8a5c38'], [SHELTER, 3, '#8f96a3'], [MILL, 3, '#8f96a3'], [TOWERS, 1.6, '#7b8494'], [FALLS, 4, '#9fd4ee'], [BIG_BONES, 4, '#f4ead2'], [ICE_GATE, 3.4, '#6f9fd0'], [SUMMIT_FLAG, 1.4, '#e8453f']]) dot(o, r, c);
+  return bg;
+}
+
 // 활쏘기 대결장 미니맵 (가운데가 대결장 가운데, 모든 대결장이 같은 모양): 풀밭 · 팀 쪽 끝 · 엄폐물 네모 · 나가는 포탈
 // 서든어택 레이더처럼 위에서 본 엄폐물 자리만 (상대 팀은 보이지 않는다: main.js 가 같은 팀만 넘긴다)
 const ARENA_RANGE = Math.hypot(ARENA.hx, ARENA.hz) + 2; // 모서리까지 둥근 지도 안에
@@ -257,30 +298,28 @@ const gates = (where) => DG_ENTRY_GATES.map((g, i) => ({ x: g.x, z: g.z, icon: D
 const MARKS = {
   village: [
     ...PLOTS.map((p) => ({ x: p.x, z: p.z, icon: PLOT_ICON[p.id] ?? '🏗️', name: p.name.replace(/ 터$/, '') })),
-    { x: PORTALS[0].x, z: PORTALS[0].z, icon: '🌀', name: '들판 포탈' },
+    { x: PORTALS[0].x, z: PORTALS[0].z, icon: '🌀', name: '사냥터 포탈' },
     { x: -61, z: 51, icon: '⛺', name: '집 구역' }, // 주택 마을 가운데 골목 × 4번 길 (구역 칸은 배경 그림에 주황으로)
   ],
   field: [
     { x: PORTALS[1].x, z: PORTALS[1].z, icon: '🌀', name: '마을 포탈' },
-    ...PORTALS.filter((p) => p.lock === 'forest').map((p) => ({ x: p.x, z: p.z, icon: inSwamp(PORTALS[p.to].x, PORTALS[p.to].z) ? '🌫️' : '🌲', name: `${p.name} 포탈` })),
-    ...PORTALS.filter((p) => p.lock === 'desert').map((p) => ({ x: p.x, z: p.z, icon: '🏜️', name: '사막 포탈' })),
     ...gates('field'),
     { x: FIELD_BOSS.x, z: FIELD_BOSS.z, icon: '👑', name: '필드 보스' },
   ],
   forest: [
-    ...PORTALS.filter((p) => p.to === 2).map((p) => ({ x: p.x, z: p.z, icon: '🌀', name: '들판 포탈' })),
+    ...PORTALS.filter((p) => p.to === 2).map((p) => ({ x: p.x, z: p.z, icon: '🌀', name: '마을 포탈' })),
     ...gates('forest'),
     ...FOREST_BOSSES.map((b) => ({ x: b.x, z: b.z, icon: '👑', name: '숲 보스' })),
   ],
   swamp: [
-    ...PORTALS.filter((p) => inSwamp(p.x, p.z)).map((p) => ({ x: p.x, z: p.z, icon: '🌀', name: '들판 포탈' })),
+    ...PORTALS.filter((p) => inSwamp(p.x, p.z)).map((p) => ({ x: p.x, z: p.z, icon: '🌀', name: '마을 포탈' })),
     ...gates('swamp'),
     { x: SWAMP_NEST.x, z: SWAMP_NEST.z, icon: '👑', name: '늪 보스' },
     { x: SWAMP_TOAD.x, z: SWAMP_TOAD.z, icon: '👑', name: '왕두꺼비' },
   ],
   desert: [
     ...gates('desert'),
-    ...PORTALS.filter((p) => inDesert(p.x, p.z)).map((p) => ({ x: p.x, z: p.z, icon: '🌀', name: '들판 포탈' })),
+    ...PORTALS.filter((p) => inDesert(p.x, p.z)).map((p) => ({ x: p.x, z: p.z, icon: '🌀', name: '마을 포탈' })),
     ...OASES.map((o) => ({ x: o.x, z: o.z, icon: '🌴', name: o.name })),
     ...DESERT_BOSSES.map((b) => ({ x: b.x, z: b.z, icon: '👑', name: MONSTERS[b.kind].name })),
     { x: PYRAMID.x, z: PYRAMID.z, icon: '🔺', name: '모래 피라미드' },
@@ -292,10 +331,22 @@ const MARKS = {
     { x: CAMP.x, z: CAMP.z, icon: '⛺', name: '천막촌' },
     { x: TEMPLE.x, z: TEMPLE.z, icon: '🏛️', name: '무너진 신전' },
   ],
+  mount: [
+    ...PORTALS.filter((p) => inMount(p.x, p.z)).map((p) => ({ x: p.x, z: p.z, icon: '🌀', name: '마을 포탈' })),
+    ...RESTS.map((o) => ({ x: o.x, z: o.z, icon: '🔥', name: o.name })),
+    ...MOUNT_BOSSES.map((b) => ({ x: b.x, z: b.z, icon: '👑', name: MONSTERS[b.kind].name })),
+    ...gates('mount'),
+    { x: LAKE.x, z: LAKE.z, icon: '🧊', name: '거울 얼음 호수' },
+    { x: SUMMIT.x, z: SUMMIT.z, icon: '🚩', name: '꼭대기 눈밭' },
+    { x: FALLS.x, z: FALLS.z + 4, icon: '❄️', name: '얼어붙은 폭포' },
+    { x: BIG_BONES.x, z: BIG_BONES.z, icon: '🦴', name: '얼음에 갇힌 큰 뼈' },
+    { x: ICE_BRIDGE.x, z: CREVASSE.z, icon: '🪧', name: '출렁다리' },
+    { x: ICE_GATE.x, z: ICE_GATE.z, icon: '🚪', name: '얼음 문' },
+  ],
   arena: [],
 };
-const EDGE = { village: '#78bee6', field: '#5f9655', forest: '#466e42', swamp: '#4a5a44', desert: '#be9664', arena: '#7fb865' }; // 배경 그림 밖 (작은 지도가 나를 따라갈 때)
-const TITLE = { village: '마을 지도', field: '들판 지도', forest: '깊은 숲 지도', swamp: '안개 늪 지도', desert: '사막 지도', arena: '대결장 지도' };
+const EDGE = { village: '#78bee6', field: '#5f9655', forest: '#466e42', swamp: '#4a5a44', desert: '#be9664', mount: '#96a4ba', arena: '#7fb865' }; // 배경 그림 밖 (작은 지도가 나를 따라갈 때)
+const TITLE = { village: '마을 지도', field: '들판 지도', forest: '깊은 숲 지도', swamp: '안개 늪 지도', desert: '사막 지도', mount: '설산 지도', arena: '대결장 지도' };
 const EMOJI = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 const ZOOM = 48; // 작은 지도: 나를 가운데 두고 이만큼(m)까지 (마을 전체는 큰 지도로)
 const MIST_CLEAR = 10, MIST_FAR = 34; // 안개 늪 지도: 내 둘레 이만큼(m)은 조금 보이고, 이만큼 멀어지면 거의 안개
@@ -382,6 +433,7 @@ export function createMinimap(canvas) {
     forest: { key: 'forest', make: drawForestBackground, x: FOREST_MID.x, z: FOREST_MID.z, range: FOREST_RANGE },
     swamp: { key: 'swamp', make: () => softened(drawSwampBackground()), x: SWAMP_MID.x, z: SWAMP_MID.z, range: SWAMP_RANGE },
     desert: { key: 'desert', make: drawDesertBackground, x: DESERT_MID.x, z: DESERT_MID.z, range: DESERT_RANGE },
+    mount: { key: 'mount', make: drawMountBackground, x: MOUNT_MID.x, z: MOUNT_MID.z, range: MOUNT_RANGE },
     arena: { key: 'arena', make: () => drawArenaBackground('field'), x: 0, z: ARENA.z, range: ARENA_RANGE }, // x 는 내가 선 대결장 자리
     arenaCave: { key: 'arena', make: () => drawArenaBackground('cave'), x: 0, z: ARENA.z, range: ARENA_RANGE },
   };
@@ -389,7 +441,7 @@ export function createMinimap(canvas) {
   const idle = window.requestIdleCallback ?? setTimeout;
   idle(() => { bgOf(maps.village); idle(() => bgOf(maps.field)); });
   const ctx = canvas.getContext('2d');
-  const mapOf = (x, z) => (inForest(x, z) ? maps.forest : inSwamp(x, z) ? maps.swamp : inDesert(x, z) ? maps.desert : inField(x, z) ? maps.field : maps.village);
+  const mapOf = (x, z) => (inForest(x, z) ? maps.forest : inSwamp(x, z) ? maps.swamp : inDesert(x, z) ? maps.desert : inMount(x, z) ? maps.mount : inField(x, z) ? maps.field : maps.village);
 
   const spreads = new Map(); // 지도판(작은·큰) → 떼어 놓은 아이콘 자리
   // 지도 한 장 그리기: (cx, cz) 를 가운데에 view(m) 까지, yaw 만큼 돌려서. 아이콘·이름은 늘 똑바로 선다

@@ -28,6 +28,14 @@ import { createUreong } from './ureong.js';
 import { createMulpul } from './mulpul.js';
 import { createYeou } from './yeou.js';
 import { createJeongal } from './jeongal.js';
+import { createTokki } from './tokki.js';
+import { createBunpil } from './bunpil.js';
+import { createAlpaka } from './alpaka.js';
+import { createDambi } from './dambi.js';
+import { createPenggwin } from './penggwin.js';
+import { createBada } from './bada.js';
+import { createWonsung } from './wonsung.js';
+import { createDurumi } from './durumi.js';
 import { createSeonin } from './seonin.js';
 import { createTtat } from './ttat.js';
 import { createDomabaem } from './domabaem.js';
@@ -113,6 +121,16 @@ const KINDS = {
   jeongal: { create: createJeongal, r: 0.045, special: 'draw', temper: 'neutral', size: 1.2, shadow: [1.2, 1.2] }, // 컴퍼스 전갈: 다리·집게를 벌려 넓적
   seonin: { create: createSeonin, r: 0.034, special: 'bloom', temper: 'neutral', size: 1.2, shadow: [0.9, 0.9] }, // 선인장 연필꽂이: 통이 둥긂 (size 를 바꾸면 seonin.js S 도)
   ttat: { create: createTtat, r: 0.034, special: 'sip', temper: 'neutral', size: 1.2, shadow: [0.8, 1.2] }, // 스포이트 땃쥐
+  // 눈꽃 설산 자작나무 눈밭 (shared/mountain.js MOUNT_MOBS)
+  tokki: { create: createTokki, r: 0.034, special: 'sniff', temper: 'neutral', size: 1.2, shadow: [0.8, 1.1] }, // 수정테이프 눈토끼
+  bunpil: { create: createBunpil, r: 0.034, special: 'peck', temper: 'neutral', size: 1.2, shadow: [0.8, 0.9] }, // 분필 딱따구리: 두 발로 섬
+  alpaka: { create: createAlpaka, r: 0.042, special: 'chew', temper: 'neutral', size: 1.35, shadow: [0.9, 1.3] }, // 털실 알파카: 크고 단단함
+  // 설산 거울 얼음 호수
+  penggwin: { create: createPenggwin, r: 0.032, special: 'flap', temper: 'neutral', size: 1.2 }, // 실내화 펭귄
+  bada: { create: createBada, r: 0.05, special: 'yawn', temper: 'neutral', size: 1.45, shadow: [1.0, 1.5] }, // 말굽자석 바다코끼리: 듬직하고 길다
+  wonsung: { create: createWonsung, r: 0.036, special: 'soak', temper: 'neutral', size: 1.3 }, // 알코올램프 원숭이
+  durumi: { create: createDurumi, r: 0.034, special: 'preen', temper: 'neutral', size: 1.15, shadow: [0.8, 1.1] }, // 트라이앵글 두루미
+  dambi: { create: createDambi, r: 0.034, special: 'stand', temper: 'neutral', size: 1.2, shadow: [0.7, 1.4] }, // 온도계 담비: 앞뒤로 길쭉
   // 모래바람 사막 붉은 바위 골짜기
   domabaem: { create: createDomabaem, r: 0.034, special: 'fan', temper: 'neutral', size: 1.25, shadow: [0.9, 1.2] }, // 색종이 도마뱀: 두 발로 섬
   sapo: { create: createSapo, r: 0.045, special: 'peek', temper: 'neutral', size: 1.35, shadow: [1.5, 1.0] }, // 사포 가오리: 날개가 옆으로 넓적
@@ -243,6 +261,9 @@ const SHADOW_MAT = new THREE.MeshBasicMaterial({
 });
 const SAND_SHADOW = SHADOW_MAT.clone(); // 사막 몬스터: 풀밭용 초록빛 그림자 대신 갈색
 SAND_SHADOW.color.set(0x5a3c18);
+const SNOW_SHADOW = SHADOW_MAT.clone(); // 설산 몬스터: 눈 위에서는 푸르스름한 그림자
+SNOW_SHADOW.color.set(0x3a5670);
+const SNOW_KINDS = new Set(['tokki', 'bunpil', 'alpaka', 'dambi', 'penggwin', 'bada', 'wonsung', 'durumi']);
 const SAND_KINDS = new Set(['yeou', 'jeongal', 'seonin', 'ttat', 'domabaem', 'sapo', 'doksuri', 'sanyang', 'kobeura', 'soettong', 'jakal', 'mira']);
 const BLOB_R = 0.45; // blobGeometry 반지름 (m)
 const BLEND = 0.18; // 동작이 바뀔 때 앞 자세에서 새 동작으로 이만큼(초)에 걸쳐 스르륵 넘어감 (물구나무 → 맞음처럼 자세가 툭 튀지 않게)
@@ -547,6 +568,7 @@ const TAU = Math.PI * 2;
 // pen: 사육장에서 기르는 몬스터 (늘 순하고, 나들이·합동 모션을 하지 않아 울타리 안 제자리에 머문다)
 // roam(d): 걸은 거리 d(m) → 있을 자리. 주면 빙 도는 길 대신 이 길로 (모든 화면에서 같음)
 // stay: 나는 종류도 나들이(멀리 날아가 앉았다 오기)를 떠나지 않는다 (들판 던전: 자기 구역을 떠나지 않게)
+// horde: 몬스터 러시의 떼. 거리·바라보는 쪽과 상관없이 가까운 학생에게 달려들고, 제 자리에서 멀어져도 돌아가지 않는다
 // hpMul: 체력 배수 (던전 정예·함께 들어간 사람 수) · grow: 크기 배수 (던전 정예)
 // onSlow(초, 알림) · onStun(초, 알림) · onPush(x, z, m, 알림): 숲 몬스터 스킬에 내 캐릭터가 느려짐 · 기절 · 밀려남(음수면 끌려옴) (monskill.js)
 // 같은 종류 몬스터는 묶은 모양이 꼭짓점까지 똑같다: 처음 것을 함께 써서 그래픽 장치에 한 벌만 올린다 (한 마리 평균 0.44MB, 들판 96마리면 42MB였다).
@@ -571,6 +593,8 @@ function shareBatches(kind, batches) {
       g.userData.shared = true;
       list.push(g);
       // 먼 거리용 가벼운 모양 (main.js 가 BODY_FAR 밖에서 바꿔 끼움): 함께 쓰는 모양에만 한 번 만들어 둔다. 속성을 원래 모양과 함께 쓰므로 이것도 치우지 않는다
+      // 외곽선도 성긴 모양을 만들어 둔다 (main.js 가 LINE_LO 밖에서 바꿔 끼움): 곁에 온 하악냥 한 마리가 몸 2.0만 + 외곽선 1.9만 삼각형이었다 (2027-01-01). 몸을 감싼 얇은 껍데기라 칸을 더 작게 (character.js 와 같다)
+      if (mesh.userData.isOutline && g.index && !NO_LOD.has(kind)) { const lo = lodGeometry(g, 0.4, false, 1 / 8, true) ?? lodGeometry(g, 0.4, false, 1 / 4, true); if (lo) { lo.userData.shared = true; g.userData.lo = lo; } }
       if (!mesh.userData.isOutline && g.index && !NO_LOD.has(kind)) { const lo = lodGeometry(g, 0.4, !!mesh.material.map, 1 / 4); /* 1/4: 묶음이 부품마다 제 자리 기준이라 묶음 크기가 부품 하나만 하다 */ if (lo) { lo.userData.shared = true; g.userData.lo = lo; } }
     }
     const lo = mesh.geometry.userData.lo;
@@ -646,7 +670,7 @@ export function monsterStill(kind) {
   disposeTree(mon.root);
   return out;
 }
-export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z, r: R = 3.0, phase = 0, kind = 'nalgae', lv, temper, onAttack, prey, onSwat, perches = null, blocked: blockedAt = () => false, pen = false, stay = false, hpMul = 1, grow = 1, onSlow, onStun, onPush, onStatus, roam = null } = {}) {
+export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z, r: R = 3.0, phase = 0, kind = 'nalgae', lv, temper, onAttack, prey, onSwat, perches = null, blocked: blockedAt = () => false, pen = false, stay = false, hpMul = 1, horde = false, grow = 1, onSlow, onStun, onPush, onStatus, roam = null } = {}) {
   const f = { x, z };
   const K = KINDS[kind];
   const STATS = monsterStats(kind, lv); // 레벨·체력·공격력·방어력·회피·치명타 (lv 가 없으면 그 종류의 기본 레벨)
@@ -751,7 +775,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   mon.root.position.set(x, 0, z); // 첫 움직임 전에도 제자리로: (0, 0) 에 두면 들판에서 접속해 마을로 온 첫 장면에 58마리가 다 눈앞에 있는 줄 알고 한꺼번에 그렸다
   scene.add(mon.root);
   // 발밑 그림자: 몬스터와 함께 숨고 함께 돈다 (root 가 S배 커져 있으므로 그만큼 나눠서)
-  const shadow = new THREE.Mesh(blobGeometry, SAND_KINDS.has(kind) ? SAND_SHADOW : SHADOW_MAT);
+  const shadow = new THREE.Mesh(blobGeometry, SAND_KINDS.has(kind) ? SAND_SHADOW : SNOW_KINDS.has(kind) ? SNOW_SHADOW : SHADOW_MAT);
   shadow.name = '그림자';
   shadow.renderOrder = 1;
   shadow.position.y = 0.004 / S;
@@ -1621,7 +1645,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       if (alertLeft > 0 && !busy && !trip && !angry) mode = 'alert'; // 은신한 학생에게 맞음: 누가 때렸는지 몰라 두리번 (그동안은 다른 학생도 노리지 않음)
       else if (busy || !me || trip) mode = 'route'; // 나들이 중엔 사람을 봐도 다녀와서 (깍깍이도 날아가는 동안은 안 덤빔)
       // 방금 맞았으면(ANGRY_MEMORY 초 안) 멀리서 쏜 학생이라도 거리와 상관없이 쫓아감 (제 길에서 ANGRY_LEASH 넘게는 안 감)
-      else if (hostile && ((angry && sinceHit < ANGRY_MEMORY) || (Math.hypot(me.x - tx, me.z - tz) < ZONE && (mode === 'chase' || mode === 'rage' || angry ? near < CHASE_LOSE : near < AGGRO_SIGHT)))) {
+      else if (hostile && ((angry && sinceHit < ANGRY_MEMORY) || (horde || (Math.hypot(me.x - tx, me.z - tz) < ZONE && (mode === 'chase' || mode === 'rage' || angry ? near < CHASE_LOSE : near < AGGRO_SIGHT))))) {
         if (!targeting) {
           // 처음 공격 대상으로 알아챔: 멈춰서 '화남!' 하고 나서 쫓아옴 (쫓다가 맞은 뒤에는 바로 다시 쫓음)
           targeting = true;
@@ -1681,7 +1705,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
         if (busy) { if (trip) stopTrip(); if (self.duo) endDuo(self.duo); } // 맞으면 나들이·합동 그만
         if (kind === 'gugu' && self.duo?.type === 'shoo' && self.duo.go && !self.duo.fled) shooed(self.duo); // 깍깍이가 덤빔
         // 나들이가 끝났는데(trip 없음) 'trip' 으로 남으면 runTrip 이 죽어 화면이 통째로 멈춘다 (따르는 화면은 위에서 mode 를 다시 정하지 않음)
-        mode = trip ? 'trip' : mode === 'trip' || (kind === 'gugu' && !angry && mode !== 'alert') ? 'route' : mode; // 깍깍이는 나들이가 아니면 쫓기·화남 그대로 · 구구도 맞아서 화났으면 쫓아옴
+        mode = trip ? 'trip' : mode === 'trip' || (kind === 'gugu' && !angry && !horde && mode !== 'alert') ? 'route' : mode; // 러시의 떼(horde)는 구구도 먼저 덤빈다 · 깍깍이는 나들이가 아니면 쫓기·화남 그대로 · 구구도 맞아서 화났으면 쫓아옴
       } else if (self.duo) {
         if (!busy && (mode === 'route' || mode === 'duo')) mode = 'duo';
         else { endDuo(self.duo); if (mode === 'duo') mode = 'route'; }
@@ -1733,7 +1757,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
       for (const m of FADING) m.fade();
       if (mode !== 'chase') { path = null; detour = 0; chaseStuck = 0; } // 다시 쫓기 시작하면 길을 새로 찾는다
       // 제 길에서 너무 멀어지면 그만두고 돌아감
-      if (!follow && (mode === 'flee' || mode === 'chase' || mode === 'rage') && Math.hypot(tx - px, tz - pz) > (angry || mode === 'flee' ? ANGRY_LEASH : LEASH)) {
+      if (!follow && (mode === 'flee' || mode === 'chase' || mode === 'rage') && !horde && Math.hypot(tx - px, tz - pz) > (angry || mode === 'flee' ? ANGRY_LEASH : LEASH)) {
         if (taunted) ctx?.freeTaunt?.(); // 제 길에서 너무 멀어지면 도발도 풀린다
         mode = 'route';
         angry = false;

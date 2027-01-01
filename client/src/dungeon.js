@@ -28,6 +28,8 @@ const LOOKS = {
   gaemi: { grassA: 0xe8cc90, grassB: 0xd9b877, forest: 0x7d5a3e, dirt: 0xc79f64, sun: 0xf3dda6, cave: 0xc79452, tint: [0xe8cc90, 0xc9b392, 0xf2d488, 0xd9a878, 0xe6c47c, 0xf2d488, 0xd2bc98, 0xdcb06a], autumn: 0 },
   // 모래 피라미드: 다듬은 사암 바닥 · 붉은 돌길 · 서쪽 무덤은 달빛(푸른 잿빛), 동쪽 무덤은 햇빛(노랑), 보물 방은 금빛
   parao: { grassA: 0xe9cf9c, grassB: 0xdcbd86, forest: 0x8a6842, dirt: 0xcf9f6a, sun: 0xf6e2b0, cave: 0xd9a24a, tint: [0xe9cf9c, 0xcdb084, 0xe6d2a8, 0xa9b4c8, 0xf6dc94, 0xf0cc6a, 0xe6bd78], autumn: 0 },
+  // 김 서린 온천 굴: 눈 덮인 바닥 · 둘레는 푸른 잿빛 바위 · 얼음방은 하늘빛, 찬물 방은 푸름, 뜨거운 김 방은 살굿빛, 온천탕은 따뜻한 돌빛
+  oncheon: { grassA: 0xe6eef4, grassB: 0xd3e0ea, forest: 0x6f8096, dirt: 0xb9c6d2, sun: 0xeef6fb, cave: 0x8fa3b8, tint: [0xe6eef4, 0xdbe8f1, 0xc9e6f5, 0xb9d3ea, 0xf1d9cc, 0xe3dcd6, 0xe9d6c2], autumn: 0 },
   eomgom: { grassA: 0x86b48e, grassB: 0x6f9f80, forest: 0x35513f, dirt: 0xa08c68, sun: 0xa9d6b2, cave: 0x6e5a45, tint: [0x8fbf98, 0x7aae8c, 0x7cbaa8, 0x8a9e7a, 0x93a87a, 0x5f8468, 0x5f8468, 0x5f8468, 0x6f9172], autumn: 0, dark: 0.2 },
 };
 const lookOf = (D) => {
@@ -487,7 +489,7 @@ function* buildSlot(group, k, kind) {
   yield;
   const gates = D.links.map((L) => {
     if (!L.need && !L.way) return null; // 문이 없는 길
-    const m = D.water ? buildBridge(L, sx, L.b === D.bossZone, group) : L.way ? buildLog(L, sx) : D.rock ? (D.tomb ? buildTombGate : buildStoneGate)(L, sx) : buildGate(L, sx);
+    const m = D.water ? buildBridge(L, sx, L.b === D.bossZone, group) : L.way ? buildLog(L, sx) : D.rock ? (D.tomb ? buildTombGate : buildStoneGate)(L, sx, D) : buildGate(L, sx);
     group.add(m);
     return { m, open: false, t: 0, rise: !!D.water }; // 0번 문(입구 → 1구역)도 출발 전에는 닫혀 있다
   });
@@ -700,6 +702,7 @@ export function createDungeon({ scene, maps, onPick, onBack, onGo, onJoin, onLea
     // 탈출 포탈 (보스를 쓰러뜨린 판에서만, 아니면 null)
     get clearPortal() { const st = mine(); return st && st[2].has(DUNGEONS[st[6]].boss) ? dgClearPortal(slot, st[6]) : null; },
     get menuOpen() { return !menu.classList.contains('hidden'); },
+    iceAt(x, z) { return !!cur()?.traps?.iceAt(x, z); }, // 얼음 바닥 방의 미끄러운 자리 (dungeon-traps.js)
     // ctx: 방 기믹이 쓰는 것 (dungeon-traps.js update): 같은 칸 학생들 · 몬스터 · 내 캐릭터에게 하는 일
     update(t, dt, me, ctx = null) {
       for (const g of entries) g.update(t);

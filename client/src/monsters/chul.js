@@ -568,7 +568,7 @@ const BITE_REACH = 1.3; // 몸 가장자리에서 이만큼 안이면 물기
 const SLAM_R = 3.2; // 내려찍기 충격이 닿는 둘레 (가운데에서)
 const REGEN = 0.06; // 제자리로 돌아가거나 쉬는 동안 1초에 최대 체력의 이만큼 참
 const SLEEP_AFTER = 15; // 이만큼(초) 싸우지 않으면 다시 잠
-const RESPAWN = 120; // 쓰러진 뒤 다시 나타나기까지 (초)
+const RESPAWN = 150; // 쓰러진 뒤 다시 나타나기까지 (초) · 2026-12-31 120 → 150: 경험치를 20% 올린 만큼
 const PHASE_HP = 0.3; // 체력이 이만큼 아래로 떨어지면 화난 단계 (찌그러짐·더 빨라짐)
 const SPILL_UP = 2.2; // 쏟은 졸개 모형이 벌떡 일어나 진짜 몬스터로 바뀌는 때 (쏟기 시작부터 초, 하나마다 0.15초씩 늦게)
 const FLINCH_GUARD = 3; // 한 번 움찔한 뒤 이 동안은 맞아도 움찔하지 않음 (보스라 잘 안 밀림)
@@ -618,8 +618,9 @@ function arenaRing(cx, cz, R) {
 // x, z: 제자리 (자는 곳) · r: 싸움터 반지름 · summon(kind, x, z, lv) → 불러낸 몬스터 · unsummon(m): 치움
 // id: 모두의 화면에서 같은 보스를 가리키는 이름 (피해를 서버로 나눠 맞추고 기여도를 셀 때 씀)
 // onSpill(종류 번호 셋) → 서버에 알렸으면 true (그때는 서버가 전해 줄 때 spill 로 쏟는다)
-export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARENA = 10, lv, onAttack, blocked = () => false, summon, unsummon, heading: HOME_HEAD = 0 } = {}) {
+export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARENA = 10, lv, hpMul = 1, onAttack, blocked = () => false, summon, unsummon, heading: HOME_HEAD = 0 } = {}) {
   const STATS = monsterStats('chul', lv);
+  if (hpMul !== 1) STATS.hp = Math.round(STATS.hp * hpMul); // 지하 던전: 체력 배수 (shared/abyss.js abyssMobHp)
   const P = makeChulBody({ line: CHUL_LINE / BOSS_SIZE, minions: [0, 1, 2].map(() => CHUL_MINIONS[Math.floor(Math.random() * 3)]) });
   P.game = true;
   const root = new THREE.Group();

@@ -456,8 +456,8 @@ assert.ok(DG_FEE.every((row, k) => row.length === DG_DIFFS.length && row.every((
 console.log('dungeon.check (입장료): ok');
 
 // 닫힌 던전(사막)은 '모든 던전' 칭호에 안 들어간다: 아직 못 들어가는 곳 때문에 칭호를 못 받는 일이 없게
-import { dgOpenKinds, DESERT_READY } from './dungeon.js';
-assert.deepEqual(dgOpenKinds(), DESERT_READY ? ALL_DG.map((_, i) => i) : [0, 1, 2]);
+import { dgOpenKinds, DESERT_READY, MOUNT_READY } from './dungeon.js';
+assert.deepEqual(dgOpenKinds(), ALL_DG.map((_, i) => i).filter((i) => (ALL_DG[i].gate.map !== 'desert' || DESERT_READY) && (ALL_DG[i].gate.map !== 'mount' || MOUNT_READY))); // 닫힌 지역의 던전은 빠진다
 console.log('dungeon.check (열린 던전): ok');
 
 // 받는 피해 (HURT_ALL, 2026-12-29): 입장 레벨에 그 레벨 방어구를 다 입으면 어느 직업이든 던전 몬스터 보통 공격을 세 대, 보스 보통 공격을 두 대는 버틴다

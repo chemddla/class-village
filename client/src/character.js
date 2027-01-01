@@ -7,6 +7,8 @@ import { createVillager, PRESETS } from './villager/villager.js';
 import { ACTIONS, SHAKE, BOBBER, MOVE, bowDrawn, DIVE, EAT_MOUTH, eatReach } from './villager/actions.js';
 import { RIDE } from './villager/camel-actions.js';
 import { makeCamel } from './camel.js';
+import { SLEDDING } from './villager/sled-actions.js';
+import { makeSled } from './sled.js';
 import { NINJA_JUMP, NINJA_DIVE } from './villager/ninja-actions.js';
 import { GREAT_SLASH3C } from './villager/great-actions.js';
 import { syncToon, mergeOutlines, mergeMeshes, mergeSkinned, batchRigid, addOutline, lodGeometry, shareArrays } from './villager/toon.js';
@@ -131,7 +133,7 @@ function lerpAngle(a, b, t) {
   return a + d * t;
 }
 
-const BASE = { [ANIM.CAMEL]: 'camelRide', [ANIM.IDLE]: 'idle', [ANIM.WALK]: 'walk', [ANIM.RUN]: 'run', [ANIM.CROUCH]: 'crouch', [ANIM.CROUCH_WALK]: 'crouchWalk', [ANIM.SIT_STRETCH]: 'sit', [ANIM.SIT_YAWN]: 'sit', [ANIM.SIT_DOZE]: 'sit' }; // 앉은 기지개·하품·졸기가 끝나면 걸터앉은 채로 (일어서지 않게)
+const BASE = { [ANIM.CAMEL]: 'camelRide', [ANIM.SLED]: 'sledRide', [ANIM.IDLE]: 'idle', [ANIM.WALK]: 'walk', [ANIM.RUN]: 'run', [ANIM.CROUCH]: 'crouch', [ANIM.CROUCH_WALK]: 'crouchWalk', [ANIM.SIT_STRETCH]: 'sit', [ANIM.SIT_YAWN]: 'sit', [ANIM.SIT_DOZE]: 'sit' }; // 앉은 기지개·하품·졸기가 끝나면 걸터앉은 채로 (일어서지 않게)
 // 잠깐 하는 동작: 번호 → 주민 액션 이름. 길이는 일회성은 액션 길이, 반복형은 정해 둔 시간
 const ACTS = {
   [ANIM.WAVE]: 'wave', [ANIM.JUMP]: 'jump', [ANIM.FLIP]: 'flip', [ANIM.CHEER]: 'cheer', [ANIM.SURPRISE]: 'hit', [ANIM.HURT]: 'hurt', [ANIM.DIG]: 'dig', [ANIM.FILL]: 'fill', [ANIM.ANGRY]: 'angry', [ANIM.FAINT]: 'faint', [ANIM.CUFFED]: 'cuffed', [ANIM.FOSSIL_SHOW]: 'fossilShow', [ANIM.EAT]: 'eat', [ANIM.DRINK]: 'drink', [ANIM.SIT]: 'sit', [ANIM.SIT_DOWN]: 'sitDown', [ANIM.SIT_EAT]: 'sitEat', [ANIM.SIT_DRINK]: 'sitDrink', [ANIM.SIT_STRAW]: 'sitStraw', [ANIM.SIT_READ]: 'sitRead', [ANIM.WATER]: 'water', [ANIM.SLING]: 'slingshot', [ANIM.SLING_AIM]: 'slingAim', [ANIM.SLING_SHOT]: 'slingRelease',
@@ -521,6 +523,7 @@ export class Character {
     this.body.scale.set(1, 1, 1);
     this.body.updateMatrixWorld(true);
     this.updateCamel(dt);
+    this.updateSled(dt);
     this.villager.update(this.time, dt);
     this.aura.update(this.villager.rig, weaponMagic(this.mg, this.villager.state.equipment), this.time); // 속성을 부여한 무기의 색 (client/src/enh-aura.js)
     this.body.scale.copy(this.sq);
@@ -574,6 +577,26 @@ export class Character {
       this.camelDust = 0.16;
       const r = this.root.rotation.y;
       FX.burst('dust', 2, this.x - Math.sin(r) * 0.5, this.groundY + 0.05, this.z - Math.cos(r) * 0.5, { floor: this.groundY, power: 0.7, dir: [-Math.sin(r), -Math.cos(r)], spread: 0.7 });
+    }
+  }
+
+  // 설산 썰매를 타고 있는 동안(ANIM.SLED) 엉덩이 밑에 썰매를 둔다. 미끄러지면 뒤로 눈이 날린다
+  updateSled(dt) {
+    const on = this.anim === ANIM.SLED;
+    if (on !== !!this.sled?.group.parent) {
+      if (on) { this.sled ??= makeSled(true); this.sled.k = 0; this.sledYaw = this.root.rotation.y; this.root.add(this.sled.group); } else this.sled.group.removeFromParent();
+      this.shadow.visible = !on;
+      if (this.root.visible) FX.burst('snowpuff', 12, this.x, this.groundY + 0.1, this.z, { floor: this.groundY, ring: true, power: 1 });
+    }
+    if (!on) return;
+    const r = this.root.rotation.y, turn = Math.atan2(Math.sin(r - this.sledYaw), Math.cos(r - this.sledYaw)); // 도는 쪽으로 몸을 기울인다
+    this.sledYaw = r;
+    this.sled.step(this.speed, dt, dt > 0 ? Math.max(-1, Math.min(1, turn / dt / 3)) : 0);
+    SLEDDING.k = this.sled.k;
+    SLEDDING.lean = this.sled.lean;
+    if (this.speed > 3 && this.root.visible && (this.sledDust = (this.sledDust ?? 0) - dt) <= 0) {
+      this.sledDust = 0.1;
+      FX.burst('snowpuff', 2, this.x - Math.sin(r) * 0.6, this.groundY + 0.05, this.z - Math.cos(r) * 0.6, { floor: this.groundY, power: 0.7, dir: [-Math.sin(r), -Math.cos(r)], spread: 0.7 });
     }
   }
 

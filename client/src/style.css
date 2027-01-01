@@ -362,6 +362,34 @@ body:has(#dgHud:not(.hidden)) #toast { top: 70px; } /* 던전에서는 안내 �
 }
 #dgHud b { color: #a8620a; font-size: 17px; }
 #dgHud i { font-style: normal; background: #f3e4c2; border-radius: 999px; padding: 1px 8px; margin-right: 6px; }
+/* 몬스터 러시: 위쪽 라운드 줄 (던전 안내 줄과 같은 자리·모양) · 출발 단추 (화면 아래 가운데) */
+#rushHud { position: fixed; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 4; pointer-events: none; padding: 6px 16px; font-weight: 700; font-size: 15px; white-space: nowrap; }
+#rushHud b { color: #a8620a; font-size: 17px; }
+#rushHud i { font-style: normal; background: #f3e4c2; border-radius: 999px; padding: 1px 8px; margin-right: 6px; }
+body:has(#rushHud:not(.hidden)) #toast { top: 70px; }
+@media (min-width: 601px) and (max-width: 1130px) {
+  body:has(#rushHud:not(.hidden)) #toast { top: 118px; }
+  #rushHud { left: 250px; right: 96px; top: 56px; transform: none; white-space: normal; text-align: center; }
+}
+#rushStart { left: 50%; bottom: max(150px, calc(env(safe-area-inset-bottom) + 150px)); transform: translateX(-50%); padding: 10px 14px; display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 5; }
+#rushStart button { font-size: 20px; padding: 8px 34px 10px; background: var(--hot) var(--hatch); color: var(--line); }
+.rush-rank { margin: 0; padding: 6px 10px; list-style: none; counter-reset: rk; background: #f3e4c2; border-radius: 10px; font-size: 13px; max-height: 150px; overflow-y: auto; }
+.rush-rank li { display: flex; justify-content: space-between; gap: 8px; padding: 1px 0; counter-increment: rk; }
+.rush-rank li span::before { content: counter(rk) '위  '; opacity: 0.6; }
+.rush-rank li.none { justify-content: center; opacity: 0.7; }
+.rush-rank li.none span::before { content: none; }
+.rush-rank .rush-cat svg { width: 14px; height: 14px; vertical-align: -2px; }
+#rushResult { z-index: 14; }
+#rushResult .rush-big { font-size: 15px; opacity: 1; }
+#rushResult .rush-big b { font-size: 26px; color: #a8620a; }
+#rushResult .rush-big i { font-style: normal; background: var(--hot); border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 700; }
+#rushResult ul { margin: 0 0 4px; padding: 6px 10px; list-style: none; background: #f3e4c2; border-radius: 10px; font-size: 14px; }
+#rushResult li { display: flex; align-items: center; gap: 6px; }
+#rushResult li b { margin-left: auto; }
+#rushResult .rush-it svg { width: 22px; height: 22px; display: block; }
+#rushStart .rush-merc { font-size: 13px; padding: 4px 14px 6px; margin-top: 6px; background: #f3e4c2; color: var(--line); }
+#rushStart .rush-merc.on { background: #cfe8b5; }
+#rushStart small { opacity: 0.75; font-size: 12px; }
 /* 스핑크스의 수수께끼: 문제 · 남은 시간 · 답 셋 (발판과 같은 색) (client/src/monsters/bossgimmick.js) */
 #quizHud { position: fixed; left: 50%; top: calc(max(12px, env(safe-area-inset-top)) + 44px); transform: translateX(-50%); z-index: 5; pointer-events: none;
   box-sizing: border-box; width: max-content; max-width: min(560px, calc(100% - 24px)); padding: 10px 18px 12px; text-align: center; font-weight: 700; }
@@ -389,17 +417,17 @@ body:has(#quizHud:not(.hidden)) #toast { top: calc(max(12px, env(safe-area-inset
 #dgGo { left: 50%; bottom: 140px; transform: translateX(-50%); padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; align-items: center; }
 #dgGo button { background: var(--go) var(--hatch); color: var(--line); font-size: 18px; padding: 10px 28px; }
 #dgGo span { font-size: 12px; opacity: 0.75; }
-#dgAsk { left: 50%; top: 120px; transform: translateX(-50%); padding: 12px 16px; width: min(320px, calc(100% - 32px)); }
-#dgAsk p { margin: 0 0 10px; font-weight: 700; font-size: 14px; }
-#dgAsk div { display: flex; gap: 8px; justify-content: center; }
-#dgAsk button[data-act="yes"] { background: var(--go) var(--hatch); color: var(--line); }
-#dgMenu, #raceMenu { left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 16px; width: min(320px, calc(100% - 32px)); display: flex; flex-direction: column; gap: 8px; z-index: 13; }
-#dgMenu h3, #raceMenu h3 { margin: 0; font-size: 18px; }
-#dgMenu p, #raceMenu p { margin: 0 0 4px; font-size: 13px; opacity: 0.8; }
-#dgMenu .dg-leave, #raceMenu .dg-leave { background: var(--hot) var(--hatch); color: var(--line); }
-#dgMenuBtn, #raceMenuBtn { right: 96px; top: max(59px, calc(env(safe-area-inset-top) + 47px)); /* 메뉴 단추 왼쪽 (아래로는 일일·레이드 단추와 가방 창) */ border: 0; background: none; box-shadow: none; z-index: 5; }
-#dgMenuBtn button, #raceMenuBtn button { font-size: 13px; padding: 5px 12px 7px; }
-@media (max-width: 560px) { #dgMenuBtn, #raceMenuBtn { right: 12px; top: max(194px, calc(env(safe-area-inset-top) + 182px)); } } /* 왼쪽 자리가 없어 레이드 단추 아래로 */
+#dgAsk, #rushAsk { left: 50%; top: 120px; transform: translateX(-50%); padding: 12px 16px; width: min(320px, calc(100% - 32px)); }
+#dgAsk p, #rushAsk p { margin: 0 0 10px; font-weight: 700; font-size: 14px; }
+#dgAsk div, #rushAsk div { display: flex; gap: 8px; justify-content: center; }
+#dgAsk button[data-act="yes"], #rushAsk button[data-act="yes"] { background: var(--go) var(--hatch); color: var(--line); }
+#dgMenu, #raceMenu, #rushMenu, #rushLeave, #rushResult { left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 16px; width: min(320px, calc(100% - 32px)); display: flex; flex-direction: column; gap: 8px; z-index: 13; }
+#dgMenu h3, #raceMenu h3, #rushMenu h3, #rushLeave h3, #rushResult h3 { margin: 0; font-size: 18px; }
+#dgMenu p, #raceMenu p, #rushMenu p, #rushLeave p, #rushResult p { margin: 0 0 4px; font-size: 13px; opacity: 0.8; }
+#dgMenu .dg-leave, #raceMenu .dg-leave, #rushLeave .dg-leave { background: var(--hot) var(--hatch); color: var(--line); }
+#dgMenuBtn, #raceMenuBtn, #rushMenuBtn { right: 96px; top: max(59px, calc(env(safe-area-inset-top) + 47px)); /* 메뉴 단추 왼쪽 (아래로는 일일·레이드 단추와 가방 창) */ border: 0; background: none; box-shadow: none; z-index: 5; }
+#dgMenuBtn button, #raceMenuBtn button, #rushMenuBtn button { font-size: 13px; padding: 5px 12px 7px; }
+@media (max-width: 560px) { #dgMenuBtn, #raceMenuBtn, #rushMenuBtn { right: 12px; top: max(194px, calc(env(safe-area-inset-top) + 182px)); } } /* 왼쪽 자리가 없어 레이드 단추 아래로 */
 /* 여러 개 버리기 (가방에서 Shift + 누르기): 누른 칸 바로 아래에 뜬다 */
 #toss-box { position: fixed; z-index: 20; width: auto; padding: 10px 12px; font-size: 13px; }
 #toss-box p { margin: 0 0 6px; }
@@ -836,7 +864,7 @@ body.no-raid #menu #raid-btn { display: none; } /* 던전·경주장·대결장 
   #quick .weapon-cell { margin: 0 4px; }
   #quick .quick-key { display: none; }
   #chat { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 50px); }
-  #raceMenuBtn, #dgMenuBtn { right: 12px; top: 182px; } /* 레이드 단추 아래 */
+  #raceMenuBtn, #dgMenuBtn, #rushMenuBtn { right: 12px; top: 182px; } /* 레이드 단추 아래 */
 }
 .skill-name { font-weight: 800; font-size: 14px; }
 .skill-name small { color: var(--muted); font-weight: 700; font-size: 11px; margin-left: 2px; }

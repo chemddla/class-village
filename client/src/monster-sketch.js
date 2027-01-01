@@ -47,11 +47,22 @@ import { createKobeura, KOBEURA_MOTIONS } from './monsters/kobeura.js';
 import { createSoettong, SOETTONG_MOTIONS } from './monsters/soettong.js';
 import { createJakal, JAKAL_MOTIONS } from './monsters/jakal.js';
 import { createMira, MIRA_MOTIONS } from './monsters/mira.js';
+import { createTokki, TOKKI_MOTIONS } from './monsters/tokki.js';
+import { createBunpil, BUNPIL_MOTIONS } from './monsters/bunpil.js';
+import { createAlpaka, ALPAKA_MOTIONS } from './monsters/alpaka.js';
+import { createDambi, DAMBI_MOTIONS } from './monsters/dambi.js';
+import { createPenggwin, PENGGWIN_MOTIONS } from './monsters/penggwin.js';
+import { createBada, BADA_MOTIONS } from './monsters/bada.js';
+import { createWonsung, WONSUNG_MOTIONS } from './monsters/wonsung.js';
+import { createDurumi, DURUMI_MOTIONS } from './monsters/durumi.js';
 import { createGaemi, GAEMI_MOTIONS } from './monsters/gaemi.js';
 import { createSphinx, SPHINX_MOTIONS } from './monsters/sphinx.js';
 import { createParao, PARAO_MOTIONS } from './monsters/parao.js';
 import { createJulja, JULJA_MOTIONS } from './monsters/julja.js';
 import { createSorage, SORAGE_MOTIONS } from './monsters/sorage.js';
+import { createSilo, SILO_MOTIONS } from './monsters/silo.js';
+import { createIlgak, ILGAK_MOTIONS } from './monsters/ilgak.js';
+import { createOncheon, ONCHEON_MOTIONS } from './monsters/oncheon.js';
 import { createTapeFx } from './monsters/tapefx.js';
 import { createManyeon, MANYEON_MOTIONS } from './monsters/manyeon.js';
 import { createAkeo, AKEO_MOTIONS } from './monsters/akeo.js';
@@ -6265,10 +6276,21 @@ const SETS = {
   kobeura: { list: forestRow(createKobeura, KOBEURA_MOTIONS, 'peer'), title: '돋보기 코브라 점검 시안', link: '?set=kobeura', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 유적 Lv47
   soettong: { list: forestRow(createSoettong, SOETTONG_MOTIONS, 'polish'), title: '지우개 쇠똥구리 점검 시안', link: '?set=soettong', cols: 4, spacing: 0.8, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 유적 Lv48
   jakal: { list: forestRow(createJakal, JAKAL_MOTIONS, 'dust'), title: '석상 자칼 점검 시안', link: '?set=jakal', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 유적 Lv49
+  tokki: { list: forestRow(createTokki, TOKKI_MOTIONS, 'sniff'), title: '수정테이프 눈토끼 점검 시안', link: '?set=tokki', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 설산 자작나무 눈밭
+  bunpil: { list: forestRow(createBunpil, BUNPIL_MOTIONS, 'peck'), title: '분필 딱따구리 점검 시안', link: '?set=bunpil', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 설산 자작나무 눈밭
+  alpaka: { list: forestRow(createAlpaka, ALPAKA_MOTIONS, 'chew'), title: '털실 알파카 점검 시안', link: '?set=alpaka', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 설산 자작나무 눈밭
+  penggwin: { list: forestRow(createPenggwin, PENGGWIN_MOTIONS, 'flap'), title: '실내화 펭귄 점검 시안', link: '?set=penggwin', cols: 4, spacing: 0.8, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.7 }, // 설산 거울 얼음 호수
+  bada: { list: forestRow(createBada, BADA_MOTIONS, 'yawn'), title: '말굽자석 바다코끼리 점검 시안', link: '?set=bada', cols: 4, spacing: 0.8, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.7 }, // 설산 거울 얼음 호수
+  wonsung: { list: forestRow(createWonsung, WONSUNG_MOTIONS, 'soak'), title: '알코올램프 원숭이 점검 시안', link: '?set=wonsung', cols: 4, spacing: 0.8, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.7 }, // 설산 거울 얼음 호수
+  durumi: { list: forestRow(createDurumi, DURUMI_MOTIONS, 'preen'), title: '트라이앵글 두루미 점검 시안', link: '?set=durumi', cols: 4, spacing: 0.8, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.7 }, // 설산 거울 얼음 호수
+  dambi: { list: forestRow(createDambi, DAMBI_MOTIONS, 'stand'), title: '온도계 담비 점검 시안', link: '?set=dambi', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 설산 자작나무 눈밭
   mira: { list: forestRow(createMira, MIRA_MOTIONS, 'wrap'), title: '두루마리 미라냥 점검 시안', link: '?set=mira', cols: 4, spacing: 0.7, rowGap: 1.0, dist: 3.6, onlyFront: true, onlySpacing: 0.6 }, // 사막 유적 끝 Lv50
   ruins: { list: ruins, title: '잠든 유적 몬스터 시안', link: '?set=ruins', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 },
   canyon: { list: canyon, title: '붉은 바위 골짜기 몬스터 시안', link: '?set=canyon', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 },
   desert: { list: desert, title: '사막 어귀 몬스터 시안', link: '?set=desert', cols: 9, spacing: 0.5, rowGap: 0.9, dist: 4.4, onlyFront: true, onlySpacing: 0.6 },
+  oncheon: { list: forestRow(createOncheon, ONCHEON_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'splat', 'spray', 'quake', 'howl', 'phase', 'burst', 'down', 'last', 'hit', 'die']), title: '온천지기 원숭이 점검 시안', link: '?set=oncheon', cols: 4, spacing: 1.0, rowGap: 1.0, dist: 3.8, onlyFront: true, onlySpacing: 0.9 }, // 김 서린 온천 굴 보스
+  ilgak: { list: forestRow(createIlgak, ILGAK_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dive', 'splat', 'howl', 'phase', 'burst', 'down', 'hit', 'die']), title: '압정 일각고래 점검 시안', link: '?set=ilgak', cols: 4, spacing: 1.0, rowGap: 1.0, dist: 3.8, onlyFront: true, onlySpacing: 0.9 }, // 설산 얼음 호수 필드보스 Lv56
+  silo: { list: forestRow(createSilo, SILO_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'quake', 'phase', 'shell', 'burst', 'down', 'hit', 'die']), title: '실로폰 큰사슴 점검 시안', link: '?set=silo', cols: 4, spacing: 1.0, rowGap: 1.0, dist: 3.8, onlyFront: true, onlySpacing: 0.9 }, // 설산 자작나무 빈터 필드보스 Lv52
   sorage: { list: forestRow(createSorage, SORAGE_MOTIONS, null, ['sleep', 'wake', 'idle', 'walk', 'bite', 'dash', 'splat', 'tide', 'howl', 'phase', 'shell', 'burst', 'down', 'hit', 'die']), title: '나침반 소라게 점검 시안', link: '?set=sorage', cols: 4, spacing: 1.0, rowGap: 1.0, dist: 3.8, onlyFront: true, onlySpacing: 0.9 }, // 사막 어귀 필드보스 Lv42
   gaemi: { list: forestRow(createGaemi, GAEMI_MOTIONS, null, ['idle', 'sleep', 'wake', 'bite', 'splat', 'flip', 'howl', 'phase', 'down', 'hit', 'die']), title: '모래시계 개미귀신 점검 시안', link: '?set=gaemi', cols: 4, spacing: 0.9, rowGap: 0.9, dist: 3.6, onlyFront: true, onlySpacing: 0.9 }, // 모래시계 굴 보스
   parao: { list: forestRow(createParao, PARAO_MOTIONS, null, ['idle', 'sleep', 'wake', 'walk', 'bite', 'stroke', 'strokeRage', 'ball', 'sun', 'tap', 'howl', 'phase', 'down', 'hit', 'die']), title: '파라오 고양이 점검 시안', link: '?set=parao', cols: 5, spacing: 0.9, rowGap: 1.0, dist: 4.0, onlyFront: true, onlySpacing: 0.9 }, // 모래 피라미드 보스
@@ -6345,6 +6367,19 @@ const HUNTS = [
     ['모래시계 개미귀신 (모래시계 굴 보스)', ['gaemi']],
     ['파라오 고양이 (모래 피라미드 보스)', ['parao']],
     ['사막 몬스터 묶음', ['desert']],
+  ]],
+  ['눈꽃 설산', [
+    ['수정테이프 눈토끼', ['tokki']],
+    ['분필 딱따구리', ['bunpil']],
+    ['털실 알파카', ['alpaka']],
+    ['온도계 담비', ['dambi']],
+    ['실내화 펭귄', ['penggwin']],
+    ['말굽자석 바다코끼리', ['bada']],
+    ['알코올램프 원숭이', ['wonsung']],
+    ['트라이앵글 두루미', ['durumi']],
+    ['실로폰 큰사슴 (필드보스)', ['silo']],
+    ['압정 일각고래 (필드보스)', ['ilgak']],
+    ['온천지기 원숭이 (던전 보스)', ['oncheon']],
   ]],
   ['후보', [
     ['옛 후보 모음', ['basic', 'field', 'stationery', 'school', 'eraser', 'crayon', 'cat', 'pigeon', 'magpie', 'pilbox']],

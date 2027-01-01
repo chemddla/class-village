@@ -7,6 +7,8 @@
 // 지금 있는 기믹 (kind)
 //   compass 껍데기 나침반 (소라게): 등의 바늘이 가리키는 쪽 90° 안에서 need 대를 맞히면 금 하나 · 바늘이 needles 번 바뀌면 풀림
 //   tape 눈금 밟기 (줄자 모래지렁이): 몸이 len m 줄자로 드러누움 → 불러 준 길이의 눈금 위에 stay 초 서면 못이 박힘 · n 개 모두 박으면 풀림
+//   lure 금 간 얼음으로 끌어들이기 (설산 압정 일각고래): 잠수한 보스가 금 간 얼음판 밑에서 솟게 함
+//   echo 메아리 따라 밟기 (설산 실로폰 큰사슴): 보스가 울린 건반 차례대로 둘레의 발판을 밟음 · 틀리면 처음부터
 //   riddle 수수께끼 (스핑크스): 앞쪽 발판 셋에 답이 뜸 → time 초 뒤 맞는 발판에 선 학생은 안 맞고, 절반 이상 맞히면 풀림. 맞힌 문제마다 돌이 하나 떨어짐 (broken)
 // 새 기믹은 PUZZLES 에 하나 더하면 된다 (시작·판정·그림·숫자로 묶기만 다르고 문턱·무너짐·고리·글자판은 같이 씀)
 import * as THREE from 'three';
@@ -320,6 +322,149 @@ PUZZLES.riddle = ({ G, E, idx }) => {
   };
 };
 
+// 메아리 따라 밟기 (설산 실로폰 큰사슴 · docs/설산_사냥터_설계.md 4-1): 보스가 건반을 차례로 울림 → 싸움터 둘레의 같은 색 얼음 기둥 앞 발판을 같은 차례로 밟는다
+// 발판에 stay 초 서면 울린다. 틀리면 벌 없이 처음부터, 보스가 한 번 더 들려준다. 소리 없이도 풀 수 있게 빛 · 글자 · 차례 숫자 · 기둥 길이로 모두 알린다
+// 마지막 문턱에서는 기둥의 글자가 사라져 색과 길이만 보고 찾는다. 기둥 자리는 보스가 아니라 싸움터 가운데(E.x, E.z) 둘레라 모든 화면이 같다
+PUZZLES.echo = ({ G, E, label, last, idx }) => {
+  const NOTES = G.notes, N = NOTES.length;
+  let seed = 0, seq = [], prog = 0, bad = 0; // 뽑은 씨앗 (모든 화면이 같은 차례) · 울릴 차례 · 맞힌 수 · 틀린 횟수
+  let T = 0, playT = 0, stay = 0, on = -1, flashI = -1, flashT = 9, badT = 9; // 지난 시간 · 들려주기 시작한 때 · 지금 발판에 선 시간 · 울리려는 발판 · 방금 울린 발판
+  const held = new Set(); // 울린 뒤 아직 누가 서 있는 발판 (내려섰다 다시 올라야 또 울린다. 한 명이 서 있어도 다른 발판은 울린다)
+  const count = () => G.n[Math.min(idx(), G.n.length - 1)];
+  const make = () => {
+    let v = seed * 7919 + 17;
+    const rnd = (n) => { v = (v * 16807) % 2147483647; return v % n; };
+    for (let i = 0; i < 4; i++) rnd(2);
+    seq = [];
+    while (seq.length < count()) { const k = rnd(N); if (seq.at(-1) !== k) seq.push(k); } // 같은 음이 이어지지 않게
+  };
+  const spot = (i, r = G.padR) => { const a = G.a0 + (i / N) * PI * 2; return [E.x + Math.sin(a) * r, E.z + Math.cos(a) * r]; };
+  const pads = NOTES.map((nt, i) => {
+    const mk = (kind, opts, opacity) => { const [l, ix] = shape(kind, opts); const m = groundMark(l, ix, new THREE.MeshBasicMaterial({ color: nt.color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide })); E.scene.add(m.mesh); m.mesh.visible = false; return m; };
+    const h = 1.1 + 2.1 * nt.len; // 길수록 낮은 소리
+    const mat = new THREE.MeshStandardMaterial({ color: nt.color, roughness: 0.35, emissive: nt.color, emissiveIntensity: 0.15 });
+    const bar = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, h, 6).translate(0, h / 2, 0), mat);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.5, 6).translate(0, h + 0.25, 0), mat);
+    const snow = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 6).scale(1, 0.32, 1), new THREE.MeshStandardMaterial({ color: '#f4f8fd', roughness: 1 }));
+    body.castShadow = tip.castShadow = true;
+    bar.add(body, tip, snow);
+    bar.visible = false;
+    E.scene.add(bar);
+    return { disc: mk('disc', {}, 0.45), rim: mk('ring', { inner: 0.86 }, 0.95), bar, mat, h, tag: floatText(E.scene, 2.4) };
+  });
+  const off = () => { for (const p of pads) { p.disc.mesh.visible = p.rim.mesh.visible = p.bar.visible = false; p.tag.hide(); } };
+  const ding = (i) => { flashI = i; flashT = 0; const [x, z] = spot(i), y = -curveDrop(x, z); FX.burst('sparkle', 10, x, y + 0.6, z, { floor: y, power: 0.9, ring: true }); FX.burst('star', 4, x, y + pads[i].h, z, { floor: y, power: 0.7 }); };
+  const again = () => { playT = T; badT = 0; stay = 0; };
+  const playing = () => { const u = (T - playT - G.lead) / G.beat, j = Math.floor(u); return u >= 0 && j < seq.length && u - j < 0.78 ? j : -1; }; // 지금 들려주는 차례 (쉬는 틈은 -1)
+  const heard = () => T - playT > G.lead + seq.length * G.beat - 0.2; // 다 들려줬나
+  return {
+    get seq() { return [...seq]; }, // (점검용)
+    get prog() { return prog; },
+    get chime() { const j = playing(); return j >= 0 ? seq[j] : flashT < 0.45 ? flashI : -1; }, // 보스 뿔에서 빛나는 건반
+    spot,
+    begin() { seed = 1 + Math.floor(Math.random() * 120); },
+    enter() { prog = bad = 0; T = playT = stay = 0; on = flashI = -1; flashT = badT = 9; held.clear(); make(); },
+    step(dt, V, own) {
+      T += dt; flashT += dt; badT += dt;
+      const all = [...V.people, ...(V.me ? [V.me] : [])];
+      const stood = pads.map((_, i) => { const [x, z] = spot(i); return all.some((p) => Math.hypot(p.x - x, p.z - z) < G.r); });
+      for (const i of [...held]) if (!stood[i]) held.delete(i);
+      if (!heard()) { on = -1; stay = 0; return false; } // 들려주는 동안은 밟아도 울리지 않는다
+      const now = stood.findIndex((s, i) => s && !held.has(i));
+      if (now !== on) { on = now; stay = 0; }
+      if (on < 0) return false;
+      stay += dt;
+      if (!own || stay < G.stay) return false;
+      held.add(on); stay = 0;
+      if (on !== seq[prog]) { prog = 0; bad++; again(); return false; } // 틀림: 처음부터, 한 번 더 들려줌
+      prog++; ding(on);
+      return prog >= seq.length;
+    },
+    hit: () => false,
+    right: () => false,
+    draw(V, t) {
+      const j = playing(), grow = outBack(t / 0.5), lit = this.chime;
+      const y0 = V.gy + E.top - 0.9;
+      if (j >= 0) { const nt = NOTES[seq[j]], u = (T - playT - G.lead) / G.beat - j; label.show(V.px, y0, V.pz, last() ? `${j + 1}번째` : `${j + 1}. ${nt.name}`, nt.color, [j + 1, seq.length], 1.25 - 0.3 * Math.min(1, u / 0.25)); }
+      else if (!heard()) label.show(V.px, y0, V.pz, badT < 2.5 ? '다시 들어 봐요' : '잘 들어 봐요', '#fff6e2', null, 0.85);
+      else label.show(V.px, y0, V.pz, '같은 차례로 밟아요!', '#ffe37a', [prog, seq.length], 0.85 + 0.12 * Math.max(0, 1 - flashT / 0.3));
+      pads.forEach((p, i) => {
+        const [x, z] = spot(i), [bx, bz] = spot(i, G.padR + G.r + 0.9), by = -curveDrop(bx, bz), hot = lit === i, mine = on === i && heard();
+        p.disc.mesh.visible = p.rim.mesh.visible = p.bar.visible = true;
+        p.disc.place(x, z, 0, Math.max(0.01, G.r * grow)); p.disc.fit(0.05);
+        p.rim.place(x, z, 0, Math.max(0.01, G.r * grow)); p.rim.fit(0.07);
+        p.disc.mesh.material.opacity = hot ? 0.95 : mine ? 0.45 + 0.45 * Math.min(1, stay / G.stay) : 0.38;
+        p.bar.position.set(bx, by, bz);
+        p.bar.scale.set(hot ? 1.18 : 1, Math.max(0.01, grow) * (hot ? 1.06 : 1), hot ? 1.18 : 1);
+        p.mat.emissiveIntensity = hot ? 0.95 : 0.15;
+        if (last()) p.tag.hide(); else p.tag.show(bx, by + p.h + 1.1, bz, NOTES[i].name, hot ? '#ffffff' : NOTES[i].color, null, (hot ? 1.2 : 0.9) * Math.min(1, t / 0.4));
+      });
+    },
+    hide(all) { if (all) off(); else for (const p of pads) { p.tag.hide(); p.mat.emissiveIntensity = 0.15; } },
+    get key() { return `${seed},${prog},${bad}`; },
+    pack() { return seed | prog << 7 | (bad & 7) << 10; }, // 씨앗(7비트) · 맞힌 수(3) · 틀린 횟수(3)
+    unpack(n, sec, fresh) {
+      const s = n & 127, p = n >> 7 & 7, b = n >> 10 & 7;
+      if (s !== seed || fresh) { seed = s; make(); if (fresh) T = sec; }
+      if (b !== (bad & 7)) { bad = b; prog = p; again(); }
+      else if (p > prog) { prog = p; stay = 0; if (on >= 0) held.add(on); ding(seq[p - 1] ?? 0); }
+      else prog = p;
+    },
+    dispose() { for (const p of pads) { p.tag.dispose(); for (const m of [p.disc, p.rim]) { m.mesh.removeFromParent(); m.mesh.geometry.dispose(); m.mesh.material.dispose(); } p.bar.removeFromParent(); p.bar.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); } },
+  };
+};
+
+// 금 간 얼음으로 끌어들이기 (설산 압정 일각고래 · docs/설산_사냥터_설계.md 4-2): 푸는 동안 고래는 얼음 밑으로 잠겨 학생을 따라오다 솟구치기(dive)를 되풀이한다
+// 싸움터 가운데 둘레에 금 간 얼음판이 n 장 뜬다. 고래가 그 판 밑에서 솟으면 판이 깨진다 (pop: 맡은 화면이 솟는 순간 알려 줌). 다 깨면 풀린다
+// 요령: 금 간 판 위에 서서 그림자가 멈출 때까지 기다렸다가 빠져나오기. 판 자리는 씨앗으로 정해 모든 화면이 같다
+PUZZLES.lure = ({ G, E, label, idx }) => {
+  let seed = 0, broken = 0; // 판 자리 씨앗 · 깨진 판 (비트)
+  const need = () => G.n[Math.min(idx(), G.n.length - 1)];
+  const count = () => { let c = 0; for (let i = 0; i < need(); i++) if (broken >> i & 1) c++; return c; };
+  const spot = (i) => { const a = seed * 0.61 + (i / need()) * PI * 2, r = G.ringR * (0.82 + 0.09 * ((seed * (i + 3)) % 5)); return [E.x + Math.sin(a) * r, E.z + Math.cos(a) * r]; };
+  const mk = (kind, opts, color, opacity) => { const [l, ix] = shape(kind, opts); const m = groundMark(l, ix, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide })); E.scene.add(m.mesh); m.mesh.visible = false; return m; };
+  const plates = Array.from({ length: Math.max(...G.n) }, () => ({ disc: mk('disc', {}, '#e9f8ff', 0.5), rim: mk('ring', { inner: 0.9 }, '#3f6a9a', 0.9), cracks: [0, 1, 2].map(() => mk('lane', {}, '#3f6a9a', 0.85)), tag: floatText(E.scene, 2.6) }));
+  const off = (p) => { for (const m of [p.disc, p.rim, ...p.cracks]) m.mesh.visible = false; p.tag.hide(); };
+  const smash = (i) => { const [x, z] = spot(i), y = -curveDrop(x, z); FX.burst('snowpuff', 18, x, y + 0.2, z, { floor: y, power: 1.3, ring: true }); FX.burst('stone', 10, x, y + 0.3, z, { floor: y, power: 1.1, ring: true }); FX.burst('sparkle', 12, x, y + 0.8, z, { floor: y, power: 1 }); FX.damage('쩍!', x, y + 2.2, z, '#9fdcf5', 1.1); };
+  return {
+    motion: 'dive', // 푸는 동안 틀 동작 (껍데기 대신 잠수를 되풀이)
+    get broken() { return broken; }, // (점검용)
+    spot,
+    begin() { seed = 1 + Math.floor(Math.random() * 60); },
+    enter() { broken = 0; },
+    step: () => false,
+    hit: () => false,
+    right: () => false,
+    // 맡은 화면: 고래가 (x, z) 에서 솟음. 안 깨진 판 위면 깨고, 다 깼으면 true
+    pop(x, z) {
+      for (let i = 0; i < need(); i++) { const [sx, sz] = spot(i); if (!(broken >> i & 1) && Math.hypot(x - sx, z - sz) < G.plateR + G.slack) { broken |= 1 << i; smash(i); break; } }
+      return count() >= need();
+    },
+    draw(V, t) {
+      const grow = outBack(t / 0.5), R = Math.max(0.01, G.plateR * grow);
+      label.show(E.x, -curveDrop(E.x, E.z) + 3.6, E.z, '금 간 얼음 밑에서 솟게 해요', '#ffe37a', [count(), need()], 0.9);
+      plates.forEach((p, i) => {
+        if (i >= need() || broken >> i & 1) { off(p); return; }
+        const [x, z] = spot(i), on = V.me && Math.hypot(V.me.x - x, V.me.z - z) < G.plateR;
+        for (const m of [p.disc, p.rim]) { m.mesh.visible = true; m.place(x, z, 0, R); m.fit(0.05); }
+        p.disc.mesh.material.opacity = on ? 0.75 : 0.45 + 0.1 * Math.sin(t * 4 + i);
+        p.cracks.forEach((c, k) => { const a = seed + i * 1.3 + k * 1.05, L = R * (0.75 + 0.2 * ((k + i) % 2)); c.mesh.visible = true; c.place(x - Math.sin(a) * L, z - Math.cos(a) * L, a, 0.07, L * 2); c.fit(0.06); });
+        p.tag.show(x, -curveDrop(x, z) + 1.5, z, on ? '여기서 기다려요' : '쩍', on ? '#ffffff' : '#bfe6f5', null, (on ? 1 : 0.85) * Math.min(1, t / 0.4));
+      });
+    },
+    hide() { for (const p of plates) off(p); },
+    get key() { return `${seed},${broken}`; },
+    pack() { return seed | broken << 6; }, // 씨앗(6비트) · 깨진 판(3)
+    unpack(n) {
+      const s = n & 63, b = n >> 6 & 7;
+      if (s === seed) for (let i = 0; i < 3; i++) if ((b >> i & 1) && !(broken >> i & 1)) smash(i); // 다른 화면에서 깨짐
+      seed = s; broken = b;
+    },
+    dispose() { for (const p of plates) { p.tag.dispose(); for (const m of [p.disc, p.rim, ...p.cracks]) { m.mesh.removeFromParent(); m.mesh.geometry.dispose(); m.mesh.material.dispose(); } } },
+  };
+};
+
 // G: 보스 표의 gimmick (forestboss.js FOREST_BOSS_SPECS) — { kind, at: [체력 비율…], time(초, 문턱마다 다르면 배열), down, downMul, hint, burst: { mul, … }, … }
 // E: { scene, hpMax, bodyR, top: 글자판 높이(m), play(동작), hint(글) }
 export function createGimmick(G, E) {
@@ -348,14 +493,17 @@ export function createGimmick(G, E) {
     get cracks() { return Z.cracks ?? 0; },
     get index() { return idx; },
     // 이 화면에서 틀고 있어야 할 동작 (늦게 온 화면은 이것으로 맞춘다)
-    get motion() { return mode === PUZZLE ? 'shell' : mode === DOWN ? 'down' : null; },
+    get motion() { return mode === PUZZLE ? Z.motion ?? 'shell' : mode === DOWN ? 'down' : null; },
     get needle() { return mode === PUZZLE ? Z.needle ?? null : null; },
+    get chime() { return mode === PUZZLE ? Z.chime ?? -1 : -1; }, // 큰사슴: 빛나는 건반 (없으면 -1)
     // 길게 드러누워 있으면 그 길이 (m)
     get lying() { return Z.len && (mode === DOWN || (mode === PUZZLE && t > G.lay)) ? Z.len : 0; },
     // 지금 체력이 더 내려가지 못하는 바닥 (끝낸 문턱은 빠짐 · 무너진 동안은 다음 문턱까지 깎임)
     get floor() { const i = idx + (mode === DOWN ? 1 : 0); return i < G.at.length ? Math.ceil(G.at[i] * E.hpMax) : 0; },
     ready(hp) { return mode === NONE && idx < G.at.length && hp <= this.floor + 0.01; },
-    start() { Z.begin(); setMode(PUZZLE); E.play('shell'); },
+    start() { Z.begin(); setMode(PUZZLE); E.play(Z.motion ?? 'shell'); },
+    // 맡은 화면: 보스가 (x, z) 에서 솟음 (일각고래: 금 간 얼음판 밑이면 깨짐)
+    pop(x, z) { if (mode === PUZZLE && Z.pop?.(x, z)) solved(); },
     // 받는 피해: 껍데기 속·누운 줄자는 한 대에 1 · 무너진 동안은 downMul 배
     // (스핑크스는 문제를 읽는 동안 아예 안 닳음: cap 0)
     cap: G.cap ?? 1,

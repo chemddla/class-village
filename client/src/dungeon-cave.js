@@ -42,22 +42,24 @@ export function buildRocks(group, sx, D, open) {
     instancedCells(group, mine, (n) => addOutline(new THREE.InstancedMesh(geo, MAT().rock, n), 0.03), (mesh, j, i) => {
       const t = mine[i];
       mesh.setMatrixAt(j, m.compose(p.set(t.x, t.s * t.h * 0.42, t.z), q.setFromAxisAngle(Y, t.rot), sc.set(t.s, t.s * t.h, t.s)));
-      mesh.setColorAt(j, col.setHSL(0.075 + t.c * 0.025, 0.42, 0.56 - Math.min(t.o, 9) * 0.022 + t.c * 0.05));
+      if (D.icy) mesh.setColorAt(j, col.setHSL(0.58 + t.c * 0.02, 0.2, 0.78 - Math.min(t.o, 9) * 0.024 + t.c * 0.05)); // 온천 굴: 눈 덮인 푸른 잿빛 바위
+      else mesh.setColorAt(j, col.setHSL(0.075 + t.c * 0.025, 0.42, 0.56 - Math.min(t.o, 9) * 0.022 + t.c * 0.05));
     }, { tall: 6, cell: 15 });
   }
 }
 
 // 돌문: 모래시계가 새겨진 두 짝. 열리면 땅속으로 꺼진다 (dungeon.js poseGate)
-export function buildStoneGate(L, sx) {
-  const parts = [], put = (g, c) => parts.push(paint(flat(g), c));
+export function buildStoneGate(L, sx, D = null) {
+  const icy = !!D?.icy; // 온천 굴: 얼음문 (무늬는 하늘빛 마름모)
+  const parts = [], put = (g, c) => parts.push(paint(flat(g), icy ? ({ 0xc9a06a: 0xcfe6f2, 0xbf955f: 0xc2dcea, 0x9c7146: 0x8fa9bd, 0xa87c4e: 0x9db7ca, 0xf2c25a: 0x7fc4ea, 0xfff0c8: 0xffffff })[c] ?? c : c));
   const W = DG_PATH + 0.75;
   for (const s of [-1, 1]) {
     put(new THREE.BoxGeometry(W - 0.06, 1.75, 0.6).translate(s * W / 2, 0.87, 0), s < 0 ? 0xc9a06a : 0xbf955f);
     put(new THREE.BoxGeometry(W + 0.1, 0.28, 0.78).translate(s * W / 2, 1.8, 0), 0x9c7146);
     put(new THREE.BoxGeometry(0.28, 1.3, 0.7).translate(s * (W - 0.3), 0.75, 0), 0xa87c4e);
     for (const z of [-1, 1]) { // 문에 새긴 모래시계: 위아래 세모
-      put(new THREE.ConeGeometry(0.42, 0.5, 4).rotateY(Math.PI / 4).scale(1, 1, 0.14).translate(s * W / 2 - s * 0.12, 0.66, z * 0.31), 0xf2c25a);
-      put(new THREE.ConeGeometry(0.42, 0.5, 4).rotateY(Math.PI / 4).rotateX(Math.PI).scale(1, 1, 0.14).translate(s * W / 2 - s * 0.12, 1.14, z * 0.31), 0xfff0c8);
+      put(new THREE.ConeGeometry(0.42, 0.5, 4).rotateY(Math.PI / 4).scale(1, 1, 0.14).translate(s * W / 2 - s * 0.12, icy ? 1.14 : 0.66, z * 0.31), 0xf2c25a); // (얼음문은 위아래를 바꿔 마름모)
+      put(new THREE.ConeGeometry(0.42, 0.5, 4).rotateY(Math.PI / 4).rotateX(Math.PI).scale(1, 1, 0.14).translate(s * W / 2 - s * 0.12, icy ? 0.66 : 1.14, z * 0.31), 0xfff0c8);
     }
   }
   const g = new THREE.Group();
@@ -77,7 +79,8 @@ export function buildRockBlock(x, z, r) {
 
 // 구역 꾸밈 (보이기만): 항아리 · 돌기둥 · 모래 무더기 · 등불
 export function buildCaveDecor(group, sx, D, open) {
-  const rand = seeded(20270111), parts = [], put = (g, c) => parts.push(paint(flat(g), c));
+  const ICY = { 0xc56b45: 0xb98552, 0x4e9fae: 0xa87444, 0xd99a4a: 0xc9975e, 0xf0d59a: 0xffffff, 0xb88a5c: 0xd8f1fb, 0xa87a4e: 0xc4e6f5 }; // 온천 굴: 나무 물통 · 얼음 기둥 · 눈 무더기
+  const rand = seeded(20270111), parts = [], put = (g, c) => parts.push(paint(flat(g), D.icy ? ICY[c] ?? c : c));
   D.zones.forEach((zn, g) => {
     const n = g === D.bossZone ? 12 : 6;
     for (let i = 0; i < n; i++) {

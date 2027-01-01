@@ -51,7 +51,7 @@ export function buildPortal(p) {
   // 기둥 꼭대기를 잇는 반원 아치
   parts.push(paint(new THREE.TorusGeometry(w, 0.15, 8, 20, Math.PI).translate(0, H, 0), 0xcfc4b2));
   parts.push(paint(new THREE.OctahedronGeometry(0.16).translate(0, H + w + 0.12, 0), 0xa98cff));
-  group.add(addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => g.toNonIndexed())), vertexColorToon), 0.02));
+  group.add(addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.02));
 
   // 빛 소용돌이: 문 안을 채우는 둥근 판 (아래는 땅에 닿게 길쭉하게)
   const tex = swirlTexture();

@@ -10,7 +10,7 @@ import {
   ANIM, ANIM_MAX, TOOLS, ARROW, BOLTS, AMMO_OLD, TOOL_DURABILITY, STONE_UP, COLORS, RUN_SPEED, SPAWN, isBlocked, toCm, fromCm, mergeLook, BALLOON, balloonPath, balloonAt, rollGift, rollGiftTier, giftTier, giftId,
   WORLD, WOODS, OLD_WOOD, STONES, FRUITS, WILD_FRUITS, FOREST_FRUIT, fruitOf, FRUIT_MAX, FRUIT_REGROW, BAG_MAX, PICK_REACH, SHAKE_DROP, SHAKE_MAX, SHAKE_RESET, shakeWood, GRAB_REACH, DROP_LIFE, WOOD_STOCK, WOOD_REGROW, TREE_REGROW, CHOP_REACH, rollWood, LIFE_SPOTS, DIG_HOLE, ROCK_HP, ROCK_REGROW, FLOWER_REGROW, rockStone, ROCKS_GONE, MINE_REACH, TREES_DOWN, STUMPS_GONE, STUMP_R, groundKind, zoneAt,
   FOSSIL_SPOTS, pickFossil, FRUIT_HEAL, RELICS, RELIC_SPOTS, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH_ALL, BUGS_ALL, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, inOrchard, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
-  PORTALS, PORTAL, portalArrive, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, shareBonus, levelOf, xpAt, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, hadZap, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
+  PORTALS, PORTAL, portalArrive, portalDest, HUNT_AREAS, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, shareBonus, levelOf, xpAt, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, hadZap, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
   ELEMENTS, TELEPORT, canTeleport, PLAYER_STATUS,
   MQ_VER, mqMigrate, mainTalked, mainHunt, huntGot, huntText, varietyGot, varietySum, jobActive, job2Active, JOB2_QUESTS, questList, MAIN_QUEST, TUT_VER, tutMigrate,
   DOG_NAME, DOG_COATS, DOG_ON, dogCoat, dogOn, HAWK_NAME, HAWK_COATS, knowsSkill, FREEZE_MAX, AURA_OFF,
@@ -33,7 +33,7 @@ import { setupMercTeam } from './mercteam.js';
 import { setupTales } from './tales.js';
 import { cleanTales } from '../shared/tales.js';
 import { cleanMerc } from '../shared/mercs.js';
-import { setupOasis, cleanOasis } from './oasis.js';
+import { setupOasis, cleanOasis, cleanRests } from './oasis.js';
 import { cleanDaily } from '../shared/daily.js';
 import { cleanStore } from '../shared/store.js';
 import { feastXp } from '../shared/donate.js';
@@ -55,6 +55,21 @@ import { FOREST_DEEP, FOREST_POND } from '../shared/forest.js';
 import { SWAMP_NEST, SWAMP_POND, SWAMP_TOAD } from '../shared/swamp.js';
 import { RAID_ID } from '../shared/raid.js';
 import { setupRaid } from './raid.js';
+import { setupRush } from './rush.js';
+import { inRush, rushDay, rushRank } from '../shared/rush.js';
+// 선생님 화면의 몬스터 러시 순위: 그 반의 저장된 기록으로 [[이름, 최고 라운드, 용병과 함께면 1]…] (방금 세운 기록은 저장된 뒤에 보인다)
+function rushRankOfCode(code) {
+  const names = new Map((classes.publicRoster(code)?.students ?? []).map((s) => [s.id, s.name]));
+  return rushRank(classes.allSaves(code).map(([id, sv]) => ({ name: names.get(Number(id)) ?? names.get(id) ?? String(id).replace(/^n:/, ''), best: sv?.st?.rushBest ?? 0, at: sv?.st?.rushAt ?? 0, cat: sv?.st?.rushCat ? 1 : 0 }))).map((a) => [a.name, a.best, a.cat]);
+}
+// 선생님 화면의 지하 던전 순위표: [[이름, 가장 깊이 간 층]…] 10위까지
+function abyssRankOfCode(code) {
+  const names = new Map((classes.publicRoster(code)?.students ?? []).map((s) => [s.id, s.name]));
+  return abyssRank(classes.allSaves(code).map(([id, sv]) => ({ name: names.get(Number(id)) ?? names.get(id) ?? String(id).replace(/^n:/, ''), best: sv?.st?.abyssBest ?? 0, at: sv?.st?.abyssAt ?? 0 }))).map((a) => [a.name, a.best]);
+}
+import { dailyDay } from '../shared/daily.js';
+import { setupAbyss } from './abyss.js';
+import { inAbyss, abyssDay, abyssRank } from '../shared/abyss.js';
 import { setupMail } from './mail.js';
 import { cleanMail } from '../shared/mail.js';
 import { inArena, duelSlot } from '../shared/duel.js';
@@ -468,6 +483,12 @@ class VillageRoom extends Room {
     this.dungeon = setupDungeon(this); // 들판 던전 · 애기곰의 숲길 (server/dungeon.js)
     setupMail(this); // 우편함 (server/mail.js): 레이드 보상 등을 우편으로 · 메뉴 우편에서 받기
     this.raid = setupRaid(this); // 레이드: 이번 주 공유 체력 거대 보스 (server/raid.js)
+    const classSaves = () => { // 순위표: 이 반의 저장된 학생 모두 (접속하지 않은 친구도)
+      const code = this.classCode || '_guest', names = new Map((classes.publicRoster(code)?.students ?? []).map((s) => [s.id, s.name]));
+      return classes.allSaves(code).map(([id, sv]) => ({ id, name: names.get(id) ?? id.replace(/^n:/, ''), st: sv?.st }));
+    };
+    this.rush = setupRush(this, { office: () => buildLevel(this.village, 'mercs'), saves: classSaves }); // 몬스터 러시: 야영지 드나들기 (server/rush.js)
+    this.abyss = setupAbyss(this, { saves: classSaves }); // 지하 던전: 판 진행 · 카드 · 계단 (server/abyss.js). 던전 다음에 둔다 (던전 칸 길 맞추기 dungeon.useAt 에 얹는다)
     setupDaily(this); // 일일 퀘스트 (server/daily.js)
     setupMercs(this); // 고양이 용병단 의뢰 (server/mercs.js)
     this.oasis = setupOasis(this); // 사막 이정표와 낙타 (server/oasis.js)
@@ -1146,6 +1167,7 @@ class VillageRoom extends Room {
     this.onMessage('eat', (client, item) => {
       const p = this.state.players.get(client.sessionId);
       const pot = typeof item === 'string' && Object.hasOwn(POTION_BY_ID, item); // 약국 물약도 같은 길로 마신다
+      if (p && inAbyss(fromCm(p.x), fromCm(p.z))) return; // 지하 던전에서는 가방의 먹을 것·물약을 쓰지 못한다 (카드로만 키운다)
       if (!p || !(FRUITS.includes(item) || WILD_FRUITS.includes(item) || Object.hasOwn(FRUIT_HEAL, item) || pot) || !(p.bag.get(item) > 0)) return; // 도토리·머루·블루베리·늪 연근·선인장 열매도 먹을 수 있다
       const now = Date.now();
       if (now - (client.userData?.eatAt ?? 0) < 400) return;
@@ -1198,6 +1220,8 @@ class VillageRoom extends Room {
       const lv = Number.isFinite(msg?.lv) ? msg.lv : undefined;
       const known = typeof kind === 'string' && Object.hasOwn(MONSTERS, kind);
       const id = monId(msg?.id);
+      if (id?.[0] === 'a') { if (known) this.abyss.kill(id, client.sessionId); return; } // 지하 던전: 점수 · 문 열기만 센다 (바깥 경험치·부산물 없음)
+      if (id?.[0] === 'u') { if (known) this.rush.kill(id, client.sessionId); return; } // 몬스터 러시: 라운드 진행만 센다 (경험치·부산물 없음 · 보상은 라운드를 깬 것으로)
       // 던전 몬스터: 판이 받아 준 처치(아직 안 쓰러졌고, 열린 구역이고, 그 판 사람)만 쳐 준다. 판이 한 마리에 한 번만 받으므로
       // 빠르기 제한은 걸지 않는다 (범위 공격으로 여럿을 한꺼번에 잡으면 처치가 버려져 문이 안 열리고 보스 보상이 안 나오던 것)
       const dgId = id?.[0] === 'd';
@@ -1643,9 +1667,9 @@ class VillageRoom extends Room {
         warpTo(this, client, p, to.x, to.z);
         return;
       }
-      const goCmd = FREE_LOOK && t.match(/^\/go (village|field|forest|deep|pond|swamp|nest|toad|desert|dg\d)$/);
+      const goCmd = FREE_LOOK && t.match(/^\/go (village|field|forest|deep|pond|swamp|nest|toad|desert|mount|dg\d)$/);
       if (goCmd) {
-        const gate = { village: PORTALS[0], field: PORTALS[1], forest: PORTALS.find((g) => g.to === PORTALS.findIndex((h) => h.lock === 'forest')), swamp: PORTALS[PORTALS.find((g) => g.name === '안개 늪').to], desert: PORTALS[PORTALS.find((g) => g.name === '사막').to] }[goCmd[1]];
+        const gate = { village: PORTALS[0], field: PORTALS[1], forest: PORTALS.find((g) => g.to === PORTALS.findIndex((h) => h.lock === 'forest')), swamp: PORTALS[PORTALS.find((g) => g.name === '안개 늪').to], desert: PORTALS[PORTALS.find((g) => g.name === '사막').to], mount: PORTALS.find((g) => g.mount) }[goCmd[1]]; // mount: 눈꽃 설산 입구 (아직 닫혀 있어 이 명령으로만 간다)
         const dgK = goCmd[1].startsWith('dg') ? Number(goCmd[1].slice(2)) : -1;
         if (dgK >= 0 && !DG_ENTRY_GATES[dgK]) return;
         const to = dgK >= 0 ? dgArrive(DG_ENTRY_GATES[dgK]) : goCmd[1] === 'deep' ? FOREST_DEEP : goCmd[1] === 'pond' ? { x: FOREST_POND.x + 10, z: FOREST_POND.z + 4 } : goCmd[1] === 'nest' ? { x: SWAMP_NEST.x + SWAMP_NEST.r - 3, z: SWAMP_NEST.z } : goCmd[1] === 'toad' ? { x: SWAMP_TOAD.x + (SWAMP_TOAD.x - SWAMP_POND.x) * 1.2, z: SWAMP_TOAD.z + (SWAMP_TOAD.z - SWAMP_POND.z) * 1.2 } : portalArrive(gate);
@@ -1724,10 +1748,19 @@ class VillageRoom extends Room {
     this.onMessage('portal', (client, i) => {
       const p = this.state.players.get(client.sessionId);
       const from = PORTALS[Number(i)];
-      if (!p || !from || Math.hypot(fromCm(p.x) - from.x, fromCm(p.z) - from.z) > PORTAL.reach + 1) return;
+      if (!p || !from || from.gone || Math.hypot(fromCm(p.x) - from.x, fromCm(p.z) - from.z) > PORTAL.reach + 1) return; // gone: 사냥터끼리 잇던 포탈은 없앴다
       if (from.lock === 'forest' && !forestOpen(p.dc)) { client.send('dgMsg', '애기곰의 숲길 매우 어려움을 클리어하면 열려요'); return; } // 깊은 숲 · 안개 늪
       if (from.lock === 'desert' && !desertOpen(p.dc)) { client.send('dgMsg', DESERT_READY ? `사막에 가려면 ${desertNeeds(p.dc).map((k) => DUNGEONS[k].name).join('과 ')} 매우 어려움을 깨야 해요` : '모래바람이 너무 세요! 사막은 아직 준비 중이에요'); return; }
-      const to = portalArrive(PORTALS[from.to]);
+      const to = portalArrive(portalDest(from)); // 사냥터 입구의 포탈은 마을로
+      warpTo(this, client, p, to.x, to.z);
+    });
+    // 사냥터 포탈 (마을 광장): 고른 사냥터 입구로. 열린 곳만 (shared/world.js HUNT_AREAS)
+    this.onMessage('hunt', (client, key) => {
+      const p = this.state.players.get(client.sessionId);
+      const from = PORTALS[0], area = HUNT_AREAS.find((a) => a.key === key);
+      if (!p || !area || Math.hypot(fromCm(p.x) - from.x, fromCm(p.z) - from.z) > PORTAL.reach + 1) return;
+      if (!area.open(p.dc)) { client.send('dgMsg', '그곳은 아직 갈 수 없어요'); return; }
+      const to = portalArrive(area.gate());
       warpTo(this, client, p, to.x, to.z);
     });
     // 레이드 (server/raid.js): 오른쪽 ⚔️ 레이드 창 · 참가 · ESC 메뉴로 나가기
@@ -1740,14 +1773,37 @@ class VillageRoom extends Room {
       this.raid.go(client, p);
     });
     this.onMessage('raidOut', (client) => this.raid.out(client));
+    // 몬스터 러시 (server/rush.js): 광장 포탈의 러시 창에서 들어가기 · 야영지의 나가는 포탈과 ESC 메뉴로 나가기
+    this.onMessage('rushGo', (client) => { const p = this.state.players.get(client.sessionId); if (p) this.rush.go(client, p); });
+    this.onMessage('rushOut', (client) => { const p = this.state.players.get(client.sessionId); if (p) this.rush.out(client, p); });
+    this.onMessage('rushStart', (client) => { const p = this.state.players.get(client.sessionId); if (p) this.rush.start(client, p); });
+    this.onMessage('rushJoin', (client, lead) => { const p = this.state.players.get(client.sessionId); if (p && typeof lead === 'string') this.rush.join(client, p, lead); });
+    this.onMessage('rushMerc', (client, on) => { const p = this.state.players.get(client.sessionId); if (p) this.rush.setMerc(client, p, !!on); });
+    this.onMessage('rushAid', (client, m) => { const p = this.state.players.get(client.sessionId); if (p) this.rush.aid(client, p, m); });
+    this.onMessage('rushRank', (client) => { const p = this.state.players.get(client.sessionId); if (p) this.rush.rank(client, p); });
+    this.onMessage('rushJump', (client, n) => { const p = this.state.players.get(client.sessionId); if (p) this.rush.jump(client, p, n); }); // 시험용: 테스트 서버(FREE_LOOK)에서만 듣는다
+    // 지하 던전 (server/abyss.js): 광장 포탈 창에서 들어가기 · 직업 고르기 · 출발 · 카드 고르기 · 그만하기
+    const abyssOn = (type, run) => this.onMessage(type, (client, m) => { const p = this.state.players.get(client.sessionId); if (p) run(client, p, m); });
+    abyssOn('abGo', (client, p) => this.abyss.go(client, p));
+    abyssOn('abJob', (client, p, m) => this.abyss.job(client, p, m));
+    abyssOn('abStart', (client, p) => this.abyss.start(client, p));
+    abyssOn('abPick', (client, p, m) => { if (Array.isArray(m)) this.abyss.pick(client, p, m[0], m[1]); });
+    abyssOn('abAns', (client, p, m) => this.abyss.answer(client, p, m));
+    abyssOn('abOut', (client, p) => this.abyss.out(client, p));
+    abyssOn('abDown', (client, p, m) => this.abyss.down(client, p, m !== false));
+    abyssOn('abRank', (client, p) => this.abyss.rank(client, p));
+    abyssOn('abHello', (client, p) => this.abyss.hello(client, p));
+    abyssOn('abJump', (client, p, m) => this.abyss.jump(client, p, m)); // 시험용 (테스트 서버만)
+    abyssOn('abGive', (client, p, m) => this.abyss.give(client, p, m)); // 시험용 (테스트 서버만)
     // 쓰러짐: 마을 포탈 앞(광장)에서 다시 일어난다 (던전에서는 그 던전 입구 구역). 체력은 화면이 세므로 서버는 옮기기만 한다
     this.onMessage('revive', (client) => {
       const p = this.state.players.get(client.sessionId);
       if (!p) return;
       questDie(p); // 전사 패시브 퀘스트(거인의 심장): 연달아 쓰러뜨린 수는 처음부터
       job2Died(p); // 2차 전직 퀘스트: 이어 가던 것은 처음부터, 보스 싸움은 다시
-      const to = this.dungeon.revive(p) ?? portalArrive(PORTALS[0]);
-      p.xp = afterDeath(p.xp);
+      const camp = this.abyss.revive(p, client.sessionId) ?? this.rush.revive(p, client.sessionId); // 지하 던전: 판이 끝나고 광장에서 일어난다 (경험치를 잃지 않는다) // 몬스터 러시 야영지: 쉼터에서 일어나고 경험치를 잃지 않는다
+      const to = camp ?? this.dungeon.revive(p) ?? portalArrive(PORTALS[0]);
+      if (!camp) p.xp = afterDeath(p.xp);
       warpTo(this, client, p, to.x, to.z);
     });
 
@@ -1801,7 +1857,7 @@ class VillageRoom extends Room {
       // 허용 거리: 달리기 속도 × 시간 × 여유를 '모아 둔 여유(b)'에 쌓고, 움직인 만큼 쓴다 (+ 작은 오차).
       // 메시지 사이 시간만 보면, 통신이 잠깐 밀려 두 메시지가 한꺼번에 도착할 때(사이 시간 0) 달리던 학생이 뒤로 튕긴다
       const riding = this.oasis.step(client.sessionId, a); // 낙타 (server/oasis.js): 달리기의 1.6배라 여유를 조금 더 준다
-      const run = RUN_SPEED * 1.6 * (p.j2 === 'rogue' ? 1 + SKILLS.haste.move : 1) * (riding ? 1.25 : 1) * this.healer.songMove(client.sessionId); // 로그는 쾌속으로 더 빨라지는 몫까지 (신발·패시브·질풍에 곱해져 1.6배를 넘으면 여유가 바닥나, 통신이 밀려 소식이 몰려올 때 뒤로 튕긴다)
+      const run = RUN_SPEED * 1.6 * (p.j2 === 'rogue' ? 1 + SKILLS.haste.move : 1) * (riding === ANIM.SLED ? 1.45 : riding ? 1.25 : 1) * this.healer.songMove(client.sessionId); // 로그는 쾌속으로 더 빨라지는 몫까지 (신발·패시브·질풍에 곱해져 1.6배를 넘으면 여유가 바닥나, 통신이 밀려 소식이 몰려올 때 뒤로 튕긴다)
       const budget = Math.min((prev.b ?? 0) + run * dt, run * 1.5 + (Date.now() - (prev.stepAt ?? 0) < 600 ? JOB2.ninja.step.dist + 0.3 : 0) + (Date.now() - (prev.slipAt ?? 0) < 800 ? prev.slipD ?? 0 : 0)); // 닌자 대시 · 어쌔신 미끄러지기 직후에는 그 몫만큼 상한도 더
       const tp = prev.tp ?? 0; // 텔레포트를 알렸으면 이번 한 번만 그만큼 더 (마법사 2차)
       const cuffed = p.cuff; // 수갑 찬 동안은 제자리 (동작 번호만 받는다)
@@ -1821,7 +1877,7 @@ class VillageRoom extends Room {
       p.x = cx;
       p.z = cz;
       p.r = r & 255;
-      p.a = a >= 0 && a <= ANIM_MAX && (a !== ANIM.CAMEL || riding) ? a : 0;
+      p.a = a >= 0 && a <= ANIM_MAX && ((a !== ANIM.CAMEL && a !== ANIM.SLED) || riding === a) ? a : 0;
       if (p.a === ANIM.STRIKE_CLUB) questStrike(p); // 강타 퀘스트: 한 번 쓰기
       p.t = tool >= 0 && tool < TOOLS.length && (canWield(TOOLS[tool], p.job, p.j2) || (TOOLS[tool] === 'bow' && inArena(x, z))) ? tool : 0; // 활쏘기 대결장에서는 누구나 나무 활 // 전직 전에는 몽둥이만 (남의 화면에도)
       p.q = Math.max(0, Math.min(ARROW.test, arrows)); // 시험 명령으로 화살통보다 많이 받을 수 있다 (ARROW.test)
@@ -2251,7 +2307,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, tutv: TUT_VER, mq: p.mq, mqv: MQ_VER, mt: p.mt, mk: p.mk || undefined, tq: p.tq, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, hw: p.hw || undefined, hk: p.hk || undefined, jq: p.jq, js: p.js, jn: p.jn, jv: p.jv || undefined, s35: 1, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, ti: p.ti, tt: p.tt, st: Object.fromEntries(p.st ?? []), en: p.en, mg: p.mg || undefined, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, qs: who.qs === null ? undefined : who.qs ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, mc: who.mc, oa: who.oa || undefined, tl: who.tl, ms: who.ms, ml: who.ml,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, tutv: TUT_VER, mq: p.mq, mqv: MQ_VER, mt: p.mt, mk: p.mk || undefined, tq: p.tq, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, hw: p.hw || undefined, hk: p.hk || undefined, jq: p.jq, js: p.js, jn: p.jn, jv: p.jv || undefined, s35: 1, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, ti: p.ti, tt: p.tt, st: Object.fromEntries(p.st ?? []), en: p.en, mg: p.mg || undefined, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, qs: who.qs === null ? undefined : who.qs ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, ru: who.ru, ab: who.ab, mc: who.mc, oa: who.oa || undefined, mr: who.mr || undefined, tl: who.tl, ms: who.ms, ml: who.ml,
     });
   }
   saveAll() {
@@ -2337,7 +2393,7 @@ class VillageRoom extends Room {
     let r = 0;
     const spot = options.spot;
     if (FREE_LOOK && spot && Number.isFinite(spot.x) && Number.isFinite(spot.z)
-      && !inDungeon(spot.x, spot.z) && !blocked(spot.x, spot.z)) { // 던전 안은 판이 끝나 문이 닫혔을 수 있어 광장에서 // 바다·나무 등 갈 수 없는 곳이면 광장에서 시작
+      && !inDungeon(spot.x, spot.z) && !inRush(spot.x, spot.z) && !inAbyss(spot.x, spot.z) && !blocked(spot.x, spot.z)) { // 던전 안은 판이 끝나 문이 닫혔을 수 있어 광장에서 // 바다·나무 등 갈 수 없는 곳이면 광장에서 시작
       x = spot.x;
       z = spot.z;
       r = Math.max(0, Math.min(255, Number(spot.r) | 0));
@@ -2407,7 +2463,7 @@ class VillageRoom extends Room {
       const save = classes.loadSave(this.classCode || '_guest', id);
       this.loadInto(p, save);
       zapped = hadZap(save?.up);
-      this.who.set(client.sessionId, { id, ...this.homeJoin(id, p.name, auth.no, save), dq: cleanDaily(save?.dq), mc: cleanMerc(save?.mc), oa: cleanOasis(save?.oa), tl: cleanTales(save?.tl), ms: cleanStore(save?.ms), ml: cleanMail(save?.ml), du: save && !save.du ? null : cleanDura(save?.du), ks: save && save.ks === undefined ? null : Array.isArray(save?.ks) ? cleanSlots(save.ks) : undefined, qs: save && save.qs === undefined ? null : save?.qs ? cleanToolSlots(save.qs) : undefined }); // ml: 우편함 (server/mail.js) // ms: 개인 창고 (server/store.js) · 우리 집 { lot: 집 터 번호, home } (server/home.js) 은 Player 가 아니라 여기에
+      this.who.set(client.sessionId, { id, ...this.homeJoin(id, p.name, auth.no, save), dq: cleanDaily(save?.dq), ru: rushDay(save?.ru, dailyDay()), ab: abyssDay(save?.ab, dailyDay()), mc: cleanMerc(save?.mc), oa: cleanOasis(save?.oa), mr: cleanRests(save?.mr), tl: cleanTales(save?.tl), ms: cleanStore(save?.ms), ml: cleanMail(save?.ml), du: save && !save.du ? null : cleanDura(save?.du), ks: save && save.ks === undefined ? null : Array.isArray(save?.ks) ? cleanSlots(save.ks) : undefined, qs: save && save.qs === undefined ? null : save?.qs ? cleanToolSlots(save.qs) : undefined }); // ml: 우편함 (server/mail.js) // ms: 개인 창고 (server/store.js) · 우리 집 { lot: 집 터 번호, home } (server/home.js) 은 Player 가 아니라 여기에
       // 던전에서 서버가 다시 켜졌으면(배포) 광장이 아니라 하던 판의 그 자리로 돌아간다 (판과 자리는 서버가 적어 둔 것: server/dungeon.js)
       setBagFree(p.bag, this.who.get(client.sessionId).qs?.u); // 소모품 칸에 넣은 것은 가방 칸을 차지하지 않는다
       dgAt ??= this.dungeon.back(id, client.sessionId);
@@ -2453,6 +2509,7 @@ class VillageRoom extends Room {
         this.last.set(client.sessionId, { x: fromCm(p.x), z: fromCm(p.z), t: Date.now() });
         this.cats.back(client.sessionId); // 다시 붙은 화면은 맡은 고양이·몬스터를 잊었다: 풀어 두면 곧 다시 맡긴다
         this.freeMonsters?.(client.sessionId);
+        this.rush.back(back, p); // 몬스터 러시 야영지에 있었으면 하던 판을 다시 알려 준다
         console.log(`재접속: ${p.name} · ${why} · ${((Date.now() - gone) / 1000).toFixed(1)}초 만에`);
         return;
       } catch {
@@ -2462,6 +2519,8 @@ class VillageRoom extends Room {
       }
     }
     this.bye.delete(client.sessionId);
+    if (!replaced) this.abyss.gone(client.sessionId); // 지하 던전 도중이었으면 지난 층까지 보상을 주고 저장한다
+    if (!replaced) this.rush.gone(client.sessionId); // 몬스터 러시 도중이었으면 깬 데까지 보상을 주고 저장한다
     if (!replaced) this.saveOf(client.sessionId);
     if (!replaced) this.homeLeave(this.who.get(client.sessionId), client.sessionId);
     this.who.delete(client.sessionId);
@@ -2492,6 +2551,7 @@ class VillageRoom extends Room {
   }
 
   onDispose() {
+    this.abyss.endAll(); // 하던 지하 던전 판은 지난 층까지 보상을 주고 끝낸다 (저장하기 전에)
     this.saveAll();
     this.dungeon.persist(); // 모두 나가 닫히는 방: 끝난 판이 파일에 남지 않게
     this.trade.stop();
@@ -2614,7 +2674,7 @@ function handleApi(req, res) {
         const c = classes.teacherClass(t, b.code);
         if (!c) { send(200, { error: '내 학급이 아니에요' }); return; }
         const out = TEACHER_API[name](c, b);
-        send(200, { ...out, class: { ...classes.teacherView(c), online: online(c.code) } });
+        send(200, { ...out, class: { ...classes.teacherView(c), online: online(c.code), rush: rushRankOfCode(c.code), abyss: abyssRankOfCode(c.code) } });
         return;
       }
       send(404, { error: '없는 요청이에요' });

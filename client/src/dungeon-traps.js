@@ -1,4 +1,4 @@
-// 던전 방 기믹 (shared/dungeon.js 구역의 trap): 모래시계 굴의 금 간 바닥 · 흐르는 모래와 모래시계 발판 · 큰 모래시계 · 낙석 · 바람 / 모래 피라미드의 횃불 · 거울 · 햇빛
+// 던전 방 기믹 (shared/dungeon.js 구역의 trap): 온천 굴의 고드름 · 얼음 바닥과 화로 · 온도계(화로 켜기 · 고드름 떨구기 · 읽고 밟기) / 모래시계 굴의 금 간 바닥 · 흐르는 모래와 모래시계 발판 · 큰 모래시계 · 낙석 · 바람 / 모래 피라미드의 횃불 · 거울 · 햇빛
 // 서버는 모른다. 화면마다 스스로 세고(때는 시계로 정해 모두 같게, 발판은 모두의 자리로), 아픔·끌림·밀림은 저마다 자기 캐릭터만
 // 그 구역에 산 몬스터가 있고 그 구역까지 길이 열린 동안만 움직인다 → 못 풀어도 던전이 막히지 않고, 다 잡으면 멈춘다
 import * as THREE from 'three';
@@ -21,6 +21,11 @@ const HINT = {
   torch: '깜깜해요! 몬스터를 잡을 때마다 횃불이 하나씩 켜져요',
   sun: '햇빛이 번쩍이면 아파요! 기둥 그림자 안으로 숨어요',
   sunMirror: '거울 발판에 서면 거울이 돌아가요. 그리고 그림자에 숨으면 햇빛이 몬스터를 눈부시게 해요',
+  icicle: '위에서 고드름이 떨어져요! 빨간 그림자를 피해요 (몬스터도 맞아요)',
+  ice: '바닥이 온통 얼음이라 미끄러워요! 가운데 화로 발판에 서면 둘레가 녹아요',
+  cold: '온도계가 차가움이에요! 화로 발판 둘에 서서 불을 켜면 몬스터가 노곤해져요',
+  hot: '뜨거운 김으로 앞이 흐려요! 고드름 발판에 서면 고드름이 떨어져 김이 걷혀요',
+  swing: '온도계를 읽어요! 뜨거움이면 고드름, 차가움이면 화로 발판을 밟아요',
   wind: '휘파람 소리가 나면 큰 바위 뒤로 숨어요! 바람에 밀려나요',
 };
 const flowHint = (n) => `모래가 가운데로 흘러요! 모래시계 ${n > 1 ? `${n}개를 모두` : '앞에 서서'} 뒤집으면 멈춰요`;
@@ -43,18 +48,18 @@ export function rockSpots(T, zn, n) {
 }
 
 // group: 던전 칸 그림 (함께 보이고 숨음) · sx: 칸 가운데 x · D: 던전
-export function createTraps(group, sx, D) {
-  const Z = D.zones.map((zn, i) => (zn.trap ? { i, zn, T: zn.trap, x: sx + zn.dx, z: DG.z + zn.dz, k: 0, hinted: false } : null)).filter(Boolean);
+export function createTraps(group, sx, D, oz = DG.z) { // oz: 칸 가운데 z (지하 던전은 ABYSS_AT.z)
+  const Z = D.zones.map((zn, i) => (zn.trap ? { i, zn, T: zn.trap, x: sx + zn.dx, z: oz + zn.dz, k: 0, hinted: false } : null)).filter(Boolean);
   if (!Z.length) return null;
   const flow = createSandFlow(group), label = floatText(group, 3.4);
   const mark = (kind, color, opacity, opt) => { const [l, i] = shape(kind, opt); const m = groundMark(l, i, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide })); group.add(m.mesh); return m; };
 
   // 거울 발판 (거울 · 햇빛 방): 발판 바깥쪽에 거울. 가운데 거울(beams 가 있는 방)은 발판 안쪽 방 한가운데에 크게
-  for (const q of Z) if (q.T.pads && q.T.kind !== 'flow') {
+  for (const q of Z) if (q.T.pads && (q.T.kind === 'mirror' || q.T.kind === 'sun')) {
     q.off = 0; // 다시 쓸 수 있을 때까지
     q.beam = createBeam(group, q.zn.dx < 0 && q.T.kind === 'mirror' ? '#bfe0ff' : '#ffe58a', 0.22);
     q.mirrors = q.T.pads.map(([dx, dz]) => {
-      const x = sx + dx, z = DG.z + dz, a = Math.atan2(x - q.x, z - q.z), big = !!q.T.beams, m = propMirror(big ? 3.4 : 2.5);
+      const x = sx + dx, z = oz + dz, a = Math.atan2(x - q.x, z - q.z), big = !!q.T.beams, m = propMirror(big ? 3.4 : 2.5);
       const mx = big ? q.x : x + Math.sin(a) * 1.75, mz = big ? q.z : z + Math.cos(a) * 1.75;
       m.group.position.set(mx, 0, mz);
       group.add(m.group);
@@ -67,7 +72,7 @@ export function createTraps(group, sx, D) {
     q.flash = createFlash(group);
     q.glare = warning('disc', { color: '#ffd23e' });
     for (const e of q.glare.meshes) group.add(e);
-    q.pil = q.T.pillars.map((i) => ({ x: sx + D.blocks[i].dx, z: DG.z + D.blocks[i].dz, r: D.blocks[i].r, a: 0 }));
+    q.pil = q.T.pillars.map((i) => ({ x: sx + D.blocks[i].dx, z: oz + D.blocks[i].dz, r: D.blocks[i].r, a: 0 }));
     q.shone = -1;
   }
   // 횃불: 잡은 만큼 켜진다. 꺼진 만큼 방이 어둡다
@@ -75,7 +80,7 @@ export function createTraps(group, sx, D) {
     q.dark = mark('disc', '#1b1636', 0);
     q.total = D.zoneMobs[q.i].length;
     q.torch = Array.from({ length: q.total }, (_, i) => {
-      const a = [-2.2, 2.2, -1.05, 1.05, PI, 0.4][i], r = q.zn.r + 0.2, x = q.x + Math.sin(a) * r, z = q.z + Math.cos(a) * r, g = new THREE.Group();
+      const a = [-2.2, 2.2, -1.05, 1.05, PI, 0.4][i % 6] + Math.floor(i / 6) * 0.55, r = q.zn.r + 0.2, x = q.x + Math.sin(a) * r, z = q.z + Math.cos(a) * r, g = new THREE.Group();
       g.position.set(x, 0, z);
       const put = (geo, color, opt) => { const m = addOutline(new THREE.Mesh(geo, noSnow(toon(color, opt))), 0.02); m.frustumCulled = false; g.add(m); return m; };
       put(new THREE.CylinderGeometry(0.11, 0.16, 1.7, 8).translate(0, 0.85, 0), 0x8a5a36);
@@ -112,7 +117,7 @@ export function createTraps(group, sx, D) {
   for (const q of Z) if (q.T.pads && q.T.kind === 'flow') {
     q.off = 0; // 남은 멈춤 시간
     q.pads = q.T.pads.map(([dx, dz]) => {
-      const x = sx + dx, z = DG.z + dz, a = Math.atan2(x - q.x, z - q.z), glass = propHourglass(1.5);
+      const x = sx + dx, z = oz + dz, a = Math.atan2(x - q.x, z - q.z), glass = propHourglass(1.5);
       glass.group.position.set(x + Math.sin(a) * 1.7, 0, z + Math.cos(a) * 1.7); // 발판 바깥쪽 (벽 쪽)
       group.add(glass.group);
       return { x, z, glass, rim: mark('ring', '#ffe37a', 0.8, { inner: 0.84 }), fill: mark('disc', '#7be08a', 0.55), stay: 0, on: 0, flip: 9 };
@@ -124,10 +129,92 @@ export function createTraps(group, sx, D) {
     q.glass.group.position.set(q.x, 0, q.z);
     group.add(q.glass.group);
   }
+  // 온천 굴: 화로·고드름 발판 (얼음 바닥 방 ice · 온도 방 temp). 발판 바깥쪽(벽 쪽)에 화로나 고드름, 온도 방은 북쪽 벽에 온도계
+  const tube = (h) => new THREE.CylinderGeometry(0.16, 0.16, h, 10).translate(0, h / 2, 0);
+  for (const q of Z) if (q.T.kind === 'ice' || q.T.kind === 'temp') {
+    q.off = 0; q.good = 0; q.clear = 0; q.melt = 0;
+    q.pads = q.T.pads.map(([dx, dz, type]) => {
+      const x = sx + dx, z = oz + dz, far = Math.hypot(x - q.x, z - q.z) > 1, a = far ? Math.atan2(x - q.x, z - q.z) : PI, g = new THREE.Group();
+      g.position.set(x + Math.sin(a) * 1.75, 0, z + Math.cos(a) * 1.75);
+      const put = (geo, color, opt) => { const m = addOutline(new THREE.Mesh(geo, noSnow(toon(color, opt))), 0.02); m.frustumCulled = false; g.add(m); return m; };
+      let fire = null, core = null, spike = null;
+      if (type === 'fire') { // 돌 화로
+        put(new THREE.CylinderGeometry(0.34, 0.26, 0.7, 10).translate(0, 0.35, 0), 0x8f8a86);
+        put(new THREE.CylinderGeometry(0.5, 0.36, 0.26, 12).translate(0, 0.83, 0), 0x6f6a68);
+        fire = put(new THREE.SphereGeometry(0.32, 14, 10).scale(1, 1.7, 1).translate(0, 1.3, 0), 0xffa62e, { emissive: 0xff8a1a, emissiveIntensity: 0.8 });
+        core = put(new THREE.SphereGeometry(0.17, 12, 8).scale(1, 1.6, 1).translate(0, 1.2, 0.18), 0xfff0a0, { emissive: 0xffe07a, emissiveIntensity: 0.9 });
+      } else { // 천장에 매달린 고드름 (밑에는 물웅덩이)
+        put(new THREE.CylinderGeometry(0.7, 0.8, 0.08, 14).translate(0, 0.04, 0), 0x9fd0e8);
+        spike = new THREE.Group();
+        for (const [ox, oz2, s] of [[0, 0, 1], [-0.32, 0.12, 0.7], [0.3, -0.1, 0.8]]) { const m = addOutline(new THREE.Mesh(new THREE.ConeGeometry(0.2 * s, 1.5 * s, 7).rotateX(PI).translate(ox, -0.75 * s, oz2), noSnow(toon(0xd8f1fb))), 0.02); m.frustumCulled = false; spike.add(m); }
+        spike.position.y = 3.6;
+        g.add(spike);
+      }
+      group.add(g);
+      return { x, z, type, px: g.position.x, pz: g.position.z, fire, core, spike, k: 0, drop: 9, on: false, stay: 0, rim: mark('ring', type === 'fire' ? '#ffb45a' : '#9fdcf5', 0.8, { inner: 0.84 }), fill: mark('disc', '#7be08a', 0.55) };
+    });
+    if (q.T.kind === 'ice') { q.floor = mark('disc', '#d9f3ff', 0); q.wet = mark('disc', '#6f8fa8', 0); }
+    else {
+      q.tag = floatText(group, 2.6);
+      q.meter = new THREE.Group(); // 북쪽 벽 온도계: 흰 대롱 · 속의 색 기둥 (차가움 파랑 · 딱 좋음 초록 · 뜨거움 빨강)
+      q.meter.position.set(q.x, 0, q.z - q.zn.r + 0.5);
+      const glass = addOutline(new THREE.Mesh(tube(2.6).scale(1.5, 1, 1.5), noSnow(toon(0xf4f1ea))), 0.025), bulb = addOutline(new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 10).translate(0, 0.3, 0), noSnow(toon(0xf4f1ea))), 0.025);
+      q.bar = new THREE.Mesh(tube(1).translate(0, 0.3, 0.14), basic(0x4aa3ff));
+      for (const m of [glass, bulb, q.bar]) { m.frustumCulled = false; q.meter.add(m); }
+      group.add(q.meter);
+      if (q.T.at === 'hot') q.fog = Array.from({ length: 14 }, (_, i) => { // 자욱한 김: 천천히 떠다니는 하얀 판
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(4.5 + rnd(i) * 2.5, 2.2 + rnd(i + 9) * 1.2).rotateX(-0.5), basic(0xffffff, { transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+        m.frustumCulled = false; m.visible = false; m.renderOrder = 5;
+        group.add(m);
+        return { m, a: rnd(i + 20) * PI * 2, r: Math.sqrt(rnd(i + 30)) * q.zn.r * 0.85, y: 0.9 + rnd(i + 40) * 1.6, s: 0.12 + rnd(i + 50) * 0.2 };
+      });
+    }
+  }
+  const TEMP = { cold: ['차가움', '#6fb8ff', 0x4aa3ff, 0.28], good: ['딱 좋음', '#8df09a', 0x5fd06e, 0.55], hot: ['뜨거움', '#ff8a6a', 0xf0563a, 0.9] };
+  // 화로·고드름 발판: 서 있으면 차오르고 다 차면 켜짐(떨어짐). 돌려줌: 방금 다 찬 발판들
+  const heatPads = (q, dt, on, people, sec, rest) => {
+    const done = [];
+    q.pads.forEach((p, i) => {
+      const step = on && !p.on && !rest && people.some((e) => Math.hypot(e.x - p.x, e.z - p.z) < 1.35);
+      p.stay = step ? p.stay + dt : Math.max(0, p.stay - dt * 2);
+      if (p.stay >= q.T.stay) {
+        p.on = true; p.stay = 0; p.drop = 0; done.push(p);
+        const gy = -curveDrop(p.px, p.pz);
+        if (p.type === 'fire') FX.burst('flame', 14, p.px, gy + 1.3, p.pz, { floor: gy, power: 1, ring: true });
+      }
+      p.k += ((p.on ? 1 : 0) - p.k) * Math.min(1, dt * 4);
+      if (p.fire) { const w = p.k * (1 + 0.1 * Math.sin(sec * 9 + i * 2)); p.fire.visible = p.core.visible = p.k > 0.03; p.fire.scale.set(p.k, w, p.k); p.core.scale.set(p.k, w, p.k); }
+      if (p.spike) { // 떨어졌다가 (0.35초) 다시 자람
+        const was = p.drop; p.drop += dt;
+        const d = Math.min(1, p.drop / 0.35);
+        if (was < 0.35 && p.drop >= 0.35) { const gy = -curveDrop(p.px, p.pz); FX.burst('splash', 16, p.px, gy + 0.2, p.pz, { floor: gy, power: 1.2, ring: true }); FX.burst('snowpuff', 8, p.px, gy + 0.3, p.pz, { floor: gy, power: 0.9 }); }
+        p.spike.visible = !p.on || d < 1;
+        p.spike.position.y = p.on ? 3.6 - 3.5 * d * d : 3.6;
+        p.spike.scale.setScalar(p.on ? 1 : Math.min(1, 0.2 + p.drop / 1.2));
+      }
+      const show = q.k > 0.05;
+      p.rim.mesh.visible = show;
+      if (show) { p.rim.place(p.x, p.z, 0, 1.35); p.rim.fit(0.05); p.rim.mesh.material.opacity = q.k * (p.on ? 0.95 : rest ? 0.35 : 0.6 + 0.25 * Math.sin(sec * 4 + i)); }
+      const f = p.on ? 1 : p.stay / q.T.stay;
+      p.fill.mesh.visible = show && f > 0.02;
+      if (p.fill.mesh.visible) { p.fill.place(p.x, p.z, 0, 1.15 * f); p.fill.fit(0.045); p.fill.mesh.material.opacity = p.on ? 0.3 : 0.55; }
+    });
+    return done;
+  };
+  const padsOff = (q) => { for (const p of q.pads) { p.on = false; p.stay = 0; p.drop = 0.36; } };
+  // 온도계: 색 기둥 높이와 글자
+  const showTemp = (q, name, sec, note = null) => {
+    const [word, color, hex, h] = TEMP[name];
+    q.bar.material.color.setHex(hex);
+    q.bar.scale.y += (2.3 * h - q.bar.scale.y) * 0.15;
+    q.meter.visible = true;
+    if (q.k > 0.05) q.tag.show(q.meter.position.x, -curveDrop(q.x, q.z) + 3.4, q.meter.position.z + 0.3, note ?? word, color, null, 0.95 + 0.05 * Math.sin(sec * 5)); else q.tag.hide();
+  };
+
   // 낙석: 예고 그림자 셋 · 떨어지는 바위 셋
   const rockZ = Z.find((q) => q.T.kind === 'rocks');
   const rocks = rockZ ? Array.from({ length: rockZ.T.n }, (_, i) => {
-    const w = warning('disc'), m = addOutline(new THREE.Mesh(stoneGeometry(rockZ.T.r * 0.62, i + 2, 0), noSnow(toon(0xb98a5a))), 0.03);
+    const w = warning('disc'), m = addOutline(new THREE.Mesh(rockZ.T.ice ? new THREE.ConeGeometry(rockZ.T.r * 0.34, rockZ.T.r * 1.7, 7).rotateX(PI) : stoneGeometry(rockZ.T.r * 0.62, i + 2, 0), noSnow(toon(rockZ.T.ice ? 0xd8f1fb : 0xb98a5a))), 0.03); // ice: 바위 대신 고드름 (온천 굴)
     for (const e of w.meshes) group.add(e);
     m.visible = false; m.frustumCulled = false;
     group.add(m);
@@ -164,17 +251,19 @@ export function createTraps(group, sx, D) {
 
   // 바위 뒤(동쪽)에 숨었는지
   const block = windZ && D.blocks[windZ.T.rock];
-  const sheltered = (p) => { const dx = p.x - (sx + block.dx), dz = p.z - (DG.z + block.dz); return dx > 0 && dx < 4.5 && Math.abs(dz) < block.r + 0.35; };
+  const sheltered = (p) => { const dx = p.x - (sx + block.dx), dz = p.z - (oz + block.dz); return dx > 0 && dx < 4.5 && Math.abs(dz) < block.r + 0.35; };
 
   return {
     zones: Z, sheltered, sunAt, // (점검용)
+    // 얼음 바닥 방(ice)의 미끄러운 자리인지 (산 몬스터가 있는 동안 · 화로로 녹은 둘레는 빼고)
+    iceAt(x, z) { return Z.some((q) => q.T.kind === 'ice' && q.k > 0.5 && Math.hypot(x - q.x, z - q.z) < q.zn.r + 0.5 && !(q.melt > 0 && Math.hypot(x - q.pads[0].x, z - q.pads[0].z) < q.T.melt)); },
     // live(구역): 산 몬스터가 있고 길이 열렸는지 · left(구역): 남은 몬스터 수 · here: 내가 있는 구역 · C: { me, sid, people, monsters, lvOf(종류 → 레벨), onAttack, onSlow, onPush, onDrag, onHint, onQuake }
     update(dt, { live, left = () => 0, here, me, sid, people = [], monsters = [], lv = 45, onAttack, onSlow, onPush, onDrag, onHint, onQuake }) {
       const sec = Date.now() / 1000;
       let flowing = false, text = null;
       for (const q of Z) {
         const T = q.T, on = live(q.i), mine = !!me && here === q.i && Math.hypot(me.x - q.x, me.z - q.z) < q.zn.r + 1;
-        if (on && mine && !q.hinted) { q.hinted = true; onHint?.(T.kind === 'flow' ? flowHint(T.pads.length) : T.kind === 'mirror' ? mirrorHint(T.pads.length) : HINT[T.kind === 'sun' && T.pads ? 'sunMirror' : T.kind]); }
+        if (on && mine && !q.hinted) { q.hinted = true; onHint?.(T.kind === 'flow' ? flowHint(T.pads.length) : T.kind === 'mirror' ? mirrorHint(T.pads.length) : HINT[T.kind === 'sun' && T.pads ? 'sunMirror' : T.kind === 'rocks' && T.ice ? 'icicle' : T.kind === 'temp' ? T.at : T.kind]); }
         q.k = Math.max(0, Math.min(1, q.k + (on ? dt : -dt) * 1.5)); // 살아 있는 정도 (멈출 때 스르르)
 
         if (T.kind === 'flow') {
@@ -235,11 +324,11 @@ export function createTraps(group, sx, D) {
               const done = !left(g), zt = D.zones[g];
               q.lk ??= [0, 0]; q.lk[i] += ((done ? 1 : 0) - q.lk[i]) * Math.min(1, dt * 2);
               got += q.lk[i] / 2;
-              const X = sx + zt.dx, Zz = DG.z + zt.dz, d = Math.hypot(q.x - X, q.z - Zz), f = zt.r / d;
+              const X = sx + zt.dx, Zz = oz + zt.dz, d = Math.hypot(q.x - X, q.z - Zz), f = zt.r / d;
               q.lights[i].show([X + (q.x - X) * f, 3.4, Zz + (q.z - Zz) * f], [p.mx, p.top, p.mz], q.lk[i] * (0.85 + 0.15 * Math.sin(sec * 2 + i)));
             });
             const L = D.links.find((e) => e.a === q.i && e.need?.length > 1);
-            q.lights[2].show([p.mx, p.top, p.mz], [sx + L.gx, 1.2, DG.z + L.gz], got > 0.9 ? (got - 0.9) * 10 : 0, 1.4);
+            q.lights[2].show([p.mx, p.top, p.mz], [sx + L.gx, 1.2, oz + L.gz], got > 0.9 ? (got - 0.9) * 10 : 0, 1.4);
             if (got > 0.9) { p.m.turn(PI); p.m.glow(1); }
           }
         } else if (T.kind === 'sun') {
@@ -269,6 +358,46 @@ export function createTraps(group, sx, D) {
             flow.show(q.x, q.z, q.zn.r, G.v * 1.3, dt, q.k * Math.min(1, Math.abs(G.v) / T.v));
             if (on) { const [vx, vz] = flowPull(me, q.x, q.z, G.v, 2.1); if (vx || vz) onDrag?.(vx * dt, vz * dt); text = [q.x, 4.7, q.z, G.v < 0 ? '안으로' : '밖으로', G.v < 0 ? '#ffb08a' : '#ffe37a', 0.8]; }
           }
+        } else if (T.kind === 'ice') { // 얼음 바닥: 방이 온통 미끄럽다 (iceAt → main.js 가 밀림). 가운데 화로를 켜면 둘레가 녹음
+          q.melt = Math.max(0, q.melt - dt);
+          const lit = heatPads(q, dt, on, people, sec, false);
+          if (lit.length) { q.melt = T.off; if (mine) onHint?.('화로가 켜졌어요! 둘레 얼음이 녹아 미끄럽지 않아요'); }
+          if (!q.melt && q.pads[0].on) padsOff(q);
+          q.floor.mesh.visible = q.k > 0.02;
+          if (q.floor.mesh.visible) { q.floor.place(q.x, q.z, 0, q.zn.r + 0.6); q.floor.fit(0.035); q.floor.mesh.material.opacity = 0.42 * q.k; }
+          const w = Math.min(1, q.melt / 0.6) * q.k;
+          q.wet.mesh.visible = w > 0.02;
+          if (q.wet.mesh.visible) { q.wet.place(q.pads[0].x, q.pads[0].z, 0, T.melt * Math.min(1, (T.off - q.melt) / 0.5 + 0.2)); q.wet.fit(0.042); q.wet.mesh.material.opacity = 0.5 * w; }
+        } else if (T.kind === 'temp') {
+          q.off = Math.max(0, q.off - dt); q.good = Math.max(0, q.good - dt); q.clear = Math.max(0, q.clear - dt);
+          const lit = heatPads(q, dt, on, people, sec, q.off > 0);
+          const cozy = () => { q.good = T.stun; q.off = T.cool; dazzle(q, monsters, T.stun); if (mine) onHint?.('딱 좋은 온도예요! 몬스터가 노곤해졌어요'); };
+          if (T.at === 'cold') {
+            if (lit.length && q.pads.every((p) => p.on)) cozy();
+            if (q.pads.some((p) => p.on) && q.off && q.off < T.cool - T.stun) padsOff(q);
+            showTemp(q, q.good ? 'good' : 'cold', sec);
+          } else if (T.at === 'hot') {
+            if (lit.length) { q.clear = T.clear; if (mine) onHint?.('고드름이 물에 퐁당! 김이 걷혔어요'); }
+            if (!q.clear && q.pads[0].on) padsOff(q);
+            q.fk = (q.fk ?? 0) + ((on && !q.clear ? 1 : 0) - (q.fk ?? 0)) * Math.min(1, dt * 1.5);
+            for (const f of q.fog) {
+              f.m.visible = q.fk > 0.02 && here === q.i;
+              if (!f.m.visible) continue;
+              const a = f.a + sec * f.s;
+              f.m.position.set(q.x + Math.sin(a) * f.r, f.y + 0.2 * Math.sin(sec * 0.7 + f.a), q.z + Math.cos(a) * f.r);
+              f.m.material.opacity = 0.5 * q.fk;
+            }
+            showTemp(q, q.clear ? 'good' : 'hot', sec);
+          } else { // swing: every 초마다 뜨거움 ↔ 차가움. 온도계를 읽고 맞는 발판을 밟는다
+            const hot = Math.floor(sec / T.every) % 2 === 0;
+            for (const p of lit) {
+              if ((p.type === 'ice') === hot) cozy();
+              else { q.off = 2; if (mine) onHint?.(hot ? '지금은 뜨거워요! 고드름 발판을 밟아요' : '지금은 차가워요! 화로 발판을 밟아요'); }
+            }
+            if (q.pads.some((p) => p.on) && q.off < Math.max(0.1, T.cool - T.stun)) padsOff(q);
+            showTemp(q, q.good ? 'good' : hot ? 'hot' : 'cold', sec);
+          }
+          if (q.k <= 0.05) q.tag.hide();
         } else if (T.kind === 'rocks') {
           const n = Math.floor(sec / T.every), u = sec % T.every, show = on && here === q.i;
           const at = show && u < T.warn + 0.3 ? rockSpots(T, q.zn, n) : [];
@@ -280,14 +409,14 @@ export function createTraps(group, sx, D) {
             const d = seg(u, T.warn - 0.55, T.warn);
             r.m.visible = u > T.warn - 0.55 && u < T.warn + 0.12;
             r.m.position.set(x, 0.6 + 11 * (1 - d * d), z);
-            r.m.rotation.set(u * 5 + i, i, u * 3);
+            if (T.ice) r.m.rotation.set(0, i, 0); else r.m.rotation.set(u * 5 + i, i, u * 3);
           });
           if (show && u >= T.warn && fell !== n) {
             fell = n;
             if (u < T.warn + 0.6) for (const [dx, dz] of rockSpots(T, q.zn, n)) { // (화면이 멈췄다 돌아온 늦은 것은 버림)
               const x = q.x + dx, z = q.z + dz, gy = -curveDrop(x, z);
               FX.burst('stone', 12, x, gy + 0.4, z, { floor: gy, power: 1.2, ring: true });
-              FX.burst('dust', 10, x, gy + 0.1, z, { floor: gy, power: 1.1, ring: true });
+              FX.burst(T.ice ? 'snowpuff' : 'dust', 10, x, gy + 0.1, z, { floor: gy, power: 1.1, ring: true });
               onQuake?.(x, z, 0.5, 9);
               if (me && Math.hypot(me.x - x, me.z - z) < T.r) { const s = monsterStats('sanyang', lv); onAttack?.(x, z, { ...s, atk: Math.round(s.atk * T.mul) }, null); }
               for (const m of monsters) if (m.stun && m.kind !== 'gaemi' && Math.hypot(m.root.position.x - x, m.root.position.z - z) < T.r + 0.3) m.stun(T.stun);
@@ -328,7 +457,7 @@ export function createTraps(group, sx, D) {
             g.m.scale.x = gust ? 2.2 : 0.8;
             g.m.material.opacity = Math.sin(PI * g.p) * (gust ? 0.85 : 0.15 + 0.35 * Math.min(1, u / T.warn));
           }
-          if (show && u < T.warn && mine) { const x = sx + block.dx, z = DG.z + block.dz; text = [x, 2.7, z, sheltered(me) ? '좋아요!' : `바위 뒤로! ${Math.ceil(T.warn - u)}`, sheltered(me) ? '#8df09a' : '#ffe37a', 0.9]; }
+          if (show && u < T.warn && mine) { const x = sx + block.dx, z = oz + block.dz; text = [x, 2.7, z, sheltered(me) ? '좋아요!' : `바위 뒤로! ${Math.ceil(T.warn - u)}`, sheltered(me) ? '#8df09a' : '#ffe37a', 0.9]; }
           if (show && u >= T.warn && blew !== n) {
             blew = n;
             if (u < T.warn + 0.6 && mine && !sheltered(me)) onPush?.(me.x - 20, me.z, T.dist, '휘이잉! 바람에 밀려나요');
@@ -340,7 +469,7 @@ export function createTraps(group, sx, D) {
     },
     // 새 판: 도움말을 다시 보여 주고 발판을 처음으로
     reset() {
-      for (const q of Z) { q.hinted = false; q.k = 0; q.off = 0; for (const p of q.pads ?? []) Object.assign(p, { on: 0, stay: 0, flip: 9 }); if (q.mirrors) { setMirrors(q, false); q.shot = 9; q.lk = null; } for (const c of q.torch ?? []) c.k = 0; }
+      for (const q of Z) { q.hinted = false; q.k = 0; q.off = 0; for (const p of q.pads ?? []) Object.assign(p, q.T.kind === 'flow' ? { on: 0, stay: 0, flip: 9 } : { on: false, stay: 0, drop: 9, k: 0 }); q.good = q.clear = q.melt = 0; if (q.mirrors) { setMirrors(q, false); q.shot = 9; q.lk = null; } for (const c of q.torch ?? []) c.k = 0; }
       for (const c of cracks) { c.sid = null; c.sunk = -1; c.t = 0; c.seen = 0; }
     },
   };

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { FOREST_MOBS, forestZone } from './forest.js';
 import { SWAMP_MOBS, swampZone } from './swamp.js';
 import { DESERT_MOBS, DESERT_ZONE_KINDS, desertZone } from './desert.js';
+import { MOUNT_MOBS, mountZone } from './mountain.js';
 import { MON_SKILLS, SKILL_WARN } from './monskill.js';
 import { ELEMENTS, STATUS, PLAYER_STATUS } from './world.js';
 
@@ -13,6 +14,7 @@ for (const m of SWAMP_MOBS) zoneOf[m.kind] = Math.min(zoneOf[m.kind] ?? 9, swamp
 assert.equal(Object.keys(zoneOf).length, 18, '숲 9종 + 늪 9종');
 for (const m of DESERT_MOBS) zoneOf[m.kind] = Math.min(zoneOf[m.kind] ?? 9, desertZone(m.x, m.z));
 assert.equal(Object.keys(zoneOf).length, 18 + DESERT_ZONE_KINDS.flatMap((z) => z.kinds).length, '사막 종류까지');
+for (const m of MOUNT_MOBS) zoneOf[m.kind] = Math.min(zoneOf[m.kind] ?? 9, mountZone(m.x, m.z)); // 설산 (눈밭 4종부터)
 for (const [kind, zi] of Object.entries(zoneOf)) {
   const S = MON_SKILLS[kind];
   assert.ok(S, `${kind} 스킬 있음`);

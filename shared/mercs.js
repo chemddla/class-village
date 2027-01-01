@@ -2,7 +2,7 @@
 // 용병들은 제 사냥터 전체를 돌아다니고(merc-routes.js), 가끔 다른 사냥터로 파견을 간다 (2026-12-31)
 // 마을 고양이(shared/cats.js)와 따로다: 자리는 시각(서버 시각)만으로 정해져 모든 화면과 서버가 같은 자리를 안다 (보내는 것이 없다)
 // 의뢰(퀘스트): 용병마다 하루 한 번, 모두 합쳐 하루 MERC_DAY 건. 한 번에 하나만 맡고, 다 하면 용병단 누구에게나 알리면 된다 (server/mercs.js)
-import { xpNeed, inField, JOB2, PORTALS, DG_ENTRY_GATES } from './world.js';
+import { xpNeed, inField, JOB2, PORTALS, DG_ENTRY_GATES, FIELD_POND } from './world.js';
 import { inForest } from './forest.js';
 import { inSwamp } from './swamp.js';
 import { inDesert, SHIP, BONES, OASES, TEMPLE, PYRAMID } from './desert.js';
@@ -49,7 +49,8 @@ export const MERC_ACTS = {
 const POST = { field1: [-7, 270], field2: [11, 158], forest1: [-146, 317], forest2: [-184, 197], swamp1: [-398, 241], swamp2: [-462, 181], desert1: [684, 426], desert2: [988, 272] };
 const post = (id, name) => ({ name: `용병 ${name}의 자리`, x: POST[id][0], z: POST[id][1], r: 10, post: true });
 const gate = (to, name = `${to} 포탈`) => { const p = PORTALS.find((q) => q.name === to); return { name, x: p.x, z: p.z, r: 10 }; };
-const back = (inside) => { const p = PORTALS.find((q) => q.name === '들판' && inside(q.x, q.z)); return { name: '들판 포탈', x: p.x, z: p.z, r: 10 }; };
+const back = (inside) => { const p = PORTALS.find((q) => q.home && inside(q.x, q.z)); return { name: '마을 포탈', x: p.x, z: p.z, r: 10 }; }; // 사냥터 입구의 포탈 (마을로 나간다)
+const pond = { name: '들판 연못', x: FIELD_POND.x, z: FIELD_POND.z, r: 12 };
 const den = (k) => ({ name: `${DG_ENTRY_GATES[k].name} 입구`, x: DG_ENTRY_GATES[k].x, z: DG_ENTRY_GATES[k].z, r: 10 });
 const oasis = (k) => ({ name: OASES[k].name, x: OASES[k].x, z: OASES[k].z, r: OASES[k].r });
 const ship = { name: '모래에 묻힌 배', x: SHIP.x, z: SHIP.z, r: 16 };
@@ -65,7 +66,7 @@ export const MERC_ALL = [ // 사막 용병은 맨 뒤에 (닫혀 있으면 아�
     { n: 20, act: 'chop' }, { n: 6, act: 'flower' }, { n: 15, act: 'grab' }, { n: 4, act: 'bug' }, { n: 8, kinds: ['nalgae', 'jjaek'] }] } },
   { id: 'field2', rank: '용병', name: '번개', job: 'storm', lv: 18, at: { field: POST.field2 }, q: { lv: 12, mul: 0.2, list: [
     { n: 8, kinds: ['haak', 'kkakkak'] }, { n: 25, act: 'mine' }, { n: 4, act: 'fish' }, { n: 8, kinds: ['mongdang', 'kkreyong', 'ttok'] },
-    { n: 3, act: 'see', stops: [gate('안개 늪'), den(0), gate('깊은 숲')] }] } },
+    { n: 3, act: 'see', stops: [pond, den(0), gate('마을')] }] } },
   { id: 'forest1', rank: '용병', name: '밤톨', job: 'hunt', lv: 24, size: 0.95, at: { forest: POST.forest1 }, q: { lv: 18, mul: 0.2, list: [
     { n: 30, act: 'mine' }, { n: 25, act: 'chop' }, { n: 8, kinds: ['dotori', 'beoseot'] }, { n: 4, act: 'bug' }, { n: 20, act: 'grab' }] } },
   { id: 'forest2', rank: '용병', name: '달래', job: 'priest', lv: 33, size: 0.92, at: { forest: POST.forest2 }, q: { lv: 25, mul: 0.2, list: [
