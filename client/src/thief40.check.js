@@ -12,13 +12,13 @@ for (const [j2, active, passive] of [['rogue', 'hack', 'inertia'], ['ninja', 'cl
   assert.equal(Object.keys(SKILLS[active].weapons).length, 1, `${active}: 그 무기로만`);
   assert.equal(SKILLS[active].key, 'E', `${active}: E 키`);
   for (const id of [active, passive]) {
-    assert.ok(knowsSkill(id, '', 'thief', 40, j2) && !knowsSkill(id, '', 'thief', 39, j2), `${id}: Lv 40 이 되면 저절로`);
+    assert.ok(!knowsSkill(id, [], 'thief', 40, j2) && knowsSkill(id, [id], 'thief', 40, j2), `${id}: 저절로 배우지 않고 Lv 40 스킬 퀘스트로 배운다`);
     assert.ok(!knowsSkill(id, '', 'thief', 60, j2 === 'rogue' ? 'ninja' : 'rogue'), `${id}: 다른 갈래는 못 쓴다`);
   }
   // 패시브는 능력치(공격력·치명타 따위)를 건드리지 않는다: 쓰는 곳에서만 읽는다
   const stat = { str: 10, dex: 60, int: 10, luk: 70 };
-  const a = abilitiesOf(stat, 40, 'thief', [], j2), b = abilitiesOf(stat, 39, 'thief', [], j2);
-  assert.ok(a.passives.includes(SKILLS[passive]) && !b.passives.includes(SKILLS[passive]), `${passive}: Lv 40 부터 그 갈래의 패시브 목록에 든다`);
+  const a = abilitiesOf(stat, 40, 'thief', [passive], j2), b = abilitiesOf(stat, 40, 'thief', [], j2);
+  assert.ok(a.passives.includes(SKILLS[passive]) && !b.passives.includes(SKILLS[passive]), `${passive}: 퀘스트로 배우면 그 갈래의 패시브 목록에 든다`);
   for (const k of ['dmg', 'hurt', 'move', 'crit', 'critMult', 'avoid']) assert.equal(a[k], abilitiesOf(stat, 40, 'thief', [], '')[k], `${passive}: ${k} 를 바꾸지 않는다`);
 }
 const nums = Object.values(ANIM);

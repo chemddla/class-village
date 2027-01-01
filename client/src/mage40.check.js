@@ -9,12 +9,12 @@ for (const [j2, active, passive] of [['flame', 'flare', 'heatUp'], ['frost', 'ic
   assert.ok(job2Actives(j2).includes(active) && job2Passives(j2).includes(passive), `${j2}: 액티브와 패시브가 하나씩`);
   assert.ok(SKILLS[active].weapons[JOB2[j2].tool], `${active}: 그 직업 무기로 쓴다`);
   for (const id of [active, passive]) {
-    assert.ok(knowsSkill(id, '', 'mage', 40, j2) && !knowsSkill(id, '', 'mage', 39, j2), `${id}: Lv 40 이 되면 저절로`);
+    assert.ok(!knowsSkill(id, [], 'mage', 40, j2) && knowsSkill(id, [id], 'mage', 40, j2), `${id}: 저절로 배우지 않고 Lv 40 스킬 퀘스트로 배운다`);
     assert.ok(!knowsSkill(id, '', 'mage', 60, j2 === 'flame' ? 'frost' : 'flame'), `${id}: 다른 갈래는 못 쓴다`);
   }
   // 패시브는 능력치(공격력·마나 따위)를 건드리지 않는다: 쓰는 곳에서만 읽는다
   const stat = { str: 10, dex: 10, int: 115, luk: 10 };
-  const a = abilitiesOf(stat, 40, 'mage', [], j2), b = abilitiesOf(stat, 40, 'mage', [], '');
+  const a = abilitiesOf(stat, 40, 'mage', [passive], j2), b = abilitiesOf(stat, 40, 'mage', [passive], '');
   assert.ok(a.passives.includes(SKILLS[passive]) && !b.passives.includes(SKILLS[passive]), `${passive}: 그 갈래의 패시브 목록에 든다`);
   for (const k of ['dmg', 'hurt', 'move', 'crit', 'critMult', 'mpMax', 'hpMax']) assert.equal(a[k], b[k], `${passive}: ${k} 를 바꾸지 않는다`);
 }

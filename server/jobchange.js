@@ -25,6 +25,7 @@ export function changeJob(p, id) {
   p.jq = '';
   p.js = 0;
   p.jn = 0;
+  p.jv = '';
   p.dg = p.hk = 0; // 사냥개·사냥매: 다시 사냥꾼이 되면 꺼진 채로
   p.own = ownText([...own, ...tools]);
   return { tools, fresh: tools.filter((t) => !own.includes(t)), price };

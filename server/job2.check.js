@@ -103,8 +103,8 @@ const done = questClearAll(s, () => {}, 'warrior');
 assert.ok(done.includes('쌍검사 2차 전직'), done.join(','));
 assert.equal(s.j2, 'dual');
 const t = { ...fresh(29), tut: TUT_STEPS }; // 튜토리얼 경험치로 Lv30 이 되지 않게
-assert.equal(questClearAll(t, () => {}, 'warrior')[0], 'Lv 35', '모자라면 Lv 35 까지 올린다');
-assert.ok(t.j2 && t.sk.split(',').some((k) => SKILLS[k].j2 === t.j2), '2차 전직과 Lv 35 스킬까지');
+assert.equal(questClearAll(t, () => {}, 'warrior')[0], 'Lv 40', '모자라면 Lv 40 까지 올린다 (가장 높은 스킬 퀘스트)');
+assert.ok(t.j2 && t.sk.split(',').filter((k) => SKILLS[k].j2 === t.j2).length === 3 && t.qd, '2차 전직과 Lv 35 스킬, Lv 40 스킬 둘까지');
 
 // 기사 무기 (나무 검방패): 기사만 쥔다 · 목검·돌검도 그대로 쥔다
 const K = JOB2.knight;
@@ -200,20 +200,20 @@ assert.ok(w.own.split(',').includes('woodSword') && w.own.split(',').includes('t
   one.hit(0); one.clear();
   assert.equal(one.count(0), 0);
 }
-// 전사 Lv 40 (docs/Lv40_스킬_설계.md): 퀘스트가 생기기 전까지는 Lv 40 이 되면 그 2차 직업만 저절로 안다
+// 전사 Lv 40 (docs/Lv40_스킬_설계.md): Lv 40 스킬 퀘스트로 배우고 (server/lv40quest.check.js), 배워도 그 2차 직업일 때만 안다
 {
   const { SKILLS: K, knowsSkill, abilitiesOf, statsOf, defCut } = await import('../shared/world.js');
   for (const [j2, act, pas] of [['knight', 'taunt', 'steelArmor'], ['great', 'greatCrash', 'tenacity'], ['dual', 'swiftness', 'flow']]) for (const id of [act, pas]) {
-    assert.ok(knowsSkill(id, [], 'warrior', 40, j2), id);
-    assert.ok(!knowsSkill(id, [], 'warrior', 39, j2), `${id} Lv 39`);
-    for (const o of ['', 'knight', 'great', 'dual', 'long'].filter((x) => x !== j2)) assert.ok(!knowsSkill(id, [], 'warrior', 40, o), `${id} 는 ${o} 가 모른다`);
+    assert.ok(knowsSkill(id, [id], 'warrior', 40, j2), id);
+    assert.ok(!knowsSkill(id, [], 'warrior', 40, j2), `${id} 저절로는 모른다`);
+    for (const o of ['', 'knight', 'great', 'dual', 'long'].filter((x) => x !== j2)) assert.ok(!knowsSkill(id, [id], 'warrior', 40, o), `${id} 는 ${o} 가 모른다`);
   }
   // 강철 갑옷: 힘에 비례해 방어력·체력이 붙는다 (기사만)
-  const st = statsOf(40, 'warrior'), of = (j2, lv = 40) => abilitiesOf(st, lv, 'warrior', [], j2);
+  const st = statsOf(40, 'warrior'), of = (j2, sk = ['steelArmor']) => abilitiesOf(st, 40, 'warrior', sk, j2);
   const k = of('knight'), g = of('great'), b = st.str - 1, near = (x, y, m) => assert.ok(Math.abs(x - y) <= 1, `${m}: ${x} ≠ ${y}`);
   near(k.def - g.def, b * K.steelArmor.strDef, '강철 갑옷 방어력');
   near(k.hpMax - g.hpMax, b * K.steelArmor.strHp, '강철 갑옷 체력');
-  assert.equal(of('knight', 39).def, of('great', 39).def, 'Lv 39 에는 없다');
+  assert.equal(of('knight', []).def, of('great', []).def, '배우기 전에는 없다');
   // 파쇄참: 직격은 앞으로 좁고 길게, 충격파는 둘레. 한 몬스터는 둘 가운데 하나만
   const { greatMelee } = await import('../client/src/great.js');
   const c = greatMelee('greatCrash'), G = JOB2.great;
@@ -232,7 +232,7 @@ assert.ok(w.own.split(',').includes('woodSword') && w.own.split(',').includes('t
   // 도발 서버: 기사만, 다시 쓰기 시간, 이상한 번호 거르기, 레이드 보스는 서버가 직접
   const { setupTaunt } = await import('./taunt.js');
   const h = {}, out = [], raid = [];
-  const p = { job: 'warrior', j2: 'knight', xp: xpAt(40), sk: '', t: TOOLS.indexOf('knightSword') };
+  const p = { job: 'warrior', j2: 'knight', xp: xpAt(40), sk: 'taunt', t: TOOLS.indexOf('knightSword') };
   const room = { state: { players: new Map([['a', p]]) }, raid: { taunt: (...a) => { raid.push(a); return false; } }, onMessage: (n, f) => { h[n] = f; }, broadcast: (...a) => out.push(a) };
   let now = 0;
   setupTaunt(room, (v) => (/^[a-z][0-9]{1,4}$/.test(v) ? v : null), () => now);
@@ -242,8 +242,8 @@ assert.ok(w.own.split(',').includes('woodSword') && w.own.split(',').includes('t
   assert.deepEqual(raid, [['a', K.taunt.dur]]);
   now = 5000; h.taunt(me, ['f3']); assert.equal(out.length, 1, '다시 쓰기 시간');
   now = 60000; p.j2 = 'great'; h.taunt(me, ['f3']); assert.equal(out.length, 1, '기사만');
-  p.j2 = 'knight'; p.xp = xpAt(39); h.taunt(me, ['f3']); assert.equal(out.length, 1, 'Lv 40 부터');
-  p.xp = xpAt(40); h.taunt(me, null); h.taunt(me, ['f3']); assert.equal(out.length, 2);
+  p.j2 = 'knight'; p.sk = ''; h.taunt(me, ['f3']); assert.equal(out.length, 1, '퀘스트로 배워야');
+  p.sk = 'taunt'; h.taunt(me, null); h.taunt(me, ['f3']); assert.equal(out.length, 2);
 }
 
 // 궁사: 장궁은 활 동작 그대로 · 멀리·세게 · 더 오래 당김 · 먼 과녁
@@ -771,7 +771,7 @@ console.log('job2 무기 이름: ok');
     for (const st of [...Object.values(JOB2), ...Object.values(JOB2_QUESTS)].flatMap((J) => J.steps)) assert.ok(st.by === 'make' || src.includes(`job2Add(p, '${st.by}'`), `세는 곳이 없는 단계: ${st.by}`);
   }
   // 이야기: 스킬 퀘스트마다 하나, 단계 수와 같게, 짧은 문장으로
-  assert.deepEqual(Object.keys(SKILL_TALES).sort(), Object.keys(SKILL_QUESTS).sort(), '스킬 퀘스트마다 이야기 하나');
+  assert.deepEqual(Object.keys(SKILL_TALES).sort(), Object.keys(SKILL_QUESTS).filter((k) => !SKILL_QUESTS[k].lv40).sort(), '스킬 퀘스트마다 이야기 하나 (Lv 40 패시브는 그 퀘스트의 2단계에서 배우니 따로 없다)');
   assert.deepEqual(Object.keys(JOB2_TALES).sort(), Object.keys(JOB2).sort(), '2차 직업마다 이야기 하나');
   for (const [id, T] of [['job2', { ...job2Tale, steps: [], done: job2Tale.take }], ...Object.entries(JOB2_TALES), ...Object.entries(SKILL_TALES)]) {
     const q = SKILL_QUESTS[id];

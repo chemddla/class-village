@@ -12,7 +12,7 @@ import {
   FOSSIL_SPOTS, pickFossil, FRUIT_HEAL, RELICS, RELIC_SPOTS, FLOWER_ITEMS, flowerSpotItem, MUSHROOMS, FISH_ALL, BUGS_ALL, PICK_FLOWER_REACH, PLANT, plantKind, plantItem, inOrchard, snapGrid, breedSeed, BREED, WATER_REACH, HALF, FIELD, inField,
   PORTALS, PORTAL, portalArrive, portalDest, HUNT_AREAS, DG_ENTRY_GATES, RARITY, waterNear, waterAt, nearWater, angleToByte, BOB_AHEAD, byteToAngle, fishForShadow, sizeOfShadow, FISH_APPROACH, NIBBLE_GAP, BITE_AFTER, REEL_SLACK, XP, gatherXp, MONSTERS, killXp, shareXp, shareBonus, levelOf, xpAt, afterDeath, JOBS, JOB2, JOB2_LEVEL, SKILLS, canWield, upList, hadZap, STONE_WOOD_ODDS, WOOD_ODDS, SHINY_ODDS, ORE_ODDS,
   ELEMENTS, TELEPORT, canTeleport, PLAYER_STATUS,
-  MQ_VER, mqMigrate, mainTalked, mainHunt, huntGot, huntText, varietyGot, varietySum, jobActive, job2Active, JOB2_QUESTS, questList, MAIN_QUEST, TUT_VER, tutMigrate,
+  MQ_VER, mqMigrate, mainTalked, mainHunt, huntGot, huntText, varietyGot, varietySum, jobActive, job2Active, job2Final, doneList, LV40_QUESTS, JOB2_QUESTS, questList, MAIN_QUEST, TUT_VER, tutMigrate,
   DOG_NAME, DOG_COATS, DOG_ON, dogCoat, dogOn, HAWK_NAME, HAWK_COATS, knowsSkill, FREEZE_MAX, AURA_OFF, hasAuraSwitch,
   huntXp,
 } from '../shared/world.js';
@@ -41,7 +41,7 @@ import { setupShop, hasTool, TUT_MAX, MQ_MAX, questKill, questHit, questSlots, q
 import { setupParty } from './party.js';
 import { setupTrade } from './trade.js';
 import { setupJobChange } from './jobchange.js';
-import { setupJob2, job2Next, job2Complete, job2Clear, giveJob2Tool, job2Kill, job2Cheer, job2Hurt, job2Died } from './job2.js';
+import { setupJob2, job2Next, job2Complete, job2Clear, giveJob2Tool, job2Kill, job2Cheer, job2Sung, job2Hurt, job2Died, job2Hit, job2Mana, job2Step } from './job2.js';
 import { setupRace } from './race.js';
 import { setupDuel } from './duel.js';
 import { setupBurger } from './burger.js';
@@ -219,8 +219,9 @@ const Player = schema({
   hk: 'uint8', // 사냥매 패시브: 깃털 색+1 (0 = 아직 안 고름) · DOG_ON 비트면 켬 (dg 와 같은 꼴)
   j2: 'string', // 2차 직업 (shared/world.js JOB2 열쇠, 비어 있으면 아직). 2차 전직 퀘스트 마지막 단계에 무기를 만들면 정해지고, 바꾸려면 마을회관에서 돈을 낸다 (server/job2.js · jobchange.js)
   jq: 'string', // 2차 전직 퀘스트: 진행 중인 갈래 (JOB2 열쇠, 비어 있으면 안 고름). 포기하면 비운다
-  js: 'uint8', // 2차 전직 퀘스트: 진행 중인 단계 (1~3, 0 = 안 고름) · 전직한 뒤에는 Lv 35 스킬 퀘스트의 단계 (0 = 1단계)
-  jn: 'uint16', // 2차 전직 퀘스트 · Lv 35 스킬 퀘스트: 지금 단계에 쌓은 양
+  js: 'uint8', // 2차 전직 퀘스트: 진행 중인 단계 (1~3, 0 = 안 고름) · 전직한 뒤에는 Lv 35 · Lv 40 스킬 퀘스트의 단계 (0 = 1단계)
+  jn: 'uint16', // 2차 전직 퀘스트 · Lv 35 · Lv 40 스킬 퀘스트: 지금 단계에 쌓은 양
+  qd: 'string', // 끝낸 Lv 40 스킬 퀘스트 id 를 쉼표로 (shared/world.js LV40_QUESTS · doneList). 직업을 바꿔도 남는다
   jv: 'string', // 2차 전직 퀘스트 '종류마다 몇 마리씩'(사냥꾼 1단계): 종류마다 잡은 수 '몬스터:수' 를 쉼표로 (shared/world.js varietyGot)
   dc: 'uint32', // 던전 클리어 기록: 던전마다 깬 난이도 비트 (shared/dungeon.js dgClearBit). 애기곰의 숲길 매우 어려움을 깨면 깊은 숲이 열린다
   aq: 'uint8', // Lv 20 직업 액티브 스킬 퀘스트: 1단계에 쓰러뜨린 수 (shared/world.js ACTIVE_QUEST, 다 차면 2단계 필드보스)
@@ -506,6 +507,7 @@ class VillageRoom extends Room {
       };
       add(sid, (q) => job2Kill(q, f));
       if (f.dealt > 0) add(this.healer.blesser(sid), (q) => job2Cheer(q, f.id)); // 음유시인 전직: 축복을 건 힐러에게
+      if (f.dealt > 0) add(this.healer.singer(sid), (q) => job2Sung(q, f.id)); // 음유시인 Lv 40 퀘스트: 노래를 들려준 음유시인에게
     };
     setupShop(this); // 상점: 팔기·사기 (처음에는 아무 장비도 없이 시작해 튜토리얼대로 번 돈으로 산다) // 마을 공동 건설 (체험 마을은 모든 공사가 열려 있다)
     // 학생마다 지금 움직이는 빠르기 (곤충이 놀라는지 볼 때 씀): 0.4초 넘게 움직임이 없으면 멈춘 것으로 본다
@@ -1238,6 +1240,9 @@ class VillageRoom extends Room {
       const near = Number.isFinite(mx) && Number.isFinite(mz) && Math.hypot(mx - fromCm(p.x), mz - fromCm(p.z)) < 15;
       const at = near ? { x: mx, z: mz } : { x: fromCm(p.x), z: fromCm(p.z) };
       const killDist = Number.isFinite(mx) && Number.isFinite(mz) ? Math.hypot(mx - fromCm(p.x), mz - fromCm(p.z)) : NaN; // 마지막 한 대를 친 자리와 몬스터 사이 (m)
+      // Lv 40 스킬 퀘스트: 처치를 알린 화면이 본 것 q: [둘레 몬스터 수, 걸려 있던 상태 이상 비트, 그 단계의 버프가 켜져 있었나, 백어택으로 끝냈나] (server/job2.js job2Kill)
+      const q4 = Array.isArray(msg?.q) ? msg.q.slice(0, 4).map((v) => (Number.isFinite(v) ? Math.max(0, Math.min(99, Math.floor(v))) : 0)) : [];
+      const seen = { crowd: q4[0] ?? 0, ail: q4[1] ?? 0, buff: !!q4[2], back: !!q4[3] && !msg?.m };
       const dgMul = id?.[0] === 'd' ? this.dungeon.xpMul(id) : 1;
       const dgDiff = id?.[0] === 'd' ? this.dungeon.diffOf(id) : -1;
       const dgKind = id?.[0] === 'd' ? this.dungeon.kindOf(id) : -1; // 어느 던전 보스인지 (보상 상자 종류) // 던전 보스: 난이도마다 부산물·보상 상자가 다르다 // 던전 몬스터: 정예·함께 들어간 사람 수만큼 경험치도 많다 (체력이 그만큼 많아서)
@@ -1259,13 +1264,13 @@ class VillageRoom extends Room {
           for (const sid of got.keys()) questKill(this.state.players.get(sid), kind, lv, { dealt: f.dealt.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, crit: f.crits.get(sid) ?? 0, critDmg: f.critDmg.get(sid) ?? 0, dodge: f.dodges.get(sid) ?? 0, blessed: this.healer.blessed(sid) ? 1 : 0 });
           // 2차 전직 퀘스트 (숲·늪 몬스터만, server/job2.js): 마지막 한 대를 친 학생만 거리(먼 과녁·물러서지 않기)를 잰다
           const top = Math.max(0, ...f.taken.values()), topDealt = Math.max(0, ...cut.values());
-          for (const sid of got.keys()) this.job2Kill(sid, { id, dealt: cut.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, top, topDealt, killer: sid === client.sessionId && !msg?.m, dist: sid === client.sessionId ? killDist : NaN, t0: f.t0, now });
+          for (const sid of got.keys()) this.job2Kill(sid, { id, dealt: cut.get(sid) ?? 0, taken: f.taken.get(sid) ?? 0, top, topDealt, killer: sid === client.sessionId && !msg?.m, dist: sid === client.sessionId ? killDist : NaN, t0: f.t0, now, crit: f.crits.get(sid) ?? 0, dodge: f.dodges.get(sid) ?? 0, mine: sid === client.sessionId, ...seen });
           if (got.size) { this.partyShare(kind, lv, got.keys(), dgMul); return; }
         }
       }
       p.xp += huntXp((known ? killXp(kind, lv, levelOf(p.xp).lv) * dgMul : XP.monster) * this.party.bonus(client.sessionId).xp * feastXp(this.village?.donate) + (known ? killXp(kind, lv, levelOf(p.xp).lv) * dgMul : 0) * this.healer.xpAdd(client.sessionId), p); // 마을 잔치 중이면 더 (shared/donate.js)
       if (known) { this.dropLoot(kind, at, [client.sessionId], dgDiff, dgKind); questKill(p, kind, lv, { blessed: this.healer.blessed(client.sessionId) ? 1 : 0 }); this.daily(client.sessionId, 'mon', 1, [kind, lv, id]); this.partyShare(kind, lv, [client.sessionId], dgMul); }
-      if (known && id) this.job2Kill(client.sessionId, { id, dealt: 1, taken: 0, top: 0, killer: true, dist: killDist, t0: now, now }); // 싸움 기록 없이 한 번에 쓰러뜨림
+      if (known && id) this.job2Kill(client.sessionId, { id, dealt: 1, taken: 0, top: 0, killer: true, dist: killDist, t0: now, now, mine: true, ...seen }); // 싸움 기록 없이 한 번에 쓰러뜨림
     });
     // 몬스터 피해 나누기: 몬스터는 각자 화면이 움직이므로, 누가 때린 피해(그 화면에서 굴린 값)를 모두에게 그대로 전해
     // 모든 화면에서 체력이 같게 깎이도록 한다. 서버는 기여도(준 피해·받은 피해)를 세어 쓰러뜨리면 경험치를 나눈다
@@ -1299,7 +1304,7 @@ class VillageRoom extends Room {
       const st = Math.max(0, Math.min(150, Math.round(Number(m[5]) || 0))); // 움찔해 공격이 늦어지거나 기절하는 시간(1/100초, 대검 묵직한 날 · 파쇄참 1.5초). 없으면 0
       // 화상 (STATUS.burn): 양수면 이 한 대로 화상이 걸림(1/10초, 8초까지) · -1 이면 이 피해가 화상 피해 한 번 (밀리지 않음). 없으면 0
       const bn = Math.round(Number(m[6]) || 0), burn = bn === -1 ? -1 : Math.max(0, Math.min(80, bn));
-      if (dmg > 0 && k && burn !== -1) { const p = this.state.players.get(client.sessionId); questHit(p, TOOLS[p.t]); } // 강타 퀘스트: 몽둥이로 맞힌 수
+      if (dmg > 0 && k && burn !== -1) { const p = this.state.players.get(client.sessionId); questHit(p, TOOLS[p.t]); this.job2.tell(client, p, job2Hit(p, id, dmg)); } // 강타 퀘스트: 몽둥이로 맞힌 수 · Lv 40 스킬 퀘스트: 2차 무기로 맞힌 수 · 한 대로 크게 깎기
       // 공격 속성 번호 (ELEMENTS 순서, 0 노말): 다른 화면이 피해 숫자를 그 속성 색으로 그린다
       const e7 = Math.round(Number(m[7]) || 0), el = e7 > 0 && e7 < ELEM_COUNT ? e7 : 0; // 없는 번호는 노말
       // 빙결 (STATUS.freeze): 이 한 대로 얼어붙은 시간 (1/10초, 한기를 배운 빙결술사의 FREEZE_MAX 초까지). 없으면 0
@@ -1385,6 +1390,7 @@ class VillageRoom extends Room {
       const x = fromCm(p.x);
       const z = fromCm(p.z);
       if (inField(x, z) || inDungeon(x, z)) questMana(p, Math.min(MP_USE_MAX, n));
+      this.job2.tell(client, p, job2Mana(p, Math.min(MP_USE_MAX, n), x, z)); // Lv 40 스킬 퀘스트 (사제): 숲·늪·사막에서 쓴 마나
     });
     // 보스 졸개 소환: 보스는 각자 화면이 움직이므로 쏟으려 한 화면이 알려 오면, 서버가 졸개 이름을 정해 모두에게 같이 전한다
     // (BOSS_SPILL_GAP 안에 또 오면 무시: 여러 화면의 보스가 거의 같이 쏟으려 해도 한 번만) · bossSpill: [보스 id, 종류 번호 셋]
@@ -2307,7 +2313,7 @@ class VillageRoom extends Room {
     const who = p && this.who?.get(sessionId);
     if (!who) return;
     classes.storeSave(this.classCode || '_guest', who.id, {
-      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, tutv: TUT_VER, mq: p.mq, mqv: MQ_VER, mt: p.mt, mk: p.mk || undefined, tq: p.tq, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, hw: p.hw || undefined, hk: p.hk || undefined, jq: p.jq, js: p.js, jn: p.jn, jv: p.jv || undefined, s35: 1, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, ti: p.ti, tt: p.tt, st: Object.fromEntries(p.st ?? []), en: p.en, mg: p.mg || undefined, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, qs: who.qs === null ? undefined : who.qs ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, ru: who.ru, ab: who.ab, mc: who.mc, oa: who.oa || undefined, mr: who.mr || undefined, tl: who.tl, ms: who.ms, ml: who.ml,
+      bag: Object.fromEntries(p.bag), dex: Object.fromEntries(p.dex), xp: p.xp, job: p.job, look: p.look, color: p.color, c: p.c, own: p.own, cl: p.cl, co: p.co, up: p.up, tut: p.tut, tutv: TUT_VER, mq: p.mq, mqv: MQ_VER, mt: p.mt, mk: p.mk || undefined, tq: p.tq, sk: p.sk, qk: p.qk, aq: p.aq, pk: p.pk, j2: p.j2, dog: p.dog, dg: p.dg, hw: p.hw || undefined, hk: p.hk || undefined, jq: p.jq, js: p.js, jn: p.jn, jv: p.jv || undefined, s35: 1, qd: p.qd || undefined, s40: 1, dc: p.dc, bl: p.bl, ao: p.ao, aw: p.aw, ti: p.ti, tt: p.tt, st: Object.fromEntries(p.st ?? []), en: p.en, mg: p.mg || undefined, ar: p.ar === AMMO_OLD ? undefined : p.ar, bo: p.bo === AMMO_OLD ? undefined : p.bo, du: who.du ?? undefined, ks: who.ks === null ? undefined : who.ks ?? 0, qs: who.qs === null ? undefined : who.qs ?? 0, home: who.home, lot: who.lot, hq: who.hq, dq: who.dq, ru: who.ru, ab: who.ab, mc: who.mc, oa: who.oa || undefined, mr: who.mr || undefined, tl: who.tl, ms: who.ms, ml: who.ml,
     });
   }
   saveAll() {
@@ -2346,14 +2352,19 @@ class VillageRoom extends Room {
     p.dg = p.j2 === 'hunt' && dogCoat(n(save.dg, 15)) < DOG_COATS ? n(save.dg, 15) : hasAuraSwitch(p.j2) ? n(save.dg, 255) & AURA_OFF : 0;
     p.jq = !p.j2 && j2ok(save.jq) ? save.jq : '';
     const sid = job2Active(p.j2); // Lv 35 스킬 퀘스트 (js·jn 을 이어 쓴다)
-    p.js = p.jq ? Math.max(1, Math.min(JOB2[p.jq].steps.length, n(save.js, 255))) : sid ? n(save.js, JOB2_QUESTS[sid].steps.length) : 0;
+    p.js = p.jq ? Math.max(1, Math.min(JOB2[p.jq].steps.length, n(save.js, 255))) : sid ? n(save.js, Math.max(JOB2_QUESTS[sid].steps.length, LV40_QUESTS[job2Final(p.j2)]?.steps.length ?? 0)) : 0;
     p.jn = p.jq || sid ? n(save.jn, 65535) : 0;
     { const st = JOB2[p.jq]?.steps[p.js - 1]; if (st?.by === 'variety') { const got = varietyGot(save.jv, st); p.jv = huntText(got); p.jn = varietySum(got, st); } }
     // Lv 35 액티브가 퀘스트로 바뀌기 전(저장에 s35 가 없음)에 이미 저절로 배운 학생은 그대로 배운 것으로 둔다
     if (save.s35 === undefined && sid && levelOf(p.xp).lv >= SKILLS[sid].lv && !skillList(p.sk).includes(sid)) p.sk = [...skillList(p.sk), sid].join(',');
+    // Lv 40 스킬 둘(액티브·패시브)이 퀘스트로 바뀌기 전(저장에 s40 이 없음)에 이미 저절로 배운 학생은 그대로 배운 것으로 둔다. 퀘스트는 이야기와 경험치를 받도록 열려 있다
+    { const fid = job2Final(p.j2); if (save.s40 === undefined && fid && levelOf(p.xp).lv >= SKILLS[fid].lv) p.sk = [...new Set([...skillList(p.sk), fid, LV40_QUESTS[fid].passive])].join(','); }
+    p.qd = doneList(save.qd).join(',');
     // 훈련소가 생기기 전 저장(tq 없음)은 하던 직업·스킬 퀘스트를 모두 받은 것으로 이어 준다
     if (typeof save.tq === 'string') p.tq = questList(save.tq).join(',');
     else takeAllQuests(p);
+    // 2차 직업: 지금 단계가 '종류마다 몇 마리씩'(Lv 40 궁사 3단계)이면 센 것을 잇고, 아니면 비운다 (받은 퀘스트까지 읽은 뒤라야 지금 단계를 안다)
+    if (p.j2) { const st = job2Step(p); if (st?.by === 'variety') { const got = varietyGot(save.jv, st); p.jv = huntText(got); p.jn = varietySum(got, st); } else p.jv = ''; }
     p.dc = n(save.dc, DC_MAX);
     p.bl = FREE_LOOK && save.bl === BAG_INF ? BAG_INF : n(save.bl, 7); // 끝없는 가방은 테스트 서버에서만
     p.ao = armorList(save.ao).join(',');
@@ -2435,6 +2446,7 @@ class VillageRoom extends Room {
     p.js = 0;
     p.jn = 0;
     p.jv = '';
+    p.qd = '';
     p.dc = 0;
     p.bl = 0;
     p.ao = '';

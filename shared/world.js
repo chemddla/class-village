@@ -1228,18 +1228,116 @@ export const JOB2_QUESTS = {
 };
 // 그 2차 직업이 스킬 퀘스트로 배우는 액티브 스킬 id (Lv 35 · 2차가 아니면 null)
 export const job2Active = (j2) => (j2 && Object.keys(JOB2_QUESTS).find((k) => SKILLS[k].j2 === j2)) || null;
+// ── Lv 40 스킬 퀘스트 (2차 직업마다 하나 · 5단계 이야기 · 설계는 docs/Lv40_스킬_설계.md 16장) ──
+// 퀘스트 하나로 Lv 40 스킬 둘을 배운다: 2단계를 마치면 패시브, 5단계에서 이끄는 고양이에게 말을 걸면 액티브 (열쇠는 그 액티브 스킬 id)
+//   1 찾아가기(talk: 그 고양이에게 말 걸기) → 2 패시브다운 솜씨 → 3 액티브의 씨앗이 되는 솜씨 → 4 Lv 40 필드보스(boss) → 5 보여 주기(show: 말 걸기 1 → 그 스킬 쓰기 2)
+//   Lv 35 스킬 퀘스트를 마친 뒤 Lv 40 에 열린다. Player.js(단계)·jn(쌓은 양)·jv 를 이어 쓰고, 끝내면 Player.qd 에 id 를 적는다 (server/job2.js)
+//   세는 몬스터는 깊은 곳 몬스터만 (LV40_KINDS: 숲 반딧불 숲속 · 늪 안개 수렁 · 사막 어귀). 사막이 안 열린 학생도 숲·늪만으로 끝낼 수 있다
+//   세는 법(by): Lv 35 것에 더해 taken 맞으며 버틴 피해 · hit 그 2차 무기로 맞힌 횟수 · crit 치명타 횟수 · dodge 피한 횟수 · mp 쓴 마나 · crowd 둘레 r m 안에 몬스터가 min 마리 넘게 있을 때 잡기
+//     · heavy 한 대로 체력의 rate 넘게 깎기 · ailing 그 상태 이상(ail)에 걸린 몬스터 잡기 · buffed 그 버프(buff)를 켠 채 잡기 · back 백어택으로 마무리 · sung 내 노래를 듣는 사람이 잡기
+//   보상: 단계마다 xp (모두 더해 Lv 40 레벨업 경험치 8000 = 스킬 하나에 절반씩). 이야기는 client/src/skill-tales.js LV40_TALES
+// 처치를 알릴 때 화면이 함께 보내는 것 (kill 의 q: [둘레 몬스터 수, 걸려 있던 상태 이상 비트, 그 단계의 버프가 켜져 있나, 백어택으로 끝냈나])
+export const AIL_BIT = { freeze: 1, shock: 2, bleed: 4, bind: 8 };
+export const needsMob = (id) => id === 'iceNeedle'; // 겨눌 몬스터가 있어야 써지는 Lv 40 스킬: 5단계 '써 보기'를 고양이 곁(마을)에서 못 하니 안내를 달리 한다
+export const LV40_KINDS = ['saseum', 'bandi', 'neukdae', 'geobuk', 'geomi', 'jangeo', 'udu', 'manyeon', 'yeou', 'jeongal', 'seonin', 'ttat', 'sorage'];
+const DEEP40 = '깊은 곳 몬스터만 세요 (숲 반딧불 숲속 · 늪 안개 수렁 · 사막 어귀)';
+const BOSS40 = { udu: ['늑대 우두머리', '숲 반딧불 숲속'], manyeon: ['늪지기 만년필', '늪 안개 수렁'] };
+// [액티브 id, 패시브 id, 고양이 털(shared/cats.js coat), 고양이 이름, 2단계, 3단계, 보스, 4단계 이름, 5단계 이름]
+const LV40_ROWS = [
+  ['taunt', 'steelArmor', 'russian', '러블',
+    { by: 'taken', n: 6000, what: '무게 견디기: 깊은 곳 몬스터에게 맞으며 버틴 피해 6000', tip: '맞으면서 싸운 몬스터를 쓰러뜨리면 쌓여요' },
+    { by: 'crowd', n: 25, min: 3, r: 6, what: '시선 모으기: 6m 안에 깊은 곳 몬스터 셋 이상이 있을 때 쓰러뜨리기 25번', tip: '몬스터를 여럿 모아 놓고 싸워요' },
+    'udu', '뒤를 지키기', '방패 소리'],
+  ['swiftness', 'flow', 'american', '아숏',
+    { by: 'hit', n: 600, what: '손 데우기: 쌍검으로 깊은 곳 몬스터 맞히기 600번', tip: '쌍검을 들고 맞힌 것만 세요' },
+    { by: 'quiet', n: 30, sec: 5, what: '발도 함께: 안 맞고 5초 안에 깊은 곳 몬스터 잡기 30번', tip: '첫 대를 맞힌 뒤 5초 안에 끝내요' },
+    'udu', '숲에서 제일 빠른 것', '얼마나 빨라졌나'],
+  ['greatCrash', 'tenacity', 'british', '브숏',
+    { by: 'brawl', n: 35, what: '끝까지 젓기: 깊은 곳 몬스터에게 맞으면서 내가 가장 많이 때려 쓰러뜨리기 35번', tip: '한 대는 맞아야 세요' },
+    { by: 'heavy', n: 30, rate: 0.4, what: '크게 한 번: 한 대로 깊은 곳 몬스터 체력의 40% 넘게 깎기 30번', tip: '강타나 대회전처럼 센 한 대를 노려요. 필드보스는 안 세요' },
+    'manyeon', '먹물 솥 가르기', '호박 쪼개기'],
+  ['multiShot', 'quickDraw', 'scottish', '스코',
+    { by: 'chain', n: 20, gap: 8, what: '하품하기 전에: 깊은 곳 몬스터를 8초 안에 이어서 20마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요' },
+    { by: 'variety', kinds: ['saseum', 'bandi', 'neukdae', 'geobuk', 'geomi', 'jangeo', 'yeou', 'jeongal', 'seonin', 'ttat'], n: 30, per: 10, what: '셋에게 인사: 깊은 곳 몬스터 세 종류를 10마리씩', tip: '한 종류는 10마리까지만 세요' },
+    'manyeon', '웅덩이 건너편', '세 번 안아 주기'],
+  ['quickLoad', 'luckyShot', 'gray', '고등어',
+    { by: 'crit', n: 80, what: '덤 기다리기: 깊은 곳 몬스터를 치명타로 맞히기 80번', tip: '치명타로 맞힌 몬스터를 쓰러뜨리면 쌓여요' },
+    { by: 'chain', n: 20, gap: 6, what: '장전할 틈 없이: 깊은 곳 몬스터를 6초 안에 이어서 20마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요' },
+    'manyeon', '쉬지 않는 먹물', '진짜 되냥'],
+  ['arrowBoom', 'hawk', 'abyssinian', '아비',
+    { by: 'far', n: 30, min: 15, what: '매의 눈높이: 15m보다 멀리서 깊은 곳 몬스터 마무리하기 30번', tip: '마지막 한 대를 멀리서 쏴요' },
+    { by: 'ailing', ail: 'bind', n: 25, what: '붙잡아 두기: 덫에 걸린 깊은 곳 몬스터 잡기 25번', tip: '덫에 묶여 있는 동안 쓰러뜨려요' },
+    'udu', '땅과 하늘과 한가운데', '귀 막기'],
+  ['flare', 'heatUp', 'blackcat', '나비',
+    { by: 'multi', n: 25, min: 3, what: '크게 숨 쉬기: 한 번 터뜨려 깊은 곳 몬스터 셋 이상 맞히기 25번', tip: '몬스터가 모인 곳에 터뜨려요' },
+    { by: 'far', n: 30, min: 10, what: '멀리 보내기: 10m보다 멀리서 깊은 곳 몬스터 마무리하기 30번', tip: '마지막 한 대를 멀리서 쏴요' },
+    'udu', '길 잃지 않는 불씨', '다 컸다'],
+  ['iceNeedle', 'chill', 'persian', '페르',
+    { by: 'ailing', ail: 'freeze', n: 30, what: '녹기 전에: 얼어 있는 깊은 곳 몬스터 잡기 30번', tip: '얼어붙어 있는 동안 쓰러뜨려요' },
+    { by: 'quiet', n: 30, sec: 6, what: '한 코에 모으기: 안 맞고 6초 안에 깊은 곳 몬스터 잡기 30번', tip: '첫 대를 맞힌 뒤 6초 안에 끝내요' },
+    'manyeon', '먹물 얼리기', '바늘 보여 주기'],
+  ['teslaBall', 'staticCharge', 'sphynx', '스핑',
+    { by: 'ailing', ail: 'shock', n: 40, what: '옮는 찌릿: 감전된 깊은 곳 몬스터 잡기 40번', tip: '감전돼 있는 동안 쓰러뜨려요' },
+    { by: 'near', n: 30, max: 5, what: '곁에 붙잡기: 5m 안에서 깊은 곳 몬스터 마무리하기 30번', tip: '마지막 한 대를 가까이 붙어서 쏴요' },
+    'manyeon', '찌릿한 웅덩이', '떠 있는 걸로'],
+  ['hack', 'inertia', 'bengal', '벵갈',
+    { by: 'buffed', buff: 'haste', n: 40, what: '남은 힘: 쾌속을 켠 채 깊은 곳 몬스터 잡기 40번', tip: '쾌속이 켜져 있는 동안 쓰러뜨려요' },
+    { by: 'brawl', n: 30, what: '한자리에서: 깊은 곳 몬스터에게 맞으면서 내가 가장 많이 때려 쓰러뜨리기 30번', tip: '한 대는 맞아야 세요' },
+    'udu', '스무 걸음 갚기', '세어 주기'],
+  ['clone', 'starMastery', 'korean', '코숏',
+    { by: 'far', n: 30, min: 12, what: '모퉁이 도는 표창: 12m보다 멀리서 깊은 곳 몬스터 마무리하기 30번', tip: '마지막 한 대를 멀리서 던져요' },
+    { by: 'dodge', n: 60, what: '남은 그림자: 깊은 곳 몬스터의 공격 피하기 60번', tip: '공격을 피한 몬스터를 쓰러뜨리면 쌓여요. 구르기로 피해도 돼요' },
+    'manyeon', '먹물 위 두 그림자', '정체 밝히기'],
+  ['insight', 'temper', 'norwegian', '노르',
+    { by: 'ailing', ail: 'bleed', n: 40, what: '작은 상처 다섯: 출혈이 걸린 깊은 곳 몬스터 잡기 40번', tip: '치명타로 찌르면 출혈이 걸려요. 피를 흘리는 동안 쓰러뜨려요' },
+    { by: 'back', n: 30, what: '감춘 데 찾기: 백어택으로 깊은 곳 몬스터 마무리하기 30번', tip: '등 뒤에서 찔러 끝내요' },
+    'udu', '목덜미', '조용한 노르'],
+  ['wish', 'plenty', 'ragdoll', '랙돌',
+    { by: 'mp', n: 3000, what: '목마름 알기: 사냥터에서 마나 3000 쓰기', tip: '숲·늪·사막에서 스킬을 쓰면 쌓여요' },
+    { by: 'cheer', n: 60, what: '빌어 주고 싶은 마음: 내 축복을 받고 깊은 곳 몬스터 60마리 잡기', tip: '나도 친구도 세요. 축복을 받은 여럿이 함께 잡으면 사람 수만큼 쌓여요' },
+    'manyeon', '꽃밭의 먹물', '같이 빌기'],
+  ['healSong', 'songMastery', 'cheese', '치즈',
+    { by: 'sung', n: 60, what: '박자 맞추기: 내 노래를 들으며 깊은 곳 몬스터 60마리 잡기', tip: '용기의 노래·신속의 노래를 들려줘요. 나도 친구도 세요' },
+    { by: 'heal', n: 8000, friend: 2, what: '아픈 데로 가는 노래: 숲·늪·사막에서 회복 스킬로 체력 8000 회복시키기', tip: '친구를 낫게 하면 두 배로 쌓여요. 다쳤을 때 써야 세요' },
+    'udu', '울음보다 오래 남는 가락', '오늘은 내가 듣는다'],
+  ['holyBless', 'lightAura', 'munchkin', '먼치킨',
+    { by: 'kinds', kinds: ['saseum', 'jeongal', 'udu', 'manyeon'], n: 30, what: '까만 것 찾기: 어둠 속성 몬스터 30마리 (큰 사슴벌레 · 컴퍼스 전갈)', tip: '큰 사슴벌레는 숲 반딧불 숲속에, 컴퍼스 전갈은 사막 어귀에 있어요' },
+    { by: 'multi', n: 25, min: 3, what: '한 번에 환하게: 한 번 휘둘러 깊은 곳 몬스터 셋 이상 맞히기 25번', tip: '몬스터가 모인 곳에서 휘둘러요' },
+    'udu', '숲에서 제일 까만 것', '커지는 것 보기'],
+];
+export const LV40_QUESTS = Object.fromEntries(LV40_ROWS.map(([id, passive, cat, who, s2, s3, boss, t4, t5]) => [id, { passive, cat, who, boss, steps: [
+  { by: 'talk', n: 1, what: `찾아가기: ${who}에게 말 걸기`, tip: `${who}${/[가-힣]$/.test(who) && (who.charCodeAt(who.length - 1) - 0xac00) % 28 ? '은' : '는'} 마을 광장 둘레를 돌아다녀요. 가까이 가서 말을 걸어요` },
+  { ...s2, xp: 1500, tip: `${s2.tip}. 마치면 ${SKILLS[passive].name} 패시브를 배워요${s2.by === 'mp' ? '' : `. ${DEEP40}`}` },
+  { ...s3, xp: 1500, tip: `${s3.tip}${s3.by === 'heal' ? '' : `. ${DEEP40}`}` },
+  { by: 'boss', mon: boss, n: 1, xp: 3000, what: `${t4}: 쓰러지지 않고 ${BOSS40[boss][0]} 잡기`, tip: `${BOSS40[boss][1]} 가장 깊은 곳에 있어요. 친구나 용병과 함께 잡아도 돼요. 싸우다 쓰러지면 다시 해야 해요` },
+  { by: 'show', n: 2, xp: 2000, what: `${t5}: ${who}에게 말 걸고 ${SKILLS[id].name} 쓰기`, tip: `${who}에게 말을 걸면 ${SKILLS[id].name} 스킬을 배워요. ${needsMob(id) ? '몬스터를 겨누고' : '그 자리에서'} 한 번 써 봐요` },
+] }]));
+// 그 2차 직업의 Lv 40 스킬 퀘스트 id (= 그 액티브 스킬 id · 2차가 아니면 null)
+export const job2Final = (j2) => (j2 && Object.keys(LV40_QUESTS).find((k) => SKILLS[k].j2 === j2)) || null;
+// 끝낸 Lv 40 스킬 퀘스트 (서버 Player.qd: id 를 쉼표로)
+export const doneList = (qd) => String(qd ?? '').split(',').filter((k) => Object.hasOwn(LV40_QUESTS, k));
+// 지금 열린 Lv 40 스킬 퀘스트 id: 2차 직업 · Lv 40 · Lv 35 스킬을 배움 · 아직 안 끝냄 (아니면 null). sk: 배운 스킬 id 목록 · qd: 끝낸 퀘스트 id 목록
+//   스킬을 이미 아는 학생(퀘스트가 생기기 전에 Lv 40 을 넘음)에게도 열린다: 이야기와 경험치를 받는다
+export function lv40Open(j2, lv, sk = [], qd = []) {
+  const id = job2Final(j2);
+  return id && lv >= SKILLS[id].lv && sk.includes(job2Active(j2)) && !qd.includes(id) ? id : null;
+}
+// Lv 40 스킬 퀘스트로 받는 경험치 (단계마다 받는 것을 모두 더함)
+export const lv40Xp = (id) => LV40_QUESTS[id].steps.reduce((a, s) => a + (s.xp ?? 0), 0);
 export const SKILL_QUESTS = {
   strike: { by: 'hit', n: 50, need: 'club', needName: '나무 몽둥이' }, // 나무 몽둥이로 몬스터를 n 번 맞히기 (몬스터 레벨은 상관없음. 2026-12-27 전에는 Lv 4~7 몬스터 20마리)
   ...PASSIVE_QUESTS,
   whirl: { active: true }, volley: { active: true }, fireball: { active: true }, gale: { active: true }, bless: { active: true }, // ACTIVE_QUEST (있으면 knowsSkill 이 저절로 배우게 하지 않는다)
   ...JOB2_QUESTS,
+  ...LV40_QUESTS, // Lv 40 액티브 (5단계) · 그 퀘스트 2단계에서 배우는 패시브는 lv40 에 퀘스트 id
+  ...Object.fromEntries(Object.entries(LV40_QUESTS).map(([id, q]) => [q.passive, { lv40: id }])),
 };
 // 강타 퀘스트 단계 (서버 Player.qk): 1 몽둥이로 맞히기(qk = 맞힌 수, SKILL_QUESTS.strike.n 이 되면 강타를 배운다) → 2 단축키에 넣기 → 3 한 번 쓰기
 // 배운 뒤에는 qk 가 단계 표시다. 강타를 배웠는데 qk 가 slot·use 가 아니면 다 마친 것 (단계가 생긴 2026-12-27 전에 배운 학생도)
 export const STRIKE_QK = { slot: 251, use: 252, done: 253 };
 export const strikeStep = (qk, sk) => (!sk.includes('strike') ? 1 : qk === STRIKE_QK.slot ? 2 : qk === STRIKE_QK.use ? 3 : 0); // 0 = 다 마침 · sk: 배운 스킬 id 목록
 // 스킬 퀘스트 보상: 그 스킬 레벨 레벨업 경험치의 절반 (늘 같은 값. 2026-12-27 전에는 경험치가 없었다)
-export const skillQuestXp = (id) => Math.round(xpNeed(SKILLS[id].lv) * 0.5);
+export const skillQuestXp = (id) => (LV40_QUESTS[id] ? lv40Xp(id) : Math.round(xpNeed(SKILLS[id].lv) * 0.5)); // Lv 40 퀘스트는 스킬 둘이라 단계마다 나눠 받는 것을 모두 더한 값
 // Lv 20 직업 액티브 (회전베기·연사·파이어볼·질풍베기·축복): 그 직업의 1차 액티브 스킬 id (모험가는 null · 직업 강타는 빼고)
 export const jobActive = (job) => (job && Object.keys(SKILLS).find((k) => SKILLS[k].type === 'active' && SKILLS[k].job === job && !SKILLS[k].j2 && SKILL_QUESTS[k]?.active)) || null;
 // 직업 강타 (전직하면 저절로 배움): 직업 → 스킬 id
@@ -1573,8 +1671,8 @@ export const job2Options = (job) => (job ? Object.keys(JOB2).filter((k) => JOB2[
 export const job2Open = (job, lv, j2 = '') => !j2 && lv >= JOB2_LEVEL && job2Options(job).length > 0;
 // ── 훈련소 퀘스트 ── 직업·스킬 퀘스트는 훈련소에서 받아야 쌓인다 (서버 Player.tq 에 받은 것을 쉼표로: 'strike,job,ironSkin')
 // 지금 할 수 있는 퀘스트 id: 'job' 전직 · 'job2' 2차 전직 · 나머지는 스킬 id (강타 · 다음 패시브 · Lv 20 액티브 · Lv 35 2차 액티브). sk: 배운 스킬 id 목록
-// qk: 강타 퀘스트 단계 (주면 배운 뒤 단축키·써 보기 단계가 남은 강타도 넣는다)
-export function trainQuests({ lv, job = '', j2 = '', sk = [], qk = 0 }) {
+// qk: 강타 퀘스트 단계 (주면 배운 뒤 단축키·써 보기 단계가 남은 강타도 넣는다) · qd: 끝낸 Lv 40 스킬 퀘스트 id 목록
+export function trainQuests({ lv, job = '', j2 = '', sk = [], qk = 0, qd = [] }) {
   const skill = (id) => id && lv >= SKILLS[id].lv && !sk.includes(id);
   return [
     (skill('strike') || strikeStep(qk, sk) > 1) && 'strike',
@@ -1582,6 +1680,7 @@ export function trainQuests({ lv, job = '', j2 = '', sk = [], qk = 0 }) {
     ...[passiveId(job, sk), jobActive(job)].filter(skill).sort((a, b) => SKILLS[a].lv - SKILLS[b].lv),
     job2Open(job, lv, j2) && 'job2',
     skill(job2Active(j2)) && job2Active(j2),
+    lv40Open(j2, lv, sk, qd),
   ].filter(Boolean);
 }
 export const questList = (tq) => String(tq ?? '').split(',').filter((k) => k === 'job' || k === 'job2' || Object.hasOwn(SKILLS, k));

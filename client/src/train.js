@@ -11,6 +11,7 @@ function questText(id, job) {
   if (id === 'job') return '전사 · 궁수 · 마법사 · 도적 · 힐러 가운데<br>하나를 골라 그 직업 무기를 만들어요.';
   if (id === 'job2') return `${job2Options(job).length}갈래 가운데 하나를 골라<br>3단계를 마치면 2차 전직해요.`;
   const s = SKILLS[id], q = SKILL_QUESTS[id];
+  if (q.passive) return `${q.who}와 함께하는 ${q.steps.length}단계 이야기예요.<br>2단계를 마치면 ${SKILLS[q.passive].name} 패시브를,<br>끝까지 하면 ${eul(s.name)} 배워요.`; // Lv 40: 스킬 둘을 함께
   const steps = q.active ? ACTIVE_QUEST.steps : q.steps;
   if (steps) return `${steps.map((st, i) => `${i + 1}. ${st.what}`).join('<br>')}<br>마치면 ${eul(s.name)} 배워요.`;
   if (s.type === 'passive') return `${q.mon ? `Lv ${q.mon[0]}~${q.mon[1]} ` : ''}${q.what} ${q.n.toLocaleString()}${q.unit ?? ''}<br>배우면 ${s.effect}`;

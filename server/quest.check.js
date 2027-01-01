@@ -124,7 +124,7 @@ questKill(t2, 'haak', 19, { dodge: 3, dealt: 300 });
 assert.equal(t2.pk, 3, '피한 횟수');
 const t3 = { xp: xpAt(25), job: 'thief', sk: '', qk: 0, pk: 0, tut: TUT_STEPS };
 questClearAll(t3, () => {});
-assert.match(t3.sk, /^strike,windStep,shadowStep,gale,(haste|starStorm|execute)$/, '/quest 는 열린 패시브를 차례대로 모두 + Lv 20 액티브 + Lv 35 2차 액티브');
+assert.match(t3.sk, /^strike,windStep,shadowStep,gale,(haste,inertia,hack|starStorm,starMastery,clone|execute,temper,insight)$/, '/quest 는 열린 패시브를 차례대로 모두 + Lv 20 액티브 + Lv 35 2차 액티브 + Lv 40 스킬 둘');
 const m = { xp: xpAt(15), job: '', own: 'club', sk: 'strike', qk: 20, pk: 0 };
 questKill(m, 'haak', 15, { taken: 100 });
 assert.equal(m.pk, 0, '모험가는 패시브 퀘스트가 없음');
@@ -133,23 +133,23 @@ const c = { bag: new Map(), own: [], lv: 10, job: 'archer', smith: 5 };
 assert.doesNotMatch(cannotMake(RECIPE_BY_ID.club, c), /전직/);
 assert.match(cannotMake(RECIPE_BY_ID.staff, c), /다른 직업/);
 assert.match(cannotMake(RECIPE_BY_ID.staff, { ...c, job: '', lv: 9 }), /Lv 10/);
-// 테스트 서버 /quest: 레벨이 모자라면 Lv 35 로 올려서 퀘스트를 모두 깬다 (튜토리얼 · 강타 · 전직 · 패시브 둘 · 2차 전직 · Lv 35 스킬)
+// 테스트 서버 /quest: 레벨이 모자라면 Lv 40 으로 올려서 퀘스트를 모두 깬다 (튜토리얼 · 강타 · 전직 · 패시브 둘 · 2차 전직 · Lv 35 스킬 · Lv 40 스킬 둘)
 const become = (x) => (job) => { x.job = job; x.pk = 0; }; // 배운 강타는 직업 강타로 남는다
 const qa = { xp: xpAt(5), job: '', own: '', sk: '', qk: 0, pk: 0, tut: 3 };
-assert.deepEqual(questClearAll(qa, become(qa), 'warrior').slice(0, 7), ['Lv 35', '튜토리얼', '강타 스킬', '전직', '강철 피부 스킬', '거인의 심장 스킬', '회전베기 스킬'], 'Lv5: 레벨을 올려 모두');
+assert.deepEqual(questClearAll(qa, become(qa), 'warrior').slice(0, 7), ['Lv 40', '튜토리얼', '강타 스킬', '전직', '강철 피부 스킬', '거인의 심장 스킬', '회전베기 스킬'], 'Lv5: 레벨을 올려 모두');
 assert.equal(qa.tut, TUT_STEPS, '튜토리얼 끝까지');
-assert.match(qa.sk, /^strike,ironSkin,giantHeart,whirl,(knightStance|twinFlurry|greatSpin)$/);
+assert.match(qa.sk, /^strike,ironSkin,giantHeart,whirl,(knightStance,steelArmor,taunt|twinFlurry,flow,swiftness|greatSpin,tenacity,greatCrash)$/);
 assert.deepEqual(questClearAll(qa, become(qa), 'warrior'), [], '다시 하면 깰 것이 없음');
 const qb = { xp: xpAt(30), job: '', own: '', sk: '', qk: 0, pk: 0, tut: TUT_STEPS };
 { // 2차 직업은 고를 수 있는 것 중 아무거나 (궁수: 궁사·석궁수)
   const got = questClearAll(qb, become(qb), 'archer');
-  assert.deepEqual(got.slice(0, 6), ['Lv 35', '강타 스킬', '전직', '매의 눈 스킬', '급소 저격 스킬', '연사 스킬'], '모험가: 강타 → 전직 → 패시브 → 액티브 → 2차 전직 → Lv 35 스킬');
-  assert.ok(['궁사 2차 전직', '석궁수 2차 전직', '사냥꾼 2차 전직'].includes(got[6]) && got.length === 9 && got[7].endsWith(' 스킬') && got[8].startsWith('메인 퀘스트'), got.join(','));
+  assert.deepEqual(got.slice(0, 6), ['Lv 40', '강타 스킬', '전직', '매의 눈 스킬', '급소 저격 스킬', '연사 스킬'], '모험가: 강타 → 전직 → 패시브 → 액티브 → 2차 전직 → Lv 35 스킬 → Lv 40 스킬 둘');
+  assert.ok(['궁사 2차 전직', '석궁수 2차 전직', '사냥꾼 2차 전직'].includes(got[6]) && got.length === 10 && got[7].endsWith(' 스킬') && got[8].includes(' · ') && got[9].startsWith('메인 퀘스트'), got.join(','));
 }
 assert.ok(levelOf(qb.xp).lv >= 30, '레벨이 넉넉하면 내리지 않음 (2차 전직 단계 경험치로 오를 수는 있음)');
 assert.equal(qb.job, 'archer');
 const qc = { xp: xpAt(12), job: 'thief', own: '', sk: '', qk: 0, pk: 0, tut: TUT_STEPS };
-assert.deepEqual(questClearAll(qc, become(qc)).slice(0, 5), ['Lv 35', '강타 스킬', '바람 걸음 스킬', '그림자 몸놀림 스킬', '질풍베기 스킬'], '전직한 도적: 강타 → 패시브 둘 → 질풍베기 (올려베기는 전직하면 저절로)');
+assert.deepEqual(questClearAll(qc, become(qc)).slice(0, 5), ['Lv 40', '강타 스킬', '바람 걸음 스킬', '그림자 몸놀림 스킬', '질풍베기 스킬'], '전직한 도적: 강타 → 패시브 둘 → 질풍베기 (올려베기는 전직하면 저절로)');
 // 테스트 서버 전직 명령(/warrior · /knight …): 레벨과 상관없이 그 직업 스킬을 모두 배운다
 {
   const { knowsSkill, SKILLS: S, JOB2: J2 } = await import('../shared/world.js');
@@ -570,7 +570,7 @@ assert.ok(levelOf(tz.xp).lv <= 3, '튜토리얼 경험치만으로는 Lv3 을 �
   for (let L = 11; L <= 25; L++) assert.ok(grindRate(L) < grindRate(L - 1), `Lv${L} 은 한 레벨 아래보다 덜`);
   const e = { mq: 255, xp: xpAt(30) };
   assert.deepEqual([huntXp(1000, e), pacedXp(1000, e)], [400, 1000], '사냥은 줄고 서브 보상은 그대로');
-  for (const id of Object.keys(SKILL_QUESTS)) assert.equal(skillQuestXp(id), Math.round(xpNeed(SKILLS[id].lv) / 2));
+  for (const id of Object.keys(SKILL_QUESTS)) assert.equal(skillQuestXp(id), SKILL_QUESTS[id].steps?.length === 5 ? xpNeed(40) : Math.round(xpNeed(SKILLS[id].lv) / 2)); // Lv 40 퀘스트(5단계)는 스킬 둘 몫
   const s = { xp: xpAt(6), qk: SKILL_QUESTS.strike.n, pk: 0, sk: '', job: '', own: 'club' };
   checkQuest(s); questSlots(s, ['strike']); questStrike(s); checkQuest(s); questStrike(s);
   assert.deepEqual([s.sk, s.xp - xpAt(6)], ['strike', skillQuestXp('strike')], '스킬 퀘스트 보상은 한 번만');

@@ -36,7 +36,7 @@ import { renderTrainPanel, questName } from './train.js';
 import { SKILL_TALES, JOB2_TALES, taleP } from './skill-tales.js';
 import { TRAIN_LOT, MERC_LOT, MERC_ROOM, visitOpen } from '../../shared/house.js';
 import { createMercRoomView } from './merc-room.js';
-import { CAFE_TERRACE, CAFE_DECK, drawRate, burstWide, shockJump, inHack, inertiaOf, cloneRate, bleedOf, TRAIN_BENCH, MERC_BENCH, jobActive, job2Active, JOB2_QUESTS, varietyGot, trainQuests, questList, xpPace, paceFreeCh, pacedXp, skillQuestXp, xpAt, mainChDone, MAIN_QUEST } from '../../shared/world.js';
+import { CAFE_TERRACE, CAFE_DECK, drawRate, burstWide, shockJump, inHack, inertiaOf, cloneRate, bleedOf, TRAIN_BENCH, MERC_BENCH, jobActive, job2Active, job2Final, lv40Open, doneList, LV40_QUESTS, LV40_KINDS, needsMob, AIL_BIT, JOB2_QUESTS, varietyGot, trainQuests, questList, xpPace, paceFreeCh, pacedXp, skillQuestXp, xpAt, mainChDone, MAIN_QUEST } from '../../shared/world.js';
 import { renderCafePanel, createCafeTables, createCafeBar, bookTitle, seatCafe, cafeAnim } from './cafe.js';
 import { CAFE_BY_ID, CAFE_EAT_TIME } from '../../shared/cafe.js';
 import { createGalleryView } from './gallery-room.js';
@@ -484,6 +484,7 @@ function talkCat(i) {
   aimTalkCam(char, duty && (duty.home === 'museum' ? TALK_CAM.highPitch : TALK_CAM.deskPitch));
   talk.open(def.name, catNpcs.greeting(i), [
     ...questItem(i),
+    ...lv40Item(i),
     ...taleItem(i),
     ...taleMeetItems(i),
     ...(duty && OPEN_LABEL[duty.open] ? [{ label: OPEN_LABEL[duty.open], run: () => openDuty(duty.open) }] : []),
@@ -491,6 +492,17 @@ function talkCat(i) {
     { label: '이야기 나누기', say: () => catNpcs.story(i) },
     { label: '다음에 또 올게' },
   ]);
+}
+// Lv 40 스킬 퀘스트를 이끄는 고양이 (LV40_QUESTS[…].cat): 1단계는 찾아가 말 걸기, 5단계는 돌아가 말을 걸면 액티브를 배운다 (서버 job2Talk 가 곁인지 보고 넘긴다)
+// 고양이의 말은 그 단계 이야기(skill-tales.js) 속 「…」 에서 꺼낸다. 그 사이 단계에는 지금 할 일을 다시 알려 준다
+function lv40Item(i) {
+  const id = lv40Now(), st = countStep(), q = LV40_QUESTS[id];
+  if (!q || !st || CATS[i]?.coat !== q.cat) return [];
+  const at = (myJs || 1) - 1, tale = SKILL_TALES[id].steps[at], said = tale.match(/「([^」]*)」/)?.[1];
+  const bye = [{ label: '다음에 또 올게' }];
+  if (st.by === 'talk') return [{ label: '무슨 일이에요?', run: () => room?.send('job2Talk'), say: () => [said ?? '기다리고 있었다냥!'], then: bye }];
+  if (st.by === 'show' && !myJn) return [{ label: '다 하고 왔어요!', run: () => room?.send('job2Talk'), say: () => [...(said ? [said] : []), `이제 ${eun(SKILLS[id].name)} 네 거다냥. ${needsMob(id) ? '들판에 나가 몬스터를 겨누고' : '여기서'} 한 번 써 봐라냥!`], then: bye }];
+  return [{ label: '어떻게 하더라?', say: () => [st.by === 'show' ? `${needsMob(id) ? '몬스터를 겨누고 ' : ''}${eul(SKILLS[id].name)} 한 번 써 봐라냥!` : `${st.what.split(': ').pop()}. 하고 오면 된다냥!`] }];
 }
 // 말을 걸어야 넘어가는 단계 (심부름 · 묻기 · 고양이 찾기): 그 고양이면 할 말, 찾는 중이면 다른 고양이에게도 물어볼 수 있다. 부탁한 고양이는 하는 법을 알려 준다
 function meetItem(i) {
@@ -666,7 +678,7 @@ function trapSnap(mon, tr) {
   const h = mon.tryHit(tr.x, tr.z, (mx, mz) => Math.hypot(mx - tr.x, mz - tr.z) < S.radius, true, k * dmgRoll(ab.spread) * atkOf(true, 'huntBow') * S.power * em, 0);
   if (!h) return false;
   const bd = h.dead ? 0 : S.bind;
-  if (bd) { mon.bind?.(bd); petTarget(mon, h.x, h.z); } // 걸린 몬스터는 사냥개·사냥매 표적
+  if (bd) { mon.bind?.(bd); noteAil(mon, 'bind', bd); petTarget(mon, h.x, h.z); } // 걸린 몬스터는 사냥개·사냥매 표적
   reportHit(mon, h, tr.x, tr.z, k, 0, 0, 'neutral', 0, 0, bd);
   showDamage(h.dmg, k, h.x, tr.g.position.y + h.y + 0.5, h.z, em);
   return true;
@@ -1151,7 +1163,8 @@ let myJ2 = '';
 let myJq = '';
 let myJs = 0;
 let myJn = 0;
-let myJv = ''; // 종류마다 잡은 수 (사냥꾼 1단계, shared/world.js varietyGot)
+let myJv = '';
+let myQd = []; // 끝낸 Lv 40 스킬 퀘스트 id 들 (서버 Player.qd) // 종류마다 잡은 수 (사냥꾼 1단계, shared/world.js varietyGot)
 let job2QuitAsk = false; // 퀘스트 창에서 '포기하기'를 한 번 눌러 되묻는 중
 let taught = []; // 테스트 서버 전직 명령으로 한꺼번에 배우는 스킬 id (곧 올 sk 소식을 퀘스트로 배운 것과 구별)
 let mySkills = []; // 배운 스킬 id (서버 Player.sk: 스킬 퀘스트를 깨면 생기고, 모험가 스킬은 전직하면 사라짐)
@@ -1166,7 +1179,26 @@ let mpSendT = 0;
 // Lv 20 액티브 스킬 퀘스트 지금 단계 할 일 한 줄: "Lv 16~22 몬스터 30마리 쓰러뜨리기 12 / 30"
 const activeTask = () => { const st = ACTIVE_QUEST.steps[activeStep(myActiveKills) - 1]; return `${st.what}${st.n > 1 ? ` ${Math.min(myActiveKills, st.n)} / ${st.n}` : ''}`; };
 // 숲·늪에서 세는 퀘스트의 지금 단계 (서버 server/job2.js job2Step 과 같게): 2차 전직 · 전직한 뒤에는 훈련소에서 받은 Lv 35 스킬 퀘스트
-function countStep() { const id = job2Active(myJ2); return (myJ2 ? !mySkills.includes(id) && myTq.includes(id) && JOB2_QUESTS[id] : JOB2[myJq])?.steps?.[(myJs || 1) - 1]; }
+// 전직한 뒤에는 훈련소에서 받은 Lv 35 스킬 퀘스트, 그것도 마치면 Lv 40 스킬 퀘스트 (5단계)
+function lv40Now() { const id = myJ2 ? lv40Open(myJ2, levelOf(myXp).lv, mySkills, myQd) : null; return id && myTq.includes(id) ? id : null; } // 지금 하는 Lv 40 스킬 퀘스트 id (없으면 null)
+function countStep() { const id = job2Active(myJ2); return (myJ2 ? (!mySkills.includes(id) && myTq.includes(id) ? JOB2_QUESTS[id] : LV40_QUESTS[lv40Now()]) : JOB2[myJq])?.steps?.[(myJs || 1) - 1]; }
+// Lv 40 스킬 퀘스트: 처치를 알릴 때 이 화면이 본 것을 함께 보낸다 (그런 단계를 하는 중일 때만 · server/job2.js job2Kill)
+//   q: [둘레 몬스터 수, 걸려 있던 상태 이상 비트(AIL_BIT), 그 단계의 버프가 켜져 있나, 백어택으로 끝냈나]
+// 얼음과 덫은 쓰러지는 순간 풀려 몬스터에게 물어볼 수 없으니 걸린 때를 따로 적어 둔다 (ailUntil) · 백어택은 조금 전에 찌른 것까지 쳐 준다 (출혈이 마지막 한 대를 가져가도)
+const ailUntil = new WeakMap(); // 몬스터 → { freeze: 끝나는 때(ms), bind: … }
+const noteAil = (mon, key, sec) => { if (!(sec > 0)) return; const a = ailUntil.get(mon) ?? {}; a[key] = Math.max(a[key] ?? 0, performance.now() + sec * 1000); ailUntil.set(mon, a); };
+const backAt = new WeakMap(); // 몬스터 → 내가 마지막으로 백어택을 맞힌 때 (ms)
+const BACK_KEEP = 3000;
+function killSeen(mon) {
+  const st = countStep(), by = st?.by;
+  if (by !== 'crowd' && by !== 'ailing' && by !== 'buffed' && by !== 'back') return {};
+  const now = performance.now(), a = ailUntil.get(mon) ?? {};
+  const crowd = by === 'crowd' ? 1 + hereMonsters().filter((m) => m !== mon && m.id && LV40_KINDS.includes(m.kind) && m.hp > 0 && Math.hypot(m.root.position.x - me.x, m.root.position.z - me.z) <= st.r).length : 0;
+  const ail = ((a.freeze ?? 0) > now ? AIL_BIT.freeze : 0) | (isShocked(mon) ? AIL_BIT.shock : 0) | ((bleeds.get(mon)?.until ?? 0) > now ? AIL_BIT.bleed : 0) | ((a.bind ?? 0) > now ? AIL_BIT.bind : 0);
+  const buff = by === 'buffed' && st.buff === 'haste' && hasteOn(me);
+  return { q: [Math.min(99, crowd), ail, buff ? 1 : 0, now - (backAt.get(mon) ?? -Infinity) <= BACK_KEEP ? 1 : 0] };
+}
+let showCool = Infinity; // 5단계 '써 보기': 말을 건 뒤 그 스킬의 다시 쓰기 시간이 새로 돌기 시작하면 쓴 것
 // 패시브 퀘스트 할 일 한 줄: "Lv 14~18 몬스터에게 준 피해 1234 / 9000"
 const passiveTask = (q, n) => `${q.mon ? `Lv ${q.mon[0]}~${q.mon[1]} ` : ''}${q.what} ${Math.min(n, q.n).toLocaleString()}${q.unit ?? ''} / ${q.n.toLocaleString()}${q.unit ?? ''}`;
 // 내 능력치를 다시 계산 (레벨·직업·배운 패시브가 바뀌면)
@@ -1253,6 +1285,8 @@ function openedQuests(was, lv) {
   if (crossed(JOB2_LEVEL) && job2Open(myJob, lv, myJ2)) out.push('2차 전직 퀘스트');
   const bid = job2Active(myJ2);
   if (bid && !mySkills.includes(bid) && crossed(SKILLS[bid].lv)) out.push(`${SKILLS[bid].name} 스킬 퀘스트`);
+  const fid = lv40Open(myJ2, lv, mySkills, myQd); // Lv 40 스킬 퀘스트 (Lv 35 스킬을 배운 뒤에만 열린다)
+  if (fid && crossed(SKILLS[fid].lv)) out.push(`${SKILLS[fid].name} 스킬 퀘스트`);
   return out;
 }
 // 스킬 퀘스트를 마친 뒤 이야기 끝맺음: 배웠다는 알림을 읽고 나면 이어서 보여 준다
@@ -1260,7 +1294,7 @@ const taleEnd = (id) => { const t = SKILL_TALES[id] ?? JOB2_TALES[id]; if (t) se
 // 레벨이 아니라 스킬을 배우거나 직업이 바뀌어 새로 열린 퀘스트: 훈련소에 가서 받아야 하니 알린다 (was: 바뀌기 전 { job, sk })
 function tellTrain(was) {
   if (buildLevel(villageBuild, 'training') < 1) return; // 훈련소가 없으면 저절로 받아진다
-  const c = { lv: levelOf(myXp).lv, job: myJob, j2: myJ2, sk: mySkills }, old = trainQuests({ ...c, ...was });
+  const c = { lv: levelOf(myXp).lv, job: myJob, j2: myJ2, sk: mySkills, qd: myQd }, old = trainQuests({ ...c, ...was });
   for (const id of trainQuests(c)) if (!old.includes(id) && !myTq.includes(id)) questPopup(`${questName(id)} · 훈련소에서 받아요`);
 }
 // 새 퀘스트 알림: 화면을 막지 않고 위쪽에 잠깐(QP_SHOW) 떴다 사라진다. 누르면 J 퀘스트 창을 연다
@@ -1298,7 +1332,12 @@ function updateStats(dt) {
   for (const k in heard) if (heard[k] && performance.now() >= heard[k]) hear(k, 0);
   if ((mpSendT -= dt) <= 0) { // 마나의 샘 퀘스트: 쓴 마나를 1초마다 모아 알린다 (서버가 들판·던전에 있을 때만 센다)
     mpSendT = 1;
-    if (mpSpent >= 1 && SKILL_QUESTS[myPassive()]?.by === 'mp') room?.send('mpUse', Math.floor(mpSpent));
+    if (mpSpent >= 1 && (SKILL_QUESTS[myPassive()]?.by === 'mp' || countStep()?.by === 'mp')) room?.send('mpUse', Math.floor(mpSpent)); // Lv 40 사제 퀘스트 '쓴 마나'도
+    { // Lv 40 스킬 퀘스트 5단계: 고양이에게 말을 건 뒤 그 스킬을 썼나 (다시 쓰기 시간이 새로 돌기 시작함)
+      const id = countStep()?.by === 'show' && myJn >= 1 ? lv40Now() : null, cool = id ? skillCool[id] ?? 0 : Infinity;
+      if (id && cool > showCool + 0.5) room?.send('job2Show', id);
+      showCool = cool;
+    }
     mpSpent %= 1;
   }
   if (!isDown()) stats.hp = Math.min(ab.hpMax, stats.hp + ab.hpRegen * dt * (onMount && me && byFire(me.x, me.z) ? FIRE_WARM.heal : 1)); // 쓰러져 있는 동안은 0 그대로 · 설산 모닥불 곁에서는 2배
@@ -1691,7 +1730,7 @@ const ELEM_IDS = Object.keys(ELEMENTS);
 // 숲·늪 몬스터인지·몇 마리인지는 서버가 번호로 다시 본다 (server/job2.js job2Multi). 그 단계를 하는 중일 때만 보낸다
 let multiHit = null;
 function noteMultiHit(mon, h) {
-  if (!mon.id || !(h?.dmg > 0) || !/^[sn]\d|^b[1-3]$/.test(mon.id) || countStep()?.by !== 'multi') return;
+  if (!mon.id || !(h?.dmg > 0) || !/^[sne]\d|^b[1-7]$/.test(mon.id) || countStep()?.by !== 'multi') return;
   if (!multiHit) { multiHit = new Set(); queueMicrotask(() => { const ids = [...multiHit]; multiHit = null; if (ids.length >= (countStep()?.min ?? 3)) room?.send('job2Multi', ids); }); }
   multiHit.add(mon.id);
 }
@@ -1705,7 +1744,7 @@ function reportHit(mon, h, ax, az, k, st = 0, burn = 0, el = 'neutral', frz = 0,
   const tail = [Math.round(st * 100), burn === -1 ? -1 : Math.round(burn * 10), Math.max(0, ELEM_IDS.indexOf(el)), Math.round(frz * 10), Math.round(shk * 10), Math.round(bd * 10), Math.round((h.over ?? 0) * 10)]; // over: 남은 체력을 넘친 피해 (경험치 나누기에서 뺀다)
   while (tail.length && !tail.at(-1)) tail.pop(); // 뒤의 0 은 보내지 않는다
   if (mon.id) room?.send('monHit', [mon.id, toCm(ax), toCm(az), Math.round((h.dmg ?? 0) * 10), k > 1 ? 2 : k ? 1 : 0, ...tail]);
-  if (h.dead) { room?.send('kill', { kind: h.kind, lv: h.lv, id: mon.id ?? undefined, x: toCm(mon.root.position.x), z: toCm(mon.root.position.z) }); if (!onAbyss) { tutFlags.hunted = true; tutFlags[`boss_${h.kind}`] = true; } renderTut(); } // 튜토리얼: 사냥했다 · 메인 퀘스트: 필드보스를 쓰러뜨렸다 (boss_종류) · x·z: 부산물이 떨어질 자리
+  if (h.dead) { room?.send('kill', { kind: h.kind, lv: h.lv, id: mon.id ?? undefined, x: toCm(mon.root.position.x), z: toCm(mon.root.position.z), ...killSeen(mon) }); if (!onAbyss) { tutFlags.hunted = true; tutFlags[`boss_${h.kind}`] = true; } renderTut(); } // 튜토리얼: 사냥했다 · 메인 퀘스트: 필드보스를 쓰러뜨렸다 (boss_종류) · x·z: 부산물이 떨어질 자리
 }
 // 함께 싸우는 고양이 용병의 한 대 (server/mercteam.js mercAid): sid 는 'merc:용병 번호:함께 싸우는 학생'. 몬스터는 가끔 용병 쪽으로 돌아선다 (plaza-monsters.js provoke)
 // 내 용병이 쓰러뜨리면 내가 처치를 알린다 (m: 1 = 마지막 한 대는 내가 아님 · 경험치와 재료는 때린 학생들 몫 그대로)
@@ -1714,7 +1753,7 @@ function mercHitFrom(sid, mon, ax, az, dmg) {
   const back = mon && 'foe' in mon && !onRush; // 맞은 몬스터가 용병에게 덤빈다 (보스와 몬스터 러시는 학생만 노린다)
   const h = mon?.applyHit(ax, az, dmg, back ? `merc:${i}` : mine ? null : owner);
   if (!h) return;
-  if (h.dead && mine) room.send('kill', { kind: h.kind, lv: h.lv, id: mon.id, x: toCm(mon.root.position.x), z: toCm(mon.root.position.z), m: 1 });
+  if (h.dead && mine) room.send('kill', { kind: h.kind, lv: h.lv, id: mon.id, x: toCm(mon.root.position.x), z: toCm(mon.root.position.z), m: 1, ...killSeen(mon) });
   if (!mon.root.visible) return;
   const gy = charOf(owner)?.groundY ?? 0;
   FX.hitStars(h.x, gy + h.y, h.z, { floor: gy, crit: false });
@@ -1735,8 +1774,8 @@ function monHitFrom(sid, id, ax, az, dmg, k, st = 0, burn = 0, el = 'neutral', f
   if (h && shk > 0 && !h.dead) shockMon(mon, shk); // 전격술사가 감전시켰다: 몸에 튀는 번개·전기 피해 증가는 모든 화면에서
   if (h && st > 0 && k) mon.stagger?.(st); // 대검 묵직한 날: 맡은 화면에서 공격이 늦어진다
   if (h && burn > 0 && !h.dead) { mon.burn?.(burn); burnSeen.add(mon); } // 화염술사가 화상을 걸었다: 타는 불꽃·방어력 감소는 모든 화면에서
-  if (h && frz > 0 && !h.dead) { mon.freeze?.(frz); frozenSeen.add(mon); } // 빙결술사가 얼렸다: 얼음 껍질·멈춤은 모든 화면에서
-  if (h && bd > 0 && !h.dead) mon.bind?.(bd); // 사냥꾼 덫: 맡은 화면에서 그 자리에 묶인다
+  if (h && frz > 0 && !h.dead) { mon.freeze?.(frz); frozenSeen.add(mon); noteAil(mon, 'freeze', frz); } // 빙결술사가 얼렸다: 얼음 껍질·멈춤은 모든 화면에서
+  if (h && bd > 0 && !h.dead) { mon.bind?.(bd); noteAil(mon, 'bind', bd); } // 사냥꾼 덫: 맡은 화면에서 그 자리에 묶인다
   if (!h || !mon.root.visible) return; // 다른 맵에 있는 몬스터는 체력만 맞추고 보이지 않는다
   const gy = (others.get(sid)?.char ?? me)?.groundY ?? 0; // 때린 학생이 선 땅 높이
   const tool = sid ? TOOLS[charOf(sid)?.tool] : mercs.toolOn(id); // 보낸 학생이 없으면 고양이가 친 것
@@ -1923,6 +1962,7 @@ function tryFreeze(mon, h, k, el, sure = false) {
   const r = freezeRoll(myElemAtk().ice, iceRes(h.kind, mon.stats?.el), knowsSkill('chill')); // 한기 (Lv 40): 더 잘·오래 언다
   if (!sure && Math.random() >= r.chance) return 0;
   mon.freeze(r.time);
+  noteAil(mon, 'freeze', r.time);
   frozenSeen.add(mon);
   if (mon.root.visible) FX.damage('빙결!', h.x, mon.root.position.y + h.y + 1.05, h.z, STATUS.freeze.color, 0.8);
   return Math.round(r.time * 10) / 10;
@@ -2497,6 +2537,7 @@ function hitFx(char, action, n = 1) {
       const direct = crash && !!m.tryHit(char.x, char.z, (bx, bz) => great.direct(char.x, char.z, char.targetRot, bx, bz), false, 0); // 파쇄참: 칼에 바로 맞았는지 (아니면 충격파). 피해 0 으로 물어만 본다: 큰 보스는 몸 가장자리도 보게
       const h = m.tryHit(char.x, char.z, (bx, bz) => hits(char.x, char.z, char.targetRot, bx, bz), char === me, k * dmgRoll((char === me ? ab : BASE_AB).spread) * atkOf(char === me, meleeWeapon, mel) * (crash && !direct ? great.wave : power) * em * elemAtkOn(char === me, mel, meleeWeapon) * heavy * rk * bk * inert);
       if (h && char === me && mine2 && myJ2 === 'assassin' && (k > 1 || (k && knowsSkill('temper') && Math.random() < SKILLS.temper.odds))) tryBleed(m, h, meleeWeapon); // 어쌔신 급소: 치명타면 출혈 · 연단 (Lv 40): 치명타가 아니어도 가끔 (둘 다 나와도 한 겹)
+      if (h && char === me && bk > 1) backAt.set(m, performance.now()); // Lv 40 스킬 퀘스트 '백어택으로 마무리'
       if (h && !h.dead && char === me && bk > 1 && (behind || !(BOSS_KINDS.has(m.kind) || m.server))) m.freeze?.(JOB2.assassin.backStun); // 어쌔신 백어택: 맞은 몬스터가 순간 굳는다 (이 화면에서만)
       if (h && !h.dead && char === me && shadowHit && bk > 1 && (behind || !(BOSS_KINDS.has(m.kind) || m.server)) && local.shadowN === 0) m.freeze?.(SKILLS.assassinStep.stun); // 섀도 스텝 1타를 등 뒤에서: 2타까지 굳는다 (얼음 껍질 없이 이 화면에서만)
       const quick = spinK || 1; // 대회전이 빨라진 만큼 움찔·굳음은 짧게 (안 그러면 몬스터가 아예 공격을 못 한다)
@@ -5912,7 +5953,7 @@ function renderShop() {
   else if (shopOpen === 'ranch') renderRanchPanel(shopPanel, { tab: inRoom === RANCH_LOT ? ranchTab : null, list: villageBuild?.ranch, lv: buildLevel(villageBuild, 'ranch'), bag, me: room?.state.players.get(room?.sessionId)?.name ?? '', send });
   else if (shopOpen === 'orchard') renderOrchardPanel(shopPanel, { trees: plants, me: room?.state.players.get(room?.sessionId)?.name ?? '', send });
   else if (shopOpen === 'gacha') renderGachaPanel(shopPanel, { lv: buildLevel(villageBuild, 'gacha'), money, dex });
-  else if (shopOpen === 'train') renderTrainPanel(shopPanel, { me: { lv: levelOf(myXp).lv, job: myJob, j2: myJ2, jq: myJq, sk: mySkills, qk: myQuestHits }, tq: myTq, pick: jobPick() ? { name: JOBS[jobPick()].name, obj: JOB_INFO[jobPick()].obj } : null, ico: (id) => skillIco(id, mySkill(id)), send, onJob: pickMyJob, onJob2: pickMyJob2 });
+  else if (shopOpen === 'train') renderTrainPanel(shopPanel, { me: { lv: levelOf(myXp).lv, job: myJob, j2: myJ2, jq: myJq, sk: mySkills, qk: myQuestHits, qd: myQd }, tq: myTq, pick: jobPick() ? { name: JOBS[jobPick()].name, obj: JOB_INFO[jobPick()].obj } : null, ico: (id) => skillIco(id, mySkill(id)), send, onJob: pickMyJob, onJob2: pickMyJob2 });
   else if (shopOpen === 'merc') renderMercPanel(shopPanel, { lv: buildLevel(villageBuild, 'mercs'), team: mercs.team(), now: mercs.now(), me: room?.sessionId });
   else if (shopOpen === 'cafe') renderCafePanel(shopPanel, { lv: buildLevel(villageBuild, 'cafe'), money, cf: room?.state.players.get(room?.sessionId)?.cf ?? '', send });
   else if (shopOpen === 'pharm') renderPharmPanel(shopPanel, { bag, lv: buildLevel(villageBuild, 'pharmacy'), shop: buildLevel(villageBuild, 'shop'), money, send });
@@ -6382,6 +6423,7 @@ function renderSkills() {
     const s = mySkill(id);
     const on = knowsSkill(id);
     const q = SKILL_QUESTS[id];
+    const l40 = q?.lv40 ?? (LV40_QUESTS[id] ? id : null); // Lv 40 스킬: 그 퀘스트 id (패시브는 같은 퀘스트의 2단계에서 배운다)
     const lv = levelOf(myXp).lv;
     const kills = s.type === 'passive' ? (id === myPassive() ? myPassiveKills : 0) : myQuestHits;
     const before = s.type === 'passive' && myJob === s.job && id !== myPassive() && SKILLS[myPassive()]; // 앞 패시브를 아직 못 배움
@@ -6391,6 +6433,7 @@ function renderSkills() {
       : !q ? `<div class="skill-meta"><span>${myJob === s.job ? JOBS[s.job].name : `${ro(JOBS[s.job].name)} 전직한 뒤`} ${iga(`Lv ${s.lv}`)} 되면 저절로 배워요</span></div>`
       : s.job && myJob !== s.job ? `<div class="skill-meta"><span>${JOBS[s.job].name} 전직 뒤 Lv ${s.lv}에 스킬 퀘스트가 열려요</span></div>`
           : lv < s.lv ? `<div class="skill-meta"><span>Lv ${s.lv}에 스킬 퀘스트가 열려요</span></div>`
+          : l40 ? `<div class="skill-meta"><span>${!mySkills.includes(job2Active(myJ2)) ? `먼저 ${eul(SKILLS[job2Active(myJ2)].name)} 배우면 스킬 퀘스트가 열려요` : !myTq.includes(l40) ? `훈련소에서 ${SKILLS[l40].name} 스킬 퀘스트를 받아요` : `퀘스트 ${myJs || 1} / ${LV40_QUESTS[l40].steps.length}단계: ${countStep()?.what} · ${s.type === 'passive' ? '2단계를 마치면' : '5단계에서'} 배워요`}</span></div>`
             : before ? `<div class="skill-meta"><span>먼저 ${eul(before.name)} 배우면 스킬 퀘스트가 열려요</span></div>`
             : !myTq.includes(id) ? '<div class="skill-meta"><span>훈련소에서 스킬 퀘스트를 받아요</span></div>'
             : s.type === 'passive' ? `<div class="skill-meta"><span>퀘스트: ${passiveTask(q, kills)}</span></div>`
@@ -6543,7 +6586,7 @@ function subQuests() {
     if (q) out.push(['용병단 의뢰', q.h >= q.n ? '다 했어요, 용병에게 알려요' : mercText(q), pacedNow(q.xp)]);
     else if (left > 0 && i >= 0) out.push(['용병단 의뢰', `오늘 ${left}건 더 할 수 있어요`, pacedNow(mercQuest(i, lv, ownTools, mercs.now()).xp)]);
   }
-  for (const id of trainQuests({ lv, job: myJob, j2: myJ2, sk: mySkills, qk: myQuestHits })) {
+  for (const id of trainQuests({ lv, job: myJob, j2: myJ2, sk: mySkills, qk: myQuestHits, qd: myQd })) {
     if (id === 'job') continue; // 전직은 메인 퀘스트가 따로 알려 준다
     const st = id === 'job2' ? JOB2[myJq]?.steps[(myJs || 1) - 1] : null;
     const xp = id === 'job2' ? (JOB2[myJq] ? st?.xp ?? 0 : 1500) : skillQuestXp(id);
@@ -6740,7 +6783,7 @@ function trackList() {
   const out = [];
   const add = (id, title, what, n = 0, of = 0, more = {}) => out.push({ id, title, what, n, of, ...more });
   const mobs = (mon) => `Lv ${mon[0]}~${mon[1]} 몬스터`;
-  for (const id of trainQuests({ lv: levelOf(myXp).lv, job: myJob, j2: myJ2, sk: mySkills, qk: myQuestHits })) {
+  for (const id of trainQuests({ lv: levelOf(myXp).lv, job: myJob, j2: myJ2, sk: mySkills, qk: myQuestHits, qd: myQd })) {
     if (!myTq.includes(id) && !(id === 'strike' && strikeNow() > 1)) continue; // 아직 훈련소에서 안 받음
     if (id === 'job') { add(id, '전직', jobPick() ? `작업대에서 ${JOB_INFO[jobPick()].obj} 만들기` : `${pickWhere()} 직업 고르기`); continue; }
     if (id === 'job2') {
@@ -6824,13 +6867,12 @@ function renderQuests() {
             ? `<li>▶ <b>단축키에 ${ss.name} 넣기</b><small>스킬 창에서 '단축키 정하기'를 누르고<br>쓰고 싶은 키를 골라요.</small></li></ul><button type="button" data-strike-slot>스킬 창 열기</button>`
             : `<li class="ok">✔ 단축키에 ${ss.name} 넣기</li><li>▶ <b>${slotKey('strike')} 키로 ${ss.name} 써 보기</b><small>${eul(q.needName)} 가지고 있으면 어디서든 쓸 수 있어요.</small></li></ul>`}`), 'strike');
   // 단계가 있는 액티브 스킬 퀘스트 (key: 길 안내 이름 · at: 지금 단계 · n: 쌓은 양)
-  const stepQuest = (id, key, steps, now, n) => {
-    const on = mySkills.includes(id);
+  const stepQuest = (id, key, steps, now, n, on = mySkills.includes(id)) => { // on: 다 마쳤나 (Lv 40 퀘스트는 스킬을 이미 알아도 열려 있어서 따로 준다)
     if (!id || (!on && lv < SKILLS[id].lv)) return '';
     const { name } = SKILLS[id], title = `${name} 스킬 퀘스트`;
     if (!on && !myTq.includes(id)) return goTake(id, title, key);
     return card(on, title, on ? '완료' : `${now} / ${steps.length}단계`,
-      on ? `<p>${eul(name)} 배웠어요!${slotKey(id) ? ` (${slotKey(id)} 키)` : ''}</p>${taleP(SKILL_TALES[id].done)}`
+      on ? `<p>${LV40_QUESTS[id] ? `${SKILLS[LV40_QUESTS[id].passive].name} · ` : ''}${eul(name)} 배웠어요!${slotKey(id) ? ` (${slotKey(id)} 키)` : ''}</p>${taleP(SKILL_TALES[id].done)}`
         : `<ul class="quest-steps">${steps.map((st, i) => {
             const at = i + 1;
             if (at < now) return `<li class="ok">✔ ${st.what}</li>`;
@@ -6840,7 +6882,10 @@ function renderQuests() {
   };
   const activeHtml = stepQuest(jobActive(myJob), 'active', ACTIVE_QUEST.steps, activeStep(myActiveKills), myActiveKills); // Lv 20 직업 액티브: 1단계 몬스터 → 2단계 필드보스
   const bid = job2Active(myJ2);
-  const skill2Html = stepQuest(bid, 'skill2', JOB2_QUESTS[bid]?.steps, myJs || 1, myJn); // Lv 35 2차 직업 액티브
+  const skill2Html = stepQuest(bid, 'skill2', JOB2_QUESTS[bid]?.steps, mySkills.includes(bid) ? 1 : myJs || 1, myJn); // Lv 35 2차 직업 액티브
+  // Lv 40 스킬 퀘스트 (5단계 · 패시브와 액티브를 함께): Lv 35 스킬을 배운 뒤에 열리고, 스킬을 이미 아는 학생에게도 열려 있다
+  const fid = job2Final(myJ2), fDone = !!fid && myQd.includes(fid);
+  const skill3Html = fid && (fDone || lv40Open(myJ2, lv, mySkills, myQd)) ? stepQuest(fid, 'skill3', LV40_QUESTS[fid].steps, myJs || 1, myJn, fDone) : '';
   // 직업 패시브 스킬 퀘스트 (전직한 뒤 Lv 15·25에 하나씩, 차례대로 열림)
   const nowPid = myPassive();
   const passiveHtml = !myJob ? ''
@@ -6914,7 +6959,7 @@ function renderQuests() {
   const chHtml = MAIN.slice(0, Math.max(0, mtSaved) >> 1).map((ch, k) => card(true, `${k + 1}장 · ${ch.title}`, `${CATS.find((c) => c.coat === MAIN_QUEST[k].cat)?.name ?? ''}의 부탁`,
     `<p class="q-tale">${ch.intro}</p><details class="done-fold" data-ch="${k}"${questChOpen.has(k) ? ' open' : ''}><summary>거쳐 온 단계 ${ch.steps.length}</summary><ul class="quest-steps">${ch.steps.map((st) => `<li>· ${st.title}</li>`).join('')}</ul></details>`)).reverse().join('');
   const mainCards = tutDone ? mainHtml + chHtml + tutHtml : tutHtml; // 튜토리얼 중에는 메인 퀘스트를 숨김
-  box.innerHTML = `<div>${mainCards}</div><div>${talesHtml}${mercHtml}${homeHtml}${skillHtml}${jobHtml}${activeHtml}${job2Html}${skill2Html}${passiveHtml}</div>`;
+  box.innerHTML = `<div>${mainCards}</div><div>${talesHtml}${mercHtml}${homeHtml}${skillHtml}${jobHtml}${activeHtml}${job2Html}${skill2Html}${skill3Html}${passiveHtml}</div>`;
   const [mainBox, subBox] = box.children;
   const cards = [...mainBox.children, ...subBox.children];
   const doneCards = cards.filter((c) => c.classList.contains('done'));
@@ -6963,9 +7008,9 @@ const pickMyJob2 = () => openJob2Pick({ look: myLook(), ids: job2Options(myJob),
 // ── 길 안내 (튜토리얼 카드·퀘스트 창에서 켬): 켜 둔 퀘스트에서 지금 할 일이 있는 곳을 캐릭터 둘레 노란 화살표로 가리킨다 (client/src/guide.js) ──
 // guideQuest: 'tut' · 'main' · 'home' · 'strike' · 'job' · 'active' · 'passive' · 'job2'(훈련소에서 받고 길을 고를 때까지) · 'skill2'(Lv 35 2차 직업 스킬) 또는 '' (꺼짐). 이 기기에 기억한다
 // 켜 둔 퀘스트를 다 깨면 다음으로 할 수 있는 퀘스트로 저절로 넘어간다 (QUEST_ORDER 차례)
-const QUEST_ORDER = ['tut', 'main', 'home', 'strike', 'job', 'active', 'passive', 'job2', 'skill2'];
+const QUEST_ORDER = ['tut', 'main', 'home', 'strike', 'job', 'active', 'passive', 'job2', 'skill2', 'skill3']; // skill3: Lv 40 스킬 퀘스트
 // 길 안내 이름의 퀘스트를 아직 훈련소에서 안 받았나 (열렸는데 받지 않음): 훈련소로 안내한다
-function notTaken(key) { const id = { strike: 'strike', job: 'job', active: jobActive(myJob), passive: myPassive(), job2: 'job2', skill2: job2Active(myJ2) }[key]; return !!id && !myTq.includes(id) && trainQuests({ lv: levelOf(myXp).lv, job: myJob, j2: myJ2, sk: mySkills }).includes(id); }
+function notTaken(key) { const id = { strike: 'strike', job: 'job', active: jobActive(myJob), passive: myPassive(), job2: 'job2', skill2: job2Active(myJ2), skill3: job2Final(myJ2) }[key]; return !!id && !myTq.includes(id) && trainQuests({ lv: levelOf(myXp).lv, job: myJob, j2: myJ2, sk: mySkills, qd: myQd }).includes(id); }
 function trainOn() { return buildLevel(villageBuild, 'training') >= 1; } // 훈련소가 섰나
 // 전직 퀘스트('job' · 'job2')를 받았지만 아직 직업을 안 골랐나: 훈련소에 가서 골라야 한다 (훈련소가 없는 마을은 퀘스트 창에서 고르니 false)
 function needPick(key) {
@@ -6998,6 +7043,7 @@ function questActive(key) {
   if (key === 'job') return lv >= JOB_LEVEL && !myJob && !!jobPick(); // 직업을 골라야 작업대로 안내
   if (key === 'passive') { const pid = myPassive(); return !!pid && lv >= SKILLS[pid].lv; }
   if (key === 'active' || key === 'skill2') { const aid = key === 'active' ? jobActive(myJob) : job2Active(myJ2); return !!aid && lv >= SKILLS[aid].lv && !mySkills.includes(aid); }
+  if (key === 'skill3') return !!lv40Open(myJ2, lv, mySkills, myQd);
   if (key === 'home') { const h = homeList.get(myLot)?.home; return !!h && homeQuestOpen(h) && HOME_QUESTS.some((q, i) => !(myHq & (1 << i)) && !q.done(h)); }
   return false;
 }
@@ -7093,6 +7139,15 @@ function talePlace(t) {
   if (st.act === 'fish') return st.g ? guidePlace('spring') : null;
   return null;
 }
+// Lv 40 스킬 퀘스트에서 지금 가야 할 곳: 말을 걸 차례면 그 고양이, 보스 단계면 그 필드보스, 아니면 가까운 깊은 곳 몬스터 (사막은 열렸을 때만)
+function lv40Place() {
+  const id = lv40Now(), st = countStep(), q = LV40_QUESTS[id];
+  if (!q || !st) return null;
+  if (st.by === 'talk' || st.by === 'show') return myJn && st.by === 'show' ? (needsMob(id) ? nearMob() : null) : questCatAt(CATS.findIndex((c) => c.coat === q.cat));
+  if (st.by === 'boss') { const b = [...FOREST_BOSSES, ...SWAMP_BOSSES].find((x) => x.kind === st.mon); return b ? { x: b.x, z: b.z } : null; }
+  const kinds = st.kinds ?? LV40_KINDS;
+  return nearest([...FAR_MOBS, ...(desertOpen(myDc) ? DESERT_MOBS : [])], (m) => kinds.includes(m.kind));
+}
 // 켜 둔 퀘스트에서 지금 가야 할 곳 (월드 자리, 포탈을 건너야 하면 포탈)
 function guideTarget() {
   if (tutSaved < 0) return null; // 아직 서버에서 내 정보를 다 못 받았다
@@ -7113,6 +7168,7 @@ function guideTarget() {
   else if (guideQuest === 'strike') at = guidePlace('strike');
   else if (guideQuest === 'job') at = guidePlace('workbench');
   else if (guideQuest === 'active') { const st = ACTIVE_QUEST.steps[activeStep(myActiveKills) - 1]; at = st.mon ? nearMob(st.mon[0], st.mon[1]) : guidePlace('boss'); }
+  else if (guideQuest === 'skill3') at = lv40Place();
   else if (guideQuest === 'skill2') { const st = countStep(), lv = levelOf(myXp).lv; at = nearest(FAR_MOBS, (m) => (st?.kinds ? st.kinds.includes(m.kind) : m.lv <= lv + 2)); } // 숲·늪 몬스터만 센다
   else if (guideQuest === 'passive') {
     const q = SKILL_QUESTS[myPassive()];
@@ -7182,6 +7238,13 @@ function taleTick(dt) {
     for (const [t, k] of meets) { // 찾아갈 고양이: 제 부탁보다 이 표시가 앞선다 · 자고 있으면 같은 때에 깨운다
       want.set(k, 'take');
       if (!onField && catNpcs.asleep(k) && performance.now() > taleWakeAt && (guideQuest === `tale:${t.id}` || Math.hypot(catNpcs.cats[k].char.x - me.x, catNpcs.cats[k].char.z - me.z) < 12)) { taleWakeAt = performance.now() + 5000; room?.send('catGreet', [k, 'wake']); }
+    }
+    { // Lv 40 스킬 퀘스트에서 말을 걸 차례인 고양이: 머리 위에 표시를 띄우고, 자고 있으면 깨운다 (그 단계는 말 걸기가 전부라 메인 퀘스트처럼 길 안내를 안 켜도 깨운다)
+      const q = LV40_QUESTS[lv40Now()], st = countStep(), k = q && (st?.by === 'talk' || (st?.by === 'show' && !myJn)) ? CATS.findIndex((c) => c.coat === q.cat) : -1;
+      if (k >= 0) {
+        if (!want.has(k)) want.set(k, st.by === 'talk' ? 'take' : 'done');
+        if (!onField && catNpcs.asleep(k) && performance.now() > taleWakeAt) { taleWakeAt = performance.now() + 5000; room?.send('catGreet', [k, 'wake']); }
+      }
     }
     if (fresh.length) questPopup(fresh.length > 1 ? `고양이의 부탁 ${fresh.length}개` : `${catName(fresh[0])}의 부탁 「${taleTitle(fresh[0].id)}」`);
     if (changed) renderQuests();
@@ -9513,8 +9576,9 @@ function attach(r) {
           slotJob2(all.filter((k) => SKILLS[k].type === 'active' && SKILLS[k].job));
           toast(`스킬을 모두 배웠어요: ${all.map((k) => SKILLS[k].name).join(' · ')}`, 5000);
         } else if (strikeQ) toast(`${eul(SKILLS.strike.name)} 배웠어요! 이제 스킬 창(K)에서 단축키에 넣어 봐요`);
+        else if (got && (LV40_QUESTS[got] || SKILL_QUESTS[got]?.lv40)) toast(SKILLS[got].type === 'passive' ? `${SKILLS[got].name} 패시브를 배웠어요! (${SKILLS[got].effect})` : `${eul(mySkill(got).name)} 배웠어요!${slotKey(got) ? ` ${slotKey(got)} 키로 한 번 써 봐요` : ' 스킬 창(K)에서 단축키에 넣고 써 봐요'}`, 5000); // Lv 40 퀘스트: 하는 도중에 배운다 (끝맺음은 skillStep)
         else if (got) toast(SKILLS[got].type === 'passive' ? `스킬 퀘스트 완료!${SKILL_QUESTS[got] ? ` 경험치 +${skillQuestXp(got).toLocaleString()} ·` : ''} ${SKILLS[got].name} 스킬을 배웠어요 (${SKILLS[got].effect})` : `스킬 퀘스트 완료!${SKILL_QUESTS[got] ? ` 경험치 +${skillQuestXp(got).toLocaleString()} ·` : ''} ${eul(mySkill(got).name)} 배웠어요${slotKey(got) ? ` (${slotKey(got)} 키)` : ''}`);
-        if (got && !all && got !== 'strike') taleEnd(got);
+        if (got && !all && got !== 'strike' && !LV40_QUESTS[got] && !SKILL_QUESTS[got]?.lv40) taleEnd(got);
         calcAb();
         renderInfo();
         renderQuests();
@@ -9629,6 +9693,7 @@ function attach(r) {
       });
       $(p).listen('js', (v) => { myJs = v ?? 0; renderSkills(); renderQuests(); });
       $(p).listen('jv', (v) => { myJv = v ?? ''; renderQuests(); });
+      $(p).listen('qd', (v) => { myQd = doneList(v); renderSkills(); renderQuests(); renderShop(); }); // Lv 40 스킬 퀘스트를 끝냄 (알림은 skillStep 이 한다)
       $(p).listen('jn', (v) => { myJn = v ?? 0; renderSkills(); renderQuests(); });
       $(p).listen('j2', (v, prev) => {
         myJ2 = v ?? '';
@@ -10300,7 +10365,14 @@ function attach(r) {
     const J = JOB2[id];
     if (J) toast(`${J.name} ${at}단계 완료! 경험치 +${xp}${J.steps[at] ? ` · 다음: ${J.steps[at].what}` : ''}`);
   });
-  r.onMessage('skillStep', ([id, at] = []) => { // Lv 35 스킬 퀘스트 한 단계를 마침 (마지막 단계는 스킬을 배웠다는 알림이 대신한다)
+  r.onMessage('skillStep', ([id, at, xp = 0] = []) => { // Lv 35 스킬 퀘스트 한 단계를 마침 (마지막 단계는 스킬을 배웠다는 알림이 대신한다) · Lv 40 은 단계마다 경험치, 마지막 단계도 온다
+    const q40 = LV40_QUESTS[id];
+    if (q40) {
+      const next = q40.steps[at], got = xp ? ` 경험치 +${xp.toLocaleString()}` : '';
+      if (next) setTimeout(() => toast(`${SKILLS[id].name} 퀘스트 ${at}단계 완료!${got} · 다음: ${next.what}`, 5000), at === 2 ? 2600 : 0); // 2단계는 패시브를 배웠다는 알림 다음에
+      else { toast(`${SKILLS[id].name} 스킬 퀘스트 완료!${got}`, 5000); taleEnd(id); }
+      return;
+    }
     const st = JOB2_QUESTS[id]?.steps[at];
     if (st) toast(`${SKILLS[id].name} 퀘스트 ${at}단계 완료! 다음: ${st.what}`);
   });

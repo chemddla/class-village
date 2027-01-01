@@ -1,7 +1,7 @@
 // 스킬 퀘스트·2차 전직 이야기 (client/src/skill-tales.js) 가 퀘스트 자료와 어긋나지 않는지
 import assert from 'node:assert/strict';
 import { SKILL_TALES, JOB2_TALES } from './skill-tales.js';
-import { SKILLS, SKILL_QUESTS, ACTIVE_QUEST, JOB2 } from '../../shared/world.js';
+import { SKILLS, SKILL_QUESTS, ACTIVE_QUEST, JOB2, LV40_QUESTS } from '../../shared/world.js';
 import { CATS } from '../../shared/cats.js';
 
 const names = CATS.map((c) => c.name);
@@ -19,6 +19,7 @@ const fine = (id, t) => {
 // 퀘스트가 있는 스킬마다 이야기가 있고 단계 수가 같다
 const stepsOf = (id) => SKILL_QUESTS[id].steps?.length ?? (SKILL_QUESTS[id].active ? ACTIVE_QUEST.steps.length : id === 'strike' ? 3 : 1);
 for (const id of Object.keys(SKILL_QUESTS)) {
+  if (SKILL_QUESTS[id].lv40) continue; // Lv 40 패시브: 그 퀘스트(액티브 id)의 2단계에서 배운다 (이야기는 퀘스트에 하나)
   const t = SKILL_TALES[id];
   assert.ok(t?.take && t.done, `${id}: 받을 때·배웠을 때 글`);
   assert.equal(t.steps.length, stepsOf(id), `${id}: 이야기 단계 수`);
@@ -43,11 +44,23 @@ for (const id of Object.keys(JOB2_TALES)) assert.ok(JOB2[id], `${id}: 없는 갈
 // Lv 35 스킬은 그 갈래를 이끈 고양이가 이어서 나온다
 let linked = 0;
 for (const [id, s] of Object.entries(SKILLS)) {
-  if (!s.j2 || !SKILL_QUESTS[id]) continue;
+  if (!s.j2 || !SKILL_QUESTS[id] || s.lv !== 35) continue;
   assert.ok(texts(SKILL_TALES[id]).some((x) => x.includes(guide[s.j2])), `${s.name}: ${guide[s.j2]}가 이어서 나옴`);
   linked++;
 }
 assert.equal(linked, Object.keys(JOB2).length, '갈래마다 Lv 35 스킬 이야기 하나');
+// Lv 40 스킬 퀘스트: 갈래마다 하나, 그 고양이(자료의 cat · who)가 받을 때 글의 첫머리와 모든 단계를 이끈다 · 단계 이야기에 숫자를 되풀이하지 않는다
+let led = 0;
+for (const [id, q] of Object.entries(LV40_QUESTS)) {
+  const t = SKILL_TALES[id], cat = CATS.find((x) => x.coat === q.cat);
+  assert.equal(cat?.name, q.who, `${SKILLS[id].name}: 자료의 고양이 이름`);
+  assert.equal(cat.name, guide[SKILLS[id].j2], `${SKILLS[id].name}: 2차 전직을 이끈 고양이가 잇는다`);
+  assert.ok(t.take.startsWith(cat.name), `${SKILLS[id].name}: 받을 때 글이 ${cat.name}로 시작`);
+  assert.ok([t.steps[0], t.steps[4]].every((x) => x.includes(cat.name)), `${SKILLS[id].name}: 찾아가기·보여 주기에 ${cat.name}`);
+  for (const x of texts(t)) assert.ok(!/\d/.test(x), `${SKILLS[id].name}: 이야기에 숫자 없음 (${x})`);
+  led++;
+}
+assert.equal(led, Object.keys(JOB2).length, '갈래마다 Lv 40 스킬 퀘스트 이야기 하나');
 // 같은 직업의 Lv 20·25 이야기는 앞 단계 고양이나 스킬을 이어받는다 (받을 때 글에 고양이 둘, 또는 앞 스킬의 낱말)
 const LINK = { whirl: '러블', volley: '사바', fireball: '나비', gale: '벵갈', bless: '스코', giantHeart: '치즈', deadlyShot: '고등어', manaWell: '불덩이', hospitality: '페르', shadowStep: '코숏' };
 for (const [id, word] of Object.entries(LINK)) assert.ok(SKILL_TALES[id].take.includes(word), `${SKILLS[id].name}: 앞 단계(${word})를 이어받음`);

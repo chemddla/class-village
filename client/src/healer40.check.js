@@ -18,7 +18,7 @@ for (const [j2, active, passive] of SET) {
   assert.deepEqual(Object.keys(SKILLS[active].weapons), [JOB2[j2].tool], `${active}: 그 직업 무기로만`);
   assert.equal(SKILLS[active].key, 'E', `${active}: E 키`);
   for (const id of [active, passive]) {
-    assert.ok(knowsSkill(id, '', 'healer', 40, j2) && !knowsSkill(id, '', 'healer', 39, j2), `${id}: Lv 40 이 되면 저절로`);
+    assert.ok(!knowsSkill(id, [], 'healer', 40, j2) && knowsSkill(id, [id], 'healer', 40, j2), `${id}: 저절로 배우지 않고 Lv 40 스킬 퀘스트로 배운다`);
     assert.ok(!knowsSkill(id, '', 'healer', 60, j2 === 'priest' ? 'bard' : 'priest'), `${id}: 다른 갈래는 못 쓴다`);
   }
 }
@@ -73,9 +73,10 @@ assert.deepEqual([ampOf(true), ampOf(false)], [1.3, 1], '연주 숙련: 1.3배')
 }
 // 빛의 기운: 빛 속성 공격력 +15%p (Lv 40부터) · 켜고 끄는 스위치가 있다
 {
-  const of = (lv) => abilitiesOf(statsOf(lv, 'healer'), lv, 'healer', [], 'exorcist').elemAtk.light;
+  const of = (lv, sk = []) => abilitiesOf(statsOf(lv, 'healer'), lv, 'healer', sk, 'exorcist').elemAtk.light;
   const per = of(39) - of(38); // 레벨마다 오르는 몫
-  assert.ok(Math.abs(of(40) - of(39) - per - SKILLS.lightAura.elemAtk.light) < 1e-9, '빛 속성 공격력 +15%p');
+  assert.ok(Math.abs(of(40, ['lightAura']) - of(39) - per - SKILLS.lightAura.elemAtk.light) < 1e-9, '빛 속성 공격력 +15%p');
+  assert.ok(Math.abs(of(40) - of(39) - per) < 1e-9, '퀘스트로 배우기 전에는 없다');
   assert.ok(ELEMENTS.light && hasAuraSwitch('exorcist') && hasAuraSwitch('priest') && hasAuraSwitch('bard') && !hasAuraSwitch('knight') && !hasAuraSwitch(''));
   assert.equal(weaponEl('exorcist', {}, 'woodMace'), 'neutral', '끄면 부여한 속성이 없는 메이스는 무속성 (켠 것은 main.js myEl 이 빛으로 바꾼다)');
   // 성령 축복: 이어 걸어도 커지지 않는다 (받고 있는 성령 축복은 셈에 넣지 않는다) · 축원을 받고 있으면 그만큼 는다
@@ -89,7 +90,7 @@ let t = 1e6;
 const handlers = {}, sent = [], got = [], ticks = [];
 const P = (name, x, o = {}) => ({ name, x: toCm(FIELD.x + x), z: toCm(FIELD.z), t: 0, xp: xpAt(40), job: '', j2: '', sk: '', up: '', en: '', pk: 0, aq: 0, qk: 0, own: '', ...o });
 const players = new Map([
-  ['h', P('사제', 0, { job: 'healer', j2: 'priest', t: TOOLS.indexOf('crossStaff') })],
+  ['h', P('사제', 0, { job: 'healer', j2: 'priest', t: TOOLS.indexOf('crossStaff'), sk: 'wish,plenty' })], // Lv 40 스킬은 퀘스트로 배운 것
   ['a', P('가까운 친구', 3)], ['b', P('조금 먼 친구', 7)], ['c', P('먼 친구', 20)], ['x', P('파티 아닌 친구', 1)],
 ]);
 const team = ['h', 'a', 'b', 'c'], hp = {};
@@ -119,12 +120,12 @@ assert.ok(!got.some(([s]) => s === 'c' || s === 'x'), '먼 친구·파티 아닌
 t += SKILLS.wish.dur * 1000 + 1;
 got.length = 0; auraTick();
 assert.deepEqual(got.find(([s]) => s === 'a'), ['a', 'aura', [auraAmount(staff), manaAmount(staff)]], '축원이 끝나면 원래대로');
-// Lv 39 사제는 마나를 주지 않는다 (예전처럼 숫자 하나만)
-h.xp = xpAt(39); got.length = 0; auraTick();
-assert.equal(typeof got.find(([s]) => s === 'a')[2], 'number', 'Lv 39: 회복량만');
+// 퀘스트로 배우기 전의 사제는 마나를 주지 않는다 (예전처럼 숫자 하나만)
+h.sk = ''; got.length = 0; auraTick();
+assert.equal(typeof got.find(([s]) => s === 'a')[2], 'number', '배우기 전: 회복량만');
 t += SKILLS.wish.cool * 1000;
-assert.equal(say('h', 'healer', 'wish'), undefined, 'Lv 39 는 축원을 못 쓴다');
-h.xp = xpAt(40); h.t = TOOLS.indexOf('woodCross');
+assert.equal(say('h', 'healer', 'wish'), undefined, '배우기 전에는 축원을 못 쓴다');
+h.sk = 'wish,plenty'; h.t = TOOLS.indexOf('woodCross');
 assert.equal(say('h', 'healer', 'wish'), undefined, '십장을 들어야 한다');
 h.t = TOOLS.indexOf('crossStaff');
 // 오라를 끄면 풍요의 오라도 함께 그친다
@@ -132,7 +133,7 @@ say('h', 'auraOn', false); got.length = 0; auraTick();
 assert.deepEqual([got.length, h.dg], [0, AURA_OFF]);
 say('h', 'auraOn', true);
 // 사제가 둘: 센 쪽의 축원만 남는다 (약한 쪽은 그 친구를 건너뛴다) · 마나도 센 쪽 하나만
-Object.assign(a, { job: 'healer', j2: 'priest', t: TOOLS.indexOf('crossStaff'), en: 'crossStaff:5' });
+Object.assign(a, { job: 'healer', j2: 'priest', t: TOOLS.indexOf('crossStaff'), en: 'crossStaff:5', sk: 'wish,plenty' });
 const strong = wishAmount(at('crossStaff', { en: { crossStaff: 5 } }));
 assert.ok(strong.stat > w40.stat);
 t += 60000;
@@ -143,7 +144,7 @@ assert.deepEqual(say('h', 'healer', 'wish'), ['wished', ['h', ['b'], w40]], '더
 got.length = 0; auraTick();
 assert.equal(got.filter(([s]) => s === 'b').length, 1, '오라 소식은 한 번만');
 assert.ok(got.find(([s]) => s === 'b')[2][1] >= manaAmount(at('crossStaff', { en: { crossStaff: 5 }, stat: strong.stat })), '마나도 센 쪽');
-Object.assign(a, { job: '', j2: '', t: 0, en: '' });
+Object.assign(a, { job: '', j2: '', t: 0, en: '', sk: '' });
 t += 120000;
 
 // 성전사: 스위치를 켜고 끌 수 있다 (빛의 기운). 오라 소식은 없다
@@ -157,10 +158,10 @@ assert.equal(say('h', 'healer', 'wish'), undefined, '성전사는 축원을 못 
 // 음유시인: 치유의 노래 · 연주 숙련
 Object.assign(h, { j2: 'bard', t: TOOLS.indexOf('woodHarp'), xp: xpAt(39), sk: 'braveSong' });
 t += 60000;
-assert.equal(say('h', 'healer', 'healSong'), undefined, 'Lv 39 는 못 쓴다');
+assert.equal(say('h', 'healer', 'healSong'), undefined, '퀘스트로 배우기 전에는 못 쓴다');
 const brave39 = say('h', 'healer', 'braveSong');
-assert.ok(Math.abs(brave39[1][3] - crossAtk(39, { tool: 'woodHarp', sk: ['braveSong'] })) < 1e-9, 'Lv 39: 용기의 노래는 그대로');
-h.xp = xpAt(40); t += 120000;
+assert.ok(Math.abs(brave39[1][3] - crossAtk(39, { tool: 'woodHarp', sk: ['braveSong'] })) < 1e-9, '연주 숙련을 배우기 전: 용기의 노래는 그대로');
+h.xp = xpAt(40); h.sk = 'braveSong,healSong,songMastery'; t += 120000; // Lv 40 스킬 퀘스트로 둘을 배움
 const harp40 = crossAtk(40, { tool: 'woodHarp', sk: ['braveSong'] }), amp = SKILLS.songMastery.amp;
 assert.ok(Math.abs(say('h', 'healer', 'braveSong')[1][3] - harp40 * amp) < 1e-9, '연주 숙련: 용기의 노래가 1.3배 센 하프로 셈된다');
 assert.ok(songAdd(harp40 * amp, SKILLS.braveSong.song, 'atk') > songAdd(harp40, SKILLS.braveSong.song, 'atk'), '그만큼 공격력이 더 오른다');
@@ -187,7 +188,7 @@ assert.equal(say('h', 'healer', 'healSong')[1][2], n5);
 h.en = ''; t += SKILLS.healSong.dur * 500; // 절반쯤 지났을 때 약한 노래를 이어 부르면: 양은 센 쪽 그대로
 castAgain();
 function castAgain() {
-  Object.assign(a, { job: 'healer', j2: 'bard', t: TOOLS.indexOf('woodHarp') });
+  Object.assign(a, { job: 'healer', j2: 'bard', t: TOOLS.indexOf('woodHarp'), sk: 'healSong,songMastery' });
   const weak = say('a', 'healer', 'healSong');
   assert.equal(weak[1][2], regenAmount(harp * amp), '다른 음유시인의 약한 노래');
   got.length = 0; regenTick();

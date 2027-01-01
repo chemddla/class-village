@@ -11,7 +11,7 @@
 import { titleOk } from '../shared/title.js';
 import { SMITHY_BENCH, SHOP_IN_COUNTER, FLOWER_COUNTER, FLOWER_LOT, TRAIN_LOT, roomAt } from '../shared/house.js';
 import { CATS } from '../shared/cats.js';
-import { skillQuestXp, trainQuests, questList, jobActive, SEED_BY_ID, fromCm, levelOf, xpAt, SKILLS, SKILL_QUESTS, STRIKE_QK, strikeStep, JOB_LEVEL, passiveId, job2Active, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, MAIN_QUEST, mainOpen, mainMeet, mainHunt, huntGot, huntText, mainStop, holdsAll, mainTalk, mainLimit, mainGain, mainEndXp, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, MAGIC_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
+import { skillQuestXp, trainQuests, questList, doneList, LV40_QUESTS, job2Final, jobActive, SEED_BY_ID, fromCm, levelOf, xpAt, SKILLS, SKILL_QUESTS, STRIKE_QK, strikeStep, JOB_LEVEL, passiveId, job2Active, monsterStats, MONSTERS, TUT_STEPS, TUT_REWARDS, MAIN_STEPS, MAIN_QUEST, mainOpen, mainMeet, mainHunt, huntGot, huntText, mainStop, holdsAll, mainTalk, mainLimit, mainGain, mainEndXp, upList, STONE_UP, JOB2, job2Open, job2Options, PHARM_BENCH, FORGE_BENCH, MAGIC_BENCH, ACTIVE_QUEST, activeStep, FIELD_BOSS } from '../shared/world.js';
 import { job2Complete, job2Finish } from './job2.js';
 import { SHOP_REACH, MONEY_MAX, sellPrice, GOOD_BY_ID, RECIPE_BY_ID, cannotMake, makePrice, cannotRepair, repairRecipe, cannotSell, toolSell, BUY_LEVEL, lvGa, ownList, ownText, bagRoom, fullText, copyBagFree } from '../shared/shop.js';
 import { pickMat, takeMats, buildLevel } from '../shared/ages.js';
@@ -38,7 +38,7 @@ const questReady = (p, id) => !!id && (SKILLS[id].job === '' || p.job === SKILLS
 // 훈련소에서 받은 퀘스트인지 (tq 가 아예 없으면 훈련소가 생기기 전 자료: 받은 것으로 본다)
 export const questTaken = (p, id) => p.tq === undefined || questList(p.tq).includes(id);
 export const questOpen = (p, id) => questReady(p, id) && questTaken(p, id);
-const canTake = (p) => trainQuests({ lv: levelOf(p.xp).lv, job: p.job, j2: p.j2, sk: skillList(p.sk) }).filter((id) => !questList(p.tq).includes(id));
+const canTake = (p) => trainQuests({ lv: levelOf(p.xp).lv, job: p.job, j2: p.j2, sk: skillList(p.sk), qd: doneList(p.qd) }).filter((id) => !questList(p.tq).includes(id));
 // 지금 할 수 있는 직업·스킬 퀘스트를 모두 받은 것으로 (훈련소가 아직 없는 마을 · 훈련소가 생기기 전 저장)
 export function takeAllQuests(p) {
   const ids = canTake(p);
@@ -164,6 +164,14 @@ export function questClearAll(p, becomeJob, pickJob) {
   }
   const bid = job2Active(p.j2);
   if (questReady(p, bid)) { p.js = 0; p.jn = 0; learn(p, bid); done.push(`${SKILLS[bid].name} 스킬`); } // Lv 35 2차 액티브 스킬 퀘스트
+  const fid = job2Final(p.j2); // Lv 40 스킬 퀘스트: 스킬 둘을 배우고 끝낸 것으로 (경험치도)
+  if (fid && lv() >= SKILLS[fid].lv && !doneList(p.qd).includes(fid)) {
+    p.js = 0; p.jn = 0; p.jv = '';
+    p.sk = [...new Set([...skillList(p.sk), LV40_QUESTS[fid].passive, fid])].join(',');
+    p.qd = [...doneList(p.qd), fid].join(',');
+    p.xp += skillQuestXp(fid);
+    done.push(`${SKILLS[fid].name} · ${SKILLS[LV40_QUESTS[fid].passive].name} 스킬`);
+  }
   while (mainTo(p, MAIN_STEPS.length) || mainTold(p)); // 메인 퀘스트: 지금 레벨·전직으로 열린 장까지 (고양이와 이야기도 한 것으로)
   if ((p.mq ?? 0) > mq0) done.push(`메인 퀘스트 ${MAIN_STEPS[p.mq - 1].ch + 1}장까지`);
   return done;
@@ -489,6 +497,7 @@ export function setupShop(room) {
     const p = room.state.players.get(client.sessionId);
     if (!p || typeof id !== 'string' || buildLevel(room.village, 'training') < 1) return;
     if (roomAt(fromCm(p.x), fromCm(p.z)) !== TRAIN_LOT || !canTake(p).includes(id)) return;
+    if (LV40_QUESTS[id]) { p.js = 0; p.jn = 0; p.jv = ''; } // Lv 40 스킬 퀘스트: 1단계부터
     p.tq = [...questList(p.tq), id].join(',');
     checkQuest(p);
   });

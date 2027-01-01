@@ -8,6 +8,7 @@ import { FIELD_MOBS, FISH, WORLD, flowerSpotItem, PICK_FLOWER_REACH, toCm, fromC
 import { bagRoom } from '../shared/shop.js';
 import { CATS, CAT_HUNT, catLevel, catDmg } from '../shared/cats.js';
 import { buildLevel } from '../shared/ages.js';
+import { job2Cat } from './job2.js';
 
 const STALE = 3000; // ms
 const REACH = 3.5; // 줍기·사냥 판정: 고양이가 대상에서 이만큼(m) 안이어야
@@ -125,7 +126,7 @@ export function setupCats(room) {
       if (!p || !at || !host || now - (client.userData?.catWakeAt ?? 0) < WAKE_GAP) return;
       const t = mainTalk(p.mq, p.mt, levelOf(p.xp).lv, p.job, p.j2);
       const who = t.say === 'do' ? mainMeet(p.mq, p.mt)?.cat : t.say ? MAIN_QUEST[t.ch].cat : ''; // 하는 중이면 말을 걸 단계의 고양이
-      if (who !== CATS[i].coat && !room.taleWaits?.(client.sessionId, i)) return;
+      if (who !== CATS[i].coat && job2Cat(p) !== CATS[i].coat && !room.taleWaits?.(client.sessionId, i)) return; // Lv 40 스킬 퀘스트에서 말을 걸 고양이도
       client.userData = { ...client.userData, catWakeAt: now };
       room.clients.getById(host)?.send('catGreet', [i, client.sessionId, 'wake', p.x, p.z]);
       return;

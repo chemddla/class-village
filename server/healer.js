@@ -28,6 +28,7 @@ export function setupHealer(room, now = Date.now) {
   const wishOf = new Map(); // sid → { until, stat, crit, resist, from } (받고 있는 축원: 사제 Lv 40)
   const wishNow = (sid) => { const w = wishOf.get(sid); return w && w.until > now() ? w : null; };
   const regenOf = new Map(); // sid → { until, n, from } (듣고 있는 치유의 노래: 음유시인 Lv 40. 1초마다 n 씩 찬다)
+  const songOf = new Map(); // sid → { until, from } (듣고 있는 용기의 노래·신속의 노래를 부른 음유시인: Lv 40 스킬 퀘스트 '내 노래를 들으며 잡기')
   const knows = (id, p) => knowsSkill(id, skillList(p.sk), p.job, levelOf(p.xp).lv, p.j2);
 
   // range m 안의 쓰러지지 않은 파티 친구들 (나 빼고): [sid, 거리]
@@ -103,6 +104,7 @@ export function setupHealer(room, now = Date.now) {
     if (S.song) {
       const list = [sid, ...near(sid, S.range).map(([o]) => o)];
       if (S.song.move) for (const o of list) swiftOf.set(o, t + S.dur * 1000 + SWIFT_SLACK);
+      for (const o of list) songOf.set(o, { from: sid, until: t + S.dur * 1000 });
       room.broadcast('song', [sid, list, id, buffAtk(sid, p)]); // 음유시인이 여럿이면 받는 화면이 센 쪽을 고른다 (보호처럼)
       return;
     }
@@ -149,8 +151,9 @@ export function setupHealer(room, now = Date.now) {
     lootAdd: (sid) => aura(sid, 'hospitality', 'lootAdd'), // 부산물 기본 확률의 이만큼을 더 (환대)
     blessed: (sid) => !!blessNow(sid),
     blesser: (sid) => blessNow(sid)?.from ?? null, // 지금 받고 있는 축복을 건 힐러
+    singer: (sid) => { const s = songOf.get(sid); return s && s.until > now() ? s.from : null; }, // 지금 듣고 있는 노래를 부른 음유시인
     songMove: (sid) => 1 + ((swiftOf.get(sid) ?? 0) > now() ? SKILLS.swiftSong.song.max.move : 0) + ((tuneOf.get(sid) ?? 0) > now() ? JOB2.bard.aura.max.move : 0), // 노래를 듣는 동안 이동을 더 허용하는 배수 (가장 셀 때 값)
     tuned, // 용병 노을의 가락 (server/mercs.js)
-    gone(sid) { blessOf.delete(sid); wishOf.delete(sid); regenOf.delete(sid); swiftOf.delete(sid); tuneOf.delete(sid); pending.delete(sid); for (const id of CASTS) castAt.delete(`${sid}:${id}`); },
+    gone(sid) { songOf.delete(sid); blessOf.delete(sid); wishOf.delete(sid); regenOf.delete(sid); swiftOf.delete(sid); tuneOf.delete(sid); pending.delete(sid); for (const id of CASTS) castAt.delete(`${sid}:${id}`); },
   };
 }
