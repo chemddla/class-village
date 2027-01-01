@@ -56,10 +56,12 @@ const uniforms = {
 // 사막에 들어가면 셰이더가 읽는 높이 지도를 사막 것으로, 나오면 마을 것으로 바꾼다 (두 곳이 한 화면에 함께 보이는 일은 없다). 사막 것은 처음 들어갈 때 만든다
 // which: false 마을 · true 사막 · 'mount' 설산. 설산은 마을 언덕보다 훨씬 높아, 화면 밖 거르기의 둘레 공도 그만큼 위로 늘린다 (liftMax)
 let desertTex = null, mountTex = null, liftMax = TERRAIN.max;
+export const GROUND = { step: 0.5 }; // 지금 땅 그물의 칸 (m): 마을 0.5 (village.js) · 사막·설산 2 (높이 지도와 같은 칸). 꼭짓점은 늘 이 배수 자리에 있다
 export function setTerrain(which) {
   const snow = which === 'mount', T = snow ? MOUNT_TERRAIN : which ? DESERT_TERRAIN : TERRAIN;
   uniforms.uTerrain.value = snow ? mountTex ??= heightTex(mountTerrainData()) : which ? desertTex ??= heightTex(desertTerrainData()) : terrainTex;
   uniforms.uTerrainInfo.value.set(T.x0, T.z0, T.step * T.n);
+  GROUND.step = T === TERRAIN ? 0.5 : T.step;
   liftMax = snow ? MOUNT_TOP : TERRAIN.max;
   lastCull.left = 0; // 둘레 공을 다음 장면에 다시 센다
 }

@@ -3,6 +3,7 @@
 // 그림은 진한 테두리 + 같은 빛깔 속: 풀밭 위에서 번진 빛만 쓰면 색이 묻혀 안 보인다
 import * as THREE from 'three';
 import { FX } from './fx.js';
+import { basic, GROUND } from './materials.js';
 import { ANIM } from '../../shared/world.js';
 
 const PI = Math.PI;
@@ -105,7 +106,7 @@ export function init(s) { scene = s; }
 export function samples() {
   const g = new THREE.Group(), map = tex.star_bless ??= DRAW.star(C.bless);
   const mat = () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, map });
-  g.add(new THREE.Mesh(PLANE, mat()), new THREE.InstancedMesh(PLANE, mat(), 1), waveMesh());
+  g.add(new THREE.Mesh(PLANE, mat()), new THREE.InstancedMesh(PLANE, mat(), 1), waveMesh(), waveMesh(FOG));
   return g;
 }
 export function update(dt) {
@@ -163,6 +164,23 @@ const waves = [];
 // 고리 모양: in 안쪽 반지름 (바깥은 1) · color(u) 안쪽 0 → 바깥 1 의 [r, g, b, a]
 const WAVE = { in: 0.8, color: (u) => [0.05 + 0.3 * u, 0.45 + 0.3 * u, 0.95, u ** 2.2], geo: null, spare: [] };
 const SOUND = { in: 0.93, color: (u) => [0.55, 0.86, 1, Math.sin(PI * u) ** 1.5], geo: null, spare: [] }; // 가는 줄: 안팎이 모두 부드럽게 녹는다
+// 치유의 오라 안개: 땅과 똑같은 그물(같은 칸·같은 꼭짓점 자리)에 그림만 돌리고 키운다. 그물이 어긋나면 설산처럼 급히 꺾이는 땅에서 군데군데 묻혀 구멍이 난다
+const FOG_HALF = 12; // m: 그물의 반 너비. 오라 10m + 꼭짓점 자리에 맞추며 밀리는 만큼 (2의 배수)
+const fogGeos = {};
+const fogGeo = () => (fogGeos[GROUND.step] ??= new THREE.PlaneGeometry(FOG_HALF * 2, FOG_HALF * 2, (FOG_HALF * 2) / GROUND.step, (FOG_HALF * 2) / GROUND.step).rotateX(-PI / 2));
+const FOG = { map: 'fog_aura', get geo() { return fogGeo(); }, spare: [] };
+function layFog(m, char, r, turn) { // r: 안개 반지름(m)
+  layAt(m, char);
+  const { x, z } = m.position, snap = (a) => Math.round(a / GROUND.step) * GROUND.step;
+  m.geometry = fogGeo();
+  m.position.x = snap(x); m.position.z = snap(z);
+  const ox = m.position.x - x - FOG_HALF, oy = z - m.position.z - FOG_HALF, c = Math.cos(turn) / (2 * r), s = Math.sin(turn) / (2 * r), W = FOG_HALF * 2; // 그물의 uv(0~1) → 캐릭터에서 잰 자리 → 돌린 그림
+  m.material.map.matrix.set(c * W, s * W, 0.5 + c * ox + s * oy, -s * W, c * W, 0.5 - s * ox + c * oy, 0, 0, 1);
+}
+// 땅을 따라 휜다 (materials.js basic: 둥근 지평선·언덕): 평평한 판이면 먼 쪽이 땅에서 뜨거나 비탈에 묻힌다
+// 땅에 바짝 붙인다: 높이 띄우면 발목을 자르고 지나가 발목에서 나오는 것처럼 보인다 (겹침 깜빡임은 polygonOffset으로)
+const LOW = 0.01; // m
+const layAt = (m, char) => { const p = char.root.position; m.position.set(p.x, (char.standY ?? 0) + LOW, p.z); }; // 휘기 전 평평한 땅 기준 높이. 화면 밖 친구는 root 높이가 멈춰 있어 쓰지 않는다 (걸어가면 안개가 땅에서 어긋난다)
 function waveMesh(R = WAVE) {
   if (!R.geo) {
     R.geo = new THREE.RingGeometry(R.in, 1, 96, 4).rotateX(-PI / 2);
@@ -170,15 +188,18 @@ function waveMesh(R = WAVE) {
     for (let i = 0; i < p.count; i++) c.set(R.color(clamp((Math.hypot(p.getX(i), p.getZ(i)) - R.in) / (1 - R.in))), i * 4);
     R.geo.setAttribute('color', new THREE.BufferAttribute(c, 4));
   }
-  const m = new THREE.Mesh(R.geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+  const look = R.map ? { map: tex[R.map] ??= DRAW.fog(C.aura) } : { vertexColors: true };
+  if (look.map) look.map.matrixAutoUpdate = false; // 돌리고 키우는 것은 layFog 가 한다
+  const m = new THREE.Mesh(R.geo, basic('#ffffff', { ...look, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   m.renderOrder = 2;
+  m.frustumCulled = false; // 셰이더에서 휘므로 three 가 아는 자리와 다르다
   m.raycast = () => {};
   return m;
 }
 function ring(R, char, life, fn) { // fn(m, k): k = 0 → 1
   if (!scene || !seen(char)) return;
-  const m = R.spare.pop() ?? waveMesh(R), p = char.root.position;
-  m.position.set(p.x, p.y + 0.08, p.z);
+  const m = R.spare.pop() ?? waveMesh(R);
+  layAt(m, char);
   m.visible = false;
   scene.add(m);
   waves.push({ R, char, m, t: 0, life, fn });
@@ -193,7 +214,7 @@ export function wave(char, radius) {
 export function sound(char, radius) {
   if (waves.some((w) => w.R === SOUND && w.char === char && w.t < 0.3)) return; // 막 퍼지기 시작했으면 건너뛴다: 다른 탭에 가 있는 동안 소식이 밀려도 겹치지 않게. 다 사라질 때까지 기다리면 느린 기기에서는 하나씩 걸러진다
   ring(SOUND, char, 1.4, (m, k) => {
-    m.position.copy(char.root.position).y += 0.08; // 걸어가도 따라간다
+    layAt(m, char); // 걸어가도 따라간다
     m.scale.setScalar(Math.max(0.05, radius * (1 - (1 - k) ** 1.6))); // 거의 고른 빠르기로 나아가다 끝에서 조금 느려진다
     m.material.opacity = 0.85 * smooth(k / 0.12) * (1 - k) ** 1.2;
   });
@@ -207,15 +228,11 @@ function waveAll(dt) {
   }
 }
 // 치유의 오라: 회복할 때마다 사제 발밑에서 옅은 안개가 radius m (닿는 넓이)까지 바닥에 깔리며 천천히 번졌다가 스러진다
-const LAY = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -PI / 2), turnQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 0, 1);
 export function mist(char, radius) {
-  if (!seen(char) || live.some((p) => p.m.userData.id === 'fog_aura')) return; // 한 번에 하나만: 화면을 넓게 덮어 겹치는 만큼 무겁다 (사제가 여럿이거나 다른 탭에 가 있는 동안 소식이 밀렸을 때)
+  if (waves.some((w) => w.R === FOG)) return; // 한 번에 하나만: 화면을 넓게 덮어 겹치는 만큼 무겁다 (사제가 여럿이거나 다른 탭에 가 있는 동안 소식이 밀렸을 때)
   const turn = Math.random() * PI * 2;
-  piece('fog', 'aura', 3.6, (m, k) => {
-    const p = char.root.position;
-    m.position.set(p.x, p.y + 0.1, p.z);
-    m.quaternion.copy(LAY).multiply(turnQ.setFromAxisAngle(UP, turn + k * 0.5));
-    m.scale.setScalar(radius * 2 * (0.25 + 0.75 * out3(k)));
+  ring(FOG, char, 3.6, (m, k) => {
+    layFog(m, char, radius * (0.25 + 0.75 * out3(k)), turn + k * 0.5);
     m.material.opacity = smooth(k / 0.25) * (1 - smooth((k - 0.4) / 0.6));
   });
 }

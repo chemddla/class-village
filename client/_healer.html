@@ -18,6 +18,8 @@ import { createArrows } from './src/arrows.js';
 import { JOB2 } from '../shared/world.js';
 import { POUND } from './src/villager/healer-actions.js';
 import * as H from './src/healer-fx.js';
+import { setCurveStrength } from './src/materials.js';
+setCurveStrength(0); // 이 화면의 바닥은 평평하다
 const $ = (id) => document.getElementById(id);
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
