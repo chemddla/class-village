@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MOUNT_STOPS, RESTS, SLED, mstopSled, mstopNear, mstopBit, mstopOpen } from '../../shared/mountain.js';
-import { paint, vertexColorToon, skinToon, addOutline, blobGeometry, basic } from './materials.js';
+import { paint, vertexColorToon, skinToon, addOutline, blobGeometry, basic, footShadow, SUN_SHADE } from './materials.js';
 import { mergeSkinned } from './surface.js';
 import { addOutline as bodyOutline } from './villager/toon.js';
 import { makeLabel } from './label.js';
@@ -38,12 +38,12 @@ export function makeSled(ridden = false) {
   if (ridden) GEO.mat ??= new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: vertexColorToon.gradientMap });
   const group = new THREE.Group(), body = new THREE.Mesh(GEO.body, ridden ? GEO.mat : vertexColorToon);
   if (ridden) bodyOutline(body, 0.014); else addOutline(body, 0.014);
-  const shadow = new THREE.Mesh(blobGeometry, ridden ? GEO.shade ??= new THREE.MeshBasicMaterial({ color: 0x000000, ...SHADE }) : GEO.shadow ??= basic(0x000000, SHADE));
+  const shadow = new THREE.Mesh(blobGeometry, ridden ? GEO.shade ??= footShadow(new THREE.MeshBasicMaterial({ color: 0x000000, ...SHADE })) : GEO.shadow ??= basic(0x000000, SHADE));
   shadow.scale.set(0.9, 1, 1.6);
   shadow.position.y = 0.02;
   group.add(body, shadow);
   const it = {
-    group, k: 0, lean: 0, t: 0,
+    group, shadow, k: 0, lean: 0, t: 0,
     step(speed, dt, lean = 0) {
       it.t += dt;
       it.k += (Math.min(1, speed / 9) - it.k) * Math.min(1, dt * 6);
@@ -78,7 +78,7 @@ function signGeometry() {
 }
 
 export function buildMountStops(group) {
-  const labels = [], geo = signGeometry();
+  const labels = [], sleds = [], geo = signGeometry();
   const name = (text, x, y, z) => { const l = makeLabel(text, { bg: 'rgba(240,248,255,0.92)', size: 0.8 }); l.userData.base = new THREE.Vector3(x, y, z); group.add(l); labels.push(l); };
   for (const s of MOUNT_STOPS) {
     const m = addOutline(new THREE.Mesh(geo, skinToon), 0.02);
@@ -90,9 +90,10 @@ export function buildMountStops(group) {
       c.group.position.set(at.x, 0, at.z);
       c.group.rotation.y = Math.PI / 2 - 0.3;
       group.add(c.group);
+      sleds.push(c);
     }
   }
-  return { labels };
+  return { labels, update() { for (const c of sleds) c.shadow.visible = SUN_SHADE.k.value < 0.08; } }; // 땅에 구운 그림자가 있으면 동그라미는 뺀다 (ground-shadow.js)
 }
 
 const ro = (w) => { const j = (w.charCodeAt(w.length - 1) - 0xac00) % 28; return j === 0 || j === 8 ? '로' : '으로'; }; // 받침이 없거나 ㄹ 이면 '로'

@@ -16,6 +16,9 @@ const SCAN = 1; // 이 시간(초)마다 새로 생기거나 바뀐 것이 있�
 const NEAR = HALF - 4; // 가운데에서 이 안에 드는 것만 굽는다(m). 그림 가장자리는 어차피 옅어진다
 const TALL = 0.5; // 이보다(m) 낮은 것은 그림자를 안 만든다
 const LOW_SUN = 0.45; // 해가 이보다 낮으면 이 높이로 친다 (그림자가 끝없이 길어지지 않게)
+const SLICE = 0.3; // 둘레를 훑는 데 한 장면에 쓰는 시간(ms). 사막·숲은 한 번에 다 훑으면 2ms 넘게 걸려 느린 태블릿에서 1초마다 멈칫할 만했다
+const STRIPS = 4; // 부드럽게 하는 마무리를 몇 띠로 나눠 그리나 (한 장면에 한 띠)
+const FAINT = [0.2, 0.3]; // 그림자가 이보다 옅을 때(아주 흐린 날·초승달 밤)는 아예 없앤다: 희미한 그림자와 발밑 동그라미가 함께 보였다
 const FADE = 0.8; // 새 그림으로 스르르 바뀌는 시간(초)
 
 const VERT = `
@@ -84,7 +87,7 @@ export function createGroundShadow(renderer, scene) {
   const dir = new THREE.Vector3(), bakedDir = new THREE.Vector3();
   const leanOld = new THREE.Vector2(), leanNow = new THREE.Vector2(); // 앞 그림·지금 그림의 그림자 방향과 길이 (높이 1m 마다)
   const seen = new WeakMap(); // 메시 → { sig, rest } 방금 본 자리 번호와 멎었을 때의 번호 (0 이면 아직 안 멎음)
-  let list = [], queue = null, at = 0, warm = false;
+  let list = [], job = null, queue = null, at = 0, strip = 0, warm = false; // job: 훑는 중인 일 { todo 남은 것, x, z, near, fresh, at0, ms }
   let cx = 0, cz = 0, sum = NaN, bakedSum = NaN, scanT = 0, has = false, rise = 0; // rise: 처음 구운 그림이 스르르 나타난 정도
   const stats = { bakes: 0, calls: 0, scanMs: 0, drawMs: 0, casters: 0 };
 
@@ -131,22 +134,30 @@ export function createGroundShadow(renderer, scene) {
     return s.rest;
   };
   // near 가 아니면 거리를 안 따진다 (로딩 때 한 번: 도형의 키를 미리 재 둔다. 큰 도형은 꼭짓점을 다 훑느라 걷는 중에 처음 재면 멈칫한다)
-  function scan(x, z, near = true, fresh = false) {
-    const t0 = performance.now();
+  function startScan(x, z, near = true, fresh = false, at0 = false) {
     list = [];
     sum = 0;
-    const walk = (o) => {
-      if (o.userData.noShadow) return;
-      if (near && !o.visible) { if (!farHidden.has(o)) return; o.updateWorldMatrix(false, false); } // 멀어서 안 그리는 것도 굽는다: 걸을 때마다 숨었다 나타나 바뀐 것으로 쳤다
+    job = { todo: scene.children.filter((o) => o.visible && (o.userData.map || o.userData.shade)), x, z, near, fresh, at0, ms: 0 }; // shade: 맵 묶음 밖에 따로 선 것 (창고 상자·모금함)
+  }
+  // 훑기를 ms 만큼 이어서 한다. 다 훑었으면 true (훑는 차례가 늘 같아야 sum 을 견줄 수 있다)
+  function stepScan(ms) {
+    const { todo, x, z, near, fresh } = job, t0 = performance.now();
+    for (let n = 1; todo.length; n++) {
+      const o = todo.pop();
+      if (o.userData.noShadow) continue;
+      if (near && !o.visible) { if (!farHidden.has(o)) continue; o.updateWorldMatrix(false, false); } // 멀어서 안 그리는 것도 굽는다: 걸을 때마다 숨었다 나타나 바뀐 것으로 쳤다
       if (o.isMesh && casts(o)) {
         if (near && Math.hypot(Math.max(box.min.x - x, 0, x - box.max.x), Math.max(box.min.z - z, 0, z - box.max.z)) < NEAR) { list.push(o); sum += sigOf(o, fresh); }
       }
       const kids = o.children;
-      for (let i = 0; i < kids.length; i++) walk(kids[i]);
-    };
-    for (const o of scene.children) if (o.visible && (o.userData.map || o.userData.shade)) walk(o); // shade: 맵 묶음 밖에 따로 선 것 (창고 상자·모금함)
-    stats.scanMs = performance.now() - t0;
+      for (let i = 0; i < kids.length; i++) todo.push(kids[i]);
+      if (n % 16 === 0 && performance.now() - t0 > ms) break;
+    }
+    job.ms += performance.now() - t0;
+    if (todo.length) return false;
+    stats.scanMs = job.ms;
     stats.casters = list.length;
+    return true;
   }
   function standIn(o) {
     let p = stand.get(o);
@@ -181,7 +192,7 @@ export function createGroundShadow(renderer, scene) {
     // 가벼운 모드로 바뀔 때: 그림 세 장(그래픽 메모리 약 15MB)을 내려놓는다. 다시 켜면 update 가 새로 만든다
     free() {
       for (const t of [raw, front, back]) t?.dispose();
-      raw = front = back = queue = null;
+      raw = front = back = queue = job = null;
       has = false;
       rise = 0;
       SUN_SHADE.k.value = 0;
@@ -192,8 +203,9 @@ export function createGroundShadow(renderer, scene) {
     update(dt, sun, x, z, k) {
       dir.copy(sun.position).normalize();
       if (dir.y < LOW_SUN) { dir.y = LOW_SUN; dir.normalize(); }
-      if (!warm) { warm = true; scan(0, 0, false); }
-      if (k <= 0.01) { SUN_SHADE.k.value = 0; SUN_SHADE.lean.value.set(0, 0); queue = null; has = false; rise = 0; return; }
+      if (!warm) { warm = true; startScan(0, 0, false); stepScan(Infinity); job = null; }
+      k *= THREE.MathUtils.smoothstep(k, ...FAINT);
+      if (k <= 0.01) { SUN_SHADE.k.value = 0; SUN_SHADE.lean.value.set(0, 0); queue = job = null; has = false; rise = 0; return; }
       if (!raw) { raw = target(false); front = target(true); back = target(true); front.texture.anisotropy = back.texture.anisotropy = 4; quad.material.uniforms.uSrc.value = raw.texture; }
       const S = SUN_SHADE;
       if (S.mix.value < 1) S.mix.value = Math.min(1, S.mix.value + dt / FADE);
@@ -204,19 +216,25 @@ export function createGroundShadow(renderer, scene) {
       if (!queue) {
         scanT -= dt;
         const far = has && Math.max(Math.abs(x - cx), Math.abs(z - cz)) > MOVE;
-        if (S.mix.value < 1 || (scanT > 0 && !far && has)) return;
-        scanT = SCAN;
-        // 멀리 안 갔으면 구운 자리에서 훑고 그 자리에 다시 굽는다: 내 자리로 훑으면 몇 걸음만 옮겨도 둘레 목록이 달라져 바뀐 것으로 쳤다 (12초에 3번)
-        const at0 = has && !far;
-        scan(at0 ? cx : Math.round(x), at0 ? cz : Math.round(z), true, !at0);
+        if (job && Math.max(Math.abs(x - job.x), Math.abs(z - job.z)) > MOVE) job = null; // 훑는 사이 다른 맵으로 갔으면 새로
+        if (!job) {
+          if (S.mix.value < 1 || (scanT > 0 && !far && has)) return;
+          scanT = SCAN;
+          // 멀리 안 갔으면 구운 자리에서 훑고 그 자리에 다시 굽는다: 내 자리로 훑으면 몇 걸음만 옮겨도 둘레 목록이 달라져 바뀐 것으로 쳤다 (12초에 3번)
+          const at0 = has && !far;
+          startScan(at0 ? cx : Math.round(x), at0 ? cz : Math.round(z), true, !at0, at0);
+        }
+        if (!stepScan(job.at0 ? SLICE : SLICE * 3)) return; // 새 자리에 굽는 때는 조금 더 빨리
+        const { at0, x: jx, z: jz } = job;
+        job = null;
         if (at0 && sum === bakedSum && dir.dot(bakedDir) > TURN) return;
-        if (!at0) { cx = Math.round(x); cz = Math.round(z); }
+        cx = jx; cz = jz;
         bakedSum = sum;
         bakedDir.copy(dir);
         uL.value.copy(dir);
         uBox.value.set(cx, cz, HALF);
         queue = list;
-        at = 0;
+        at = strip = 0;
         stats.calls = 0;
         stats.drawMs = 0;
         return;
@@ -226,7 +244,13 @@ export function createGroundShadow(renderer, scene) {
         draw(raw, queue.slice(at, at + PER_FRAME).map(standIn), at === 0);
         at += PER_FRAME;
       } else {
-        draw(back, [quad], false);
+        // 부드럽게 해서 옮겨 담기: 4백만 점이라 띠로 나눠 그린다. 작게 줄인 그림들(밉맵)은 띠를 다 그린 다음 장면에 한 번만 (아무것도 안 그리고 줄이기만 한다)
+        const mips = ++strip > STRIPS;
+        back.texture.generateMipmaps = mips;
+        back.scissorTest = true;
+        back.scissor.set(0, (strip - 1) * MAP / STRIPS, MAP, MAP / STRIPS);
+        draw(back, mips ? [] : [quad], false);
+        if (!mips) return;
         [front, back] = [back, front];
         S.old.value = back.texture; S.oldBox.value.copy(S.box.value);
         S.map.value = front.texture; S.box.value.set(cx, cz, 0.5 / HALF);

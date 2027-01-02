@@ -407,6 +407,7 @@ export function buildMount(scene, { low = false } = {}) {
       if (!group.visible) return;
       portal.update(t);
       api.storm = blizzard();
+      stops.update();
       if (me) { lights(me, night); steps(t, me, others, 1 - 0.7 * api.storm); }
     },
     setLow,

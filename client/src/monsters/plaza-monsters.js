@@ -276,7 +276,8 @@ const SAND_SHADOW = SHADOW_MAT.clone(); // 사막 몬스터: 풀밭용 초록빛
 SAND_SHADOW.color.set(0x5a3c18);
 const SNOW_SHADOW = SHADOW_MAT.clone(); // 설산 몬스터: 눈 위에서는 푸르스름한 그림자
 SNOW_SHADOW.color.set(0x3a5670);
-footShadow(SHADOW_MAT); // 햇빛 그림자가 있는 곳(마을·들판·깊은 숲)에서는 해 반대쪽으로 길게
+footShadow(SNOW_SHADOW, false, 0.85); // 눈밭은 밝다
+for (const m of [SHADOW_MAT, SAND_SHADOW]) footShadow(m); // 햇빛 그림자가 있는 곳(마을·사냥터)에서는 해 반대쪽으로 길게
 const SNOW_KINDS = new Set(['tokki', 'bunpil', 'alpaka', 'dambi', 'penggwin', 'bada', 'wonsung', 'durumi', 'yakeu', 'pyobeom', 'agiyong', 'seorin']);
 const SAND_KINDS = new Set(['yeou', 'jeongal', 'seonin', 'ttat', 'domabaem', 'sapo', 'doksuri', 'sanyang', 'kobeura', 'soettong', 'jakal', 'mira']);
 const BLOB_R = 0.45; // blobGeometry 반지름 (m)

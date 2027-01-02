@@ -474,7 +474,7 @@ export function createWeather(scene, { hemi, sun, clouds = null }) {
         });
       }
       CLOUD_SHADE.value = indoor ? 0 : (1 - ov) * (1 - L.star * 0.85); // 땅의 구름 그림자: 흐리거나 밤이면 옅어지고 건물 안에는 없다
-      api.shine = indoor ? 0 : (1 - ov) * (sunMoon.sunK + (1 - sunMoon.sunK) * sunMoon.moonK * sunMoon.lit * 0.5); // 땅에 지는 그림자 짙기 (ground-shadow.js): 맑은 낮 1 · 흐리면 0 · 달밤에는 희미하게
+      api.shine = indoor ? 0 : (1 - ov) * (1 - api.mist * 0.4) * (1 - Math.max(0, api.frost - 0.25) * 0.6) * (sunMoon.sunK + (1 - sunMoon.sunK) * sunMoon.moonK * sunMoon.lit * 0.5); // 땅에 지는 그림자 짙기 (ground-shadow.js): 맑은 낮 1 · 흐리면 0 · 달밤에는 희미하게 · 늪 물안개와 설산 눈보라 속에서는 옅게 (0.3 아래면 그림자를 없애고 발밑 동그라미로 돌아간다: ground-shadow.js FAINT)
       // 밤빛은 달이 찬 만큼: 보름달 밤은 지금처럼, 초승·그믐 밤은 더 어둡게
       const moonLight = 1 - (indoor ? 0 : L.star) * (1 - sunMoon.lit);
       sun.intensity *= 0.3 + 0.7 * moonLight;

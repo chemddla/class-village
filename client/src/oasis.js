@@ -2,7 +2,7 @@
 // 이정표: 가 본 오아시스와 입구 사이를 바로 오간다 · 낙타: 타면 달리기의 1.6배 (타고 있는 모습은 character.js)
 import * as THREE from 'three';
 import { STOPS, OASES, CAMEL, stopCamel, stopNear, stopBit, stopOpen } from '../../shared/desert.js';
-import { paint, skinToon, addOutline } from './materials.js';
+import { paint, skinToon, addOutline, SUN_SHADE } from './materials.js';
 import { mergeSkinned } from './surface.js';
 import { makeLabel } from './label.js';
 import { makeCamel } from './camel.js';
@@ -46,7 +46,7 @@ export function buildStops(group) {
       if (!s.sign) name('낙타 타는 곳', at.x, 2.5, at.z);
     }
   }
-  return { labels, update(dt, me) { for (const { c, at } of camels) if (c.group.visible = Math.hypot(at.x - me.x, at.z - me.z) < 60) c.step(0, dt); } };
+  return { labels, update(dt, me) { for (const { c, at } of camels) if (c.group.visible = Math.hypot(at.x - me.x, at.z - me.z) < 60) { c.step(0, dt); c.shadow.visible = SUN_SHADE.k.value < 0.08; } } }; // 땅에 구운 그림자가 있으면 동그라미는 뺀다 (ground-shadow.js)
 }
 
 // 대화창에 넣을 말과 고르기. go(번호) · ride()

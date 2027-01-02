@@ -768,7 +768,10 @@ if (glassK > 0.0) { // 유리에 비친 하늘: 비스듬한 빛줄기 둘 · �
 // 햇빛 그림자가 꺼진 곳(다른 맵·건물 안·흐린 날·밤)에서는 전처럼 동그랗다. 그리는 것은 어느 쪽이든 판 하나뿐이라 그리기 횟수가 늘지 않는다
 // person: 사람 몸 (머리·몸통·치마·두 팔·두 다리. 뼈 자리는 footPose 가 넣고, 머리 윤곽·치마·다리 굵기는 그 캐릭터를 잰 것이다: shadow-shape.js) · 아니면 땅에 앉은 둥근 몸 (동물·몬스터)
 // 겹친 곳이 두 번 어두워지지 않게: 땅에 구운 그림자가 이미 어둡게 한 만큼은 빼고(색도 같게), 여럿이 겹치면 먼저 그린 것만 칠한다 (스텐실 2번 자리. 1번 자리는 구덩이가 쓴다)
-export function footShadow(mat, person = false) {
+// ground: 깔리는 땅의 밝기 (동그라미를 땅 색에 곱할 때 쓴다. 눈밭은 0.85)
+export function footShadow(mat, person = false, ground = 0.6) {
+  // 땅 색에 곱해서 어둡게 한다: 검정을 덮어 칠하면 눈밭처럼 밝은 땅에서 구운 그림자(푸른빛)와 달리 잿빛이 됐다
+  Object.assign(mat, { blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   Object.assign(mat, { stencilWrite: true, stencilRef: 2, stencilFuncMask: 2, stencilWriteMask: 2, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
   const vary = person ? 'varying vec4 vFa, vFb, vFc, vFd, vFe, vFh;\nvarying float vFrow;' : 'varying vec4 vFa, vFb;';
   mat.onBeforeCompile = (shader) => {
@@ -794,7 +797,7 @@ float fBump(vec2 p, float view, float core, float c) { // 튀어나온 것: 머�
 varying vec4 vFo; // 발밑 자리(xz) · 동그라미 안의 자리 (테두리가 길이 1. 길이는 여기서 잰다: 꼭짓점에서 재어 이으면 판이 커졌을 때 어긋난다)
 float fRod(vec2 p, vec2 a, vec2 b, float r) { vec2 q = p - a, d = b - a; return length(q - d * clamp(dot(q, d) / max(dot(d, d), 1e-5), 0.0, 1.0)) - r; }`)
       .replace('#include <fog_fragment>', `#include <fog_fragment>
-float fOld = gl_FragColor.a * step(length(vFo.zw), 1.0) * (1.0 - smoothstep(0.02, 0.3, uSunK)); // 동그라미: 햇빛 그림자가 짙어지면 사라진다
+float fOld = gl_FragColor.a * step(length(vFo.zw), 1.0) * (1.0 - smoothstep(0.02, 0.15, uSunK)); // 동그라미: 햇빛 그림자가 짙어지면 사라진다
 vec3 fOldC = gl_FragColor.rgb;
 float fNew = 0.0;
 if (uSunK > 0.0) {
@@ -837,7 +840,7 @@ ${person ? `  // vFa: 머리·골반 · vFb: 두 발 · vFc: 두 손 · vFd: 가
   fNew = max(0.0, (d < 0.0 ? mix(1.0, 0.85, smoothstep(-0.01, 0.0, d)) : 0.0) * fE * uSunK - fS) / (1.0 - fS);
 }
 if (max(fOld, fNew) < 0.01) discard; // 빈 곳이 스텐실을 막지 않게
-gl_FragColor = vec4(fNew > fOld ? vec3(0.0, 0.15, 0.3) : fOldC, max(fOld, fNew));`);
+gl_FragColor = fNew > fOld ? vec4(vec3(0.0, 0.2, 0.65) * fNew, fNew) : vec4(fOldC / ${ground.toFixed(2)} * fOld, fOld); // 땅 색 × (1 - 짙기 + 이 색). 0.2, 0.65: 땅에 구운 그림자의 0.68, 0.86 과 같아지는 값 · ground: 동그라미를 덮어 칠하던 때와 비슷해지게`);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
 uniform vec2 uSunLean;
@@ -897,7 +900,7 @@ vCvWorld = fW.xz;
 vec4 mvPosition = viewMatrix * fW;
 gl_Position = projectionMatrix * mvPosition;`);
   };
-  mat.customProgramCacheKey = () => (person ? 'foot-shadow-person' : 'foot-shadow');
+  mat.customProgramCacheKey = () => `foot-shadow${person ? '-person' : ''}-${ground}`;
   return mat;
 }
 // 사람 모양 그림자 판: 뼈 자리를 실어 나르는 칸(instanceMatrix 16칸 + 눕혀 둔 판이라 안 쓰는 세로축)이 필요해 하나짜리 묶음으로 만든다

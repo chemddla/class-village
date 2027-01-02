@@ -363,6 +363,7 @@ function buildTumble(group, count) {
   const geo = merge(Array.from({ length: 7 }, (_, i) => paint(new THREE.TorusGeometry(0.36 + (i % 3) * 0.05, 0.022, 3, 11).rotateX(i * 0.9).rotateY(i * 1.7), i % 2 ? 0xb08d52 : 0xcaa766)));
   const mesh = new THREE.InstancedMesh(geo, vertexColorToonMany, count);
   mesh.frustumCulled = false;
+  mesh.userData.noShadow = true; // 늘 굴러다녀서 땅에 굽지 않는다 (ground-shadow.js)
   group.add(mesh);
   const list = Array.from({ length: count }, (_, i) => ({ x: 1e6, z: 0, s: 0.75 + (i % 3) * 0.2, v: 2.2 + (i % 4) * 0.5, k: i * 1.7, wait: i * 1.5 }));
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3();
@@ -420,6 +421,7 @@ function buildLizards(group, count) {
   ]);
   const mesh = new THREE.InstancedMesh(geo, vertexColorToonMany, count);
   mesh.frustumCulled = false;
+  mesh.userData.noShadow = true;
   group.add(mesh);
   const list = Array.from({ length: count }, (_, i) => ({ x: 1e6, z: 0, a: i, run: 0 }));
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
@@ -542,6 +544,7 @@ function buildOasisLife(group, low) {
   const glint = inst(merge([0, 1].map((k) => white(new THREE.CircleGeometry(0.2, 4).scale(1, 0.2, 1).rotateX(-Math.PI / 2).rotateY((k * Math.PI) / 2)))), basic(0xffffff, { transparent: true, opacity: 0.85, depthWrite: false }), GLINT, 2);
   const wing = merge([paint(new THREE.CircleGeometry(0.13, 8).scale(1, 0.85, 1).rotateX(-Math.PI / 2).translate(0.13, 0, -0.05), 0xffffff), paint(new THREE.CircleGeometry(0.09, 8).rotateX(-Math.PI / 2).translate(0.1, 0, 0.1), 0xffe3b0)]);
   const fly = inst(wing, toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide }), FLY * 2);
+  fly.userData.noShadow = true;
   const FC = [0xff9ec0, 0xffc65c, 0x9fd0ff].map(C);
   for (let i = 0; i < FLY * 2; i++) fly.setColorAt(i, FC[(i >> 1) % 3]);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3(), s = new THREE.Vector3();

@@ -374,7 +374,10 @@ function pileMesh() {
 const SHADOW_MAT = new THREE.MeshBasicMaterial({ color: 0x2a3b1a, transparent: true, opacity: 0.24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 const SAND_SHADOW = SHADOW_MAT.clone(); // 모래 위: 풀밭용 초록빛 그림자 대신 갈색
 SAND_SHADOW.color.set(0x5a3c18);
-footShadow(SHADOW_MAT); // 햇빛 그림자가 있는 깊은 숲에서는 해 반대쪽으로 길게
+const SNOW_SHADOW = SHADOW_MAT.clone(); // 눈 위: 푸르스름하게 (plaza-monsters.js 와 같은 색)
+SNOW_SHADOW.color.set(0x3a5670);
+footShadow(SNOW_SHADOW, false, 0.85);
+for (const m of [SHADOW_MAT, SAND_SHADOW]) footShadow(m); // 햇빛 그림자가 있는 사냥터에서는 해 반대쪽으로 길게
 
 // x, z: 제자리 (자는 곳) · arena: 싸움터 반지름 · heading: 자는 동안 바라보는 쪽 · hpMul: 체력 배수 (던전)
 // onAttack(x, z, 능력치, id): 내 캐릭터가 맞음 (맞았으면 true) · onSlow(초, 알림): 내 캐릭터가 느려짐 · onStatus(st, 능력치, 이름): 큰 공격 상태 이상
@@ -400,7 +403,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
   root.userData.batches = []; // main.js 가 거리에 따라 외곽선을 끄지 않게 비워 둔다: 큰 몸이라 멀리서도 선이 보인다
   // 카메라가 멀면 가벼운 모양으로 (main.js BOSS_CAM_LO): 보스는 거리에 상관없이 늘 고운 모양이라 물감통 대장 혼자 13만 삼각형(몸 5.6만 + 외곽선 7.7만)이었다 (2027-01-01)
   root.userData.lods = lodPairs(root);
-  const shadow = new THREE.Mesh(blobGeometry, SP.dust ? SAND_SHADOW : SHADOW_MAT);
+  const shadow = new THREE.Mesh(blobGeometry, SP.dust === 'snowpuff' ? SNOW_SHADOW : SP.dust ? SAND_SHADOW : SHADOW_MAT);
   shadow.renderOrder = 1;
   shadow.position.y = 0.004 / (SCALE * SP.size);
   shadow.scale.setScalar((BODY_R * 1.25) / 0.45 / (SCALE * SP.size));
