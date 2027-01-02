@@ -1561,6 +1561,7 @@ class VillageRoom extends Room {
         warpTo(this, client, p, ...HALL_OUT);
         return;
       }
+      if (FREE_LOOK && t === '/room') { this.homeWarp?.(client); return; } // 꾸미기 시험: 세워 둔 내 집 안으로 바로
       if (FREE_LOOK && t === '/museum all') { // 박물관 시험: 모든 생물을 기증한 것으로 (가장 큰 단계 보기)
         for (const k of WING_KEYS) for (const sp of WINGS[k].list) this.village.museum[k][sp.id] ??= String(p.name || '시험').slice(0, 20);
         this.broadcast('village', this.village);

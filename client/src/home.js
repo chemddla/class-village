@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { WOOD_BY_ID } from '../../shared/world.js';
 import { MATS, countMat } from '../../shared/ages.js';
-import { FURNITURE, TREES, HOUSE_ITEMS, craftCost, craftPrice, cannotCraft, cellAt, edgeAt, floors, houseItem, HOLDS, putFurn, furnCells, doors, furnWorld, roomSize, roomDoorCells, FC, HOUSE_LV_MAX, cannotUpHouse, STAGE_NAMES, LOANS, HOUSE_NEED_LV, MOVE_PRICE, UP_LV, floorHome, stairCells, STAIR_W, floorOrigin, hasFloor, passages, passageCells, FLOOR_NAMES, FLOORS, homeZone, skinOf, skinDef, yardDef, yardSize, yardOnLot } from '../../shared/house.js';
+import { FURNITURE, TREES, HOUSE_ITEMS, craftCost, craftPrice, cannotCraft, cellAt, edgeAt, floors, houseItem, HOLDS, furnCells, doors, furnWorld, roomSize, FC, HOUSE_LV_MAX, cannotUpHouse, STAGE_NAMES, LOANS, HOUSE_NEED_LV, MOVE_PRICE, UP_LV, floorHome, stairCells, STAIR_W, floorOrigin, hasFloor, passages, FLOOR_NAMES, FLOORS, homeZone, skinOf, yardDef, yardBase, standOn, ridersOf } from '../../shared/house.js';
 import { makeLabel } from './label.js';
 import { houseSvg } from './item-icons.js';
-import { itemName, LACK } from '../../shared/shop.js';
+import { LACK } from '../../shared/shop.js';
 import { fmtC } from './shop.js';
 import { paint, litToon, addOutline, basic } from './materials.js';
 import { floorToon, parquet } from './ground-tex.js';
@@ -18,6 +18,7 @@ import { askBox } from './ask.js';
 import { plushParts } from './plush.js';
 import { grassBlade } from './grass.js';
 import { ro } from '../../shared/josa.js';
+import { ICO } from './icons.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hex = (n) => `#${n.toString(16).padStart(6, '0')}`;
@@ -28,7 +29,7 @@ export function houseIcon(id) {
   return it && { icon: itIcon(it), color: it.tree ? treeColor(it.tree) : undefined };
 }
 // 집 물건 그림 (가구마다 다른 색연필 그림 · 나무 고른 것은 그 나무 색)
-const itIcon = (it) => houseSvg(it.def.id, it.tree && treeColor(it.tree)) ?? it.def.icon;
+export const itIcon = (it) => houseSvg(it.def.id, it.tree && treeColor(it.tree)) ?? it.def.icon;
 const treeName = (t) => WOOD_BY_ID[t].name.replace(' 목재', '');
 
 // 가구 공방 창 세부 탭 (고른 탭은 창을 닫았다 열어도 남는다)
@@ -296,15 +297,29 @@ function yardParts(lot, h) {
   const q = homeZone(h);
   if (!q || !h.yard?.length) return [];
   const out = [];
-  const fence = new Set(h.yard.filter(([id]) => yardDef(id)?.id === 'yfence').map(([, x, z]) => `${x},${z}`));
+  const fence = fenceOf(h);
   for (const f of h.yard) {
     const [id, cx, cz, rot] = f;
     const d = yardDef(id);
     if (!d) continue;
     const [w, l] = rot % 2 ? [d.size[1], d.size[0]] : d.size;
-    yardPiece(out, f, d, q.x - q.w / 2 + cx + w / 2, q.z - q.d / 2 + cz + l / 2, w, l, fence, rng(`y${lot}:${id}:${cx}:${cz}`));
+    const one = [];
+    yardPiece(one, f, d, q.x - q.w / 2 + cx + w / 2, q.z - q.d / 2 + cz + l / 2, w, l, fence, rng(d.ground ? `y:${id}:${cx},${cz}` : `y:${id}`)); // 바닥은 칸마다 무늬가 다르게
+    const y = yardBase(h, f); // 마루·자갈 위면 그만큼 올린다
+    out.push(...(y ? one.map((g) => g.translate(0, y, 0)) : one));
   }
   return out;
+}
+const fenceOf = (h) => new Set((h.yard ?? []).filter(([id]) => yardDef(id)?.id === 'yfence').map(([, x, z]) => `${x},${z}`));
+// 꾸밈 하나 (꾸미기 화면: client/src/deco-mode.js): 가운데가 원점인 모양 · 그 자리 (세상 좌표)
+export function yardMesh(h, f) {
+  const d = yardDef(f[0]), [w, l] = f[3] % 2 ? [d.size[1], d.size[0]] : d.size, out = [];
+  yardPiece(out, f, d, 0, 0, w, l, fenceOf(h), rng(d.ground ? `y:${f[0]}:${f[1]},${f[2]}` : `y:${f[0]}`));
+  return mergeSkinned(out);
+}
+export function yardPlace(h, f) {
+  const q = homeZone(h), d = yardDef(f[0]), [w, l] = f[3] % 2 ? [d.size[1], d.size[0]] : d.size;
+  return { x: q.x - q.w / 2 + f[1] + w / 2, y: yardBase(h, f), z: q.z - q.d / 2 + f[2] + l / 2, ry: 0 };
 }
 // 꾸밈 하나를 (x, z) 에 w × l 크기로 빚어 out 에 넣는다 · fence: 울타리가 놓인 칸 'x,z' 들
 function yardPiece(out, [id, cx, cz], d, x, z, w, l, fence, rand) {
@@ -357,9 +372,10 @@ function yardPiece(out, [id, cx, cz], d, x, z, w, l, fence, rand) {
       break;
   }
 }
-export function homeGeometry(lot, h) {
+// bare: 마당 꾸밈 없이 (꾸미기 화면이 하나씩 따로 그린다)
+export function homeGeometry(lot, h, bare = false) {
   if (!h.at) return null;
-  const yard = yardParts(lot, h);
+  const yard = bare ? [] : yardParts(lot, h);
   const house = h.lv ? houseGeometry(lot, h) : tentGeometry(lot, h);
   return yard.length ? mergeGeometries([house, mergeSkinned(yard)].filter(Boolean)) : house;
 }
@@ -583,6 +599,7 @@ export function createHomes(scene) {
   const signs = new Map(); // 집 터 → 문 표지 (이름 · 열림/있을 때만/닫힘). 문패가 있으면 문패 위, 없으면 문 앞
   const labels = [];
   const mats = new Map(); // 집 터 → 밤에 창 불이 켜지는 재질
+  const drawn = new Map(); // 집 터 → 그려 둔 바깥 모습
   return {
     group,
     // 매 장면: 해질녘부터 늦은 밤까지 창에 불 (집마다 조금씩 늦게·일찍 끈다)
@@ -595,7 +612,11 @@ export function createHomes(scene) {
       }
     },
     labels, // userData.base 를 둥근 지평선에 맞춰 main.js 가 옮긴다
-    set(lot, home, name = '') {
+    set(lot, home, name = '', bare = false) {
+      // 집 안 가구만 바뀐 것이면 바깥 집은 그대로 둔다 (친구가 꾸미는 동안 모두의 화면이 집을 다시 만들지 않게)
+      const key = JSON.stringify([home.at, home.lv, home.parts, home.roof, home.trim, home.door, home.yard, name, bare]);
+      if (drawn.get(lot) === key) return;
+      drawn.set(lot, key);
       const old = meshes.get(lot);
       if (old) { group.remove(old); old.geometry.dispose(); old.children[0]?.geometry.dispose(); meshes.delete(lot); }
       const sign = signs.get(lot);
@@ -609,7 +630,7 @@ export function createHomes(scene) {
         labels.push(l);
         signs.set(lot, l);
       }
-      const g = homeGeometry(lot, home);
+      const g = homeGeometry(lot, home, bare);
       if (!g) return;
       if (!mats.has(lot)) mats.set(lot, litToon());
       const m = new THREE.Mesh(g, mats.get(lot));
@@ -643,7 +664,8 @@ function heldFossil(f, y, out) {
       for (const t of [-0.5, 0, 0.5]) out.push(box(0.012, 0.012, 0.19, 0, y + 0.083, 0, ln).rotateY(t));
   }
 }
-export function furnShape(id, W, L, held, rand) {
+// busy: 위에 소품을 올렸다 (둥근 탁자의 꽃병·찻잔, 서랍장의 꽃병처럼 제 위에 있던 장식을 치운다)
+export function furnShape(id, W, L, held, rand, busy = false) {
   const plush = plushParts(id); // 인형뽑기 인형 (client/src/plush.js · 기계 안과 같은 모양)
   if (plush) return plush;
   const base = id.split('_')[0];
@@ -927,6 +949,7 @@ export function furnShape(id, W, L, held, rand) {
       out.push(cyl(0.05, 0.62, 0, 0.34, 0, bark, 'y', 8));
       for (const ry of [Math.PI / 4, -Math.PI / 4]) out.push(box(0.62, 0.05, 0.08, 0, 0.03, 0, bark).rotateY(ry));
       out.push(...onTop(grain(wd, inner, 0.5, 0.5, rand, 2), 0, 0.726, 0));
+      if (busy) break;
       out.push(cyl(0.045, 0.12, -0.12, 0.785, 0.08, 0xcfeefa, 'y', 8, 0.025), cyl(0.006, 0.12, -0.12, 0.88, 0.08, dark(LEAF, 0.85), 'y', 4), cyl(0.045, 0.015, -0.12, 0.94, 0.08, PETALS[Math.floor(rand() * PETALS.length)], 'y', 6), dot(0.016, -0.12, 0.948, 0.08, 0xffd84a));
       out.push(cyl(0.07, 0.01, 0.12, 0.73, -0.06, 0xffffff, 'y', 10), cyl(0.04, 0.05, 0.12, 0.76, -0.06, 0xffffff, 'y', 10, 0.05), cyl(0.036, 0.005, 0.12, 0.787, -0.06, 0xa8643a, 'y', 10));
       out.push(paint(new THREE.TorusGeometry(0.018, 0.006, 4, 8).translate(0.17, 0.765, -0.06), 0xffffff));
@@ -961,7 +984,7 @@ export function furnShape(id, W, L, held, rand) {
         out.push(box(bw - 0.08, 0.19, 0.02, 0, y, -bl / 2 - 0.01, inner), ...onFront(grain(wd, inner, bw - 0.2, 0.12, rand, 1), 0, y, -bl / 2 - 0.021));
         for (const s of [-1, 1]) out.push(sphere(0.022, s * bw * 0.22, y, -bl / 2 - 0.03, STONES3[(k + (s > 0)) % 4], 1, 1, 0.7, 6));
       });
-      out.push(cyl(0.04, 0.12, bw * 0.28, 0.96, 0, STONES3[3], 'y', 8, 0.03), sphere(0.03, bw * 0.28, 1.04, 0, PETALS[0], 1, 0.8, 1, 6), sphere(0.025, bw * 0.28 + 0.03, 1.02, 0.02, PETALS[1], 1, 0.8, 1, 6));
+      if (!busy) out.push(cyl(0.04, 0.12, bw * 0.28, 0.96, 0, STONES3[3], 'y', 8, 0.03), sphere(0.03, bw * 0.28, 1.04, 0, PETALS[0], 1, 0.8, 1, 6), sphere(0.025, bw * 0.28 + 0.03, 1.02, 0.02, PETALS[1], 1, 0.8, 1, 6));
       break;
     }
     case 'easel': { // 크레파스 이젤: 나뭇가지 다리 셋 · 받침대에 크레파스 · 뒤로 살짝 기댄 그림판
@@ -1093,22 +1116,32 @@ export function houseItemParts(id) {
   }
   return edgeParts(id, d.kind, 0.1, rand); // 벽 · 창문 벽 · 문
 }
-function furnGeometry(lot, h, f) {
-  const d = houseItem(f[0]).def;
+const furnParts = (h, f) => { const d = houseItem(f[0]).def; return furnShape(f[0], d.size[0] * 0.5, d.size[1] * 0.5, f[4], rng(`${f[0]}:${f[4] ?? ''}`), ridersOf(h, f).length > 0); };
+// 가구가 서는 자리 (세상 좌표 · ry 는 돌린 각도)
+// 방향 r: 등이 0 앞(+z) · 1 왼쪽(-x) · 2 뒤(-z) · 3 오른쪽(+x)
+export function furnPlace(lot, h, f) {
   const cells = furnCells(f);
-  const [ax, az] = furnWorld(lot, h, cells[0][0], cells[0][1]);
-  const [bx, bz] = furnWorld(lot, h, cells.at(-1)[0], cells.at(-1)[1]);
-  // 방향 r: 등이 0 앞(+z) · 1 왼쪽(-x) · 2 뒤(-z) · 3 오른쪽(+x)
+  const [ax, az] = furnWorld(lot, h, ...cells[0]), [bx, bz] = furnWorld(lot, h, ...cells.at(-1));
+  const s = standOn(h, f); // 탁자 위 소품은 윗면 높이로
   // 앞 벽(방향 0)은 들여다보게 0.5m 로 낮다 (roomGeometry): 거기 거는 것은 1.3m 높이에 떠 있지 않게 낮은 벽에 붙여 내린다
-  const y = d.wall && f[3] === 0 ? 0.1 - 1.05 : 0.1;
-  return furnShape(f[0], d.size[0] * 0.5, d.size[1] * 0.5, f[4], rng(f.join(':'))).map((g) => g.rotateY((-f[3] * Math.PI) / 2).translate((ax + bx) / 2, y, (az + bz) / 2));
+  const y = houseItem(f[0]).def.wall && f[3] === 0 ? 0.1 - 1.05 : 0.1 + (s?.y ?? 0);
+  return { x: (ax + bx) / 2 + (s?.x ?? 0), y, z: (az + bz) / 2 + (s?.z ?? 0), ry: (-f[3] * Math.PI) / 2 };
+}
+function furnGeometry(lot, h, f) {
+  const p = furnPlace(lot, h, f);
+  return furnParts(h, f).map((g) => g.rotateY(p.ry).translate(p.x, p.y, p.z));
+}
+// 가구 하나 (꾸미기 화면: client/src/deco-mode.js): 가운데가 원점, 바닥이 0 인 모양
+export function furnMesh(h, f) {
+  const g = mergeGeometries(furnParts(h, f).map((k) => (k.index ? k.toNonIndexed() : k)));
+  if (houseItem(f[0]).def.id === 'snowglobe') g.userData.hullKeep = (x, y, z) => Math.hypot(x, y - GLOBE_Y, z) >= 0.2;
+  return g;
 }
 
 // ── 집 안 (들어간 집 한 층만 그린다) ── 집 레벨 크기의 네모 방. 마루·벽은 바깥에 쓴 바닥·벽 나무 (결 무늬까지). 카메라 쪽(앞) 벽은 낮게
 // h 가 2층 보기(floorHome(h, 1))면 2층: 문 대신 낮은 앞 벽 · 뒤 왼쪽에 내려가는 계단 구멍과 난간. 2층집 1층은 같은 자리에 오르는 계단
 const ROOM_H = 2.4;
-// ── 벽지·바닥 (shared/house.js skin) ── 꾸미기 창 격자 색 · 그리기
-const SKIN_TONE = { tile_check: 0xf3ecdc, tile_stone: 0xa9a49a, tile_mint: 0xbfe8dc, tile_parquet: 0xb98656, tile_carpet: 0xf2bccb, tile_marble: 0xf4f2ee };
+// ── 벽지·바닥 (shared/house.js skin) ──
 // 바닥 타일: 방 W × D (m). 타일 사이 틈으로 방 밖 어두운 바닥이 보여 줄눈이 된다. well: 2층 계단 구멍 칸은 비운다
 export function tileParts(id, ox, oz, W, D, well, rand) {
   const out = [];
@@ -1208,13 +1241,14 @@ function tentInside(parts, ox, oz, W, D, frontDoor) {
   for (const [t, c] of [[0.3, 0x7fb0d8], [0.65, 0xf0a0a8]]) { const x = rx0 + (rx1 - rx0) * t, y = ry - 0.12 * (1 - Math.abs(t - 0.5) * 2) - 0.2; parts.push(box(0.32, 0.38, 0.02, x, y, rz + 0.02, c), box(0.32, 0.04, 0.025, x, y - 0.12, rz + 0.025, 0xffffff)); }
 }
 // 방 바닥재에 맞는 결 (ground-tex.js): 텐트는 흙, 바닥재를 바르면 그 바닥재, 아니면 마루
-function roomMat(lot, h) {
+export function roomMat(lot, h) {
   const fl = h.floor ?? 0, skin = h.lv ? skinOf(h, fl).floor : null;
   if (!h.lv) return floorToon('stone');
   if (skin === 'tile_parquet') return parquet(...floorOrigin(lot, fl), ...roomSize(h).map((n) => n * FC));
   return floorToon(!skin ? 'woodX' : skin === 'tile_stone' ? 'stone' : 'tile');
 }
-export function roomGeometry(lot, h) {
+// bare: 가구 없이 방만 (꾸미기 화면이 가구를 하나씩 따로 그린다)
+export function roomGeometry(lot, h, bare = false) {
   const [ox, oz] = floorOrigin(lot, h.floor ?? 0);
   const well = (h.floor ?? 0) === 1 && stairCells(h).length > 0; // 2층: 계단 구멍 (마루를 비우고 아래로 계단이 보인다)
   const [W, D] = roomSize(h).map((n) => n * FC);
@@ -1367,20 +1401,20 @@ export function roomGeometry(lot, h) {
     }
   }
   // 문 앞 깔개: 엮은 줄무늬 (1층 · 안방)
-  if (frontDoor) {
+  if (frontDoor && !h.furn.some((f) => houseItem(f[0])?.def.rug && furnCells(f).some(([x, z]) => !z && Math.abs(x + 0.5 - roomSize(h)[0] / 2) < 1))) { // 깔개를 새로 깔았으면 그것만
     parts.push(box(1, 0.04, 0.5, ox, 0.12, oz + D / 2 - 0.25, 0x8a5a3a));
     for (let i = 0; i < 3; i++) parts.push(box(0.92, 0.045, 0.05, ox, 0.12, oz + D / 2 - 0.4 + i * 0.15, 0xc9a06a));
   }
-  for (const f of h.furn) parts.push(...furnGeometry(lot, h, f));
+  if (!bare) for (const f of h.furn) parts.push(...furnGeometry(lot, h, f));
   const g = mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
   // 스노볼 유리구슬 안 작은 눈사람·눈은 외곽선을 두르지 않는다 (선에 묻혀 검은 얼룩처럼 보였다)
-  const globes = globeSpots(lot, h);
-  if (globes.length) g.userData.hullKeep = (x, y, z) => !globes.some(([gx, gz]) => Math.hypot(x - gx, y - GLOBE_Y, z - gz) < 0.2);
+  const globes = bare ? [] : globeSpots(lot, h);
+  if (globes.length) g.userData.hullKeep = (x, y, z) => !globes.some(([gx, gy, gz]) => Math.hypot(x - gx, y - gy, z - gz) < 0.2);
   return g;
 }
 // 집 안 가구 덩어리와 따로 움직이거나 비치는 것 (세상 좌표): 돌 화로마다 마을 모닥불과 같은 불꽃 (build.js makeFx) · 스노볼마다 반투명 유리구슬
-const GLOBE_Y = 0.37; // 스노볼 유리구슬 가운데 높이 (마루 0.1 + 0.27)
-const globeSpots = (lot, h) => h.furn.filter((f) => houseItem(f[0])?.def.id === 'snowglobe').map((f) => furnWorld(lot, h, f[1], f[2]));
+const GLOBE_Y = 0.27; // 스노볼 유리구슬 가운데 높이 (놓인 면에서)
+const globeSpots = (lot, h) => h.furn.filter((f) => houseItem(f[0])?.def.id === 'snowglobe').map((f) => { const p = furnPlace(lot, h, f); return [p.x, p.y + GLOBE_Y, p.z]; });
 const GLASS_GEO = new THREE.SphereGeometry(0.17, 16, 12);
 const GLASS_MAT = basic(0xd8f2ff, { transparent: true, opacity: 0.35, depthWrite: false }); // basic: 땅이 휘는 만큼 같이 휜다 (그냥 MeshBasicMaterial 이면 위아래로 떠 보인다)
 export function roomFx(lot, h) {
@@ -1389,7 +1423,7 @@ export function roomFx(lot, h) {
     const [ax, az] = furnWorld(lot, h, ...cells[0]), [bx, bz] = furnWorld(lot, h, ...cells.at(-1));
     return { type: 'fire', x: (ax + bx) / 2, y: 0.14, z: (az + bz) / 2, s: 0.5 };
   }));
-  for (const [x, z] of globeSpots(lot, h)) { const m = new THREE.Mesh(GLASS_GEO, GLASS_MAT); m.position.set(x, GLOBE_Y, z); g.add(m); }
+  for (const at of globeSpots(lot, h)) { const m = new THREE.Mesh(GLASS_GEO, GLASS_MAT); m.position.set(...at); g.add(m); }
   return g;
 }
 export function createRoomView(scene) {
@@ -1398,15 +1432,16 @@ export function createRoomView(scene) {
   group.userData.map = true; // 자리 계산은 보이는 것만 (materials.js updateShown)
   let mesh = null, fire = null;
   return {
-    show(lot, home, floor = 0) {
+    // bare: 가구 없이 방만 (꾸미기 화면)
+    show(lot, home, floor = 0, bare = false) {
       if (mesh) { group.remove(mesh); mesh.geometry.dispose(); mesh.children[0]?.geometry.dispose(); mesh = null; }
       if (fire) { group.remove(fire); fire.userData.dispose(); fire = null; }
       if (!lot || !home) return;
       const v = floorHome(home, hasFloor(home, floor) ? floor : 0);
-      mesh = new THREE.Mesh(roomGeometry(lot, v), roomMat(lot, v));
+      mesh = new THREE.Mesh(roomGeometry(lot, v, bare), roomMat(lot, v));
       mesh.frustumCulled = false;
       group.add(addOutline(mesh, 0.02));
-      group.add((fire = roomFx(lot, v)));
+      if (!bare) group.add((fire = roomFx(lot, v)));
     },
   };
 }
@@ -1422,50 +1457,16 @@ function stageHtml(home) {
 const hasDoorPart = (home) => home.parts.some(([id]) => houseItem(id)?.def.kind === 'door');
 const bindDoorSign = (el, send) => { for (const b of el.querySelectorAll('button[data-door]')) b.onclick = () => send('homeDoor', Number(b.dataset.door)); };
 
-// ── 내 집 창 (내 집 구역에서 X): 단계 · 문 표지 · 마당 꾸미기 ──
-const yardPick = { id: null, rot: 0 };
-// 고르면 놓는 칸이 보이게 내린다 (가진 종류가 많으면 칸이 목록 한참 아래라, 골라도 아무 일이 없어 보인다)
-const showGrid = (el) => el.querySelector('.deco-grid')?.scrollIntoView({ block: 'nearest' });
-export function renderHomePanel(el, { home, bag = new Map(), send }) {
-  let h = `<h3>우리 ${home.lv ? '집' : '텐트'}</h3>${stageHtml(home)}${doorSignHtml(home)}`;
-  const q = homeZone(home);
-  if (q) {
-    const mine = [...bag].filter(([id, n]) => n > 0 && yardDef(id));
-    if (!mine.some(([id]) => id === yardPick.id)) yardPick.id = null;
-    const d = yardPick.id && yardDef(yardPick.id);
-    h += `<p class="inv-label">마당 꾸미기 <small>${q.id}번 구역 · ${home.yard?.length ?? 0}개</small></p><div class="home-pick">`;
-    h += mine.length ? mine.map(([id, n]) => { const it = houseItem(id); return `<button type="button" data-ypick="${id}" class="${id === yardPick.id ? 'on' : ''}" style="${it.tree ? `--wood:${treeColor(it.tree)}` : ''}">${itIcon(it)} ${esc(it.name)} <b>${n}</b></button>`; }).join('')
-      : '<p class="inv-help">가방에 마당 꾸밈이 없어요.<br>가구 공방 작업대에서 울타리·연못 같은 마당 꾸밈을 만들어 와요.</p>';
-    h += '</div>';
-    if (d && d.size[0] !== d.size[1]) h += `<div class="btns"><button type="button" data-yrot="1">돌리기 (${yardPick.rot % 2 ? '세로' : '가로'})</button></div>`;
-    h += `<p class="inv-help">${d ? `<b>${esc(houseItem(yardPick.id).name)}</b>: 빈 땅 칸을 눌러 놓아요 (누른 칸이 왼쪽 위).` : '꾸밈을 고르고 빈 땅 칸을 눌러요.'}<br>놓은 꾸밈을 다시 누르면 가방으로 와요. 위가 북쪽이에요.</p>`;
-    // 격자: 구역 전체 (1m 칸). 갈색 = 집과 집 앞 마당 (못 놓음)
-    const [W, D] = yardSize(q);
-    const owner = new Map();
-    for (const f of home.yard ?? []) for (const c of furnCells(f)) owner.set(String(c), f);
-    let g = '';
-    for (let cz = 0; cz < D; cz++) for (let cx = 0; cx < W; cx++) {
-      const f = owner.get(`${cx},${cz}`);
-      const it = f && houseItem(f[0]);
-      const lot = !f && yardOnLot(home, q, cx, cz);
-      const first = f && furnCells(f)[0].join() === `${cx},${cz}`;
-      const bg = f ? (it.tree ? treeColor(it.tree) : '#e8c98a') : lot ? '#a07a52' : (cx + cz) % 2 ? '#8fc46a' : '#9bcf74';
-      g += `<button type="button" ${lot ? 'disabled' : ''} class="${f ? 'full' : ''}" style="background:${bg}" data-x="${cx}" data-z="${cz}" title="${f ? esc(it.name) : lot ? '집' : ''}">${first ? itIcon(it) : ''}</button>`;
-    }
-    h += `<div class="deco-grid" style="grid-template-columns:repeat(${W},1fr)">${g}</div>`;
-  }
-  el.innerHTML = h;
+// ── 내 집 창 (내 집 구역에서 X): 단계 · 마당 꾸미기 · 문 표지 ──
+// decorate: 마당 꾸미기 화면을 연다 (client/src/deco-mode.js)
+export function renderHomePanel(el, { home, bag = new Map(), send, decorate }) {
+  const q = homeZone(home), n = [...bag, ...Object.entries(home.box ?? {})].reduce((t, [id, k]) => t + (yardDef(id) ? k : 0), 0);
+  el.innerHTML = `<h3>우리 ${home.lv ? '집' : '텐트'}</h3>${stageHtml(home)}`
+    + (q ? `<p class="inv-label">마당 꾸미기 <small>${q.id}번 구역 · 놓은 것 ${home.yard?.length ?? 0}개</small></p><div class="btns big"><button type="button" data-yard="1">${ICO.flower} 마당 꾸미기</button></div>
+<p class="inv-help">${n ? `놓을 수 있는 꾸밈이 <b>${n}개</b> 있어요.` : '가구 공방 작업대에서 울타리·연못 같은 마당 꾸밈을 만들어 와요.'} 집 안은 들어가서 X 로 꾸며요.</p>` : '')
+    + doorSignHtml(home);
   bindDoorSign(el, send);
-  const rerender = () => renderHomePanel(el, { home, bag, send });
-  for (const b of el.querySelectorAll('button[data-ypick]')) b.onclick = () => { yardPick.id = yardPick.id === b.dataset.ypick ? null : b.dataset.ypick; rerender(); if (yardPick.id) showGrid(el); };
-  el.querySelector('button[data-yrot]')?.addEventListener('click', () => { yardPick.rot = (yardPick.rot + 1) % 2; rerender(); });
-  for (const b of el.querySelectorAll('.deco-grid button')) {
-    b.onclick = () => {
-      const cx = Number(b.dataset.x), cz = Number(b.dataset.z);
-      if (b.classList.contains('full')) send('homeYardOff', [cx, cz]);
-      else if (yardPick.id) send('homeYard', [yardPick.id, cx, cz, yardPick.rot]);
-    };
-  }
+  el.querySelector('[data-yard]')?.addEventListener('click', decorate);
 }
 
 // ── 마을회관 창구의 집 창구 탭: 텐트 키트 · 넓히기(대출) · 빚 갚기 · 이사 ──
@@ -1505,82 +1506,4 @@ export function renderHallPanel(el, { home, money, lv = 1, send }) {
     };
   }
   for (const b of el.querySelectorAll('button[data-pay]')) b.onclick = () => send('homePay', Number(b.dataset.pay));
-}
-
-// ── 꾸미기 창 (내 집 안에서 X): 가방의 가구 고르기 → 바닥 칸 누르기 = 놓기, 가구 누르기 = 들기 ──
-let deco = { pick: null, rot: 0, held: null };
-export function renderDecoPanel(el, { lot, home: whole, floor = 0, bag, lv = 0, shop = 0, money = 0, send }) {
-  const home = floorHome(whole, hasFloor(whole, floor) ? floor : 0); // 서 있는 방의 가구 (서버도 서 있는 방에 놓는다)
-  const mine = [...bag].filter(([id, n]) => n > 0 && houseItem(id)?.furn && !houseItem(id).def.yard && !houseItem(id).def.skin);
-  if (deco.pick && !mine.some(([id]) => id === deco.pick)) deco.pick = null;
-  const d = deco.pick && houseItem(deco.pick).def;
-  const helds = d?.holds ? [...bag].filter(([id, n]) => n > 0 && HOLDS[d.holds][id]) : [];
-  if (!helds.some(([id]) => id === deco.held)) deco.held = helds[0]?.[0] ?? null;
-  let h = `<h3>집 꾸미기 <small>${whole.lv >= UP_LV ? `${FLOOR_NAMES[home.floor ?? 0]} · ` : ''}가구 ${home.furn.length}개</small></h3><div class="home-pick">`;
-  h += mine.length ? mine.map(([id, n]) => {
-    const it = houseItem(id);
-    return `<button type="button" data-pick="${id}" class="${id === deco.pick ? 'on' : ''}" style="${it.tree ? `--wood:${treeColor(it.tree)}` : ''}">${itIcon(it)} ${esc(it.name)} <b>${n}</b></button>`;
-  }).join('') : '<p class="inv-help">가방에 가구가 없어요.<br>가구 공방 작업대에서 먼저 만들어 와요.</p>';
-  h += '</div>';
-  if (d?.holds) {
-    h += helds.length ? `<div class="home-pick">${helds.map(([id]) => `<button type="button" data-held="${id}" class="${id === deco.held ? 'on' : ''}">${esc(itemName(id) ?? id)}</button>`).join('')}</div>`
-      : `<p class="inv-help">${esc(d.name)}에 넣을 물건이 가방에 없어요. 먼저 모아 와요.</p>`;
-  }
-  if (d && !d.wall) h += `<div class="btns"><button type="button" data-rot="1">돌리기 (바라보는 쪽 ${['▲', '▶', '▼', '◀'][deco.rot]})</button></div>`;
-  h += `<p class="inv-help">${d ? `<b>${esc(houseItem(deco.pick).name)}</b>: ${d.wall ? '벽 바로 옆 칸' : '바닥 칸'}을 눌러 놓아요.<br>누른 칸이 가구의 왼쪽 아래예요.` : '먼저 가구를 고르고 바닥 칸을 눌러요.'}<br>놓은 가구를 다시 누르면 가방으로 와요.<br>▲ 뒤 · ▼ 앞(마당 쪽)</p>`;
-  // 격자: 집 안 네모 방 전체. 위가 뒤(큰 z), 아래 가운데 두 칸이 문
-  const [W, D] = roomSize(home);
-  const door = new Set(roomDoorCells(home).map(String));
-  const stairs = new Set(stairCells(home).map(String));
-  const sideDoor = new Set(passageCells(home).filter((q) => q.kind === 'door').flatMap((q) => q.cells).map(String)); // 옆방 문 앞 (비워 둔다)
-  const floorWood = !whole.lv ? DIRT : SKIN_TONE[skinOf(whole, home.floor ?? 0).floor] ?? woodOf(floors(home)[0]?.[0] ?? 'floor_oak').inner; // 텐트는 흙바닥
-  const owner = new Map(); // 가구 칸 → 가구 (벽 가구가 위)
-  for (const f of [...home.furn].sort((a, b) => !!houseItem(a[0]).def.wall - !!houseItem(b[0]).def.wall)) for (const c of furnCells(f)) owner.set(String(c), f);
-  let g = '';
-  for (let fz = D - 1; fz >= 0; fz--) {
-    for (let fx = 0; fx < W; fx++) {
-      const f = owner.get(`${fx},${fz}`);
-      const it = f && houseItem(f[0]);
-      const first = f && furnCells(f)[0].join() === `${fx},${fz}`;
-      const isDoor = door.has(`${fx},${fz}`);
-      const isStair = stairs.has(`${fx},${fz}`);
-      const isSide = !f && sideDoor.has(`${fx},${fz}`);
-      const bg = f ? (it.tree ? treeColor(it.tree) : '#e8c98a') : isDoor ? '#8a5a3a' : isStair ? '#6b5440' : hex(dark(floorWood, (fx + fz) % 2 ? 0.93 : 1));
-      if (isSide) { g += `<button type="button" disabled style="background:#8a5a3a" data-x="${fx}" data-z="${fz}" title="방 문">${fx === 0 || fx === W - 1 ? ei('🚪') : ''}</button>`; continue; }
-      g += `<button type="button" ${isDoor || isStair ? 'disabled' : ''} class="${f ? 'full' : ''}" style="background:${bg}" data-x="${fx}" data-z="${fz}" title="${f ? esc(it.name) : isDoor ? '문' : isStair ? '계단' : ''}">${first ? itIcon(it) : isDoor && fx === W / 2 - 1 ? ei('🚪') : isStair && fx === 0 && fz === D - 1 ? ei('🪜') : ''}</button>`;
-    }
-  }
-  h += `<div class="deco-grid" style="grid-template-columns:repeat(${W},1fr);max-width:${Math.min(288, W * 20)}px">${g}</div>`;
-  // 벽지·바닥: 이 방에 바른 것 (떼기) · 가방에 든 것 (바르기)
-  const sk = skinOf(whole, home.floor ?? 0);
-  const skins = [...bag].filter(([id, n]) => n > 0 && skinDef(id));
-  if (!home.lv) h += '<p class="inv-label">벽지·바닥</p><p class="inv-help">텐트는 흙바닥에 천 벽이라 못 발라요. 마을회관 창구에서 일반 집으로 넓히면 발라요.</p>';
-  else {
-  h += '<p class="inv-label">벽지·바닥 <small>이 방에 발라요</small></p><div class="btns">';
-  for (const k of ['wall', 'floor']) h += sk[k] ? `<button type="button" data-skinoff="${k}">${itIcon(houseItem(sk[k]))} ${esc(houseItem(sk[k]).name)} 떼기</button>` : `<span class="note">${k === 'wall' ? '벽지' : '바닥'}: 그대로 (나무)</span>`;
-  h += '</div><div class="home-pick">' + (skins.length ? skins.map(([id, n]) => `<button type="button" data-skin="${id}">${itIcon(houseItem(id))} ${esc(houseItem(id).name)} <b>${n}</b> 바르기</button>`).join('')
-    : '<p class="inv-help">가방에 벽지·바닥이 없어요. 가구 공방 작업대에서 만들어 와요.</p>') + '</div>';
-  }
-  h += stageHtml(home);
-  h += doorSignHtml(home);
-  el.innerHTML = h;
-  bindDoorSign(el, send);
-  const rerender = () => renderDecoPanel(el, { lot, home: whole, floor, bag, lv, shop, money, send });
-  for (const b of el.querySelectorAll('button[data-pick]')) b.onclick = () => { deco.pick = deco.pick === b.dataset.pick ? null : b.dataset.pick; rerender(); if (deco.pick) showGrid(el); };
-  for (const b of el.querySelectorAll('button[data-held]')) b.onclick = () => { deco.held = b.dataset.held; rerender(); };
-  el.querySelector('button[data-rot]')?.addEventListener('click', () => { deco.rot = (deco.rot + 1) % 4; rerender(); });
-  for (const b of el.querySelectorAll('button[data-skin]')) b.onclick = () => send('homeSkin', b.dataset.skin);
-  for (const b of el.querySelectorAll('button[data-skinoff]')) b.onclick = () => send('homeSkinOff', b.dataset.skinoff);
-  for (const b of el.querySelectorAll('.deco-grid button')) {
-    b.onclick = () => {
-      const fx = Number(b.dataset.x);
-      const fz = Number(b.dataset.z);
-      if (b.classList.contains('full')) { send('homeFurnOff', [fx, fz]); return; }
-      if (!deco.pick) return;
-      const held = d.holds ? deco.held : null;
-      // 벽 가구는 닿은 벽 쪽으로 저절로 돌린다 (안 되면 서버가 까닭을 알려 준다)
-      const rot = d.wall ? [2, 1, 3, 0].find((r) => putFurn(structuredClone(home), deco.pick, fx, fz, r, held) === '') ?? 0 : deco.rot;
-      send('homeFurn', held ? [deco.pick, fx, fz, rot, held] : [deco.pick, fx, fz, rot]);
-    };
-  }
 }

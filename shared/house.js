@@ -32,7 +32,7 @@ import { iga, ro } from './josa.js';
 export const COLS = 6;
 export const ROWS = 4;
 export const YARD = 2; // 마당 줄 수 (z -2, -1)
-export const FURN_MAX = 40;
+export const FURN_MAX = 60; // 방마다 (깔개 · 탁자 위 소품까지 세어서)
 // 칸마다 열리는 가구 공방 레벨 (줄 = z 0 앞 → 3 뒤, 글자 = x 0 → 5). 넓어지는 칸은 늘 바깥쪽이라 지은 집이 깨지지 않는다
 // Lv1 2×2 → Lv2 2×3 → Lv3 4×3 → Lv4 4×4 → Lv5 6×4
 const AREA = ['544445', '531135', '531135', '532235'];
@@ -62,13 +62,13 @@ export const PARTS = [
 ];
 // 가구. size: [가로, 세로] 가구 칸 (방향 1·3 이면 바뀜) · wall: 벽에 거는 것 · holds: 놓을 때 넣는 수집품 종류 · flat: 밟고 지나가는 것
 export const FURNITURE = [
-  { id: 'chair', icon: '🪑', name: '의자', lv: 1, size: [1, 1], cost: { tree: 3 } },
-  { id: 'box', icon: '📦', name: '상자', lv: 1, size: [1, 1], cost: { tree: 4 } },
-  { id: 'desk', icon: '🗄️', name: '책상', lv: 2, price: 10, size: [2, 1], cost: { tree: 5 } },
-  { id: 'pot', icon: '🪴', name: '꽃 화분', lv: 2, price: 10, size: [1, 1], cost: { flower: 2, stone: 1 } },
-  { id: 'basket', icon: '🧺', name: '과일 바구니', lv: 2, price: 10, size: [1, 1], cost: { branch: 3, fruit: 3 } },
-  { id: 'bed', icon: '🛏️', name: '침대', lv: 3, price: 20, size: [2, 4], cost: { tree: 6, fluff: 3 } },
-  { id: 'cushion', icon: '🟡', name: '깃털 방석', lv: 3, price: 10, size: [1, 1], cost: { feather: 4 }, flat: true },
+  { id: 'chair', icon: '🪑', name: '의자', lv: 1, size: [1, 1], cost: { tree: 3 }, table: 0.45, nudge: [0, -0.04] },
+  { id: 'box', icon: '📦', name: '상자', lv: 1, size: [1, 1], cost: { tree: 4 }, table: 0.45 },
+  { id: 'desk', icon: '🗄️', name: '책상', lv: 2, price: 10, size: [2, 1], cost: { tree: 5 }, table: 0.76 },
+  { id: 'pot', icon: '🪴', name: '꽃 화분', lv: 2, price: 10, size: [1, 1], cost: { flower: 2, stone: 1 }, top: true },
+  { id: 'basket', icon: '🧺', name: '과일 바구니', lv: 2, price: 10, size: [1, 1], cost: { branch: 3, fruit: 3 }, top: true },
+  { id: 'bed', icon: '🛏️', name: '침대', lv: 3, price: 20, size: [2, 4], cost: { tree: 6, fluff: 3 }, table: 0.5 },
+  { id: 'cushion', icon: '🟡', name: '깃털 방석', lv: 3, price: 10, size: [1, 1], cost: { feather: 4 }, flat: true, top: true },
   { id: 'hearth', icon: '🔥', name: '돌 화로', lv: 3, price: 20, size: [2, 2], cost: { stone: 8, branch: 2 } },
   { id: 'fossilcase', icon: '🦴', name: '화석 진열대', lv: 3, price: 20, size: [2, 1], cost: { tree: 4 }, holds: 'fossil' },
   { id: 'frame', icon: '🖼️', name: '그림 액자', lv: 4, price: 15, size: [1, 1], wall: true, cost: { branch: 2, crayon: 2 } },
@@ -82,43 +82,43 @@ export const FURNITURE = [
   { id: 'partition', icon: '🧱', name: '칸막이 벽', lv: 2, price: 10, size: [2, 1], cost: { tree: 3 } },
   { id: 'partshort', icon: '🧱', name: '짧은 칸막이', lv: 2, price: 5, size: [1, 1], cost: { tree: 2 } },
   // 들판 던전 보스 애기곰의 부산물로 만드는 가구 (털은 던전 '쉬움'부터, 발톱은 '어려움'부터 나온다)
-  { id: 'teddy', icon: '🧸', name: '곰 인형', lv: 5, price: 40, size: [1, 1], cost: { bearfur: 2, fluff: 4 } },
-  { id: 'bearrug', icon: '🐻', name: '곰털 깔개', lv: 5, price: 60, size: [2, 2], cost: { bearfur: 4, bearclaw: 1 }, flat: true },
+  { id: 'teddy', icon: '🧸', name: '곰 인형', lv: 5, price: 40, size: [1, 1], cost: { bearfur: 2, fluff: 4 }, top: true },
+  { id: 'bearrug', icon: '🐻', name: '곰털 깔개', lv: 5, price: 60, size: [2, 2], cost: { bearfur: 4, bearclaw: 1 }, flat: true, rug: true },
   // 아기자기 가구 (2026-12-19): 마을 재료로 만드는 작은 살림살이
-  { id: 'logstool', icon: '🪵', name: '그루터기 의자', lv: 1, size: [1, 1], cost: { tree: 2 } },
-  { id: 'roundtable', icon: '🍵', name: '둥근 탁자', lv: 2, price: 10, size: [2, 2], cost: { tree: 5, flower: 1 } },
+  { id: 'logstool', icon: '🪵', name: '그루터기 의자', lv: 1, size: [1, 1], cost: { tree: 2 }, table: 0.4 },
+  { id: 'roundtable', icon: '🍵', name: '둥근 탁자', lv: 2, price: 10, size: [2, 2], cost: { tree: 5, flower: 1 }, table: 0.725 },
   { id: 'wallshelf', icon: '🗃️', name: '벽 선반', lv: 2, price: 10, size: [2, 1], wall: true, cost: { tree: 3, stone: 1 } },
   { id: 'planter', icon: '🌷', name: '꽃 화단 상자', lv: 2, price: 10, size: [2, 1], cost: { tree: 3, flower: 4 } },
-  { id: 'drawers', icon: '🗄️', name: '서랍장', lv: 3, price: 20, size: [2, 1], cost: { tree: 6, stone: 2 } },
+  { id: 'drawers', icon: '🗄️', name: '서랍장', lv: 3, price: 20, size: [2, 1], cost: { tree: 6, stone: 2 }, table: 0.9 },
   { id: 'easel', icon: '🎨', name: '크레파스 이젤', lv: 3, price: 15, size: [1, 1], cost: { branch: 3, crayon: 3 } },
-  { id: 'rug', icon: '🌈', name: '알록달록 깔개', lv: 3, price: 15, size: [2, 2], cost: { fluff: 3, crayon: 2 }, flat: true },
+  { id: 'rug', icon: '🌈', name: '알록달록 깔개', lv: 3, price: 15, size: [2, 2], cost: { fluff: 3, crayon: 2 }, flat: true, rug: true },
   { id: 'fruittree', icon: '🌳', name: '화분 과일나무', lv: 3, price: 20, size: [1, 1], cost: { stone: 3, branch: 2, fruit: 2 } },
-  { id: 'bugjar', icon: '🫙', name: '반딧불 병', lv: 4, price: 20, size: [1, 1], cost: { bug: 2, stone: 1 } },
+  { id: 'bugjar', icon: '🫙', name: '반딧불 병', lv: 4, price: 20, size: [1, 1], cost: { bug: 2, stone: 1 }, top: true },
   { id: 'clock', icon: '🕰️', name: '괘종시계', lv: 4, price: 30, size: [1, 1], cost: { tree: 6, spring: 2, shinystone: 1 } },
-  { id: 'sofa', icon: '🛋️', name: '솜털 소파', lv: 4, price: 40, size: [4, 2], cost: { tree: 6, fluff: 6 } },
+  { id: 'sofa', icon: '🛋️', name: '솜털 소파', lv: 4, price: 40, size: [4, 2], cost: { tree: 6, fluff: 6 }, table: 0.46, tableAt: [[-0.5, 0.5], [0.5, 0.5]], nudge: [0, 0.14] },
   // 창문 (벽에 거는 것, win: 낮은 앞 벽에는 못 단다): 반짝이는 돌을 갈아 유리로
   { id: 'winframe', icon: '🪟', name: '나무 창문', lv: 2, price: 10, size: [2, 1], wall: true, win: true, cost: { tree: 3, shinystone: 1 } },
   { id: 'winround', icon: '⭕', name: '동그란 창', lv: 3, price: 15, size: [1, 1], wall: true, win: true, cost: { tree: 2, shinystone: 1 } },
   { id: 'wincurtain', icon: '🎀', name: '커튼 창문', lv: 4, price: 25, size: [2, 1], wall: true, win: true, cost: { tree: 4, shinystone: 1, fluff: 2 } },
   // 눈사람 굿즈 (shared/snow.js): 공방에서 만들지 않고 눈사람을 만들면 받는다 (gift)
   { id: 'snowframe', icon: '🖼️', name: '눈사람 액자', lv: 1, size: [1, 1], wall: true, cost: {}, gift: true },
-  { id: 'snowdoll', icon: '⛄', name: '눈사람 인형', lv: 1, size: [1, 1], cost: {}, gift: true },
-  { id: 'snowglobe', icon: '🔮', name: '눈사람 스노볼', lv: 1, size: [1, 1], cost: {}, gift: true },
+  { id: 'snowdoll', icon: '⛄', name: '눈사람 인형', lv: 1, size: [1, 1], cost: {}, gift: true, top: true },
+  { id: 'snowglobe', icon: '🔮', name: '눈사람 스노볼', lv: 1, size: [1, 1], cost: {}, gift: true, top: true },
   // 인형뽑기 인형 (shared/gacha.js DOLLS): 공방에서 만들지 않고 가차샵 인형뽑기에서 뽑는다 (gift) · sell: 상점에서 받는 돈 (희귀할수록)
-  ...DOLLS.map((d) => ({ id: d.id, icon: '🧸', name: d.name, lv: 1, size: [1, 1], cost: {}, gift: true, sell: dollSell(d.id) })),
+  ...DOLLS.map((d) => ({ id: d.id, icon: '🧸', name: d.name, lv: 1, size: [1, 1], cost: {}, gift: true, sell: dollSell(d.id), top: true })),
   // 마당 꾸밈 (2026-12-19, yard): 집 안이 아니라 내 집 구역의 텐트 자리 밖 땅에 놓는다 (putYard, 칸 1m). flat: 밟고 지나간다
   { id: 'yfence', icon: '🚧', name: '울타리', lv: 1, size: [1, 1], cost: { tree: 2 }, yard: true },
-  { id: 'ystep', icon: '🪨', name: '디딤돌', lv: 1, size: [1, 1], cost: { stone: 2 }, yard: true, flat: true },
+  { id: 'ystep', icon: '🪨', name: '디딤돌', lv: 1, size: [1, 1], cost: { stone: 2 }, yard: true, flat: true, path: true },
   { id: 'ywood', icon: '🪵', name: '장작더미', lv: 1, size: [1, 1], cost: { branch: 4 }, yard: true },
-  { id: 'ygravel', icon: '⚪', name: '자갈 마당', lv: 2, price: 2, size: [1, 1], cost: { stone: 3 }, yard: true, flat: true },
-  { id: 'ydeck', icon: '🟫', name: '나무 마루', lv: 2, price: 2, size: [1, 1], cost: { tree: 2 }, yard: true, flat: true },
+  { id: 'ygravel', icon: '⚪', name: '자갈 마당', lv: 2, price: 2, size: [1, 1], cost: { stone: 3 }, yard: true, flat: true, ground: true },
+  { id: 'ydeck', icon: '🟫', name: '나무 마루', lv: 2, price: 2, size: [1, 1], cost: { tree: 2 }, yard: true, flat: true, ground: true },
   { id: 'yflower', icon: '🌷', name: '꽃밭', lv: 2, price: 5, size: [1, 1], cost: { flower: 3 }, yard: true, flat: true },
   { id: 'ypond', icon: '🐟', name: '연못', lv: 2, price: 20, size: [2, 2], cost: { stone: 8, flower: 2 }, yard: true },
   { id: 'ybench', icon: '🪑', name: '마당 벤치', lv: 3, price: 10, size: [2, 1], cost: { tree: 4 }, yard: true },
   { id: 'ygarden', icon: '🥕', name: '텃밭', lv: 3, price: 10, size: [2, 2], cost: { branch: 3, fruit: 3 }, yard: true, flat: true },
   { id: 'ytree', icon: '🌳', name: '마당 나무', lv: 3, price: 15, size: [1, 1], cost: { branch: 3, fruit: 2, stone: 1 }, yard: true },
   { id: 'ylamp', icon: '🏮', name: '마당 등불', lv: 4, price: 15, size: [1, 1], cost: { tree: 2, bug: 1 }, yard: true },
-  // 벽지·바닥 (2026-12-19, skin): 방마다 하나씩 바른다 (putSkin). 'wall' 벽지 · 'floor' 바닥 타일. 바꾸면 전 것은 가방으로
+  // 벽지·바닥 (2026-12-19, skin): 방마다 하나씩 바른다 (putSkin). 'wall' 벽지 · 'floor' 바닥 타일. 바꾸면 전 것은 보관함으로
   { id: 'paper_cream', icon: '🟨', name: '크림 벽지', lv: 1, size: [1, 1], cost: { branch: 2, flower: 1 }, skin: 'wall' },
   { id: 'paper_stripe', icon: '🟩', name: '줄무늬 벽지', lv: 2, price: 10, size: [1, 1], cost: { branch: 2, crayon: 1 }, skin: 'wall' },
   { id: 'paper_dot', icon: '🩷', name: '물방울 벽지', lv: 2, price: 10, size: [1, 1], cost: { flower: 2, crayon: 1 }, skin: 'wall' },
@@ -216,7 +216,7 @@ export function houseSolid(x, z, homes, r = 0.3) {
 }
 
 // ── 마당 꾸밈 (2026-12-19) ── 내 집 구역(ZONE 14 × 13m)을 1m 칸으로: (0, 0) = 북서 모서리 칸, x 는 동쪽 · z 는 남쪽 (구역은 돌리지 않는다)
-// 텐트 자리(HOUSE_LOT, 문 앞 마당 포함)에 걸친 칸에는 못 놓는다. 집을 접어 다른 구역에 다시 세우면 새 텐트 자리와 겹치는 것만 가방으로 (fitYard)
+// 텐트 자리(HOUSE_LOT, 문 앞 마당 포함)에 걸친 칸에는 밟고 지나가는 것만 놓는다 (yardBlocked). 집을 접어 다른 구역에 다시 세우면 새 텐트 자리와 겹치는 것만 가방으로 (fitYard)
 export const YARD_MAX = 60;
 export const yardDef = (id) => (HOUSE_ITEMS[id]?.def.yard ? HOUSE_ITEMS[id].def : null);
 export const homeZone = (h) => (h?.at ? zoneAt(h.at[0], h.at[1]) : undefined);
@@ -224,6 +224,14 @@ export const yardSize = (q) => [Math.round(q.w), Math.round(q.d)];
 export const yardCellAt = (q, cx, cz) => [q.x - q.w / 2 + cx + 0.5, q.z - q.d / 2 + cz + 0.5];
 // 칸이 텐트 자리에 걸치나
 export const yardOnLot = (h, q, cx, cz) => { const [x, z] = yardCellAt(q, cx, cz); return Math.abs(x - h.at[0]) < HOUSE_LOT.w / 2 + 0.49 && Math.abs(z - h.at[1]) < HOUSE_LOT.d / 2 + 0.49; };
+// 꾸밈 d 를 그 칸에 못 놓나: 몸이 부딪히는 것은 텐트 자리 전체를, 밟고 지나가는 것(flat)은 집이 선 바닥만 피한다 (길·꽃밭이 현관 앞까지 이어진다)
+// 길(디딤돌·바닥)은 집 바닥에 반 칸까지 걸쳐도 된다: 집은 0.25m 칸에 서서 딱 맞추면 현관 앞이 빈다
+export function yardBlocked(h, q, d, cx, cz) {
+  if (!d?.flat) return yardOnLot(h, q, cx, cz);
+  const [x, z] = yardCellAt(q, cx, cz), k = h.at[2] === 's' ? 1 : -1, pad = d.ground || d.path ? -0.01 : 0.49;
+  const v = k * (z - h.at[1]);
+  return Math.abs(x - h.at[0]) < COLS / 2 + pad && v < FRONT + pad && v > FRONT - ROWS - pad;
+}
 function yardSolid(h, x, z, r) {
   const q = homeZone(h);
   if (!q || Math.abs(x - q.x) > q.w / 2 + r || Math.abs(z - q.z) > q.d / 2 + r) return false;
@@ -249,19 +257,33 @@ export function putYard(h, id, cx, cz, rot) {
   const cells = furnCells(f);
   const [W, D] = yardSize(q);
   if (!cells.every(([x, z]) => x >= 0 && z >= 0 && x < W && z < D)) return '내 집 구역 안에 놓아요';
-  if (cells.some(([x, z]) => yardOnLot(h, q, x, z))) return '집과 집 앞 마당은 비워 둬요';
-  const used = new Set(h.yard.flatMap(furnCells).map(String));
-  if (cells.some((c) => used.has(String(c)))) return '다른 꾸밈과 겹쳐요. 조금 옮겨 봐요';
+  if (cells.some(([x, z]) => yardBlocked(h, q, d, x, z))) return d.flat ? '집이 서 있는 자리예요' : '집과 집 앞은 비워 둬요. 디딤돌·자갈·마루·꽃밭은 놓을 수 있어요';
+  const used = new Set(h.yard.filter((g) => !!yardDef(g[0])?.ground === !!d.ground).flatMap(furnCells).map(String)); // 바닥에 까는 것(ground)과 그 위에 놓는 것은 따로
+  if (cells.some((c) => used.has(String(c)))) return d.ground ? '여기는 벌써 깔려 있어요' : '다른 꾸밈과 겹쳐요. 조금 옮겨 봐요';
   h.yard.push(f);
   return '';
 }
-// 마당 꾸밈 들기: 그 칸을 차지한 꾸밈 → { err, back }
-export function takeYard(h, cx, cz) {
-  const i = (h.yard ?? []).findIndex((f) => furnCells(f).some(([x, z]) => x === cx && z === cz));
+// 마당 꾸밈 들기: [id, 칸 x, z, 방향] 그 꾸밈 → { err, back }
+export function takeYard(h, from) {
+  const i = (h.yard ?? []).findIndex((f) => sameFurn(f, from));
   if (i < 0) return { err: '들 꾸밈이 없어요', back: {} };
   const [id] = h.yard.splice(i, 1)[0];
   return { err: '', back: { [id]: 1 } };
 }
+// 마당 꾸밈 옮기기·돌리기 → 까닭 ('' = 옮김, 아니면 그대로)
+export function moveYard(h, from, to) {
+  const i = (h.yard ?? []).findIndex((f) => sameFurn(f, from));
+  if (i < 0) return '옮길 꾸밈이 없어요';
+  const [f] = h.yard.splice(i, 1);
+  const err = putYard(h, f[0], to[0], to[1], to[2]);
+  if (err) h.yard.splice(i, 0, f);
+  return err;
+}
+// 그 칸에서 집히는 꾸밈 (위에 놓은 것 먼저)
+export const yardAt = (h, cx, cz) => { const hit = (h.yard ?? []).filter((f) => inCells(f, cx, cz)); return hit.find((f) => !yardDef(f[0])?.ground) ?? hit[0] ?? null; };
+// 꾸밈이 올라선 바닥 (마루·자갈) 높이 (m)
+const GROUND_H = { ydeck: 0.06, ygravel: 0.03 };
+export const yardBase = (h, f) => (yardDef(f[0])?.ground ? 0 : Math.max(0, ...furnCells(f).map(([x, z]) => GROUND_H[yardDef(h.yard.find((g) => g[1] === x && g[2] === z && yardDef(g[0])?.ground)?.[0])?.id] ?? 0)));
 // 세운 자리에 맞춰 마당 꾸밈을 다시 놓아 보고, 안 맞는 것은 spill 로 (주인 가방으로 돌아간다). 아직 안 세웠으면 그대로 둔다
 export function fitYard(h) {
   if (!h.at || !h.yard?.length) return;
@@ -1028,9 +1050,10 @@ export function upHouse(h) {
       f[1] += wall && f[3] === 1 ? 0 : wall && f[3] === 3 ? 2 * dx : dx; // 왼쪽 벽은 x 0 그대로 · 오른쪽 벽은 끝까지
       f[2] += wall && f[3] === 0 ? 0 : wall && f[3] === 2 ? 2 * dz : dz; // 앞 벽은 z 0 그대로 · 뒤 벽은 끝까지
     }
-    const keep = new Set(keepCells(v).map(String));
-    const doorAt = new Set(passageDoorCells(v).map(String));
-    const moved = v.furn.filter((f) => furnCells(f).some((c) => (furnDef(f[0])?.wall ? doorAt : keep).has(String(c)))); // 새 계단·문 자리 (벽 가구는 문 자리만)
+    const moved = v.furn.filter((f) => { // 새 계단·문 자리 (벽 가구는 문 자리만 · 깔개는 계단만)
+      const d = furnDef(f[0]), no = new Set((d?.wall ? passageDoorCells(v) : banned(v, d)).map(String));
+      return furnCells(f).some((c) => no.has(String(c)));
+    });
     for (const f of moved) {
       v.furn.splice(v.furn.indexOf(f), 1);
       if (!putFurnAnywhere(v, f)) (h.spill ??= []).push(f);
@@ -1038,7 +1061,7 @@ export function upHouse(h) {
   }
 }
 
-export const newHome = () => ({ parts: [], roof: null, trim: null, furn: [], furn2: [], furn3: [], furn4: [], furn5: [], yard: [], skin: [], door: 0, lv: 0, at: null, kit: false, debt: 0 });
+export const newHome = () => ({ parts: [], roof: null, trim: null, furn: [], furn2: [], furn3: [], furn4: [], furn5: [], yard: [], skin: [], box: {}, door: 0, lv: 0, at: null, kit: false, debt: 0 });
 
 // ── 바깥 ──
 const kindOf = (id) => (HOUSE_ITEMS[id]?.furn ? null : HOUSE_ITEMS[id]?.def.kind);
@@ -1053,7 +1076,7 @@ export const hasDoor = (h) => h.parts.some(([id]) => kindOf(id) === 'door');
 const furnBase = (f) => f[0].split('_')[0];
 export const HOME_QUESTS = [
   { icon: '🏠', title: '일반 집으로 넓히기', lv: 1, text: 'Lv 10이 되면 마을회관 창구에서 텐트를 일반 집으로 넓혀요', done: (h) => h.lv >= 1 },
-  { icon: '🪑', title: '가구 3개 놓기', lv: 1, text: '집 안에서 X를 눌러 꾸미기 창을 열고 가구를 놓아요', done: (h) => h.furn.length >= 3 },
+  { icon: '🪑', title: '가구 3개 놓기', lv: 1, text: '집 안에서 X를 눌러 꾸미기를 켜고, 가구를 골라 방에 놓아요', done: (h) => h.furn.length >= 3 },
   { icon: '🗄️', title: '책상과 의자', lv: 2, text: '책상과 의자를 함께 놓아요', done: (h) => ['desk', 'chair'].every((b) => h.furn.some((f) => furnBase(f) === b)) },
   { icon: '🛏️', title: '침대 놓기', lv: 3, text: '침대를 놓아 잠자리를 만들어요', done: (h) => h.furn.some((f) => furnBase(f) === 'bed') },
   { icon: '🦴', title: '수집 가구 채우기', lv: 3, text: '화석 진열대·곤충 표본·어항에 모은 것을 넣어요', done: (h) => h.furn.some((f) => f[4] != null) },
@@ -1088,33 +1111,77 @@ function onWall(h, f) {
   return furnCells(f).every(([fx, fz]) => [fz === 0 && !door.has(`${fx},${fz}`), fx === 0, fz === D - 1, fx === W - 1][f[3]]);
 }
 
-// 가구 놓기: held = 수집 가구에 넣을 물건 id (어항 → 물고기). 가방에서 가구·held 를 빼는 건 부르는 쪽이 → 못 놓는 까닭 ('' = 놓음)
+// ── 자리 층 (2027-01-02) ── 한 칸에 네 가지가 겹쳐 놓인다: 벽에 건 것 · 깔개(rug) · 바닥 가구 · 소품(top)
+// 깔개는 깔개끼리만 안 겹치면 되고 그 위에 가구를 놓는다. 소품은 윗면이 있는 가구(table: 윗면 높이 m) 칸이면 그 위에 올라서고, 아니면 바닥에 선다
+// 무엇 위에 있는지는 저장하지 않고 칸으로 안다 (standOn): 바닥에 소품이 있던 칸에 책상을 놓으면 소품이 책상 위로 올라가고, 책상을 치우면 바닥으로 내려온다
+export const layerOf = (d) => (d.wall ? 'wall' : d.rug ? 'rug' : d.top ? 'top' : 'base');
+// 한 번(90°) 돌리기: 가구 가운데에서 잰 칸 거리 (x 오른쪽 · z 뒤쪽)
+const turn = ([x, z], n) => { let p = [x, z]; for (let i = 0; i < (n & 3); i++) p = [p[1], -p[0]]; return p; };
+const midOf = (f) => { const c = furnCells(f); return [(c[0][0] + c.at(-1)[0]) / 2, (c[0][1] + c.at(-1)[1]) / 2]; };
+// 가구 g 의 윗면에 그 칸(fx, fz)이 드나 (tableAt: 올릴 수 있는 칸만, 가구 가운데에서 잰 거리. 소파는 앉는 자리만)
+function tableCell(g, fx, fz) {
+  const d = furnDef(g[0]);
+  if (!d?.table) return false;
+  if (!d.tableAt) return true;
+  const [mx, mz] = midOf(g);
+  const [x, z] = turn([fx - mx, fz - mz], 4 - g[3]);
+  return d.tableAt.some(([a, b]) => a === x && b === z);
+}
+const inCells = (f, fx, fz) => furnCells(f).some(([x, z]) => x === fx && z === fz);
+// 소품 f 가 올라선 가구 → { on: 가구, y: 윗면 높이, x, z: 가운데로 살짝 당기는 거리 (m, 세상 쪽) } · 바닥이면 null
+export function standOn(h, f) {
+  if (!furnDef(f[0])?.top) return null;
+  const on = h.furn.find((g) => tableCell(g, f[1], f[2]) && inCells(g, f[1], f[2]));
+  if (!on) return null;
+  const d = furnDef(on[0]);
+  const [x, z] = turn(d.nudge ? [d.nudge[0], -d.nudge[1]] : [0, 0], on[3]);
+  return { on, y: d.table, x, z: -z };
+}
+// 가구 g 위에 올라선 소품들
+export const ridersOf = (h, g) => (furnDef(g[0])?.table ? h.furn.filter((f) => standOn(h, f)?.on === g) : []);
+// 그 칸에서 집히는 것: 벽에 건 것 · 소품 · 가구 · 깔개 차례
+export function furnAt(h, fx, fz) {
+  const hit = h.furn.filter((f) => inCells(f, fx, fz));
+  for (const k of ['wall', 'top', 'base', 'rug']) { const f = hit.find((g) => layerOf(furnDef(g[0])) === k); if (f) return f; }
+  return null;
+}
+const sameFurn = (f, [id, a, b, rot]) => f[0] === id && f[1] === a && f[2] === b && f[3] === rot;
+// 바닥에 놓는 것이 비워 둬야 하는 칸: 계단 · 문 앞. 깔개는 밟고 다니므로 계단만 피하면 된다 (현관 깔개)
+const banned = (h, d) => (d.rug ? stairCells(h) : [...roomDoorCells(h), ...keepCells(h)]);
+
+// 가구 놓기: held = 수집 가구에 넣을 물건 id (어항 → 물고기). 보관함·가방에서 가구·held 를 빼는 건 부르는 쪽이 → 못 놓는 까닭 ('' = 놓음)
 export function putFurn(h, id, fx, fz, rot, held = null) {
   const d = furnDef(id);
   if (!d) return '가구가 아니에요';
   if (d.yard) return '마당 꾸밈은 집 밖 내 구역에 놓아요';
-  if (d.skin) return '벽지·바닥은 꾸미기 창 아래에서 발라요';
+  if (d.skin) return '벽지·바닥은 놓지 않고 방에 발라요';
   if (![fx, fz, rot].every(Number.isInteger) || rot < 0 || rot > 3) return '여기에는 놓을 수 없어요. 다른 자리를 골라 봐요';
-  if (h.furn.length >= FURN_MAX) return `가구는 ${FURN_MAX}개까지 놓을 수 있어요`;
+  if (h.furn.length >= FURN_MAX) return `가구는 방마다 ${FURN_MAX}개까지 놓을 수 있어요`;
   if (d.holds ? !HOLDS[d.holds][held] : held != null) return d.holds ? `${d.name}에 넣을 것을 골라요` : '넣을 수 없어요';
   const f = [id, fx, fz, rot];
   if (held != null) f.push(held);
   const cells = furnCells(f);
   const [W, D] = roomSize(h);
   if (!cells.every(([cx, cz]) => cx >= 0 && cz >= 0 && cx < W && cz < D)) return '방 안에 놓아요';
-  if (d.wall) {
+  const layer = layerOf(d);
+  const over = (g) => furnCells(g).some((c) => cells.some((k) => k[0] === c[0] && k[1] === c[1]));
+  if (layer === 'wall') {
     if (!onWall(h, f)) return '벽에 붙여 걸어요';
     if (d.win && rot === 0) return '창문은 앞 벽에 달 수 없어요 (앞 벽은 낮아요)';
     const door = new Set(passageDoorCells(h).map(String));
     if (cells.some((c) => door.has(String(c)))) return '문 자리에는 걸 수 없어요';
-    if (h.furn.some((g) => furnDef(g[0]).wall && g[3] === rot && furnCells(g).some((c) => cells.some((k) => k.join() === c.join())))) return '이미 걸린 게 있어요';
+    if (h.furn.some((g) => furnDef(g[0]).wall && g[3] === rot && over(g))) return '이미 걸린 게 있어요';
   } else {
-    const used = new Set(h.furn.filter((g) => !furnDef(g[0]).wall).flatMap(furnCells).map(String));
-    if (cells.some((c) => used.has(String(c)))) return '다른 가구와 겹쳐요. 조금 옮겨 봐요';
-    const door = new Set(roomDoorCells(h).map(String));
-    if (cells.some((c) => door.has(String(c)))) return '문 앞은 비워 둬요';
-    const keep = new Set(keepCells(h).map(String));
-    if (cells.some((c) => keep.has(String(c)))) return '계단·문 앞은 비워 둬요';
+    const keep = new Set(banned(h, d).map(String));
+    if (cells.some((c) => keep.has(String(c)))) return layer === 'rug' ? '계단에는 깔 수 없어요' : cells.some(([x, z]) => roomDoorCells(h).some(([a, b]) => a === x && b === z)) ? '문 앞은 비워 둬요' : '계단·문 앞은 비워 둬요';
+    for (const g of h.furn) {
+      const e = furnDef(g[0]), k = layerOf(e);
+      if (k === 'wall' || (k === 'rug') !== (layer === 'rug') || !over(g)) continue;
+      if (layer === 'rug') return '다른 깔개와 겹쳐요. 조금 옮겨 봐요';
+      if (layer === 'top' && k === 'base' && tableCell(g, fx, fz)) continue; // 윗면 있는 가구 위
+      if (layer === 'base' && k === 'top' && tableCell(f, g[1], g[2])) continue; // 바닥에 있던 소품이 새 가구 위로 올라간다
+      return layer === 'top' && k === 'base' ? `${e.name} 위에는 올릴 수 없어요` : '다른 가구와 겹쳐요. 조금 옮겨 봐요';
+    }
   }
   h.furn.push(f);
   return '';
@@ -1125,11 +1192,26 @@ function putFurnAnywhere(h, [id, , , rot, held]) {
   for (const r of [rot, 0, 1, 2, 3]) for (let fz = D - 1; fz >= 0; fz--) for (let fx = 0; fx < W; fx++) if (putFurn(h, id, fx, fz, r, held ?? null) === '') return true;
   return false;
 }
-// 가구 들기: 그 칸을 차지한 가구 (벽 가구가 먼저) → { err, back: 가구와 넣어 둔 물건 }
-export function takeFurn(h, fx, fz) {
-  const hit = (f) => furnCells(f).some(([cx, cz]) => cx === fx && cz === fz);
-  let i = h.furn.findIndex((f) => furnDef(f[0]).wall && hit(f));
-  if (i < 0) i = h.furn.findIndex(hit);
+// 가구 f 를 to = [칸 x, z, 방향] 로 옮기면 놓일 것들: [옮긴 가구, 함께 간 소품 …] (되는 자리인지는 안 따진다. 끄는 동안 미리 보여 줄 때도 쓴다)
+export function carried(h, f, to) {
+  const g = [f[0], to[0], to[1], to[2], ...f.slice(4)];
+  const [mx, mz] = midOf(f), [nx, nz] = midOf(g), n = g[3] - f[3] + 4;
+  return [g, ...ridersOf(h, f).map((t) => { const [x, z] = turn([t[1] - mx, t[2] - mz], n); return [t[0], nx + x, nz + z, (t[3] + n) & 3]; })];
+}
+// 가구 옮기기·돌리기: from = 지금 [id, 칸 x, z, 방향] · to = [칸 x, z, 방향]. 위에 올린 소품도 함께 간다 → 까닭 ('' = 옮김, 아니면 그대로)
+export function moveFurn(h, from, to) {
+  const f = h.furn.find((g) => sameFurn(g, from));
+  if (!f) return '옮길 가구가 없어요';
+  const old = h.furn.slice(), ride = ridersOf(h, f), now = carried(h, f, to);
+  h.furn.splice(0, Infinity, ...old.filter((g) => g !== f && !ride.includes(g)));
+  let err = '';
+  for (const [id, fx, fz, rot, held] of now) err ||= putFurn(h, id, fx, fz, rot, held ?? null);
+  if (err) h.furn.splice(0, Infinity, ...old);
+  return err;
+}
+// 가구 들기: [id, 칸 x, z, 방향] 그 가구 → { err, back: 가구와 넣어 둔 물건 }. 위에 있던 소품은 그 칸 바닥에 남는다
+export function takeFurn(h, from) {
+  const i = h.furn.findIndex((g) => sameFurn(g, from));
   if (i < 0) return { err: '들 가구가 없어요', back: {} };
   const [id, , , , held] = h.furn.splice(i, 1)[0];
   const back = { [id]: 1 };
@@ -1137,12 +1219,23 @@ export function takeFurn(h, fx, fz) {
   return { err: '', back };
 }
 
+// ── 가구 보관함 (2027-01-02) ── h.box { 물건 id: 개수 }: 치운 가구·마당 꾸밈·벽지·넣어 둔 수집품이 가방 대신 들어가는 곳 (칸 수 끝이 없다)
+// 놓을 때는 보관함에서 먼저 꺼내고 없으면 가방에서 (server/home.js)
+export const boxItem = (id) => !!HOUSE_ITEMS[id]?.furn || Object.values(HOLDS).some((o) => !!o[id]);
+export const boxPut = (h, id, n = 1) => { h.box ??= {}; h.box[id] = Math.min(999, (h.box[id] ?? 0) + n); };
+// 보관함에서 꺼내기 → 꺼낸 개수
+export function boxTake(h, id, n = 1) {
+  const k = Math.min(n, h.box?.[id] ?? 0);
+  if (k > 0 && (h.box[id] -= k) <= 0) delete h.box[id];
+  return k;
+}
+
 // ── 벽지·바닥 (방마다): h.skin[방 번호] = [벽지 id | null, 바닥 id | null] ──
 const SKIN_AT = { wall: 0, floor: 1 };
 export const skinDef = (id) => (HOUSE_ITEMS[id]?.def.skin ? HOUSE_ITEMS[id].def : null);
 // 그 방에 바른 것: { wall: id | null, floor: id | null }
 export const skinOf = (h, fl = 0) => { const s = h.skin?.[fl] ?? []; return { wall: s[0] ?? null, floor: s[1] ?? null }; };
-// 바르기 → { err, use, back }: 같은 자리에 바른 전 것은 가방으로
+// 바르기 → { err, use, back }: 같은 자리에 바른 전 것은 보관함으로
 export function putSkin(h, fl, id) {
   const d = skinDef(id);
   if (!d) return { err: '벽지·바닥이 아니에요', back: {} };
@@ -1228,6 +1321,7 @@ export function cleanHome(raw, lot = 0) {
     else for (const id of [w, f]) if (id) spill.push([id]); // 그 방이 없으면 가방으로
   });
   if (spill.length) h.spill = spill.slice(0, FURN_MAX * FLOORS.length + YARD_MAX);
+  if (raw.box && typeof raw.box === 'object') for (const [id, n] of Object.entries(raw.box)) if (boxItem(id) && Number.isInteger(n) && n > 0) boxPut(h, id, Math.min(n, 999));
   h.door = [0, 1, 2].includes(raw.door) ? raw.door : 0;
   return h;
 }

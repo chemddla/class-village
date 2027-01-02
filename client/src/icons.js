@@ -6,7 +6,7 @@ import {
   Ribbon, Lock, MessageCircle, Bot, ShoppingCart, FlaskConical, Anvil, Palette, Package, HeartHandshake, House, Tent,
   Sparkles, Axe, Fish, Bug, Shovel, Pickaxe, Droplets, Balloon, Sun, Keyboard, ArrowDownWideNarrow, ClipboardList, Coffee, BookOpen, Joystick, Gift,
   ArrowLeftRight, Send, Snail, Wind,
-  Brush, Eraser, ImageUp, Undo2, Trash2, PaintBucket, Heart, Trophy, Target, Shield, ChevronDown, Navigation, WandSparkles,
+  Brush, Eraser, ImageUp, Undo2, Trash2, PaintBucket, Heart, Trophy, Target, Shield, ChevronDown, Navigation, WandSparkles, RotateCw, Check,
 } from 'lucide';
 import { trace } from './path-trace.js';
 
@@ -266,6 +266,9 @@ const CUSTOM = {
   // 상태 창 막대 앞의 하트·물방울 (index.html #hp-bar · #mp-bar): 붉은·파란 칠 위에서도 보이게 옅은 색
   hpHeart: [['path', { d: 'M12 20.5C5 15.5 2.5 12 2.5 8.3c0-3 2.300-5.100 4.900-5.100 2 0 3.600 1 4.600 2.900 1-1.900 2.600-2.900 4.600-2.900 2.600 0 4.900 2.100 4.900 5.100 0 3.700-2.500 7.200-9.500 12.200z', wash: '#ffd8d0' }]],
   mpDrop: [['path', { d: 'M12 2.500C16 7.500 19 11 19 14.800a7 7 0 0 1-14 0C5 11 8 7.500 12 2.500z', wash: '#d3eaff' }]],
+  // 집 꾸미기 서랍: 그림 액자 · 술 달린 깔개
+  frame: [['path', { d: 'M3 5h18v15H3z', wash: '#e0b07a' }], ['path', { d: 'M6.5 8.5h11v8h-11z', wash: '#bfe6f7', line: 'none' }], ['path', { d: 'M6.5 16.500l3.500-4.500 2.500 2.500 2-2 3 4', wash: 'none' }]],
+  rug: [['path', { d: 'M5 6h14v12H5z', wash: '#f7b3c2' }], ['path', { d: 'M9.500 6v12M14.500 6v12', wash: 'none' }], ['path', { d: 'M5 7.500H2M5 12H2M5 16.500H2M19 7.500h3M19 12h3M19 16.500h3', wash: 'none' }]],
   // 동전 두 닢 (앞의 것이 뒤의 것을 가린다)
   coin: [['path', { d: 'M9.5 5.2a6.4 6.4 0 1 1 7 9.8', wash: '#ffd77a' }], ['circle', { cx: '9', cy: '14.5', r: '7', wash: '#ffd77a' }], ['circle', { cx: '9', cy: '14.5', r: '3', wash: '#f0a030', line: 'none' }]],
 };
@@ -279,7 +282,7 @@ const NODES = { ...CUSTOM,
   home: House, tent: Tent, sparkles: Sparkles, axe: Axe, fish: Fish, bug: Bug, shovel: Shovel, pickaxe: Pickaxe,
   water: Droplets, balloon: Balloon, sun: Sun, keyboard: Keyboard, sort: ArrowDownWideNarrow, board: ClipboardList, cafe: Coffee, book: BookOpen, claw: Joystick, gacha: Gift,
   trade: ArrowLeftRight, send: Send, snail: Snail, wind: Wind,
-  brush: Brush, eraser: Eraser, image: ImageUp, undo: Undo2, trash: Trash2, bucket: PaintBucket, heart: Heart, trophy: Trophy, train: Target, merc: Shield, magic: WandSparkles, down: ChevronDown, guide: Navigation,
+  brush: Brush, eraser: Eraser, image: ImageUp, undo: Undo2, trash: Trash2, bucket: PaintBucket, heart: Heart, trophy: Trophy, train: Target, merc: Shield, magic: WandSparkles, down: ChevronDown, guide: Navigation, turn: RotateCw, check: Check,
 };
 // 면 색 (게임 화면 색에 맞춘 파스텔). 없는 것(☰ ✕ ＋ 화살표 등 조작 기호)은 선만
 export const SKY = '#9fd3f5', LEAF = '#a8d98f', MINT = '#a6e3cf', PINK = '#f7b3c2', CORAL = '#f59a8c', PEACH = '#ffc9a0',

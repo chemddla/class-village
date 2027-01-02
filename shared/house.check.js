@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { MATS, BUILDINGS, WOOD_LEVELS } from './ages.js';
 import { HOUSE_LOTS, HOUSE_LOT, HOUSE_ZONES, inLot, onRoad, zoneAt, lakeDist, PLOTS, shoreN, islandN, BEACH, riverCenterZ, RIVER_HALF_WIDTH } from './world.js';
-import { PARTS, FURNITURE, HOUSE_ITEMS, COLS, ROWS, cellOpen, craftCost, cannotCraft, newHome, putFurn, takeFurn, cleanHome, hasDoor, floors, cellAt, edgeAt, nearAt, houseSolid, lotOk, roomOrigin, roomAt, inRooms, mapKey, roomBlocked, doors, homeQuestsNew, homeQuestOpen, furnWorld, upHouse, roomSize, cannotUpHouse, ROOM_SIZE, FC, HOUSE_LV_MAX, stageParts, spotWhy, spotAhead, putYard, takeYard, fitYard, putSkin, takeSkin, skinOf, yardCellAt, LOANS, HOUSE_NEED_LV, STAGE_NAMES, HOME_DESK, homeDeskNear, HALL_LOT, hallBlocked } from './house.js';
+import { PARTS, FURNITURE, HOUSE_ITEMS, COLS, ROWS, cellOpen, craftCost, cannotCraft, newHome, putFurn, takeFurn, cleanHome, hasDoor, floors, cellAt, edgeAt, nearAt, houseSolid, lotOk, roomOrigin, roomAt, inRooms, mapKey, roomBlocked, doors, homeQuestsNew, homeQuestOpen, furnWorld, upHouse, roomSize, cannotUpHouse, ROOM_SIZE, FC, HOUSE_LV_MAX, stageParts, spotWhy, spotAhead, putYard, takeYard, fitYard, putSkin, takeSkin, skinOf, yardCellAt, LOANS, HOUSE_NEED_LV, STAGE_NAMES, HOME_DESK, homeDeskNear, HALL_LOT, hallBlocked, furnAt, standOn, moveFurn, furnCells, boxTake, moveYard, yardAt, yardBase } from './house.js';
 
 // 재료는 나무 시대 것만, 레벨은 공방 Lv1~5, 이름이 나무마다 붙는다
 for (const d of [...PARTS, ...FURNITURE]) {
@@ -94,8 +94,64 @@ assert.match(putFurn(f, 'frame', 4, 4, 0), /벽에 붙여/); // 방 가운데
 assert.match(putFurn(f, 'frame', 6, 0, 0), /벽에 붙여/); // 앞 벽 문 자리
 assert.equal(putFurn(f, 'frame', 1, 0, 0), '');
 assert.equal(putFurn(f, 'frame', 0, 1, 1), ''); // 왼쪽 벽
-assert.deepEqual(takeFurn(f, 1, 0).back, { frame: 1 }); // 벽 가구를 먼저 든다
-assert.deepEqual(takeFurn(f, 0, 6).back, { fossilcase_oak: 1, shellfossil: 1 });
+assert.deepEqual(furnAt(f, 1, 0), ['frame', 1, 0, 0], '벽 가구를 먼저 집는다');
+assert.deepEqual(takeFurn(f, ['frame', 1, 0, 0]).back, { frame: 1 });
+assert.match(takeFurn(f, ['frame', 1, 0, 0]).err, /없어요/, '두 번 들 수는 없다');
+assert.deepEqual(takeFurn(f, ['fossilcase_oak', 0, 6, 0]).back, { fossilcase_oak: 1, shellfossil: 1 });
+
+// 자리 층: 깔개 위에 가구 · 탁자 위에 소품 · 옮기면 위의 소품도 함께
+{
+  const r = { ...newHome(), lv: 1, at: [-40, 8.25, 'n'], ...stageParts(1), furn: [] };
+  assert.equal(putFurn(r, 'rug', 2, 2, 0), '');
+  assert.equal(putFurn(r, 'desk_oak', 2, 2, 0), '', '깔개 위에 책상');
+  assert.match(putFurn(r, 'bearrug', 3, 3, 0), /깔개와 겹쳐요/);
+  assert.equal(putFurn(r, 'rug', 6, 0, 0), '', '현관 깔개는 문 앞에도 깐다');
+  assert.equal(putFurn(r, 'pot', 2, 2, 1), '', '책상 위에 화분');
+  assert.match(putFurn(r, 'basket', 2, 2, 0), /겹쳐요/, '한 칸에 소품 하나');
+  assert.equal(standOn(r, r.furn.at(-1)).on[0], 'desk_oak');
+  assert.equal(furnAt(r, 2, 2)[0], 'pot');
+  assert.equal(furnAt(r, 3, 2)[0], 'desk_oak');
+  assert.equal(furnAt(r, 3, 3)[0], 'rug');
+  // 옮기며 돌리기: 2×1 책상을 1×2 로. 왼쪽 칸에 있던 화분이 같은 쪽 책상 위에 그대로
+  assert.equal(moveFurn(r, ['desk_oak', 2, 2, 0], [8, 5, 1]), '');
+  const pot = r.furn.find((g) => g[0] === 'pot');
+  assert.deepEqual(pot, ['pot', 8, 6, 2], '등이 왼쪽으로 돌면 왼쪽 칸은 뒤쪽 칸이 된다');
+  assert.equal(standOn(r, pot).on[0], 'desk_oak');
+  for (const t of [[8, 5, 2], [8, 5, 3], [2, 2, 0]]) assert.equal(moveFurn(r, r.furn.find((g) => g[0] === 'desk_oak'), t), '');
+  assert.deepEqual(r.furn.find((g) => g[0] === 'pot'), ['pot', 2, 2, 1], '한 바퀴 돌면 제자리');
+  // 못 가는 자리로 옮기면 하나도 안 바뀐다
+  const before = JSON.stringify(r.furn);
+  assert.match(moveFurn(r, ['desk_oak', 2, 2, 0], [6, 0, 0]), /문 앞/);
+  assert.match(moveFurn(r, ['desk_oak', 2, 2, 0], [13, 2, 0]), /방 안/);
+  assert.match(moveFurn(r, ['desk_oak', 9, 9, 0], [1, 1, 0]), /없어요/);
+  assert.equal(JSON.stringify(r.furn), before);
+  // 소품만 바닥으로 옮기고, 그 자리에 상자를 놓으면 상자 위로 올라간다
+  assert.equal(moveFurn(r, ['pot', 2, 2, 1], [10, 8, 0]), '');
+  assert.equal(standOn(r, r.furn.at(-1)), null);
+  assert.equal(putFurn(r, 'box_oak', 10, 8, 0), '');
+  assert.equal(standOn(r, ['pot', 10, 8, 0]).on[0], 'box_oak');
+  assert.match(putFurn(r, 'hearth', 10, 8, 0), /겹쳐요/);
+  assert.equal(takeFurn(r, ['box_oak', 10, 8, 0]).err, '');
+  assert.equal(standOn(r, ['pot', 10, 8, 0]), null, '상자를 치우면 바닥에 선다');
+  // 소파는 앉는 자리에만 · 어느 쪽으로 돌려도
+  for (const rot of [0, 1, 2, 3]) {
+    const v = { ...newHome(), lv: 5, furn: [] };
+    assert.equal(putFurn(v, 'sofa_oak', 8, 8, rot), '');
+    const ok = furnCells(v.furn[0]).filter(([x, z]) => putFurn(v, 'teddy', x, z, rot) === '');
+    assert.equal(ok.length, 2, `소파 방향 ${rot}: 앉는 자리 둘`);
+    const back = ok.map(([x, z]) => [x - 8, z - 8]);
+    assert.deepEqual(back, [[[1, 1], [2, 1]], [[1, 1], [1, 2]], [[1, 0], [2, 0]], [[0, 1], [0, 2]]][rot], '등받이 반대쪽');
+    const s = standOn(v, v.furn[1]);
+    assert.ok(s.x * [0, -1, 0, 1][rot] + s.z * [1, 0, -1, 0][rot] > 0.1, '등받이 쪽으로 당겨 앉힌다');
+  }
+  assert.match(putFurn({ ...newHome(), lv: 5, furn: [['hearth', 4, 4, 0]] }, 'pot', 4, 4, 0), /돌 화로 위에는/);
+  // 저장했다 되살려도 그대로 (차례와 상관없이)
+  const sv = cleanHome(JSON.parse(JSON.stringify({ ...r, furn: [['pot', 3, 5, 0], ['desk_oak', 2, 5, 2], ['rug', 2, 5, 0]], box: { chair_oak: 3, shellfossil: 1, stone: 5, pot: -1, nope: 2 } })), 7);
+  assert.deepEqual(sv.furn, [['pot', 3, 5, 0], ['desk_oak', 2, 5, 2], ['rug', 2, 5, 0]]);
+  assert.deepEqual(sv.box, { chair_oak: 3, shellfossil: 1 }, '보관함에는 가구와 수집품만');
+  assert.equal(boxTake(sv, 'chair_oak', 5), 3);
+  assert.deepEqual(sv.box, { shellfossil: 1 });
+}
 assert.deepEqual(roomSize({ ...newHome() }), [12, 12], '텐트 안은 6 × 6m');
 assert.match(putSkin({ ...newHome(), lv: 0, at: [-40, 8.25, 'n'] }, 0, 'paper_cream').err, /텐트/, '텐트에는 벽지·바닥을 못 바른다');
 assert.ok(ROOM_SIZE.every(([w, d], i) => !i || (w >= ROOM_SIZE[i - 1][0] && d >= ROOM_SIZE[i - 1][1])), '넓히기에서 방이 줄지 않는다');
@@ -422,12 +478,31 @@ console.log('house: 모두 통과');
   assert.ok(houseSolid(fx, fz, [[1, y]]), '울타리는 막는다');
   assert.ok(!houseSolid(...yardCellAt(zoneAt(-40, 11), 3, 12), [[1, y]], 0.1), '디딤돌은 밟는다');
   assert.ok(houseSolid(...yardCellAt(zoneAt(-40, 11), 13, 12), [[1, y]], 0.1), '연못은 막는다');
-  assert.deepEqual(takeYard(y, 13, 12).back, { ypond: 1 });
+  // 집 앞(현관 쪽)에는 밟고 지나가는 것만: 디딤돌·자갈·꽃밭은 되고 울타리는 안 된다. 집이 선 바닥에는 아무것도 못 놓는다
+  {
+    const w = structuredClone(y), q = zoneAt(-40, 11), [dx, dz] = cellAt(w.at, 2, -1), cx = Math.floor(dx - (q.x - q.w / 2)), cz = Math.floor(dz - (q.z - q.d / 2));
+    assert.match(putYard(w, 'yfence_oak', cx, cz, 0), /집 앞/);
+    for (const id of ['ystep', 'ygravel']) assert.equal(putYard(w, id, cx, cz, 0), '', `현관 앞 ${id}`);
+    const [hx, hz] = cellAt(w.at, 2, 1);
+    for (const id of ['ygravel', 'yflower']) assert.match(putYard(w, id, Math.floor(hx - (q.x - q.w / 2)), Math.floor(hz - (q.z - q.d / 2)), 0), /집이 서/);
+  }
+  // 바닥에 까는 것(마루·자갈) 위에는 다른 꾸밈을 놓는다
+  assert.equal(putYard(y, 'ydeck_oak', 3, 12, 0), '');
+  assert.match(putYard(y, 'ygravel', 3, 12, 0), /깔려/);
+  assert.equal(yardAt(y, 3, 12)[0], 'ystep');
+  assert.ok(yardBase(y, ['ystep', 3, 12, 0]) > 0 && yardBase(y, ['ydeck_oak', 3, 12, 0]) === 0);
+  assert.match(moveYard(y, ['ystep', 3, 12, 0], [0, 12, 0]), /겹쳐/);
+  assert.equal(moveYard(y, ['ystep', 3, 12, 0], [1, 12, 2]), '');
+  assert.deepEqual(yardAt(y, 1, 12), ['ystep', 1, 12, 2]);
+  assert.equal(moveYard(y, ['ystep', 1, 12, 2], [3, 12, 0]), '');
+  assert.deepEqual(takeYard(y, ['ydeck_oak', 3, 12, 0]).back, { ydeck_oak: 1 });
+  assert.deepEqual(takeYard(y, yardAt(y, 13, 12)).back, { ypond: 1 });
   assert.equal(y.yard.length, 2);
-  y.at = [-40, 14.25, 's']; // 같은 구역 남쪽으로 옮겨 세움 → 디딤돌은 텐트 자리에 걸려 가방으로, 서쪽 끝 울타리는 그대로
+  assert.equal(putYard(y, 'yfence_oak', 4, 12, 0), '');
+  y.at = [-40, 14.25, 's']; // 같은 구역 남쪽으로 옮겨 세움 → 가운데 울타리는 텐트 자리에 걸려 돌려받고, 서쪽 끝 울타리와 집 앞 디딤돌은 그대로
   fitYard(y);
-  assert.deepEqual(y.yard, [['yfence_oak', 0, 12, 0]]);
-  assert.deepEqual(y.spill, [['ystep']]);
+  assert.deepEqual(y.yard, [['yfence_oak', 0, 12, 0], ['ystep', 3, 12, 0]]);
+  assert.deepEqual(y.spill, [['yfence_oak']]);
   const c = cleanHome({ ...y, spill: undefined, yard: [['yfence_oak', 0, 0, 0], ['nothing', 1, 1, 0]] });
   assert.deepEqual(c.yard, [['yfence_oak', 0, 0, 0]]);
 }

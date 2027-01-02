@@ -1,7 +1,7 @@
 // 우리 집 서버 자가 점검: node server/home.check.js (가짜 방에서 공방 가구 만들기 · 마을회관 집 창구 · 텐트 치기 · 집 안)
 import assert from 'node:assert/strict';
 import { toCm, fromCm } from '../shared/world.js';
-import { doors, roomAt, roomOrigin, furnWorld, floors, cellAt, HOME_DESK, LOANS, MOVE_PRICE, HALL_OUT, CLOTHES_IN, FITTING, ACC_SHOP, WORKSHOP_BENCH } from '../shared/house.js';
+import { HOLDS, doors, roomAt, roomOrigin, furnWorld, floors, cellAt, HOME_DESK, LOANS, MOVE_PRICE, HALL_OUT, CLOTHES_IN, FITTING, ACC_SHOP, WORKSHOP_BENCH } from '../shared/house.js';
 import { CLOTHES, CLOTH_BY_ID, clothesDay, clothesStock, ACC_SLOTS } from '../shared/clothes.js';
 import { newVillage, BUILDINGS } from '../shared/ages.js';
 import { setupHome } from './home.js';
@@ -89,7 +89,7 @@ assert.deepEqual(act('homeIn', k.lot), ['fix', [toCm(door.in[0]), toCm(door.in[1
 assert.equal(roomAt(fromCm(p.x), fromCm(p.z)), k.lot);
 assert.ok(!room.roomBlockedAt(fromCm(p.x), fromCm(p.z), 0.2), '집 안 문 앞은 걸을 수 있다');
 assert.ok(room.roomBlockedAt(...roomOrigin(k.lot === 30 ? 29 : k.lot + 1), 0.2), '다른 빈 집 안은 막힘');
-// 집 안 꾸미기: 내 집 안에서만, 가방의 가구로, 들면 돌아온다
+// 집 안 꾸미기: 내 집 안에서만. 보관함 것부터 쓰고 없으면 가방에서, 치우면 보관함으로
 p.x = 0; p.z = 0;
 assert.match(act('homeFurn', ['chair_oak', 1, 1, 0])[1], /내 집 안/); // 아직 밖
 p.x = toCm(door.in[0]); p.z = toCm(door.in[1]);
@@ -98,17 +98,51 @@ act('homeFurn', ['chair_oak', 1, 1, 0]);
 assert.equal(sync.length, before + 1, '모두에게 알림');
 assert.equal(k.home.furn.length, 1);
 assert.equal(p.bag.get('chair_oak'), 1);
-// 가방 칸이 넘쳐 있어도 놓기는 되고 (가방에서 빠지기만 한다), 돌려받는 들기만 안 된다
+// 가방 칸이 넘쳐 있어도 놓고 치울 수 있다 (치운 것은 보관함으로)
 for (let i = 0; i < 60; i++) p.bag.set(`junk${i}`, 1);
 act('homeFurn', ['chair_oak', 2, 1, 0]);
 assert.equal(k.home.furn.length, 2);
-assert.match(act('homeFurnOff', [2, 1])[1], /가방 칸이 다 차서/);
+act('homeFurnOff', ['chair_oak', 2, 1, 0]);
+assert.equal(k.home.furn.length, 1);
+assert.deepEqual(k.home.box, { chair_oak: 1 });
+assert.match(act('homeBoxOut', ['chair_oak', 1])[1], /가방/, '가방으로 꺼낼 때는 칸이 있어야');
+assert.deepEqual(k.home.box, { chair_oak: 1 });
+act('homeFurn', ['chair_oak', 2, 1, 0]);
+assert.deepEqual(k.home.box, {}, '보관함 것을 먼저 쓴다');
 for (let i = 0; i < 60; i++) p.bag.delete(`junk${i}`);
 assert.ok(!p.bag.has('chair_oak'));
 assert.match(act('homeFurn', ['chair_oak', 3, 1, 0])[1], /가방에/);
-act('homeFurnOff', [2, 1]);
+// 옮기기·돌리기는 가방도 보관함도 안 바뀐다
+act('homeFurnMove', ['chair_oak', 2, 1, 0, 4, 3, 2]);
+assert.deepEqual(k.home.furn[1], ['chair_oak', 4, 3, 2]);
+assert.match(act('homeFurnMove', ['chair_oak', 4, 3, 2, 1, 1, 0])[1], /겹쳐요/);
+assert.match(act('homeFurnOff', ['chair_oak', 2, 1, 0])[1], /없어요/);
+act('homeFurnOff', ['chair_oak', 4, 3, 2]);
 assert.equal(k.home.furn.length, 1);
+assert.match(act('homeBoxOut', ['desk_oak', 1])[1], /보관함에 없어요/);
+act('homeBoxOut', ['chair_oak', 5]);
+assert.deepEqual(k.home.box, {});
 assert.equal(p.bag.get('chair_oak'), 1);
+// 진열했던 화석은 가방으로 (팔거나 박물관에 내게). 가방 칸이 없을 때만 보관함에 두고, 나중에 꺼낸다
+{
+  const stone = Object.keys(HOLDS.fossil)[0], put = ['fossilcase_oak', 3, 3, 0];
+  p.bag.set('fossilcase_oak', 1); p.bag.set(stone, 1);
+  act('homeFurn', [...put, stone]);
+  assert.ok(!p.bag.has(stone) && !p.bag.has('fossilcase_oak'));
+  act('homeFurnOff', put);
+  assert.equal(p.bag.get(stone), 1);
+  assert.deepEqual(k.home.box, { fossilcase_oak: 1 });
+  act('homeFurn', [...put, stone]);
+  for (let i = 0; i < 60; i++) p.bag.set(`junk${i}`, 1);
+  act('homeFurnOff', put);
+  assert.deepEqual(k.home.box, { fossilcase_oak: 1, [stone]: 1 });
+  for (let i = 0; i < 60; i++) p.bag.delete(`junk${i}`);
+  act('homeBoxOut', [stone, 1]);
+  act('homeBoxOut', ['fossilcase_oak', 1]);
+  assert.ok(p.bag.get(stone) === 1 && p.bag.get('fossilcase_oak') === 1);
+  p.bag.delete(stone); p.bag.delete('fossilcase_oak');
+  assert.deepEqual(k.home.box, {});
+}
 assert.deepEqual(act('homeOut'), ['fix', [toCm(door.out[0]), toCm(door.out[1])]]);
 // 문 표지: 닫힘이면 손님은 못 들어오고, '내가 있을 때만' 이면 주인이 집 안에 있을 때만. 주인이 나가면 손님도 나간다
 const said2 = [];
@@ -197,7 +231,7 @@ act('homePlace', [-69.5, 30.25, 'n']);
 assert.deepEqual(k.home.at, [-69.5, 30.25, 'n']);
 assert.equal(floors(k.home).length, 6, 'Lv2 모양 그대로');
 assert.ok(HALL_OUT.length === 2);
-// 예전 저장에서 자리가 없던 가구 · 해체한 집의 재료는 주인이 들어올 때 가방으로 (가방에 안 들어가는 만큼은 남겨 둔다)
+// 예전 저장에서 자리가 없던 가구는 보관함으로 · 해체한 집의 재료는 주인이 들어올 때 가방으로 (가방에 안 들어가는 만큼은 남겨 둔다)
 k.home.spill = [['bed_oak', 0, 0, 0]];
 p.bag.set('oak', 90);
 k.home.refund = { oak: 30, branch: 5 };
@@ -205,7 +239,7 @@ k.home.refundC = 110;
 const c0 = p.c ?? 0;
 p.bag.delete('branch');
 handlers.homes(client);
-assert.equal(p.bag.get('bed_oak'), 1);
+assert.equal(k.home.box.bed_oak, 1);
 assert.equal(p.bag.get('oak'), 99);
 assert.equal(p.bag.get('branch'), 5);
 assert.equal(k.home.spill, undefined);
@@ -329,7 +363,7 @@ assert.ok(Object.keys(CLOTH_BY_ID[cid].look).every((key) => key in JSON.parse(p.
   assert.equal(roomFloor(fromCm(tx), fromCm(tz)), 3, '오른쪽 방으로');
   assert.ok(Math.hypot(fromCm(tx) - floorOrigin(k.lot, 3)[0], fromCm(tz) - floorOrigin(k.lot, 3)[1]) < 6);
 }
-// 마당 꾸밈: 내 집 구역에서만, 가방에서 빠지고 들면 돌아온다
+// 마당 꾸밈: 내 집 구역에서만, 가방에서 빠지고 치우면 보관함으로
 {
   const { homeZone, yardCellAt } = await import('../shared/house.js');
   const q = homeZone(k.home);
@@ -342,8 +376,13 @@ assert.ok(Object.keys(CLOTH_BY_ID[cid].look).every((key) => key in JSON.parse(p.
   act('homeYard', ['yfence_oak', 0, 0, 0]);
   assert.deepEqual(k.home.yard, [['yfence_oak', 0, 0, 0]]);
   assert.equal(p.bag.get('yfence_oak'), 1);
-  act('homeYardOff', [0, 0]);
+  act('homeYardMove', ['yfence_oak', 0, 0, 0, 1, 0, 1]);
+  assert.deepEqual(k.home.yard, [['yfence_oak', 1, 0, 1]]);
+  act('homeYardOff', ['yfence_oak', 1, 0, 1]);
   assert.equal(k.home.yard.length, 0);
-  assert.equal(p.bag.get('yfence_oak'), 2);
+  assert.equal(k.home.box.yfence_oak, 1);
+  assert.equal(p.bag.get('yfence_oak'), 1);
+  act('homeBoxOut', ['yfence_oak', 1]);
+  assert.equal(p.bag.get('yfence_oak'), 2, '마당에서도 보관함을 연다');
 }
 console.log('home.check: ok');

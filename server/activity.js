@@ -19,7 +19,7 @@ const ACTS = {
   swing: '곤충 채집', // 잠자리채 휘두르기
   chop: '나무·돌·땅 캐기', mine: '나무·돌·땅 캐기', dig: '나무·돌·땅 캐기',
   plant: '심기·꽃', water: '심기·꽃', pickFlower: '심기·꽃',
-  homePlace: '집 짓기·꾸미기', homeYard: '집 짓기·꾸미기', decorMake: '집 짓기·꾸미기',
+  homePlace: '집 짓기·꾸미기', homeYard: '집 짓기·꾸미기', homeYardMove: '집 짓기·꾸미기', homeFurn: '집 짓기·꾸미기', homeFurnMove: '집 짓기·꾸미기', decorMake: '집 짓기·꾸미기',
   snow: '눈사람', tradePut: '거래', pop: '풍선 맞히기',
   burgerStart: '햄버거 가게', burgerEnd: '햄버거 가게',
   grab: '줍기·나무 흔들기', shake: '줍기·나무 흔들기',
