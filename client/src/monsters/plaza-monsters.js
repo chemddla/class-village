@@ -759,17 +759,18 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   for (const o of folded) o.visible = false;
   const packs = batches.slice(), faces = []; // faces: 몸에 붙인 작은 얼굴 그림 조각
   mon.root.traverse((o) => {
-    if (!o.isMesh || o.isSkinnedMesh || !o.material.transparent || !o.material.map || o.material.depthWrite) return;
+    if (!o.isMesh || o.userData.batched || o.isSkinnedMesh || !o.material.transparent || !o.material.map || o.material.depthWrite) return;
     o.geometry.computeBoundingSphere();
     if (o.geometry.boundingSphere.radius < 0.03) faces.push(o);
   });
+  const cheeks = packs.filter((b) => b.material.transparent); // 묶은 양쪽 볼도 멀면 뺀다
   // 그리기 직전(보이기를 다 정한 뒤 자리를 셈할 때): 조각이 모두 숨은 묶음(날개를 접은 새의 편 날개 등)과 먼 몬스터의 얼굴을 뺀다.
   // visible 은 동작과 main.js 가 쓰므로 그리는 층으로 가린다 (카메라는 0번 층만 그린다)
   const placeAll = mon.root.updateMatrixWorld;
   mon.root.updateMatrixWorld = function (force) {
     if (this.visible) {
       for (const b of packs) b.layers.set(b.userData.anyShown() ? 0 : 1);
-      if (faces.length) { const at = this.position, far = Math.hypot(at.x - CURVE.center.x, at.z - CURVE.center.y) > FACE_FAR ? 1 : 0; for (const o of faces) o.layers.set(far); }
+      if (faces.length || cheeks.length) { const at = this.position, far = Math.hypot(at.x - CURVE.center.x, at.z - CURVE.center.y) > FACE_FAR ? 1 : 0; for (const o of faces) o.layers.set(far); if (far) for (const b of cheeks) b.layers.set(1); }
     }
     placeAll.call(this, force);
   };

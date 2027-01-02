@@ -576,11 +576,16 @@ export function batchRigid(root, skip, { paint = false, ownPaint = false } = {})
     if (skip) for (let p = m; p !== root; p = p.parent) if (skip(p)) return;
     if (m.userData.isOutline && m.parent?.userData.noBatch) return; // 묶지 않을 부품의 외곽선도 함께 뺀다
     const mat = m.material;
-    if (Array.isArray(mat) || mat.transparent || !m.geometry.attributes.normal) return;
+    // 몸에 붙인 비치는 그림 가운데 늘 같은 그림인 것(양쪽 볼·흰자)은 묶는다. 눈·입은 표정마다 그림을 바꿔 끼우므로 묶지 않는다
+    const decal = ownPaint && mat.transparent && mat.map && !mat.depthWrite && (m.name === '볼' || m.name === '흰자' || m.userData.pack);
+    const pack = decal || (ownPaint && m.userData.pack); // pack: 재질을 함께 쓰는 비치는 부품 (소금쟁이 발밑 물자국)
+    if (Array.isArray(mat) || (mat.transparent && !pack) || !m.geometry.attributes.normal) return;
     // 표준 외곽선은 두께가 달라도 한 메시로 (두께는 꼭짓점 값 noLine 으로), 그 밖에는 재질이 같은 것끼리
     const line = m.userData.isOutline && m.userData.thickness && mat ===outlineMaterial(m.userData.thickness, m.userData.color);
     const painted = !line && paint && mergeable(m) && paintable(mat);
-    const key = line ? `o${m.userData.color}` : painted ? `p${mat.side}${mat.userData.soft ? 's' : ''}${m.userData.noRed ? 'n' : ''}:${m.renderOrder}` /* noRed: 번쩍임이 묶음마다 한 값이라, 화나도 안 붉어지는 부품은 따로 */ : `${mat.id}:${m.renderOrder}`;
+    // 몬스터 눈: 외곽선 없는 부품이라 툰 재질로 안 바뀐다. 색만 다르므로 꼭짓점에 칠해 한 메시로 (눈 하나에 흰자·눈동자·반짝 점을 따로 그려 깍깍이는 14번 중 6번이 눈이었다)
+    const eye = ownPaint && m.name === '눈' && !mat.transparent && !mat.map && (mat.isMeshBasicMaterial || (mat.isMeshStandardMaterial && !mat.metalness && !mat.emissive.getHex()));
+    const key = line ? `o${m.userData.color}` : decal ? `d${mat.map.uuid}:${m.renderOrder}` : eye ? `e${mat.type}${mat.side}${m.userData.noRed ? 'n' : ''}:${m.renderOrder}` : painted ? `p${mat.side}${mat.userData.soft ? 's' : ''}${m.userData.noRed ? 'n' : ''}:${m.renderOrder}` /* noRed: 번쩍임이 묶음마다 한 값이라, 화나도 안 붉어지는 부품은 따로 */ : `${mat.id}:${m.renderOrder}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(m);
   });
@@ -591,7 +596,8 @@ export function batchRigid(root, skip, { paint = false, ownPaint = false } = {})
     const first = bones.length;
     bones.push(...list);
     const line = key[0] === 'o';
-    const painted = key[0] === 'p';
+    const eye = key[0] === 'e';
+    const painted = eye || key[0] === 'p';
     const T = line ? Math.max(...list.map((m) => m.userData.thickness)) : 0;
     const parts = list.map((m, b) => {
       const src = m.geometry;
@@ -620,18 +626,19 @@ export function batchRigid(root, skip, { paint = false, ownPaint = false } = {})
       return g;
     });
     const mat0 = list[0].material;
-    const own = painted && ownPaint ? paintMaterial(mat0.side, true, !!mat0.userData.soft).clone() : null; // 셰이더는 같아 새로 짓지 않는다
+    const own = eye && mat0.isMeshBasicMaterial ? new THREE.MeshBasicMaterial({ vertexColors: true, side: mat0.side }) : eye ? new THREE.MeshStandardMaterial({ vertexColors: true, side: mat0.side, roughness: list.reduce((a, m) => a + m.material.roughness, 0) / list.length }) : painted && ownPaint ? paintMaterial(mat0.side, true, !!mat0.userData.soft).clone() : null; // 셰이더는 같아 새로 짓지 않는다
     const mesh = new THREE.SkinnedMesh(mergeGeometries(parts),
       line ? outlineMaterial(T, list[0].userData.color, null, true) : own ?? (painted ? paintMaterial(mat0.side, true, !!mat0.userData.soft) : mat0.userData.skinTwin?.() ?? mat0));
     mesh.name = '묶음';
     mesh.renderOrder = list[0].renderOrder;
+    if (key[0] === 'd' && mesh.renderOrder > 0) mesh.renderOrder -= 0.5; // 묶음은 자리가 발밑이라 눈보다 뒤라는 보장이 없다: 흰자가 눈동자를 덮지 않게 먼저 그린다
     mesh.frustumCulled = false;
     mesh.raycast = () => {};
     mesh.userData.batched = mesh.userData.toon = mesh.userData.merged = true; // merged: 캐릭터가 동작을 바꿀 때마다 도는 mergeSkinned 가 다시 묶지 않게 (꼭짓점 색을 잃어 하얗게 된다)
     mesh.userData.anyShown = () => list.some(shown); // 조각이 하나라도 보이는지: 모두 숨었으면 그리지 않게 (plaza-monsters.js)
     mesh.userData.isOutline = !!list[0].userData.isOutline; // 이미 합쳐 둔 외곽선(두께 값 없음)도 외곽선이다: 외곽선 끄기가 통하게
     root.add(mesh);
-    if (own) glows.push([own, mat0]);
+    if (own?.emissive) glows.push([own, mat0]);
     for (const m of list) { m.userData.batched = true; m.layers.set(1); } // 카메라는 0번 층만 그린다
     out.push(mesh);
   }

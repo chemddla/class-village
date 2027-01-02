@@ -138,6 +138,7 @@ export function createNalgaekong({ fxParent = null, onDone = null, outlineScale 
     const geo = new THREE.SphereGeometry(0.0652, 12, 10, PI / 2 - a, a * 2, PI / 2 - b, b * 2)
       .rotateX(-Math.asin(d.y)).rotateY(Math.atan2(d.x, d.z)).scale(1, 0.95, 1);
     const m = add(geo, BLUSH, core, '눈');
+    m.userData.pack = true; // 양쪽을 한 번에 그린다 (toon.js batchRigid)
     m.castShadow = false;
   }
 

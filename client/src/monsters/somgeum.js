@@ -195,6 +195,8 @@ export function createSomgeum({ fxParent = null, onDone = null, outlineScale = 1
     hip.add(dimple);
     const dm = new THREE.Mesh(DIMPLE, DM); dm.userData.noOutline = true; dm.renderOrder = 1; dimple.add(dm);
     const dr = new THREE.Mesh(DIMPLE_RING, DR); dr.userData.noOutline = true; dr.renderOrder = 1; dimple.add(dr);
+    dm.userData.pack = dr.userData.pack = true; // 여섯 발 것을 한 번에 그린다 (toon.js batchRigid)
+    dr.renderOrder = 1.1; // 묶으면 그늘이 테 위에 그려질 수 있어 순서를 못 박는다
     legs.push({ ...L, s, hip, fem, knee, ank, dimple, front: L.name === '앞다리', mid: L.name === '가운뎃다리', rear: L.name === '뒷다리' });
   }
 
