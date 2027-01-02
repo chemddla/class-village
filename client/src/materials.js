@@ -492,6 +492,7 @@ function hullGeometry(geo) {
 }
 // sway: 흔들리는 나무 잎(swayToon)에 두를 때 true — 외곽선도 함께 흔들린다
 // bury: buryToon 에 두를 때 true — 외곽선도 함께 눈에 묻힌다
+export const TREE_LINE = { trunk: 0.015, leaf: 0.0125 }; // 나무 외곽선 굵기 (m): 줄기·밑동 · 잎
 export function addOutline(mesh, thickness = 0.035, { sway = false, bury = false } = {}) {
   if (!LINES.on) return mesh;
   const geo = hullGeometry(mesh.geometry);

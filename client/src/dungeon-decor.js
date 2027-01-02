@@ -3,7 +3,7 @@
 // (부딪힘은 없다: 큰 것은 빈터 바깥 숲 쪽에만, 다니는 길목 입구 앞은 비운다). 칸마다 한 덩어리로 합쳐 그린다 (dungeon.js buildSlot)
 import * as THREE from 'three';
 import { DG, DG_ZONES, DG_LINKS, DG_MOBS, DG_BOSS, DG_EXIT, DG_DEN, inDen, DG_CREEK, creekWave, creekHalf, dungeonBlocked } from '../../shared/dungeon.js';
-import { paint, stoneToon, skinToon, toon, swayToon, addOutline, windToon, instancedCells } from './materials.js';
+import { paint, stoneToon, skinToon, toon, swayToon, addOutline, TREE_LINE, windToon, instancedCells } from './materials.js';
 import { roundCanopy, oldTrunk, grained } from './trees.js';
 import { seasonLeaves } from './village.js';
 import { grassTuft, grassTint, bladed } from './grass.js';
@@ -245,12 +245,12 @@ export function* buildDecor(group, sx, openness, floorAt) {
     };
     const drip = [2.15, 1.7, 1.2, 0.7, 0.3, 0.06].map((y) => new THREE.Vector3(fx * (bark(y) + 0.03), y, fz * (bark(y) + 0.03)));
     const foot = bark(0.06) + 0.35;
-    group.add(addOutline(trunk, 0.03));
+    group.add(addOutline(trunk, TREE_LINE.trunk));
     const crown = new THREE.InstancedMesh(roundCanopy(31), seasonLeaves(swayToon(0xffffff, { vertexColors: true })), 1);
     crown.setMatrixAt(0, new THREE.Matrix4().makeScale(2.3, 2.2, 2.3).setPosition(sx + tx, 0.9, DG.z + tz));
     crown.setColorAt(0, new THREE.Color().setHSL(0.25, 0.52, 0.48));
     crown.frustumCulled = false; // 한 그루뿐이라 둥근 지평선만큼 내려간 자리를 따로 재지 않는다
-    group.add(addOutline(crown, 0.025, { sway: true }));
+    group.add(addOutline(crown, TREE_LINE.leaf, { sway: true }));
     put(new THREE.SphereGeometry(0.32, 10, 8).scale(1, 1.3, 0.5).rotateY(face), tx + fx * 0.72, 2.3, tz + fz * 0.72, 0x4a2e18); // 줄기 구멍
     put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(drip), 10, 0.12, 6), tx, 0, tz, 0xd99a34); // 줄기 겉면을 타고 흘러내린 꿀
     put(new THREE.CircleGeometry(0.42, 14).rotateX(-Math.PI / 2).scale(1.3, 1, 0.8), tx + fx * foot, 0.03, tz + fz * foot, 0xcf9a3e); // 뿌리 앞에 고인 꿀

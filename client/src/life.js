@@ -5,7 +5,7 @@ import { OASES } from '../../shared/desert.js';
 import { FISH_HOLES, FISH_HOLE_R } from '../../shared/mountain.js';
 import { SWAMP_MAP } from '../../shared/swamp.js';
 import { WORLD, TREES_DOWN, LIFE_SPOTS, RIVER_HALF_WIDTH, riverCenterZ, lakeDist, ANIM, waterNear, waterAt, BOB_AHEAD, inField, FIELD_POND, ROCKS_GONE, FLOWERS_GONE, MINE_REACH } from '../../shared/world.js';
-import { toon, swayToon, addOutline } from './materials.js';
+import { toon, swayToon, addOutline, TREE_LINE } from './materials.js';
 import { roundCanopy, trunkGeometry, seasonLeaves } from './village.js';
 import { grained } from './trees.js';
 
@@ -120,8 +120,8 @@ export function buildLifeSpots(scene) {
     const trunk = new THREE.Mesh(trunkGeometry().scale(0.85, 0.85, 0.85), grained(toon(0xc0905c, { vertexColors: true }), 'bark'));
     const leaves = new THREE.Mesh(roundCanopy().scale(0.85, 0.85, 0.85), seasonLeaves(swayToon(0x7fc456, { vertexColors: true })));
     o.add(trunk, leaves);
-    addOutline(trunk, 0.025);
-    addOutline(leaves, 0.025, { sway: true }); // 마을 나무처럼 잎이 살랑 흔들림
+    addOutline(trunk, TREE_LINE.trunk);
+    addOutline(leaves, TREE_LINE.leaf, { sway: true }); // 마을 나무처럼 잎이 살랑 흔들림
     g.add(o);
   }
   scene.add(g);

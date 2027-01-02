@@ -7,7 +7,7 @@ import { propParts, plantBushes } from './props.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createClouds } from './clouds.js';
 import { createWeather } from './weather.js';
-import { setObjSnow, toon, swayToon, hangToon, addOutline, CURVE, TIME } from './materials.js';
+import { setObjSnow, toon, swayToon, hangToon, addOutline, TREE_LINE, CURVE, TIME } from './materials.js';
 
 const $ = (id) => document.getElementById(id);
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, preserveDrawingBuffer: true });
@@ -56,14 +56,14 @@ function build() {
     const [name, leafOf, color, trunkOf, tc, sway] = KINDS[k];
     const tg = trunkOf?.(S.lod), g = new THREE.Group();
     if (!leafOf) {
-      g.add(addOutline(new THREE.Mesh(tg, name === '들판 그루터기' ? toon(tc, { vertexColors: true }) : grained(toon(tc, { vertexColors: true }), 'bark')), 0.03)); g.position.set(x, 0, z); g.rotation.y = yaw; stage.add(g);
+      g.add(addOutline(new THREE.Mesh(tg, name === '들판 그루터기' ? toon(tc, { vertexColors: true }) : grained(toon(tc, { vertexColors: true }), 'bark')), TREE_LINE.trunk)); g.position.set(x, 0, z); g.rotation.y = yaw; stage.add(g);
       return `${name} <small>${tris(tg)}</small>`;
     }
     const lg = leafOf(S.lod);
     const plain = (o) => (sway === 'hang' ? hangToon : swayToon)(0xffffff, { vertexColors: true, ...o }), pic = lg.userData.leaf ?? 'leaf';
     const lm = name === '야자나무' ? plain({ side: THREE.DoubleSide }) : name === '가시나무' || name === '풀숲' ? grained(plain(), pic) : seasonLeaves(plain(), pic); lm.color.copy(color);
     const L = new THREE.Mesh(lg, lm), R = tg && new THREE.Mesh(tg, name === '야자나무' ? toon(tc, { vertexColors: true }) : grained(toon(tc, { vertexColors: true }), 'bark'));
-    if (!S.lod) { if (name !== '야자나무') addOutline(L, 0.025, { sway: sway ?? true }); if (R) addOutline(R, 0.03); }
+    if (!S.lod) { if (name !== '야자나무') addOutline(L, TREE_LINE.leaf, { sway: sway ?? true }); if (R) addOutline(R, TREE_LINE.trunk); }
     g.add(L); if (R) g.add(R); g.position.set(x, 0, z); g.rotation.y = yaw; g.scale.setScalar(s);
     stage.add(g);
     return `${name} <small>${tris(lg)}${tg ? ` + ${tris(tg)}` : ''}</small>`;

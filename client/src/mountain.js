@@ -7,7 +7,7 @@ import {
   mountEdge, mountPathDist, mountZone, cliffZ, lakeIn, crevasseIn, driftIn,
 } from '../../shared/mountain.js';
 import { PORTALS, terrainH } from '../../shared/world.js';
-import { GLOWS, basic, toon, noSnow, swayToon, windToon, vertexColorToon, vertexColorToonMany, litToon, skinToon, stoneToon, stoneToonMany, addOutline, instancedCells, tiled, paint, cullMesh } from './materials.js';
+import { GLOWS, basic, toon, noSnow, swayToon, windToon, vertexColorToon, vertexColorToonMany, litToon, skinToon, stoneToon, stoneToonMany, addOutline, TREE_LINE, instancedCells, tiled, paint, cullMesh } from './materials.js';
 import { mergeStones, hasStone, shadeFacets, pebble, snowRock, stony } from './stones.js';
 import { mergeSkinned, wear, logGeometry, hewn, roofSlope } from './surface.js';
 import { snowGround, edgeLayer } from './village.js';
@@ -349,8 +349,8 @@ export function buildMount(scene, { low = false } = {}) {
     many(rocks.filter((o) => o.look === k), near, rockMat, (o) => [o.r, o.h], { tall: 10, lo: far, line: 0.012, tint: shade });
     many(cliffs.filter((o) => o.look === k), near, rockMat, (o) => [o.r, o.h * 1.8], { tall: 16, lo: far, line: 0.012, tint: shade }); // 절벽 줄: 땅이 이미 솟아 있어 바위는 턱만 덮는다
   }
-  many(birches, birchGeometry(), vertexColorToonMany, (o) => [o.s], { tall: 6, lo: birchGeometry(4) });
-  many(firs, firGeometry(), vertexColorToonMany, (o) => [o.s * 0.8], { tall: 6, lo: firGeometry(6) });
+  many(birches, birchGeometry(), vertexColorToonMany, (o) => [o.s], { tall: 6, lo: birchGeometry(4), line: TREE_LINE.trunk });
+  many(firs, firGeometry(), vertexColorToonMany, (o) => [o.s * 0.8], { tall: 6, lo: firGeometry(6), line: TREE_LINE.trunk });
   many(spikes, spikeGeometry(), vertexColorToonMany, (o) => [o.s], { tall: 4 });
   many(flags, flagGeometry(), swayToon(0xffffff, { vertexColors: true }), () => [1], { tall: 4, thin: () => {} });
   const thinned = [], bitMat = toon(0xffffff, { vertexColors: true }), dry = () => windToon(0xffffff, { vertexColors: true, bury: false }), bitWind = dry(), bitGrass = bladed(noSnow(dry())); // 눈 위로 나온 잔가지·마른 풀 (풀잎은 면이 하늘을 봐서 눈을 칠하면 새하얘진다)

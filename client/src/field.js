@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FIELD, FIELD_MAP, FIELD_POND, FIELD_MONSTERS, PORTALS, fieldEdge } from '../../shared/world.js';
 import { propMesh, plantBushes } from './props.js';
-import { toon, windToon, swayToon, hangToon, reedToon, noSnow, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, farLines, LOD_NEAR, LOD_FAR, LINES, cullMesh, farHidden } from './materials.js';
+import { toon, windToon, swayToon, hangToon, reedToon, noSnow, paint, vertexColorToon, addOutline, TREE_LINE, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, farLines, LOD_NEAR, LOD_FAR, LINES, cullMesh, farHidden } from './materials.js';
 import { grained, treeStretch, BIRCH_BARK } from './trees.js';
 import { grassTuft, grassTint, bladed } from './grass.js';
 import { padGeometry, lotusGeometry, daisyHead, daisyStem, natured } from './nature.js';
@@ -202,7 +202,7 @@ export function* treeSteps(group, list, kit = {}) {
   for (const here of order) {
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, here.length);
     here.forEach((t, i) => { trunks.setMatrixAt(i, pose(t)); trunks.setColorAt(i, col.set(trunkColor(t)).multiplyScalar(1 - (t.dark ?? 0) * 0.35)); });
-    group.add(addOutline(trunks, 0.03));
+    group.add(addOutline(trunks, TREE_LINE.trunk));
     cull(trunks, farTrunk);
     canopies.forEach((geo, k) => {
       const mine = here.filter((t) => t.look === k);
@@ -218,7 +218,7 @@ export function* treeSteps(group, list, kit = {}) {
         else col.setHSL(0.2 + h * 0.1 + (t.dark ?? 0) * 0.08, 0.52, (0.45 + h * 0.08) * dk);
         mesh.setColorAt(j, col);
       });
-      group.add(addOutline(mesh, 0.025, { sway: hang ? 'hang' : true }));
+      group.add(addOutline(mesh, TREE_LINE.leaf, { sway: hang ? 'hang' : true }));
       cull(mesh, farCanopies[k]);
     });
     yield;

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { dgGateOf } from '../../shared/world.js';
 import { DG, DG_SLOTS, DG_PATH, DG_LONG, DG_DIFFS, DUNGEONS, DG_KIND, dgOf, dgReach, dgZoneAt, dgMobLv, dgLvRange, dgEntryLv, dgFee, dgExitPortal, dgClearPortal, DG_OPEN, inDen, dgMudDepth } from '../../shared/dungeon.js';
-import { toon, noSnow, swayToon, paint, vertexColorToon, skinToon, stoneToon, addOutline, tiled, instancedCells } from './materials.js';
+import { toon, noSnow, swayToon, paint, vertexColorToon, skinToon, stoneToon, addOutline, TREE_LINE, tiled, instancedCells } from './materials.js';
 import { grained, treeStretch, bigStump, BIRCH_BARK } from './trees.js';
 import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, seasonLeaves, snowGround, edgeLayer, FAR_SEG } from './village.js';
 import { stoneGeometry, shadeFacets, mergeStones, hasStone } from './stones.js';
@@ -169,7 +169,7 @@ function buildTrees(group, sx, D) {
   const col = new THREE.Color();
   const pose = (t) => { const [w, h] = treeStretch(t); return m.compose(p.set(t.x, 0, t.z), q.setFromAxisAngle(Y, t.rot), sc.set(t.s * w, t.s * h, t.s * w)); };
   const trunkMat = grained(toon(0xffffff, { vertexColors: true }), 'bark'), trunkGeo = trunkGeometry();
-  instancedCells(group, list, (n) => addOutline(new THREE.InstancedMesh(trunkGeo, trunkMat, n), 0.03), (mesh, j, i) => { mesh.setMatrixAt(j, pose(list[i])); mesh.setColorAt(j, col.set(list[i].look === 2 ? BIRCH_BARK : 0xa67a4c)); }, { tall: 8, cell: 15, lo: [trunkGeometry(true), trunkGeometry(2)] });
+  instancedCells(group, list, (n) => addOutline(new THREE.InstancedMesh(trunkGeo, trunkMat, n), TREE_LINE.trunk), (mesh, j, i) => { mesh.setMatrixAt(j, pose(list[i])); mesh.setColorAt(j, col.set(list[i].look === 2 ? BIRCH_BARK : 0xa67a4c)); }, { tall: 8, cell: 15, lo: [trunkGeometry(true), trunkGeometry(2)] });
   const leafMat = seasonLeaves(swayToon(0xffffff, { vertexColors: true })); // 날씨 따라 벚꽃·단풍·눈 (들판·마을 나무와 같이)
   const pineMat = seasonLeaves(swayToon(0xffffff, { vertexColors: true }), 'needle');
   const { autumn, dark } = lookOf(D); // 단풍 든 참나무 비율 · 더 짙은 숲 (엄마곰의 굴)
@@ -181,7 +181,7 @@ function buildTrees(group, sx, D) {
   ];
   [roundCanopy(), pineCanopy(), ovalCanopy()].forEach((geo, k) => {
     const mine = list.filter((t) => t.look === k);
-    instancedCells(group, mine, (n) => addOutline(new THREE.InstancedMesh(geo, k === 1 ? pineMat : leafMat, n), 0.025, { sway: true }), (mesh, j, i) => {
+    instancedCells(group, mine, (n) => addOutline(new THREE.InstancedMesh(geo, k === 1 ? pineMat : leafMat, n), TREE_LINE.leaf, { sway: true }), (mesh, j, i) => {
       const t = mine[i];
       mesh.setMatrixAt(j, pose(t));
       const h = ((t.x * 7.1) % 1 + 1) % 1;
@@ -380,7 +380,7 @@ function buildStump(x, z, r) {
   const put = (geo, color) => parts.push(paint(geo, color));
   for (const a of [0.8, 2.9, 4.6]) put(new THREE.SphereGeometry(0.6, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.1, 0.5, 0.8).translate(r * 0.72, 0.95, 0).rotateY(a), 0x6f9a4e); // 이끼
   const m = addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.025);
-  m.add(addOutline(new THREE.Mesh(bigStump(r, 1.1), grained(toon(0xffffff, { vertexColors: true }), 'bark')), 0.025));
+  m.add(addOutline(new THREE.Mesh(bigStump(r, 1.1), grained(toon(0xffffff, { vertexColors: true }), 'bark')), TREE_LINE.trunk));
   m.position.set(x, 0, z);
   return m;
 }

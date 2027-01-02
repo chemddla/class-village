@@ -20,7 +20,7 @@ import { buildPortal } from './portal.js';
 import { drawFossil } from './fossil-art.js';
 import { tossedGeometry, tossedPet, slim, lowered, faceWarmer } from './ground-items.js';
 import {
-  LOD_NEAR, toon, windToon, swayToon, hangToon, reedToon, buryToon, noSnow, basic, paint, vertexColorToon, vertexColorToonMany, skinToon, addOutline, TIME, instancedCells, cullCells, cullMesh, tiled, gridGeometry, indexedNormals, curveDrop, TREE_TALL, CURVE, VIEW,
+  LOD_NEAR, toon, windToon, swayToon, hangToon, reedToon, buryToon, noSnow, basic, paint, vertexColorToon, vertexColorToonMany, skinToon, addOutline, TREE_LINE, TIME, instancedCells, cullCells, cullMesh, tiled, gridGeometry, indexedNormals, curveDrop, TREE_TALL, CURVE, VIEW,
   LINES,
 } from './materials.js';
 import { propMesh, plantBushes } from './props.js';
@@ -595,7 +595,7 @@ function buildTrees(group) {
   const trunkTint = new THREE.Color();
   const trunkAt = []; // 나무 번호 → 줄기 { mesh, j }
   const plain = WORLD.trees.map((_, i) => i).filter((i) => WORLD.trees[i].kind !== 8); // 야자나무 줄기는 아래에서 따로
-  const plainAt = instancedCells(group, plain.map((i) => WORLD.trees[i]), (n) => addOutline(new THREE.InstancedMesh(trunkGeo, trunkMat, n), 0.03),
+  const plainAt = instancedCells(group, plain.map((i) => WORLD.trees[i]), (n) => addOutline(new THREE.InstancedMesh(trunkGeo, trunkMat, n), TREE_LINE.trunk),
     (mesh, j, n) => {
       const i = plain[n];
       mesh.setMatrixAt(j, m.compose(base[i].pos, base[i].q, base[i].v));
@@ -606,7 +606,7 @@ function buildTrees(group) {
   {
     const list = kinds[6], mat = natured(swayToon(0xffffff, { vertexColors: true })), frondMat = natured(swayToon(0xffffff, { vertexColors: true, side: THREE.DoubleSide })), near = palmGeometry(), lo = palmGeometry(false);
     const put = (mesh, j, n) => mesh.setMatrixAt(j, m.compose(base[list[n].i].pos, base[list[n].i].q, s.setScalar(list[n].t.s)));
-    const stem = instancedCells(group, list.map((o) => o.t), (n) => addOutline(new THREE.InstancedMesh(near[0], mat, n), 0.03, { sway: true }), put, { tall: TREE_TALL, lo: lo[0] });
+    const stem = instancedCells(group, list.map((o) => o.t), (n) => addOutline(new THREE.InstancedMesh(near[0], mat, n), TREE_LINE.trunk, { sway: true }), put, { tall: TREE_TALL, lo: lo[0] });
     const leaf = instancedCells(group, list.map((o) => o.t), (n) => new THREE.InstancedMesh(near[1], frondMat, n), put, { tall: TREE_TALL, lo: lo[1] });
     list.forEach(({ i }, n) => {
       trunkAt[i] = stem[n];
@@ -651,7 +651,7 @@ function buildTrees(group) {
   [roundCanopy(), pineCanopy(), ovalCanopy(), null, willowCanopy(), deadCanopy(), null, thornCanopy(), ovalCanopy(), pineCanopy()].forEach((geo, k) => {
     const list = kinds[k];
     if (!geo || !list.length) return;
-    instancedCells(group, list.map((o) => o.t), (n) => addOutline(new THREE.InstancedMesh(geo, k === 1 ? pineMat : k === 4 ? hangMat : k === 9 ? snowPineMat : k >= 7 ? thornMat : leafMat, n), 0.025, { sway: k === 4 ? 'hang' : true }), (mesh, j, n) => {
+    instancedCells(group, list.map((o) => o.t), (n) => addOutline(new THREE.InstancedMesh(geo, k === 1 ? pineMat : k === 4 ? hangMat : k === 9 ? snowPineMat : k >= 7 ? thornMat : leafMat, n), TREE_LINE.leaf, { sway: k === 4 ? 'hang' : true }), (mesh, j, n) => {
       const { t, i } = list[n];
       const b = base[i];
       b.leaves = (mm) => { mesh.setMatrixAt(j, mm); mesh.instanceMatrix.needsUpdate = true; };
@@ -669,7 +669,7 @@ function buildTrees(group) {
     mesh.matrixAutoUpdate = false;
     mesh.matrix.compose(b.pos, b.q, s.setScalar(t.s));
     b.leaves = (mm) => { mesh.matrix.copy(mm); mesh.matrixWorldNeedsUpdate = true; };
-    group.add(addOutline(mesh, 0.025, { sway: true }), t.z, t.x);
+    group.add(addOutline(mesh, TREE_LINE.leaf, { sway: true }), t.z, t.x);
     fruitMeshes.set(i, mesh);
   }
 
@@ -736,7 +736,7 @@ function buildTrees(group) {
     mesh.quaternion.copy(b.q);
     mesh.scale.setScalar(b.s);
     mesh.geometry.computeBoundingSphere();
-    addOutline(mesh, 0.03);
+    addOutline(mesh, TREE_LINE.trunk);
     group.add(mesh, b.pos.z, b.pos.x);
     return mesh;
   };
@@ -748,7 +748,7 @@ function buildTrees(group) {
       if (!mesh || mesh.geometry === geo) return;
       mesh.geometry = geo;
       mesh.clear(); // 외곽선도 새 모양에 맞춰 다시 두른다
-      addOutline(mesh, 0.025, { sway: true });
+      addOutline(mesh, TREE_LINE.leaf, { sway: true });
     },
     shake(i, dx, dz, power = 1) { if (!down.has(i)) active.set(i, { t: 0, ax: new THREE.Vector3(dz, 0, -dx).normalize(), power }); },
     // 도끼로 다 베어 쓰러짐(on, a: 쓰러지는 방향 각) · 다시 자람(!on). fresh: 지금 막 일어난 일이면 움직임을 보여 준다
