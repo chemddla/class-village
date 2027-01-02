@@ -4,7 +4,7 @@
 // 땅에 입히는 셰이더와 발밑 동그라미 늘이기(footShadow)는 materials.js 에 있다. 끄는 법: ?sunshade=0
 // shortcut: 그림자는 땅(높이 0.6m 아래)에만 진다, 벽·캐릭터 몸에도 지게 하려면 높이까지 구워야 한다
 import * as THREE from 'three';
-import { SUN_SHADE, farHidden } from './materials.js';
+import { SUN_SHADE, farHidden, FOOT, footStand } from './materials.js';
 import { grainOf, leafKind } from './trees.js';
 
 const HALF = 48; // 그림 한 장이 덮는 땅: 내 둘레 ±이만큼(m)
@@ -173,26 +173,47 @@ export function createGroundShadow(renderer, scene) {
     p.matrixWorld.copy(o.matrixWorld);
     return p;
   }
-  function draw(to, objs, clear) {
+  function draw(to, objs, clear, eye = cam) {
     const was = renderer.getRenderTarget(), auto = renderer.autoClear;
     bake.children = objs; // 부모를 바꾸지 않고 그릴 것만 바꿔 끼운다
     renderer.autoClear = false;
     renderer.setRenderTarget(to);
     if (clear) { const a = renderer.getClearAlpha(); renderer.getClearColor(tint); renderer.setClearColor(0x000000, 0); renderer.clear(true, false, false); renderer.setClearColor(tint, a); }
-    renderer.render(bake, cam);
-    stats.calls += renderer.info.render.calls;
+    renderer.render(bake, eye);
+    if (eye === cam) stats.calls += renderer.info.render.calls;
     renderer.setRenderTarget(was);
     renderer.autoClear = auto;
   }
   const tint = new THREE.Color();
 
+  // 발밑 그림자 모으기 (materials.js footShadow): 지난 장면에 그려진 판들의 모양을 화면 절반 크기 그림에 그린다. 겹치면 진한 쪽만 남는다
+  let foot = null, feetOld = [];
+  const size = new THREE.Vector2();
+  FOOT.renderer = renderer;
+  function feet(camera) { // 그리기 바로 앞에서
+    const list = FOOT.seen;
+    FOOT.seen = feetOld; feetOld = list;
+    FOOT.seen.length = 0;
+    if (!raw) return; // 햇빛 그림자를 쓴 적이 없다 (가벼운 모드)
+    const first = !foot;
+    if (first) foot = new THREE.WebGLRenderTarget(1, 1, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthBuffer: false });
+    else if (SUN_SHADE.k.value <= 0) return;
+    renderer.getDrawingBufferSize(size);
+    FOOT.px.value.set(1 / size.x, 1 / size.y);
+    const half = size.x > 900 ? 0.5 : 1; // 해상도를 낮춘 화면에서는 그대로 (반으로 줄이면 뭉개진다)
+    foot.setSize(Math.ceil(size.x * half), Math.ceil(size.y * half));
+    FOOT.map.value = foot.texture;
+    draw(foot, first ? [footStand(true), footStand(false)] : list.filter((p) => !p.userData.of.userData.gone), true, camera); // 처음: 셰이더를 로딩 화면 뒤에서 미리 준비한다
+  }
+
   return {
-    stats,
+    stats, feet,
     get baking() { return !!queue; },
     // 가벼운 모드로 바뀔 때: 그림 세 장(그래픽 메모리 약 15MB)을 내려놓는다. 다시 켜면 update 가 새로 만든다
     free() {
-      for (const t of [raw, front, back]) t?.dispose();
-      raw = front = back = queue = job = null;
+      for (const t of [raw, front, back, foot]) t?.dispose();
+      raw = front = back = foot = queue = job = null;
+      FOOT.map.value = SUN_SHADE.none;
       has = false;
       rise = 0;
       SUN_SHADE.k.value = 0;

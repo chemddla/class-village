@@ -2,7 +2,7 @@
 // 앞이 +z. 몸·머리·다리·꼬리 네 가지 모양을 한 번만 만들어 돌려쓴다
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { paint, vertexColorToon, addOutline, blobGeometry, basic, footShadow } from './materials.js';
+import { paint, vertexColorToon, addOutline, blobGeometry, basic, footShadow, footMask } from './materials.js';
 import { addOutline as bodyOutline } from './villager/toon.js';
 
 const FUR = 0xd9a766, DARK = 0xb57f45, LIGHT = 0xf3dcae, CLOTH = 0xc8433a, TRIM = 0xf6c94c, TEAL = 0x2f8f8a, INK = 0x3a2a20;
@@ -75,6 +75,7 @@ export function makeCamel(ridden = false) {
   const legs = LEGS.map(([x, z]) => part(GEO.leg, x, HIP, z));
   core.add(body, head, tail);
   const shadow = new THREE.Mesh(blobGeometry, shadowMat(ridden));
+  if (ridden) footMask(shadow);
   shadow.scale.set(1.25, 1, 1.9);
   shadow.position.y = 0.025;
   group.add(core, ...legs, shadow);

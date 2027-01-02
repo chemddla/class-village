@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MOUNT_STOPS, RESTS, SLED, mstopSled, mstopNear, mstopBit, mstopOpen } from '../../shared/mountain.js';
-import { paint, vertexColorToon, skinToon, addOutline, blobGeometry, basic, footShadow, SUN_SHADE } from './materials.js';
+import { paint, vertexColorToon, skinToon, addOutline, blobGeometry, basic, footShadow, footMask, SUN_SHADE } from './materials.js';
 import { mergeSkinned } from './surface.js';
 import { addOutline as bodyOutline } from './villager/toon.js';
 import { makeLabel } from './label.js';
@@ -39,6 +39,7 @@ export function makeSled(ridden = false) {
   const group = new THREE.Group(), body = new THREE.Mesh(GEO.body, ridden ? GEO.mat : vertexColorToon);
   if (ridden) bodyOutline(body, 0.014); else addOutline(body, 0.014);
   const shadow = new THREE.Mesh(blobGeometry, ridden ? GEO.shade ??= footShadow(new THREE.MeshBasicMaterial({ color: 0x000000, ...SHADE })) : GEO.shadow ??= basic(0x000000, SHADE));
+  if (ridden) footMask(shadow);
   shadow.scale.set(0.9, 1, 1.6);
   shadow.position.y = 0.02;
   group.add(body, shadow);

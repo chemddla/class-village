@@ -14,7 +14,7 @@
 //   나침반 소라게 나침반 파도(tide: 바늘이 멈춘 쪽 반원) · 줄자 모래지렁이 줄자 뻗기(stretch: 5·10·15m 가운데 불러 준 만큼만)·솟구치기(dive) · 사막 보스는 정해진 체력에서 기믹(gimmick, bossgimmick.js)
 // 상태 이상 (onStatus): 늑대 우두머리·왕악어 물기 출혈 · 엄마곰 땅울림 기절 · 만년필 먹물 방울과 물감통 뿌리기 시야 가림 · 다람쥐 도토리 어질어질 · 왕두꺼비 독 안개 중독
 import * as THREE from 'three';
-import { curveDrop, blobGeometry, footShadow } from '../materials.js';
+import { curveDrop, blobGeometry, footShadow, footMask } from '../materials.js';
 import { outBack } from './forestkit.js';
 import { groundMark, shape, warning, warnMat, FAN_HALF } from './groundmark.js';
 import { LUMPS } from './poof.js';
@@ -403,7 +403,7 @@ export function createForestBoss(scene, { id = null, kind, lv, x: HX, z: HZ, are
   root.userData.batches = []; // main.js 가 거리에 따라 외곽선을 끄지 않게 비워 둔다: 큰 몸이라 멀리서도 선이 보인다
   // 카메라가 멀면 가벼운 모양으로 (main.js BOSS_CAM_LO): 보스는 거리에 상관없이 늘 고운 모양이라 물감통 대장 혼자 13만 삼각형(몸 5.6만 + 외곽선 7.7만)이었다 (2027-01-01)
   root.userData.lods = lodPairs(root);
-  const shadow = new THREE.Mesh(blobGeometry, SP.dust === 'snowpuff' ? SNOW_SHADOW : SP.dust ? SAND_SHADOW : SHADOW_MAT);
+  const shadow = footMask(new THREE.Mesh(blobGeometry, SP.dust === 'snowpuff' ? SNOW_SHADOW : SP.dust ? SAND_SHADOW : SHADOW_MAT));
   shadow.renderOrder = 1;
   shadow.position.y = 0.004 / (SCALE * SP.size);
   shadow.scale.setScalar((BODY_R * 1.25) / 0.45 / (SCALE * SP.size));

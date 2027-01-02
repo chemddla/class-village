@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { canvasTexture, anisoAt } from '../villager/textures.js';
 import { syncToon, batchRigid } from '../villager/toon.js';
-import { curveDrop, blobGeometry, footShadow } from '../materials.js';
+import { curveDrop, blobGeometry, footShadow, footMask } from '../materials.js';
 import { monsterStats, defCut } from '../../../shared/world.js';
 import { angerMark, angerPulse } from './anger.js';
 import { createMongdang } from './mongdang.js';
@@ -632,7 +632,7 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
   syncToon(root, true, OUTLINE_SCALE);
   batchRigid(root); // 재질이 같은 부품끼리 한 번에 그린다
   root.userData.batches = []; // 숲 보스와 같음: 멀리서도 외곽선을 끄지 않게 비워 둔다
-  const shadow = new THREE.Mesh(blobGeometry, SHADOW_MAT);
+  const shadow = footMask(new THREE.Mesh(blobGeometry, SHADOW_MAT));
   shadow.renderOrder = 1;
   shadow.position.y = 0.004;
   shadow.scale.set(3.1, 1, 1.5); // 필통은 옆으로 길다 (2.5 × 1.1m)

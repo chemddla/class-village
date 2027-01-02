@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { createHawk, FEATHERS } from './hawk.js';
 import { makeLabel } from './label.js';
-import { curveDrop, blobGeometry, footShadow } from './materials.js';
+import { curveDrop, blobGeometry, footShadow, footMask } from './materials.js';
 import { disposeTree } from './villager/textures.js';
 import { ICO } from './icons.js';
 import { SKILLS, HAWK_NAME, toCm, fromCm } from '../../shared/world.js';
@@ -31,7 +31,7 @@ function makeView(scene, coat, name) {
   const label = makeLabel(name, { size: 0.55 });
   label.position.y = LABEL_Y;
   g.add(label);
-  const shadow = new THREE.Mesh(blobGeometry, SHADOW);
+  const shadow = footMask(new THREE.Mesh(blobGeometry, SHADOW));
   shadow.renderOrder = 1;
   shadow.scale.set(0.5, 1, 0.4);
   scene.add(g, shadow);

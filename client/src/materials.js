@@ -766,34 +766,52 @@ if (glassK > 0.0) { // 유리에 비친 하늘: 비스듬한 빛줄기 둘 · �
 }
 
 // 발밑 그림자 재질. 햇빛 그림자가 있는 곳(SUN_SHADE.k > 0)에서는 동그라미를 없애고, 발끝에서 해 반대쪽으로 눕는 몸 모양을 그린다.
-// 햇빛 그림자가 꺼진 곳(다른 맵·건물 안·흐린 날·밤)에서는 전처럼 동그랗다. 그리는 것은 어느 쪽이든 판 하나뿐이라 그리기 횟수가 늘지 않는다
+// 햇빛 그림자가 꺼진 곳(다른 맵·건물 안·흐린 날·밤)에서는 전처럼 동그랗다. 눕는 그림자일 때만 판마다 한 번 더 그린다 (모양 모으기)
 // person: 사람 몸 (머리·몸통·치마·두 팔·두 다리. 뼈 자리는 footPose 가 넣고, 머리 윤곽·치마·다리 굵기는 그 캐릭터를 잰 것이다: shadow-shape.js) · 아니면 땅에 앉은 둥근 몸 (동물·몬스터)
 // 겹친 곳이 두 번 어두워지지 않게: 땅에 구운 그림자가 이미 어둡게 한 만큼은 빼고(색도 같게), 여럿이 겹치면 먼저 그린 것만 칠한다 (스텐실 2번 자리. 1번 자리는 구덩이가 쓴다)
+export const FOOT = { map: { value: noShade }, px: { value: new THREE.Vector2(1, 1) }, seen: [], mats: [], renderer: null }; // 발밑 그림자를 모은 그림 · 화면 한 점의 크기 · 그려진 판들 (ground-shadow.js feet)
+const FOOT_SOFT = 0.07; // 발밑 그림자 가장자리가 번지는 폭 (m, 안팎으로)
 // ground: 깔리는 땅의 밝기 (동그라미를 땅 색에 곱할 때 쓴다. 눈밭은 0.85)
-export function footShadow(mat, person = false, ground = 0.6) {
+// 그림자 모양은 여기서 바로 칠하지 않고, 화면 절반 크기의 그림(FOOT.map)에 모두 모아 가장 진한 값만 남긴 뒤(ground-shadow.js feet) 그것을 읽어 땅에 한 번 입힌다.
+// 바로 칠하면 가장자리가 흐린 그림자 둘이 겹친 곳에 밝은 틈이나 짙은 얼룩이 생긴다
+// mask: 그 그림에 모양을 그리는 재질을 만든다 (footMask)
+export function footShadow(mat, person = false, ground = 0.6, mask = false) {
+  if (!mask) mat.userData.person = person;
   // 땅 색에 곱해서 어둡게 한다: 검정을 덮어 칠하면 눈밭처럼 밝은 땅에서 구운 그림자(푸른빛)와 달리 잿빛이 됐다
   Object.assign(mat, { blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   Object.assign(mat, { stencilWrite: true, stencilRef: 2, stencilFuncMask: 2, stencilWriteMask: 2, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
+  if (mask) Object.assign(mat, { blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: null, blendDstAlpha: null, stencilWrite: false });
   const vary = person ? 'varying vec4 vFa, vFb, vFc, vFd, vFe, vFh;\nvarying float vFrow;' : 'varying vec4 vFa, vFb;';
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     if (person) shader.uniforms.uShapes = { value: SHAPES };
+    shader.uniforms.uFootMap = FOOT.map;
+    shader.uniforms.uFootPx = FOOT.px;
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <color_fragment>', '') // instanceColor 는 색이 아니라 머리 방향을 실어 나른다
       .replace('#include <common>', `#include <common>
 ${CLOUD_GLSL}
 uniform vec2 uSunLean;
-${vary}${person ? `
+uniform sampler2D uFootMap;
+uniform vec2 uFootPx;
+${vary}${person && mask ? `
 uniform sampler2D uShapes;
-float fHeadR(float a, float part) { // 머리 윤곽: 위에서 a(라디안)만큼 돈 쪽의 길이 · part: shadow-shape.js 의 네 벌
+vec2 fHeadR(float a, float part) { // 머리 윤곽: 위에서 a(라디안)만큼 돈 쪽의 길이(x)와 그 기울기(y) · part: shadow-shape.js 의 네 벌
   float i = fract(a / 6.2831853) * ${BINS}.0, j = floor(i);
-  ivec2 k = ivec2(mod(vec2(j, j + 1.0), ${BINS}.0) + part * ${BINS}.0);
+  ivec4 k = ivec4(mod(vec4(j + ${BINS - 1}.0, j, j + 1.0, j + 2.0), ${BINS}.0) + part * ${BINS}.0);
   int row = int(vFrow + 0.5);
-  return mix(texelFetch(uShapes, ivec2(k.x, row), 0).r, texelFetch(uShapes, ivec2(k.y, row), 0).r, i - j) * ${UNIT};
+  vec4 r = vec4(texelFetch(uShapes, ivec2(k.x, row), 0).r, texelFetch(uShapes, ivec2(k.y, row), 0).r, texelFetch(uShapes, ivec2(k.z, row), 0).r, texelFetch(uShapes, ivec2(k.w, row), 0).r) * ${UNIT};
+  return vec2(mix(r.y, r.z, i - j), mix(r.z - r.x, r.w - r.y, i - j) * ${(BINS / (4 * Math.PI)).toFixed(4)});
 }
-float fBump(vec2 p, float view, float core, float c) { // 튀어나온 것: 머리를 앞(view 0)·옆(1)으로 자른 면 위의 자리 p · c: 그 면이 해를 마주 보는 정도
-  float r = mix(core * 0.9, fHeadR(atan(p.x, p.y), view + 2.0), smoothstep(0.2, 0.5, abs(c))); // 면이 옆으로 서면 바늘처럼 가늘어지므로 스르르 집어넣는다
-  return r > core ? length(p) - vFh.w * r : 1.0;
+// 윤곽 r 까지의 거리: 가파른 곳(땋은 머리 옆)과 비스듬히 눕힌 면에서도 가장자리가 같은 폭으로 번지게 땅 위 거리로 고친다 · c·m: 면을 가로로 줄이고 기울인 정도 · l: 세로로 늘인 정도
+float fOut(vec2 p, vec2 r, float c, float m, float l) {
+  r *= vFh.w;
+  float n = max(length(p), 1e-3);
+  vec2 e = p / n, g = e - vec2(e.y, -e.x) * r.y / max(n, r.x);
+  return (n - r.x) / max(0.3, length(vec2((g.x - g.y * m) / c, g.y / l)));
+}
+float fBump(vec2 p, float view, float core, float c, float m, float l) { // 튀어나온 것: 머리를 앞(view 0)·옆(1)으로 자른 면 위의 자리 p · c: 그 면이 해를 마주 보는 정도
+  return fOut(p, mix(vec2(core * 0.9, 0.0), fHeadR(atan(p.x, p.y), view + 2.0), smoothstep(0.2, 0.5, abs(c))), c, m, l); // 면이 옆으로 서면 바늘처럼 가늘어지므로 스르르 집어넣는다
 }` : ''}
 varying vec4 vFo; // 발밑 자리(xz) · 동그라미 안의 자리 (테두리가 길이 1. 길이는 여기서 잰다: 꼭짓점에서 재어 이으면 판이 커졌을 때 어긋난다)
 float fRod(vec2 p, vec2 a, vec2 b, float r) { vec2 q = p - a, d = b - a; return length(q - d * clamp(dot(q, d) / max(dot(d, d), 1e-5), 0.0, 1.0)) - r; }`)
@@ -801,7 +819,7 @@ float fRod(vec2 p, vec2 a, vec2 b, float r) { vec2 q = p - a, d = b - a; return 
 float fOld = gl_FragColor.a * step(length(vFo.zw), 1.0) * (1.0 - smoothstep(0.02, 0.15, uSunK)); // 동그라미: 햇빛 그림자가 짙어지면 사라진다
 vec3 fOldC = gl_FragColor.rgb;
 float fNew = 0.0;
-if (uSunK > 0.0) {
+${mask ? `{
   vec2 fP = vCvWorld - vFo.xy;
   float fF = length(uSunLean);
   vec2 fD = fF > 0.001 ? uSunLean / fF : vec2(0.0, 1.0), fN = vec2(-fD.y, fD.x);
@@ -813,9 +831,10 @@ ${person ? `  // vFa: 머리·골반 · vFb: 두 발 · vFc: 두 손 · vFd: 가
   float fSide = dot(vFh.xy, fR), fFwd = dot(vFh.xy, fFo), fLen = vFh.z / vFh.w;
   vec2 fQ = vec2(dot(fH, vFh.xy), dot(fH, fUp) / fLen);
   float fAn = atan(fQ.x, fQ.y), fW2 = fSide * fSide, fCo = texelFetch(uShapes, ivec2(${NUM.core}, int(vFrow + 0.5)), 0).r * ${UNIT};
-  float d = length(fQ) - vFh.w * mix(fHeadR(fAn, 1.0), fHeadR(fAn, 0.0), fW2);
-  if (abs(fSide) > 0.2) d = min(d, fBump(vec2(fQ.x / fSide, fQ.y - fQ.x / fSide * dot(fR, fUp) / fLen), 0.0, fCo, fSide));
-  if (abs(fFwd) > 0.2) d = min(d, fBump(vec2(fQ.x / fFwd, fQ.y - fQ.x / fFwd * dot(fFo, fUp) / fLen), 1.0, fCo, fFwd));
+  float d = min(length(fQ) - vFh.w * fCo, fOut(fQ, mix(fHeadR(fAn, 1.0), fHeadR(fAn, 0.0), fW2), 1.0, 0.0, fLen));
+  float fMs = dot(fR, fUp) / fLen, fMf = dot(fFo, fUp) / fLen;
+  if (abs(fSide) > 0.2) d = min(d, fBump(vec2(fQ.x / fSide, fQ.y - fQ.x / fSide * fMs), 0.0, fCo, fSide, fMs, fLen));
+  if (abs(fFwd) > 0.2) d = min(d, fBump(vec2(fQ.x / fFwd, fQ.y - fQ.x / fFwd * fMf), 1.0, fCo, fFwd, fMf, fLen));
   float fBrim = texelFetch(uShapes, ivec2(${NUM.brimR}, int(vFrow + 0.5)), 0).r * ${UNIT}; // 모자 챙: 납작한 원판이라 그림자도 동그랗다
   if (fBrim > 0.0) d = min(d, length(fH - fUp * vFh.z * (texelFetch(uShapes, ivec2(${NUM.brimY}, int(vFrow + 0.5)), 0).r - 0.5) * ${UNIT}) - vFh.w * fBrim);
   float fBr = mix(0.128, 0.155, fW2); // 몸통은 옆에서 보면 얇다
@@ -835,13 +854,16 @@ ${person ? `  // vFa: 머리·골반 · vFb: 두 발 · vFc: 두 손 · vFd: 가
   float fA0 = (dot(fP, fD) - vFb.x * fF) / sqrt(1.0 + 2.0 * fF * fF); // 2.0: 몸이 너비보다 1.4배쯤 높다
   vec2 fQ = fD * fA0 + fN * dot(fP, fN);
   float d = (length(vec2(dot(fQ, vFa.xy), dot(fQ, vFa.zw))) - 1.0) * vFb.y;`}
+  // 가장자리: 땅에 구운 나무·건물 그림자가 번지는 폭만큼 부드럽게 (ground-shadow.js SOFT 의 둘레 7cm 평균). 작은 몸은 통째로 흐려지지 않게 폭을 줄인다
+  float fEdge = ${person ? FOOT_SOFT : `min(${FOOT_SOFT}, vFb.y * 0.3)`};
+  gl_FragColor = vec4(1.0 - smoothstep(-fEdge, fEdge, d));
+}` : `if (uSunK > 0.0) {
   float fK = 1.0 - cloudShade(vCvWorld) * 0.5, fE = 0.4 * fK; // 0.4: 구운 그림자가 땅을 어둡게 하는 정도 (addCurve 의 0.6, 0.68, 0.86)
   float fS = sunShade(vCvWorld) * fE;
-  // 가장자리는 조금만 옅게: 많이 옅으면 둘이 겹친 곳에 밝은 테두리가 남는다 (먼저 그린 것만 칠하므로)
-  fNew = max(0.0, (d < 0.0 ? mix(1.0, 0.85, smoothstep(-0.01, 0.0, d)) : 0.0) * fE * uSunK - fS) / (1.0 - fS);
+  fNew = max(0.0, texture2D(uFootMap, gl_FragCoord.xy * uFootPx).r * fE * uSunK - fS) / (1.0 - fS);
 }
 if (max(fOld, fNew) < 0.01) discard; // 빈 곳이 스텐실을 막지 않게
-gl_FragColor = fNew > fOld ? vec4(vec3(0.0, 0.2, 0.65) * fNew, fNew) : vec4(fOldC / ${ground.toFixed(2)} * fOld, fOld); // 땅 색 × (1 - 짙기 + 이 색). 0.2, 0.65: 땅에 구운 그림자의 0.68, 0.86 과 같아지는 값 · ground: 동그라미를 덮어 칠하던 때와 비슷해지게`);
+gl_FragColor = fNew > fOld ? vec4(vec3(0.0, 0.2, 0.65) * fNew, fNew) : vec4(fOldC / ${ground.toFixed(2)} * fOld, fOld); // 땅 색 × (1 - 짙기 + 이 색). 0.2, 0.65: 땅에 구운 그림자의 0.68, 0.86 과 같아지는 값 · ground: 동그라미를 덮어 칠하던 때와 비슷해지게`}`);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
 uniform vec2 uSunLean;
@@ -864,6 +886,7 @@ float footY(vec2 p) {
 vec2 fLay(vec3 p) { return p.xz + uSunLean * max(0.0, p.y)${person ? ' * max(1.0, 1.0 / max(length(uSunLean), 0.01))' : ''}; }`)
       .replace('#include <project_vertex>', `vec4 fW = modelMatrix * vec4(transformed.x, 0.0, transformed.z, 1.0);
 vec2 fC = modelMatrix[3].xz, fU = position.xz / 0.45;
+fU /= max(max(abs(fU.x), abs(fU.y)), 0.01); // 둥근 판을 네모에 가깝게: 길게 눕는 그림자의 머리 옆이 판 밖으로 나가 잘리지 않게
 float fX = length(modelMatrix[0].xyz), fZ = length(modelMatrix[2].xyz);
 vec2 fRt = normalize(modelMatrix[0].xz), fFw = normalize(modelMatrix[2].xz);
 if (uSunK > 0.0) { // 그림자가 다 들어갈 만큼 판을 키운다
@@ -886,13 +909,13 @@ ${person ? `  mat3 fM = mat3(vec3(fRt.x, 0.0, fRt.y), vec3(0.0, 1.0, 0.0), vec3(
   vec3 fDn = fM * (instanceMatrix[1].xyz + instanceMatrix[2].xyz) * 0.5 - fPel;
   vFe = vec4(fLay(fPel + fDn * min(1.0, fNum.z / max(length(fDn), 0.01))), fNum.y, fNum.x);
   vec2 fE0 = (vFb.xy + vFb.zw) * 0.5, fE1 = vFa.xy, fAx = fE1 - fE0;
-  float fHalf = length(fAx) * 0.5, fMore = max(0.7, fNum.w * length(vec2(1.0, vFh.z / fSc)) + 0.06);
+  float fHalf = length(fAx) * 0.5, fMore = max(0.7, fNum.w * length(vec2(1.0, vFh.z / fSc)) + 0.1);
   fAx = fHalf > 0.01 ? fAx / (fHalf * 2.0) : vec2(0.0, 1.0);
-  fW.xz = fC + (fE0 + fE1) * 0.5 + fAx * fU.y * (fHalf + fMore) + vec2(fAx.y, -fAx.x) * fU.x * max(0.7, fNum.w + 0.06);` : `  float fRx = fX * 0.45 * 0.85, fRz = fZ * 0.45 * 0.85, fBig = max(fRx, fRz), fHi = (fRx + fRz) * 0.7, fF = length(uSunLean);
+  fW.xz = fC + (fE0 + fE1) * 0.5 + fAx * fU.y * (fHalf + fMore) + vec2(fAx.y, -fAx.x) * fU.x * max(0.7, fNum.w + 0.1);` : `  float fRx = fX * 0.45 * 0.85, fRz = fZ * 0.45 * 0.85, fBig = max(fRx, fRz), fHi = (fRx + fRz) * 0.7, fF = length(uSunLean);
   vFa = vec4(fRt / fRx, fFw / fRz);
   vFb = vec4(fHi, min(fRx, fRz), 0.0, 0.0);
   vec2 fD = fF > 0.001 ? uSunLean / fF : vec2(0.0, 1.0);
-  fW.xz = fC + uSunLean * fHi * 0.5 + fD * fU.y * (fBig * 1.2 * sqrt(1.0 + 2.0 * fF * fF) + fHi * fF * 0.5) + vec2(fD.y, -fD.x) * fU.x * fBig * 1.4;`}
+  fW.xz = fC + uSunLean * fHi * 0.5 + fD * fU.y * (fBig * 1.35 * sqrt(1.0 + 2.0 * fF * fF) + fHi * fF * 0.5) + vec2(fD.y, -fD.x) * fU.x * fBig * 1.4;`}
   fW.y += footY(fW.xz) - footY(fC);
 }
 vec2 fOl = fW.xz - fC;
@@ -901,7 +924,7 @@ vCvWorld = fW.xz;
 vec4 mvPosition = viewMatrix * fW;
 gl_Position = projectionMatrix * mvPosition;`);
   };
-  mat.customProgramCacheKey = () => `foot-shadow${person ? '-person' : ''}-${ground}`;
+  mat.customProgramCacheKey = () => `foot-shadow${person ? '-person' : ''}${mask ? '-mask' : ''}-${ground}`;
   return mat;
 }
 // 사람 모양 그림자 판: 뼈 자리를 실어 나르는 칸(instanceMatrix 16칸 + 눕혀 둔 판이라 안 쓰는 세로축)이 필요해 하나짜리 묶음으로 만든다
@@ -911,9 +934,25 @@ export function personShadow(mat) {
   const row = takeShape(); // 이 캐릭터의 몸 윤곽이 적힌 줄
   m.userData.shape = row;
   m.instanceMatrix.array[15] = row;
-  m.addEventListener('dispose', () => freeShape(row));
+  m.addEventListener('dispose', () => { m.userData.gone = true; freeShape(row); });
   m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 3.5); // 눕는 그림자까지 들어가는 둘레
   m.matrixAutoUpdate = false;
+  return footMask(m);
+}
+// 발밑 그림자 판에 '모양을 그리는 짝'을 붙인다 (도형과 자리는 함께 쓴다). 화면에 그려진 판의 짝만 FOOT.seen 에 모여 다음 장면에 쓰인다
+export const footStand = (person) => { // person: 사람 모양인가
+  const mat = FOOT.mats[+person] ??= footShadow(new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false }), person, 0, true);
+  const p = person ? new THREE.InstancedMesh(blobGeometry, mat, 1) : new THREE.Mesh(blobGeometry, mat);
+  if (person) p.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3), 3);
+  p.frustumCulled = p.matrixAutoUpdate = p.matrixWorldAutoUpdate = false;
+  return p;
+};
+export function footMask(m) {
+  const p = footStand(m.material.userData.person);
+  p.matrixWorld = m.matrixWorld;
+  if (m.isInstancedMesh) { p.instanceMatrix = m.instanceMatrix; p.instanceColor = m.instanceColor; }
+  p.userData.of = m;
+  m.onBeforeRender = (renderer) => { if (uniforms.uSunK.value > 0 && renderer === FOOT.renderer) FOOT.seen.push(p); };
   return m;
 }
 const fInv = new THREE.Matrix4(), fV = new THREE.Vector3(), fRot = new THREE.Matrix3();

@@ -4,7 +4,7 @@
 // (서버가 따로 몬스터를 관리하지 않는 맛보기용. 가까이 다가가면 내 화면에서만 깜짝 놀란다)
 import { PLAZA, PLAZA_PAVED, WORLD, FIELD_MAP, monsterStats, defCut, STATUS } from '../../../shared/world.js';
 import * as THREE from 'three';
-import { curveDrop, blobGeometry, footShadow } from '../materials.js';
+import { curveDrop, blobGeometry, footShadow, footMask } from '../materials.js';
 import { createNalgaekong } from './nalgaekong.js';
 import { createMongdang } from './mongdang.js';
 import { createBanjjok } from './banjjok.js';
@@ -790,7 +790,7 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   mon.root.position.set(x, 0, z); // 첫 움직임 전에도 제자리로: (0, 0) 에 두면 들판에서 접속해 마을로 온 첫 장면에 58마리가 다 눈앞에 있는 줄 알고 한꺼번에 그렸다
   scene.add(mon.root);
   // 발밑 그림자: 몬스터와 함께 숨고 함께 돈다 (root 가 S배 커져 있으므로 그만큼 나눠서)
-  const shadow = new THREE.Mesh(blobGeometry, SAND_KINDS.has(kind) ? SAND_SHADOW : SNOW_KINDS.has(kind) ? SNOW_SHADOW : SHADOW_MAT);
+  const shadow = footMask(new THREE.Mesh(blobGeometry, SAND_KINDS.has(kind) ? SAND_SHADOW : SNOW_KINDS.has(kind) ? SNOW_SHADOW : SHADOW_MAT));
   shadow.name = '그림자';
   shadow.renderOrder = 1;
   shadow.position.y = 0.004 / S;

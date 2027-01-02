@@ -12164,7 +12164,7 @@ function frame() {
   // 로딩 화면이 덮은 동안에도 굽는다: 첫 굽기의 셰이더 준비가 들어온 뒤에 걸리지 않게
   groundShadow.update(realDt, sun, camTarget.x, camTarget.z, SUN_SHADE_ON === '0' || (LOW && SUN_SHADE_ON !== '1') || !sunShadeHere() || onRace || onArena || inRoom !== 0 ? 0 : weather.shine);
   // 로딩 화면이 덮은 동안에는 첫 장면과 걷기 직전 장면만 그린다: 안 보이는 장면을 매번 그리느라 셰이더 준비가 늦어졌다
-  if (!loading.isConnected || !firstDrawn || coverReady) renderer.render(scene, camera);
+  if (!loading.isConnected || !firstDrawn || coverReady) { groundShadow.feet(camera); renderer.render(scene, camera); }
   const rT1 = performance.now();
   if (!firstDrawn) {
     firstDrawn = true;
