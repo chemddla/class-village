@@ -174,6 +174,16 @@ export function createMongdang({ fxParent = null, onDone = null, outlineScale = 
   const puffGeo = new THREE.SphereGeometry(0.02, 14, 10);
   const dotGeo = new THREE.CylinderGeometry(0.005, 0.005, 0.0008, 10);
   const parts = [];
+  // 낙서 점: 6초 동안 남아 수십 개가 쌓이므로 한 메시로 한꺼번에 그린다 (점마다 따로 그려 한 마리에 그리기가 19번 늘었다)
+  const DOTS = 160;
+  const dots = new THREE.InstancedMesh(dotGeo, LEAD, DOTS);
+  dots.name = '낙서';
+  dots.castShadow = false;
+  dots.frustumCulled = false;
+  dots.userData.noOutline = true;
+  dots.count = 0;
+  dots.visible = false;
+  fx.add(dots);
   const tmp = new THREE.Vector3();
   const toFx = (v) => (fxParent ? v : root.worldToLocal(v));
   const k = () => (fxParent ? root.scale.x : 1);
@@ -217,9 +227,7 @@ export function createMongdang({ fxParent = null, onDone = null, outlineScale = 
     }
   }
   function scribbleDot() {
-    const m = add(dotGeo, LEAD, fx, '낙서');
-    m.castShadow = false;
-    m.userData.noOutline = true;
+    const m = new THREE.Object3D(); // 자리만 (그리기는 dots 가)
     m.position.copy(tipWorld());
     m.position.y = floorY() + 0.0004 * k();
     m.scale.setScalar(k());
@@ -262,6 +270,12 @@ export function createMongdang({ fxParent = null, onDone = null, outlineScale = 
         p.m.scale.set(k() * (r > 0.7 ? (1 - r) / 0.3 : 1), k(), k() * (r > 0.7 ? (1 - r) / 0.3 : 1));
       }
     }
+    if (!dots.count && !parts.length) return;
+    let n = 0;
+    for (const p of parts) if (p.kind === 'mark' && n < DOTS) { p.m.updateMatrix(); dots.setMatrixAt(n++, p.m.matrix); }
+    dots.count = n;
+    dots.visible = n > 0;
+    dots.instanceMatrix.needsUpdate = true;
   }
 
   // ── 동작 상태 ──

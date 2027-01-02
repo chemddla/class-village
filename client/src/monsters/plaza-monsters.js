@@ -4,7 +4,7 @@
 // (서버가 따로 몬스터를 관리하지 않는 맛보기용. 가까이 다가가면 내 화면에서만 깜짝 놀란다)
 import { PLAZA, PLAZA_PAVED, WORLD, FIELD_MAP, monsterStats, defCut, STATUS } from '../../../shared/world.js';
 import * as THREE from 'three';
-import { curveDrop, blobGeometry, footShadow, footMask } from '../materials.js';
+import { CURVE, curveDrop, blobGeometry, footShadow, footMask } from '../materials.js';
 import { createNalgaekong } from './nalgaekong.js';
 import { createMongdang } from './mongdang.js';
 import { createBanjjok } from './banjjok.js';
@@ -590,6 +590,7 @@ const TAU = Math.PI * 2;
 // 값을 하나하나 견줘 똑같을 때만 바꾸므로, 색·크기가 마리마다 다른 종류는 그대로 제 것을 쓴다. 함께 쓰는 모양은 치우지 않는다 (disposeTree 가 shared 를 건너뜀)
 const SHARED_GEOS = new Map(); // '종류:묶음 번호' → 지금까지 나온 모양들
 const NO_LOD = new Set(); // 가벼운 몸을 만들지 않는 종류. 고슴이(gosum)는 가시 끝이 뭉개져 덩어리처럼 보인다고 빼 두었다가 다시 넣었다 (2027-01-01): 나란히 놓고 보니 카메라 18m 에서 거의 같고 13m 에서 가시가 조금 성긴 정도였고, 늘 고운 몸(3.5만 삼각형)이 가벼운 몸(1.5만)의 두 배를 넘었다
+const FACE_FAR = 32; // 내게서 이보다 먼 몬스터는 눈·입·볼 그림을 안 그린다: 눈 하나가 점 두셋 크기인데 똑딱이·몽당연필은 얼굴만 그리기 5번이었다 (2027-01-02)
 const SHARE_MAX = 4; // 한 자리에 모아 둘 모양 수 (마리마다 다른 종류가 목록만 길게 늘리지 않게)
 const sameArr = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
 function sameGeo(a, b) {
@@ -751,7 +752,27 @@ export function createPlazaMonsters(scene, { id = null, x = PLAZA.x, z = PLAZA.z
   mon.root.scale.setScalar(S);
   // 부품을 재질마다 한 메시로 묶어 그리기 횟수를 줄인다 (묶은 메시는 스스로 화면 밖인지 못 가리므로 main 이 batches 를 숨긴다)
   syncToon(mon.root, true, OUTLINE_SCALE);
+  // 접은 날개(구구·짹짹이)는 처음에 숨어 있어 안 묶였다: 묶는 동안만 보이게 한다 (묶은 뒤에는 원래 부품의 보임을 따라간다)
+  const folded = [];
+  mon.root.traverse((o) => { if (o.isMesh && o.name === '접은날개' && !o.visible) { o.visible = true; folded.push(o); } });
   const batches = batchRigid(mon.root, null, { paint: true, ownPaint: true });
+  for (const o of folded) o.visible = false;
+  const packs = batches.slice(), faces = []; // faces: 몸에 붙인 작은 얼굴 그림 조각
+  mon.root.traverse((o) => {
+    if (!o.isMesh || o.isSkinnedMesh || !o.material.transparent || !o.material.map || o.material.depthWrite) return;
+    o.geometry.computeBoundingSphere();
+    if (o.geometry.boundingSphere.radius < 0.03) faces.push(o);
+  });
+  // 그리기 직전(보이기를 다 정한 뒤 자리를 셈할 때): 조각이 모두 숨은 묶음(날개를 접은 새의 편 날개 등)과 먼 몬스터의 얼굴을 뺀다.
+  // visible 은 동작과 main.js 가 쓰므로 그리는 층으로 가린다 (카메라는 0번 층만 그린다)
+  const placeAll = mon.root.updateMatrixWorld;
+  mon.root.updateMatrixWorld = function (force) {
+    if (this.visible) {
+      for (const b of packs) b.layers.set(b.userData.anyShown() ? 0 : 1);
+      if (faces.length) { const at = this.position, far = Math.hypot(at.x - CURVE.center.x, at.z - CURVE.center.y) > FACE_FAR ? 1 : 0; for (const o of faces) o.layers.set(far); }
+    }
+    placeAll.call(this, force);
+  };
   // 휘는 부품(하악냥 다리·꼬리, 새 몸통)과 그 외곽선은 묶이지 않지만 함께 넣는다: 빠져 있어서 먼 하악냥도 다리만 외곽선까지 고운 모양으로 그렸다
   mon.root.traverse((o) => { if (o.isSkinnedMesh && !o.userData.batched) batches.push(o); });
   mon.root.userData.batches = shareBatches(kind, batches); // paint: 재질이 하나뿐이라 따로 그려지던 부품(연필 몸통 등)도 색을 칠해 한 메시로

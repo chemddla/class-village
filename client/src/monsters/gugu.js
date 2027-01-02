@@ -18,6 +18,14 @@ function mesh(geo, m, parent, name = '부품') {
   parent.add(o);
   return o;
 }
+// 도형에 색 하나를 꼭짓점 색으로 칠한다: 색이 달라도 재질 하나를 함께 써서 batchRigid 가 한 메시로 묶게 (눈)
+export function tinted(geo, color) {
+  const c = new THREE.Color(color), col = new Float32Array(geo.attributes.position.count * 3);
+  for (let i = 0; i < col.length; i += 3) c.toArray(col, i);
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return geo;
+}
+const EYE = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32 });
 const ball = (r, n = 32) => new THREE.SphereGeometry(r, n, Math.round(n * 0.75));
 
 // 접은 날개 껍질: 몸통 겉면을 따라 옆구리~등 가장자리를 덮고, 엉덩이를 지나면 꽁지 위로 가늘게 모인다
@@ -356,8 +364,8 @@ export function makePigeon({ grey = '#a9b0bd', wingC = '#a5acb9', tipC = '#5d647
     const e = new THREE.Group();
     e.position.set(s * 0.0145, 0.004, 0.007);
     head.add(e);
-    if (eye === 'orange') mesh(ball(0.0055, 16).scale(1, 1, 0.5), mat('#ff7a1f', 0.35), e, '눈');
-    const p = mesh(ball(eye === 'orange' ? 0.0028 : 0.004, 12).scale(1, 1, 0.5), BLACK, e, '눈');
+    if (eye === 'orange') mesh(tinted(ball(0.0055, 16).scale(1, 1, 0.5), '#ff7a1f'), EYE, e, '눈');
+    const p = mesh(tinted(ball(eye === 'orange' ? 0.0028 : 0.004, 12).scale(1, 1, 0.5), BLACK.color), EYE, e, '눈');
     p.position.set(s * 0.0008, 0, 0.0025);
     e.rotation.y = s * 1.15; // 비둘기 눈은 옆을 본다
     return e;

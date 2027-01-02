@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { canvasTexture } from '../villager/textures.js';
 import { bump } from './haaknyang.js';
 import { angerMark, angerPulse } from './anger.js';
-import { makePigeon, STAND_Y, gease, gseg, poseSmoother, foldShellGeo, rayBody, rayPart, coneKeep } from './gugu.js';
+import { makePigeon, STAND_Y, gease, gseg, poseSmoother, foldShellGeo, rayBody, rayPart, coneKeep, tinted } from './gugu.js';
 import { syncToon } from '../villager/toon.js';
 
 const PI = Math.PI;
@@ -247,7 +247,7 @@ function fixNormals(P) {
 // 그 둘레의 동그라미 점들도 하나씩 겉면에 투영해 살짝(겹칠 만큼만) 띄운다. 까만 눈 + 반짝 점
 // 돌려주는 값: 눈 가운데에 놓인 묶음 둘 (깜빡일 때 위아래로 납작하게)
 const EYE_GEO = new Map();
-const EYE_MAT = new Map(); // 색|거칠기 → 재질
+const EYE_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, side: THREE.DoubleSide }); // 눈가·눈·반짝 점이 함께 쓴다 (색은 꼭짓점에): 그래야 batchRigid 가 눈 조각을 모두 한 메시로 묶는다 (짹짹이 하나에 눈만 그리기 3회였다)
 const EYE_REACH = 0.017; // 눈 가운데에서 눈가 그림 점까지 가장 먼 거리보다 넉넉히 (눈선 끝 0.0146): 이 안의 점은 눈 둘레 겉면만 남긴 몸에 쏜다 (gugu.js rayPart)
 function paintEyes(P, skin, shapeKey) {
   P.g.updateMatrixWorld(true);
@@ -280,7 +280,7 @@ function paintEyes(P, skin, shapeKey) {
     P.head.add(face);
     // 타원 (rx 가로·ry 세로, 가운데 dx·dy, 기울기 rot) 을 겉면에 투영해 lift 만큼 띄워 그림
     const disc = (rx, ry, dx, dy, lift, color, parent = grp, rot = 0) => {
-      const key = `${shapeKey}:${s}:${rx}:${ry}:${dx}:${dy}:${lift}:${rot}`;
+      const key = `${shapeKey}:${s}:${rx}:${ry}:${dx}:${dy}:${lift}:${rot}:${color}`;
       let geo = EYE_GEO.get(key);
       if (!geo) {
         const pos = [], idx = [], N = 24, RINGS = 4;
@@ -300,12 +300,9 @@ function paintEyes(P, skin, shapeKey) {
         geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
         geo.setIndex(idx);
         geo.computeVertexNormals();
-        EYE_GEO.set(key, geo);
+        EYE_GEO.set(key, tinted(geo, color));
       }
-      const rough = parent === grp ? 0.35 : 0.8;
-      const mk = `${color}|${rough}`; // 같은 색 재질은 함께 쓴다: 그래야 batchRigid 가 눈 조각들을 한 메시로 묶는다 (짹짹이 하나에 눈만 그리기 10회였다)
-      if (!EYE_MAT.has(mk)) EYE_MAT.set(mk, new THREE.MeshStandardMaterial({ color, roughness: rough, side: THREE.DoubleSide }));
-      const m = mesh(geo, EYE_MAT.get(mk), parent, '눈');
+      const m = mesh(geo, EYE_MAT, parent, '눈');
       m.castShadow = false;
       m.userData.noOutline = true;
       return m;
@@ -336,9 +333,10 @@ export function makeJjaek(look = {}) {
   // 등선을 주면 그 구간이 끝나는 뒷목에서 몸이 원래 모양으로 급히 돌아가 턱이 튀어나옴
   P.g.getObjectByName('몸').material.map = bodyTex();
   roundHead(P);
+  const AM = new THREE.MeshStandardMaterial({ roughness: 0.85, map: armTex() }), HM = new THREE.MeshStandardMaterial({ roughness: 0.85, map: handTex() }); // 양 날개가 함께 쓴다: 그래야 batchRigid 가 한 메시로 묶는다
   P.wings.forEach(([arm, , hand]) => {
-    arm.children.forEach((m) => { if (m.isMesh) m.material = new THREE.MeshStandardMaterial({ roughness: 0.85, map: armTex() }); });
-    hand.children.forEach((m) => { if (m.isMesh) m.material = new THREE.MeshStandardMaterial({ roughness: 0.85, map: handTex() }); });
+    arm.children.forEach((m) => { if (m.isMesh) m.material = AM; });
+    hand.children.forEach((m) => { if (m.isMesh) m.material = HM; });
   });
   P.g.getObjectByName('코').visible = false; // 비둘기 부리 위 흰 혹은 없음
   // 부리: 짧고 뭉툭한 씨앗 까는 부리 + 짹짹 벌리는 아랫부리

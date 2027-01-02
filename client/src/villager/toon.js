@@ -628,6 +628,7 @@ export function batchRigid(root, skip, { paint = false, ownPaint = false } = {})
     mesh.frustumCulled = false;
     mesh.raycast = () => {};
     mesh.userData.batched = mesh.userData.toon = mesh.userData.merged = true; // merged: 캐릭터가 동작을 바꿀 때마다 도는 mergeSkinned 가 다시 묶지 않게 (꼭짓점 색을 잃어 하얗게 된다)
+    mesh.userData.anyShown = () => list.some(shown); // 조각이 하나라도 보이는지: 모두 숨었으면 그리지 않게 (plaza-monsters.js)
     mesh.userData.isOutline = !!list[0].userData.isOutline; // 이미 합쳐 둔 외곽선(두께 값 없음)도 외곽선이다: 외곽선 끄기가 통하게
     root.add(mesh);
     if (own) glows.push([own, mat0]);
