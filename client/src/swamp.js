@@ -4,10 +4,12 @@
 import * as THREE from 'three';
 import { SWAMP, SWAMP_EDGE, SWAMP_MID, SWAMP_MAP, SWAMP_RINGS, SWAMP_ENTRY, SWAMP_NEST, NEST_WATER, SWAMP_POND, POND_WATER, swampEdge, swampDepth, swampPathDist, SWAMP_PATH_HALF, swampMudAt, inSwampRing } from '../../shared/swamp.js';
 import { PORTALS } from '../../shared/world.js';
-import { toon, noSnow, reedToon, basic, vertexColorToon, addOutline, instancedCells, tiled, paint } from './materials.js';
+import { toon, noSnow, reedToon, basic, vertexColorToonMany, skinToon, addOutline, instancedCells, tiled, paint } from './materials.js';
+import { mergeSkinned, logGeometry } from './surface.js';
 import { snowGround, edgeLayer, trailIn, willowCanopy, deadCanopy, swampTrunk } from './village.js';
 import { roundCanopy } from './trees.js';
 import { grassTuft, bladed } from './grass.js';
+import { padGeometry, lotusGeometry, natured } from './nature.js';
 import { instancedTrees } from './field.js';
 import { buildPortal } from './portal.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -160,15 +162,16 @@ function buildBridges() {
       const rot = Math.atan2(-Math.cos(b.a), Math.sin(b.a)); // 다리 길이 방향 = 입구에서 바깥쪽
       for (let k = 0; k * 0.5 < len; k++) { // 널판 (다리 길이 방향으로 0.5m 마다)
         const along = -len / 2 + 0.25 + k * 0.5;
-        put(new THREE.BoxGeometry(b.w, 0.12, 0.44).rotateY(rot).translate(cx - Math.cos(b.a) * along, 0.14 + (k % 2) * 0.02, cz + Math.sin(b.a) * along), k % 3 ? 0x9a7348 : 0x8a6540);
+        const r = Math.abs(Math.sin(k * 12.9 + b.a * 7.3)), wide = b.w - 0.06 + r * 0.2; // 널마다 길이와 놓인 각이 조금씩 다르다
+        put(new THREE.BoxGeometry(wide, 0.12, 0.45).rotateY(rot + (r - 0.5) * 0.05).translate(cx - Math.cos(b.a) * along, 0.14 + (k % 2) * 0.02, cz + Math.sin(b.a) * along), k % 3 ? 0x9a7348 : 0x8a6540);
       }
       for (const side of [-1, 1]) for (const end of [-1, 1]) { // 난간 기둥 넷
         const along = end * (len / 2 - 0.3), off = side * (b.w / 2 - 0.1);
-        put(new THREE.CylinderGeometry(0.08, 0.1, 1.1, 6).translate(cx - Math.cos(b.a) * along + Math.sin(b.a) * off, 0.55, cz + Math.sin(b.a) * along + Math.cos(b.a) * off), 0x6b4a2e);
+        parts.push(logGeometry(0.1, 1.15, 0x6b4a2e, { seed: side * 3 + end + b.a, seg: 7, end: 0xc9a06c }).translate(cx - Math.cos(b.a) * along + Math.sin(b.a) * off, 0.55, cz + Math.sin(b.a) * along + Math.cos(b.a) * off));
       }
     }
   }
-  return addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.02);
+  return addOutline(new THREE.Mesh(mergeSkinned(parts), skinToon), 0.02);
 }
 
 // 갈대 포기들 [{ x, z, s, rot, hue, light }] · 연잎들 [{ x, z, s, rot, bloom: 꽃봉오리 }] (연꽃 늪 던전도 쓴다)
@@ -184,15 +187,20 @@ export function putReeds(group, reeds, thin = (mesh) => mesh) {
 }
 export function putPads(group, pads) {
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), e = new THREE.Euler();
-  const padGeo = new THREE.CircleGeometry(0.5, 12, 0.3, Math.PI * 2 - 0.3).rotateX(-Math.PI / 2).translate(0, 0.04, 0);
-  instancedCells(group, pads, (n) => new THREE.InstancedMesh(padGeo, toon(0x5f9a48), n), (mesh, j, i) => {
+  const padGeo = padGeometry(0x5f9a48).scale(0.5, 0.5, 0.5).translate(0, 0.03, 0), padMat = natured(toon(0xffffff, { vertexColors: true })); // 잎맥은 재질이 그린다
+  instancedCells(group, pads, (n) => new THREE.InstancedMesh(padGeo, padMat, n), (mesh, j, i) => {
     const o = pads[i];
     mesh.setMatrixAt(j, m.compose(p.set(o.x, 0, o.z), q.setFromEuler(e.set(0, o.rot, 0)), s.setScalar(o.s)));
   }, { tall: 0 });
-  const buds = pads.filter((o) => o.bloom);
-  instancedCells(group, buds, (n) => new THREE.InstancedMesh(new THREE.ConeGeometry(0.14, 0.32, 6).translate(0, 0.2, 0), toon(0xf2a0c0), n), (mesh, j, i) => {
-    mesh.setMatrixAt(j, m.compose(p.set(buds[i].x, 0, buds[i].z), q.identity(), s.setScalar(1)));
-  }, { tall: 0 });
+  // 연꽃: 셋에 둘은 활짝, 하나는 봉오리
+  const flowers = pads.filter((o) => o.bloom);
+  for (const open of [1, 0]) {
+    const list = flowers.filter((_, i) => (i % 3 === 2 ? 0 : 1) === open), geo = lotusGeometry(0.26, 0xf2a0c0, open).translate(0, 0.05, 0);
+    instancedCells(group, list, (n) => new THREE.InstancedMesh(geo, vertexColorToonMany, n), (mesh, j, i) => {
+      const o = list[i];
+      mesh.setMatrixAt(j, m.compose(p.set(o.x + Math.cos(o.rot) * o.s * 0.3, 0, o.z + Math.sin(o.rot) * o.s * 0.3), q.setFromEuler(e.set(0, o.rot * 3, 0)), s.setScalar(0.85 + (o.rot % 1) * 0.4)));
+    }, { tall: 0 });
+  }
 }
 
 // 갈대 (물가·진흙물 둘레에 많음, 어귀일수록 누렇게) · 연잎 (깊은 물 위) · 안개 수렁의 도깨비불 (푸르스름한 빛, 천천히 떠다님)

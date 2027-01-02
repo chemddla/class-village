@@ -1,7 +1,8 @@
 // 모래시계 하나 (높이 1, 바닥이 y=0): 모래시계 굴의 큰 모래시계·발판(dungeon-traps.js) · 개미귀신 보스방 둘레(monsters/pitgimmick.js) · 개미귀신의 등(monsters/gaemi.js)이 같이 쓴다
 // mk(도형, 'wood'|'gold'|'glass'|'sand', 부모, 이름) → 메시: 재질은 부르는 쪽이 정한다 (땅의 소품은 둥근 지평선 재질, 몬스터는 몸 재질)
 import * as THREE from 'three';
-import { toon, noSnow, addOutline } from './materials.js';
+import { toon, noSnow, addOutline, paint } from './materials.js';
+import { mergeSkinned, surfaced, wear } from './surface.js';
 
 const V2 = (l) => l.map(([r, y]) => new THREE.Vector2(r, y));
 const lathe = (l, n = 24) => new THREE.LatheGeometry(V2(l), n);
@@ -38,10 +39,11 @@ export function createHourglass(mk) {
 // 땅에 놓는 소품용 (둥근 지평선 재질이라 y=0 에 두면 땅에 붙는다). 모래 색은 저마다 바꿀 수 있게 따로
 const M = {};
 export function propHourglass(size, sandColor = 0xf2c25a) {
-  M.wood ??= noSnow(toon(0x8a5a36)); M.gold ??= noSnow(toon(0xd9a548));
+  M.wood ??= surfaced(noSnow(toon(0xffffff, { vertexColors: true }))); M.gold ??= noSnow(toon(0xd9a548));
   M.glass ??= toon(0xdff4ff, { transparent: true, opacity: 0.28, depthWrite: false });
   const sand = noSnow(toon(sandColor));
   const H = createHourglass((geo, key, parent) => {
+    if (key === 'wood') geo = mergeSkinned([wear(paint(geo, 0x94623c), 'wood')]); // 위아래 나무판: 둥글게 켠 나이테
     const m = new THREE.Mesh(geo, key === 'sand' ? sand : M[key]);
     if (key === 'wood') addOutline(m, 0.02 / size);
     m.frustumCulled = false;

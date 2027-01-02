@@ -4,14 +4,14 @@
 // 야영지는 한 벌만 만들어 내가 있는 자리로 옮긴다 (여덟 자리가 같은 모양)
 import { ei } from './emoji-icons.js';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PORTAL } from '../../shared/world.js';
 import { itemName } from '../../shared/shop.js';
 import { itemSvg } from './item-icons.js';
 import {
   RUSH_PORTAL, RUSH, RUSH_PHASE, RUSH_BOSS, RUSH_MERC, RUSH_ASK, rushRound, rushRestClamp, RUSH_CAMP, RUSH_SLOTS, RUSH_REST, RUSH_CAVES, RUSH_FENCES, RUSH_EXIT, rushSlot, atRushExit,
 } from '../../shared/rush.js';
-import { paint, vertexColorToon, toon, addOutline } from './materials.js';
+import { paint, skinToon, toon, addOutline } from './materials.js';
+import { mergeSkinned, wear, logGeometry } from './surface.js';
 import { snowGround } from './village.js';
 import { buildPortal } from './portal.js';
 import { makeBox } from './dungeon.js';
@@ -28,8 +28,8 @@ function seeded(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-// 한 덩어리 도형 (여러 조각을 칠해서 합침)
-const solid = (parts, line = 0.02) => addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), line);
+// 한 덩어리 도형 (여러 조각을 칠해서 합침). 나무·돌에는 색을 보고 결을 입힌다 (surface.js)
+const solid = (parts, line = 0.02) => addOutline(new THREE.Mesh(mergeSkinned(parts), skinToon), line);
 // 걸을 수 있는 곳(빈터·쉼터) 가장자리까지의 거리: 안이면 음수 (자리 가운데에서 잰 값)
 const edge = (x, z) => Math.min(Math.hypot(x, z) - RUSH_CAMP.r, Math.hypot(x - RUSH_REST.dx, z - RUSH_REST.dz) - RUSH_REST.r);
 
@@ -101,8 +101,12 @@ function buildCamp() {
   for (const c of RUSH_CAVES) parts.push(...caveParts(c, false, rand));
   // 천막: 쉼터 북쪽·남쪽 바깥 (걸을 곳 밖이라 부딪힘은 둘레 벽이 맡는다)
   for (const [x, z, col] of [[-23.5, -7.6, 0xe9dcc0], [-23.5, 7.6, 0xd9e2c4]]) {
-    parts.push(paint(new THREE.ConeGeometry(2.3, 2.6, 4).rotateY(Math.PI / 4).translate(x, 1.3, z), col));
-    parts.push(paint(new THREE.CylinderGeometry(0.07, 0.07, 3.3, 5).translate(x, 1.65, z), 0x8a6a45));
+    const tent = new THREE.ConeGeometry(2.3, 2.6, 4, 2), tp = tent.attributes.position;
+    for (let i = 0; i < tp.count; i++) if (Math.abs(tp.getY(i)) < 0.01) tp.setXYZ(i, tp.getX(i) * 0.87, tp.getY(i), tp.getZ(i) * 0.87); // 천이 가운데로 살짝 처진다
+    tent.computeVertexNormals();
+    parts.push(wear(paint(tent.rotateY(Math.PI / 4).translate(x, 1.3, z), col), 'plaster'));
+    parts.push(wear(paint(new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-0.5, 0), new THREE.Vector2(0.5, 0), new THREE.Vector2(0, 1.5)])).rotateX(-0.56).rotateY(Math.PI / 2).translate(x + 1.67, 0.02, z), 0x4a3a30), null)); // 빈터를 바라보는 어두운 입구
+    parts.push(logGeometry(0.07, 3.3, 0x8a6a45, { seed: z, seg: 6 }).translate(x, 1.65, z));
     parts.push(paint(new THREE.BoxGeometry(0.75, 0.45, 0.04).translate(x + 0.42, 3.05, z), 0xd0594a)); // 깃발
   }
   // 모닥불: 쉼터와 빈터 사이 북쪽 구석
@@ -112,7 +116,11 @@ function buildCamp() {
   parts.push(paint(new THREE.ConeGeometry(0.3, 0.75, 6).translate(fx, 0.55, fz), 0xf2913a));
   parts.push(paint(new THREE.ConeGeometry(0.16, 0.45, 6).translate(fx + 0.05, 0.62, fz - 0.03), 0xf7d35a));
   // 나무 상자: 남쪽 천막 곁
-  for (const [x, z, s] of [[-19.8, 6.9, 0.75], [-20.7, 7.3, 0.55], [-19.9, 6.9, 0.45]]) parts.push(paint(new THREE.BoxGeometry(s, s, s).rotateY(x).translate(x, s / 2 + (s < 0.5 ? 0.75 : 0), z), 0xb98a58));
+  for (const [x, z, s] of [[-19.8, 6.9, 0.75], [-20.7, 7.3, 0.55], [-19.9, 6.9, 0.45]]) {
+    const y = s < 0.5 ? 0.75 : 0, crate = wear(new THREE.BoxGeometry(s, s, s), 'plank'); // 널로 짠 상자 · 위아래 테
+    crate.userData.lie = true;
+    parts.push(paint(crate.rotateY(x).translate(x, s / 2 + y, z), 0xb98a58), ...[0.05, s - 0.05].map((h) => paint(new THREE.BoxGeometry(s + 0.04, 0.09, s + 0.04).rotateY(x).translate(x, h + y, z), 0x7a5634)));
+  }
   // 바리케이드: 엇갈린 말뚝 두 쌍 + 가로대 (rot 쪽으로 뻗는다)
   for (const f of RUSH_FENCES) {
     const vx = Math.sin(f.rot), vz = Math.cos(f.rot);

@@ -1,43 +1,41 @@
 // 학급 기부함 (화면): 광장 북동쪽 나무 기부함 + 모인 돈 간판 · 기부함 창 (규칙은 shared/donate.js, 서버는 server/donate.js)
 import { ei } from './emoji-icons.js';
 import * as THREE from 'three';
-import { toon, basic, addOutline } from './materials.js';
+import { paint, skinToon, basic, addOutline } from './materials.js';
+import { mergeSkinned } from './surface.js';
 import { SHOP_REACH } from '../../shared/shop.js';
 import { DONATE, DONATE_GOAL, DONATE_STEPS, FEAST, feastOn, donateTop } from '../../shared/donate.js';
 import { fmtC } from './shop.js';
 import { fillTextEmoji } from './emoji-icons.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const paint = (geo, color) => { const m = new THREE.Mesh(geo, toon(color)); addOutline(m, 0.02); return m; };
 const mins = (ms) => Math.max(1, Math.ceil(ms / 60000));
 
 // 기부함: 받침 기둥 위 나무 상자 (윗면에 금빛 돈 구멍 · 앞에 빨간 하트) + 뒤에 세운 간판 (모인 돈 막대). 앞은 +z
 export function createDonateBox(scene) {
   const g = new THREE.Group();
   const WOOD = 0xb67a44, DARK = 0x7a4a26, GOLD = 0xe2b84a, RED = 0xe2574c;
-  const add = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
-  add(paint(new THREE.BoxGeometry(0.62, 0.08, 0.46), DARK), 0, 0.04, 0); // 받침
-  add(paint(new THREE.BoxGeometry(0.16, 0.5, 0.16), WOOD), 0, 0.33, 0); // 기둥
-  add(paint(new THREE.BoxGeometry(0.56, 0.42, 0.42), WOOD), 0, 0.79, 0); // 상자
-  add(paint(new THREE.BoxGeometry(0.6, 0.05, 0.46), DARK), 0, 1.02, 0); // 뚜껑 테두리
-  add(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.012, 0.05), toon(0x2a1a10)), 0, 1.05, 0.02); // 돈 구멍
-  add(paint(new THREE.BoxGeometry(0.32, 0.01, 0.1), GOLD), 0, 1.047, 0.02); // 구멍 둘레 금테
+  const body = [], flat = []; // 나무 몸(윤곽선 있음) · 얇게 붙은 것(윤곽선 없음): 저마다 한 덩어리로 합쳐 두 번에 그린다
+  const add = (geo, color, x, y, z, list = body) => list.push(paint(geo.translate(x, y, z), color));
+  add(new THREE.BoxGeometry(0.62, 0.08, 0.46), DARK, 0, 0.04, 0); // 받침
+  add(new THREE.BoxGeometry(0.16, 0.5, 0.16), WOOD, 0, 0.33, 0); // 기둥
+  add(new THREE.BoxGeometry(0.56, 0.42, 0.42), WOOD, 0, 0.79, 0); // 상자
+  add(new THREE.BoxGeometry(0.6, 0.05, 0.46), DARK, 0, 1.02, 0); // 뚜껑 테두리
+  add(new THREE.BoxGeometry(0.26, 0.012, 0.05), 0x2a1a10, 0, 1.05, 0.02, flat); // 돈 구멍
+  add(new THREE.BoxGeometry(0.32, 0.01, 0.1), GOLD, 0, 1.047, 0.02); // 구멍 둘레 금테
   // 앞 하트: 동그라미 둘 + 마름모
-  const heart = new THREE.Group();
-  for (const sx of [-1, 1]) { const c = new THREE.Mesh(new THREE.CircleGeometry(0.055, 16), toon(RED)); c.position.set(sx * 0.045, 0.03, 0); heart.add(c); }
-  const tip = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.11), toon(RED)); tip.rotation.z = Math.PI / 4; tip.position.set(0, -0.02, 0); heart.add(tip);
-  heart.position.set(0, 0.8, 0.212);
-  g.add(heart);
+  for (const sx of [-1, 1]) add(new THREE.CircleGeometry(0.055, 16), RED, sx * 0.045, 0.83, 0.214, flat);
+  add(new THREE.PlaneGeometry(0.11, 0.11).rotateZ(Math.PI / 4), RED, 0, 0.78, 0.214, flat);
   // 간판: 두 기둥 사이 판에 그림(canvas)을 붙인다 → set() 이 모인 돈을 다시 그린다
-  for (const sx of [-1, 1]) add(paint(new THREE.BoxGeometry(0.06, 1.5, 0.06), DARK), sx * 0.42, 0.75, -0.3); // 땅(0)부터 간판 위(1.5)까지
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.06, 1.5, 0.06), DARK, sx * 0.42, 0.75, -0.3); // 땅(0)부터 간판 위(1.5)까지
   const cv = document.createElement('canvas');
   cv.width = 256; cv.height = 128;
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const board = add(paint(new THREE.BoxGeometry(0.9, 0.45, 0.04), 0xf3e2b8), 0, 1.3, -0.3);
+  add(new THREE.BoxGeometry(0.9, 0.45, 0.04), 0xf3e2b8, 0, 1.3, -0.3);
   const face = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.43), basic(0xffffff, { map: tex })); // basic: 땅이 휘는 만큼 같이 휜다 (그냥 MeshBasicMaterial 이면 판만 떠 보인다)
-  face.position.set(0, 0, 0.021);
-  board.add(face);
+  face.position.set(0, 1.3, -0.279);
+  g.add(face, addOutline(new THREE.Mesh(mergeSkinned(body), skinToon), 0.02), new THREE.Mesh(mergeSkinned(flat), skinToon));
   const draw = (d) => {
     const x = cv.getContext('2d');
     x.fillStyle = '#f7ead0'; x.fillRect(0, 0, 256, 128);

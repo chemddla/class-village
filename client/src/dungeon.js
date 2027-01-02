@@ -5,11 +5,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { dgGateOf } from '../../shared/world.js';
 import { DG, DG_SLOTS, DG_PATH, DG_LONG, DG_DIFFS, DUNGEONS, DG_KIND, dgOf, dgReach, dgZoneAt, dgMobLv, dgLvRange, dgEntryLv, dgFee, dgExitPortal, dgClearPortal, DG_OPEN, inDen, dgMudDepth } from '../../shared/dungeon.js';
-import { toon, noSnow, swayToon, paint, vertexColorToon, addOutline, tiled, instancedCells } from './materials.js';
+import { toon, noSnow, swayToon, paint, vertexColorToon, skinToon, stoneToon, addOutline, tiled, instancedCells } from './materials.js';
 import { grained, treeStretch, bigStump, BIRCH_BARK } from './trees.js';
 import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, seasonLeaves, snowGround, edgeLayer, FAR_SEG } from './village.js';
+import { stoneGeometry, shadeFacets, mergeStones, hasStone } from './stones.js';
 import { buildDecor } from './dungeon-decor.js';
 import { bushMesh } from './props.js';
+import { mergeSkinned, logGeometry } from './surface.js';
 import { buildPortal } from './portal.js';
 import { swampTrees, putReeds, putPads, MUD, DEEP, DEEP_IN } from './swamp.js';
 import { buildRocks, buildStoneGate, buildRockBlock, buildIcePillar, buildCaveDecor, chasmIn } from './dungeon-cave.js';
@@ -169,8 +171,8 @@ function buildTrees(group, sx, D) {
   const trunkMat = grained(toon(0xffffff, { vertexColors: true }), 'bark'), trunkGeo = trunkGeometry();
   instancedCells(group, list, (n) => addOutline(new THREE.InstancedMesh(trunkGeo, trunkMat, n), 0.03), (mesh, j, i) => { mesh.setMatrixAt(j, pose(list[i])); mesh.setColorAt(j, col.set(list[i].look === 2 ? BIRCH_BARK : 0xa67a4c)); }, { tall: 8, cell: 15, lo: [trunkGeometry(true), trunkGeometry(2)] });
   const leafMat = seasonLeaves(swayToon(0xffffff, { vertexColors: true })); // 날씨 따라 벚꽃·단풍·눈 (들판·마을 나무와 같이)
-  const { autumn, dark } = lookOf(D); // 단풍 든 참나무 비율 · 더 짙은 숲 (엄마곰의 굴)
   const pineMat = seasonLeaves(swayToon(0xffffff, { vertexColors: true }), 'needle');
+  const { autumn, dark } = lookOf(D); // 단풍 든 참나무 비율 · 더 짙은 숲 (엄마곰의 굴)
   // 먼 칸은 거친 잎 (마을 나무와 같은 LOD: 둘레 숲 나무가 던전 장면 삼각형의 90%였다). 던전은 좁고 길어 칸을 15m 로 잘게 (30m 칸이면 보이는 칸이 거의 다 '가까운 칸')
   const far = [
     [roundCanopy(7, undefined, 3.1, FAR_SEG), roundCanopy(7, undefined, 3.1, [6, 4])],
@@ -197,7 +199,7 @@ function buildTrees(group, sx, D) {
 function buildForestDecor(group, sx, D, { cap, back, glow = false }) {
   const rand = seeded(7300 + D.id);
   const parts = [];
-  const put = (geo, color) => parts.push(paint(geo, color));
+  const put = (geo, color) => { paint(geo, color); parts.push(geo.userData.stone ? shadeFacets(geo, parts.length) : geo); };
   D.zones.forEach((zn, g) => {
     if (!g) return;
     for (let i = 0; i < 7 + g; i++) {
@@ -228,13 +230,13 @@ function buildForestDecor(group, sx, D, { cap, back, glow = false }) {
   if (back === 'cave') { // 보스방 뒤(북쪽) 엄마곰의 굴: 이끼 낀 바위 언덕 + 가운데 어두운 굴 입구
     for (let k = 0; k < 11; k++) {
       const a = -1.3 + (k / 10) * 2.6, r = 2.2 + rand() * 1.6;
-      put(new THREE.IcosahedronGeometry(r, 1).scale(1, 0.75, 0.9).translate(bx + Math.sin(a) * 4.6, r * 0.5, bz - 1.5 + Math.cos(a) * 1.2 - Math.abs(a) * 0.8), k % 3 ? 0x7d7a6e : 0x6c8a5a);
+      put(stoneGeometry(r * 1.08, k + 3, 0, 2).scale(1, 0.75, 0.9).translate(bx + Math.sin(a) * 4.6, r * 0.5, bz - 1.5 + Math.cos(a) * 1.2 - Math.abs(a) * 0.8), k % 3 ? 0x7d7a6e : 0x6c8a5a);
     }
-    put(new THREE.IcosahedronGeometry(3.4, 1).scale(1.3, 0.9, 0.9).translate(bx, 2.6, bz - 2.2), 0x75725f);
+    put(stoneGeometry(3.7, 2, 0, 2).scale(1.3, 0.9, 0.9).translate(bx, 2.6, bz - 2.2), 0x75725f);
     put(new THREE.CircleGeometry(1.7, 18, 0, Math.PI).scale(1, 1.15, 1).translate(bx, 0.02, bz + 0.6), 0x1f1812); // 어두운 굴 입구 (반원)
     put(new THREE.PlaneGeometry(3.4, 0.4).rotateX(-Math.PI / 2).translate(bx, 0.03, bz + 0.6), 0x2b2119);
   }
-  const mesh = addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.02);
+  const mesh = addOutline(new THREE.Mesh(...(hasStone(parts) ? [mergeStones(parts), stoneToon] : [mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon])), 0.02);
   group.add(mesh);
   if (glow) { // 반딧불: 빈터 위를 떠다니는 노란 빛 알갱이 (그림자·외곽선 없이 밝게)
     const pts = [];
@@ -303,11 +305,11 @@ function buildBridge(L, sx, lily, group) {
     parts.push(paint(new THREE.CylinderGeometry(L.half + 0.1, L.half, 0.1, 18, 1, false, k * 2.4, Math.PI * 2 - 0.3).translate(x, 0.05 + (k % 2) * 0.03, z), k % 2 ? 0x6fae52 : 0x5f9a48));
     if (k % 3 === 1) parts.push(paint(new THREE.SphereGeometry(0.3, 8, 6).scale(1, 1.3, 1).translate((k % 2 ? 1 : -1) * (L.half + 0.35), 0.35, z), 0xf4a6c4)); // 길가 연꽃 봉오리
   } else {
-    for (let z = -len / 2 + 0.25, k = 0; z < len / 2; z += 0.5, k++) parts.push(paint(new THREE.BoxGeometry(L.half * 2, 0.12, 0.44).translate(0, 0.13 + (k % 2) * 0.02, z), k % 3 ? 0x9a7348 : 0x8a6540));
-    for (const x of [-1, 1]) for (const z of [-1, 1]) posts.push(paint(new THREE.CylinderGeometry(0.1, 0.13, 1.2, 7).translate(x * (L.half + 0.1), 0.6, z * (len / 2 - 0.3)), 0x6b4a2e));
+    for (let z = -len / 2 + 0.25, k = 0; z < len / 2; z += 0.5, k++) { const r = Math.abs(Math.sin(k * 7.7)); parts.push(paint(new THREE.BoxGeometry(L.half * 2 - 0.12 + r * 0.24, 0.12, 0.45).rotateY((r - 0.5) * 0.06).translate((r - 0.5) * 0.1, 0.13 + (k % 2) * 0.02, z), k % 3 ? 0x9a7348 : 0x8a6540)); } // 널마다 길이와 놓인 각이 조금씩 다르다
+    for (const x of [-1, 1]) for (const z of [-1, 1]) posts.push(logGeometry(0.12, 1.2, 0x7a5634, { seed: x * 2 + z, seg: 7 }).translate(x * (L.half + 0.1), 0.6, z * (len / 2 - 0.3)));
   }
   const place = (list) => {
-    const m = addOutline(new THREE.Mesh(mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.02);
+    const m = addOutline(new THREE.Mesh(mergeSkinned(list), skinToon), 0.02);
     m.traverse((o) => { o.frustumCulled = false; }); // 길어서(41m) 둥근 지평선만큼 내려가면 둘레 공이 어긋난다
     m.position.set(sx + L.gx, 0, DG.z + L.gz);
     m.rotation.y = L.rot;
@@ -359,15 +361,14 @@ function buildLog(L, sx) {
   const parts = [];
   const put = (geo, color) => parts.push(paint(geo, color));
   const span = 2 * DG_PATH + 3;
-  put(new THREE.CylinderGeometry(0.75, 0.95, span, 12).rotateZ(Math.PI / 2).translate(0, 0.8, 0), 0x6b4a2e);
-  put(new THREE.CylinderGeometry(0.7, 0.7, 0.06, 12).rotateZ(Math.PI / 2).translate(-span / 2 - 0.02, 0.8, 0), 0xc79a62); // 부러진 단면
+  parts.push(logGeometry(0.85, span, 0x74512f, { seed: 3, seg: 12, taper: 0.9, end: 0xc79a62 }).rotateZ(Math.PI / 2).translate(0, 0.8, 0)); // 양 끝은 부러진 단면
   for (let i = 0; i < 6; i++) { // 뽑힌 뿌리
     const a = (i / 6) * Math.PI * 2;
-    put(new THREE.ConeGeometry(0.2, 1.5, 6).rotateX(a).translate(span / 2, 0.9 + Math.cos(a) * 0.9, Math.sin(a) * 0.9), 0x5e4027);
+    put(new THREE.ConeGeometry(0.2, 1.5, 6).rotateX(a).translate(span / 2, 0.9 + Math.cos(a) * 0.9, Math.sin(a) * 0.9), 0x6a4a2c);
   }
-  for (const [x, a] of [[-1.6, 0.5], [0.4, -0.4], [1.7, 0.7]]) put(new THREE.CylinderGeometry(0.1, 0.2, 1.4, 6).translate(0, 0.7, 0).rotateX(a).translate(x, 1.3, 0), 0x5e4027); // 부러진 가지
+  for (const [x, a] of [[-1.6, 0.5], [0.4, -0.4], [1.7, 0.7]]) put(new THREE.CylinderGeometry(0.1, 0.2, 1.4, 6).translate(0, 0.7, 0).rotateX(a).translate(x, 1.3, 0), 0x6a4a2c); // 부러진 가지
   for (const x of [-1.9, -0.4, 1.3]) put(new THREE.SphereGeometry(0.62, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.2, 0.45, 0.9).translate(x, 1.4, 0), 0x6f9a4e); // 이끼
-  const m = addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.025);
+  const m = addOutline(new THREE.Mesh(mergeSkinned(parts), skinToon), 0.025);
   m.position.set(sx + L.gx, 0, DG.z + L.gz);
   m.rotation.y = L.rot;
   return m;
@@ -379,8 +380,8 @@ function buildStump(x, z, r) {
   const put = (geo, color) => parts.push(paint(geo, color));
   for (const a of [0.8, 2.9, 4.6]) put(new THREE.SphereGeometry(0.6, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.1, 0.5, 0.8).translate(r * 0.72, 0.95, 0).rotateY(a), 0x6f9a4e); // 이끼
   const m = addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.025);
-  m.position.set(x, 0, z);
   m.add(addOutline(new THREE.Mesh(bigStump(r, 1.1), grained(toon(0xffffff, { vertexColors: true }), 'bark')), 0.025));
+  m.position.set(x, 0, z);
   return m;
 }
 

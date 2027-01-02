@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MOUNT_STOPS, RESTS, SLED, mstopSled, mstopNear, mstopBit, mstopOpen } from '../../shared/mountain.js';
-import { paint, vertexColorToon, addOutline, blobGeometry, basic } from './materials.js';
+import { paint, vertexColorToon, skinToon, addOutline, blobGeometry, basic } from './materials.js';
+import { mergeSkinned } from './surface.js';
 import { addOutline as bodyOutline } from './villager/toon.js';
 import { makeLabel } from './label.js';
 
@@ -73,14 +74,14 @@ function signGeometry() {
     for (const k of [-0.1, 0.3]) parts.push([new THREE.BoxGeometry(0.2, 0.035, 0.02).translate(dir * (k + 0.02), y, 0.125), WOOD_D]); // 새긴 글자처럼 보이는 줄
     parts.push([new THREE.SphereGeometry(0.3, 10, 6).scale(1.5, 0.18, 0.22).translate(dir * 0.16, y + 0.14, 0.08), SNOW]); // 널 위에 쌓인 눈
   }
-  return merge(parts);
+  return mergeSkinned(parts.map(([g, c]) => paint(g, c))); // 나뭇결은 색을 보고 고른다 (surface.js)
 }
 
 export function buildMountStops(group) {
   const labels = [], geo = signGeometry();
   const name = (text, x, y, z) => { const l = makeLabel(text, { bg: 'rgba(240,248,255,0.92)', size: 0.8 }); l.userData.base = new THREE.Vector3(x, y, z); group.add(l); labels.push(l); };
   for (const s of MOUNT_STOPS) {
-    const m = addOutline(new THREE.Mesh(geo, vertexColorToon), 0.02);
+    const m = addOutline(new THREE.Mesh(geo, skinToon), 0.02);
     m.position.set(s.x, 0, s.z);
     group.add(m);
     name(`${s.name} 이정표`, s.x, 3.15, s.z);

@@ -4,11 +4,11 @@ import { FOREST_SPRINGS } from '../../shared/forest.js';
 import { OASES } from '../../shared/desert.js';
 import { FISH_HOLES, FISH_HOLE_R } from '../../shared/mountain.js';
 import { SWAMP_MAP } from '../../shared/swamp.js';
-import { WORLD, TREES_DOWN, LIFE_SPOTS, RIVER_HALF_WIDTH, riverCenterZ, ANIM, waterNear, waterAt, BOB_AHEAD, inField, FIELD_POND, ROCKS_GONE, FLOWERS_GONE, MINE_REACH } from '../../shared/world.js';
+import { WORLD, TREES_DOWN, LIFE_SPOTS, RIVER_HALF_WIDTH, riverCenterZ, lakeDist, ANIM, waterNear, waterAt, BOB_AHEAD, inField, FIELD_POND, ROCKS_GONE, FLOWERS_GONE, MINE_REACH } from '../../shared/world.js';
 import { toon, swayToon, addOutline } from './materials.js';
 import { roundCanopy, trunkGeometry, seasonLeaves } from './village.js';
-
 import { grained } from './trees.js';
+
 const REACH = 1.8; // 대상까지 이만큼 안이면 가능 (m)
 // 도구 → 동작, 대상 이름(안내 문구용)
 export const LIFE = {
@@ -77,7 +77,7 @@ export function findTarget(tool, x, z, spots) {
     else if (where === 'ice') { const h = FISH_HOLES.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a)); near(h.x, h.z, FISH_HOLE_R); } // 설산 얼음 구멍
     else if (where === 'swamp') { const p = SWAMP_MAP.pools.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) - b.r < Math.hypot(a.x - x, a.z - z) - a.r ? b : a)); near(p.x, p.z, p.r); } // 안개 늪 웅덩이
     else if (where === 'river' && inField(x, z)) near(FIELD_POND.x, FIELD_POND.z, FIELD_POND.r); // 들판 연못
-    else if (where === 'river') near(x, riverCenterZ(x), RIVER_HALF_WIDTH);
+    else if (where === 'river') near(x, z, -Math.min(Math.abs(z - riverCenterZ(x)) - RIVER_HALF_WIDTH, lakeDist(x, z))); // 강과 호수 가운데 가까운 물가까지
     else if (where === 'sea') near(x, z, -0.1); // 바닷가: 예전처럼 거리 0.1m 로 셈 (방향은 아래에서 정함)
     // 찌가 실제로 물에 떨어지는 방향들의 한가운데를 보고 던진다 (해안선이 구불구불해서 섬 바깥쪽이 모래일 수 있다)
     if (best) {

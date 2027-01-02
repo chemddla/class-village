@@ -1,9 +1,9 @@
 // 사막 이정표와 서 있는 낙타 (자리·규칙 shared/desert.js STOPS, 서버 server/oasis.js)
 // 이정표: 가 본 오아시스와 입구 사이를 바로 오간다 · 낙타: 타면 달리기의 1.6배 (타고 있는 모습은 character.js)
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { STOPS, OASES, CAMEL, stopCamel, stopNear, stopBit, stopOpen } from '../../shared/desert.js';
-import { paint, vertexColorToon, addOutline } from './materials.js';
+import { paint, skinToon, addOutline } from './materials.js';
+import { mergeSkinned } from './surface.js';
 import { makeLabel } from './label.js';
 import { makeCamel } from './camel.js';
 
@@ -24,7 +24,7 @@ function signGeometry() {
   for (const [y, dir] of [[1.72, 1], [1.4, -1], [1.08, 1]]) for (const k of [-0.1, 0.3]) parts.push([new THREE.BoxGeometry(0.2, 0.035, 0.02).translate(dir * (k + 0.02), y, 0.125), WOOD_D]); // 새긴 글자처럼 보이는 줄
   for (let i = 0; i < 5; i++) { const a = i * 1.257; parts.push([new THREE.SphereGeometry(0.2, 8, 6).scale(1.5, 0.22, 0.5).translate(0.26, 0, 0).rotateZ(-0.35).rotateY(a).translate(0, 2.16, 0), LEAF]); }
   for (let i = 0; i < 6; i++) { const a = i * 1.047; parts.push([new THREE.DodecahedronGeometry(0.17 + (i % 3) * 0.03).scale(1, 0.75, 1).translate(Math.cos(a) * 0.2, 0.09, Math.sin(a) * 0.2), i % 2 ? 0xcdb78c : 0xb99f72]); }
-  return mergeGeometries(parts.map(([g, c]) => paint(g.index ? g.toNonIndexed() : g, c)));
+  return mergeSkinned(parts.map(([g, c]) => paint(g, c))); // 나무·돌 결은 색을 보고 고른다 (surface.js)
 }
 
 export function buildStops(group) {
@@ -32,7 +32,7 @@ export function buildStops(group) {
   const name = (text, x, y, z) => { const l = makeLabel(text, { bg: 'rgba(255,246,220,0.92)', size: 0.8 }); l.userData.base = new THREE.Vector3(x, y, z); group.add(l); labels.push(l); };
   for (const s of STOPS) {
     if (s.sign) {
-      const m = addOutline(new THREE.Mesh(geo, vertexColorToon), 0.02);
+      const m = addOutline(new THREE.Mesh(geo, skinToon), 0.02);
       m.position.set(s.x, 0, s.z);
       group.add(m);
       name(`${s.name} 이정표`, s.x, 2.95, s.z);

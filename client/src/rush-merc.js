@@ -1,7 +1,7 @@
 // 몬스터 러시의 고양이 용병 (화면): 야영지에서 학생들과 함께 싸우는 용병 한 마리 (규칙은 shared/rush.js RUSH_MERC · 서버는 server/rush.js)
 // 사냥터의 동료 용병(client/src/mercs.js)과 다른 점: 학생이 때리지 않은 몬스터도 가장 가까운 것부터 친다 · 다치지 않고 몬스터가 노리지 않는다 · 직업 스킬은 안 쓴다
 // 화면마다 제 고양이를 움직이고, 한 대가 들어가는 순간 서버에 알린다('rushAid'). 서버가 간격을 지켜 모두에게 피해를 전한다 (monHit 의 'merc:번호:보낸 학생')
-// 멀리서 쏘는 용병(표창·활·전격·얼음책·불꽃 지팡이·하프)은 떨어져 서서 쏜다: 날아가는 시간만큼 늦게 맞는다 (사냥터 용병과 같은 값)
+// 멀리서 쏘는 용병(표창·활·장궁·전격·얼음책·불꽃 지팡이·하프)은 떨어져 서서 쏜다: 날아가는 시간만큼 늦게 맞는다 (사냥터 용병과 같은 값)
 import * as THREE from 'three';
 import { MERCS } from '../../shared/mercs.js';
 import { ANIM, TOOLS, JOB2, ARROW, BOLT, isBlocked, toCm } from '../../shared/world.js';
@@ -13,6 +13,7 @@ import { GREAT_SLASH } from './villager/great-actions.js';
 import { STAFF } from './villager/staff-actions.js';
 import { STRUM } from './villager/harp-actions.js';
 import { ZAP_OUT } from './villager/storm-actions.js';
+import { MACE } from './villager/mace-actions.js';
 import { mercName } from './mercs.js';
 
 // 무기마다 휘두르는 동작 (mercs.js OWN 과 같은 값) · reach 이만큼(m) 떨어져 친다 · at 맞는 순간 (초) · fly 날아가는 빠르기 (m/초) · aim 쏘기 전 겨누는 동작과 시간 · hold 지지는 시간
@@ -27,6 +28,8 @@ const OWN = {
   frostBook: { steps: [ANIM.STAFF_CAST], reach: 5, at: 0.72, fly: BOLT.speed },
   flameStaff: { steps: [ANIM.STAFF_CAST], reach: 5, at: 0.72, fly: BOLT.speed },
   woodHarp: { steps: [ANIM.HARP_STRUM1, ANIM.HARP_STRUM2, ANIM.HARP_STRUM3], reach: 4, at: STRUM.hit, fly: JOB2.bard.wave.speed },
+  longBow: { aim: [ANIM.BOW_AIM, JOB2.long.draw + 0.05], steps: [ANIM.BOW_SHOT], reach: 8, at: 0.01, fly: JOB2.long.speed },
+  woodMace: { steps: [ANIM.MACE1, ANIM.MACE2, ANIM.MACE3], reach: 1.2, at: MACE.map((m) => m.hit / 0.85) }, // 타마다 맞는 때가 다르다 (0.85: character.js MACE_RATE)
 };
 const SAY = { come: ['함께 막아 보자냥!', '야영지는 내가 지킨다냥!', '뒤는 맡겨라냥!'], boss: ['큰 놈이 왔다냥!', '정신 바짝 차려라냥!'] };
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -69,9 +72,10 @@ export function createRushMerc(env) {
   function strike(cat, H) {
     const { char } = cat, at = cat.target.root.position, d = Math.hypot(at.x - char.x, at.z - char.z);
     char.targetRot = Math.atan2(at.x - char.x, at.z - char.z);
-    cat.hitT = H.at + (H.fly ? Math.max(0, d - 0.9) / H.fly : 0);
+    const k = cat.step++ % H.steps.length;
+    cat.hitT = (H.at[k] ?? H.at) + (H.fly ? Math.max(0, d - 0.9) / H.fly : 0);
     cat.holdT = H.hold ?? 0;
-    char.setAnim(H.steps[cat.step++ % H.steps.length]);
+    char.setAnim(H.steps[k]);
   }
   function act(cat, me, fight, dt) {
     const { char } = cat, H = OWN[cat.def.tool];

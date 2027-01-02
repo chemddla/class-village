@@ -3,14 +3,15 @@
 // 숲 안에 있을 때만 보인다 (main.js showForest)
 // 도형 자료만 70MB 라 처음에는 포탈만 만들고, 들판에서 숲 포탈에 다가가거나 숲에 들어설 때 한 조각씩 나눠 만든다 (main.js forestBuild)
 import * as THREE from 'three';
-import { FOREST, FOREST_EDGE, FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestDepth, forestPathDist, FOREST_PATH_HALF, FOREST_ENTRY, FOREST_POND, POND_R, FOREST_OLD_TREE, FOREST_SPRINGS } from '../../shared/forest.js';
+import { FOREST, FOREST_EDGE, FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestDepth, forestPathDist, FOREST_PATH_HALF, FOREST_ENTRY, FOREST_POND, POND_R, FOREST_OLD_TREE, FOREST_SPRINGS, forestSpringAt } from '../../shared/forest.js';
 import { PORTALS, FOREST_GATHER } from '../../shared/world.js';
 import { toon, windToon, swayToon, basic, vertexColorToonMany, addOutline, instancedCells, tiled, gridGeometry, indexedNormals } from './materials.js';
 import { grassTuft, grassTint, bladed } from './grass.js';
 import { snowGround, edgeLayer, trailIn, seasonLeaves } from './village.js';
 import { roundCanopy, oldTrunk, grained } from './trees.js';
 import { treeSteps } from './field.js';
-import { propParts, plantBushes } from './props.js';
+import { propParts, plantBushes, natureToonMany } from './props.js';
+import { glowCap } from './nature.js';
 import { buildPortal } from './portal.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -51,6 +52,8 @@ const depthOf = (x, z) => { const d = forestDepth(x, z); return smooth(d, W1 - 6
 const mix3 = (list, t, out) => (t < 1 ? out.copy(list[0]).lerp(list[1], t) : out.copy(list[1]).lerp(list[2], t - 1));
 const floorMix = new THREE.Color();
 const floorAt = (x, z, t, out) => mix3(FLOOR, t, out).lerp(mix3(FLOOR_B, t, floorMix), noise(x, z)); // 숲 바닥 색 (풀포기도 이 색에서 자란다)
+// 샘과 웅덩이 물 위인지 (물가 반 걸음까지): 버섯·풀을 심지 않는다
+const onWater = (x, z) => !!forestSpringAt(x, z, -0.6) || Math.hypot(x - FOREST_POND.x, z - FOREST_POND.z) < POND_R + 0.8;
 const inThicket = (x, z, pad = 0) => FOREST_MAP.thickets.some((t) => (x - t.x) ** 2 + (z - t.z) ** 2 < (t.r + pad) ** 2);
 
 function* buildGround(low) {
@@ -153,7 +156,8 @@ function* buildUnder(group) {
     if (i % 500 === 499) yield;
     const x = FOREST.x0 + rand() * (FOREST.x1 - FOREST.x0), z = FOREST.z0 + rand() * (FOREST.z1 - FOREST.z0);
     if (forestEdge(x, z) < 1 || forestPathDist(x, z) < 2 || inThicket(x, z, 0.5) || rand() > depthOf(x, z) * 0.5 + 0.15) continue;
-    props.push({ kind: 'mushroom', x, z, s: 0.8 + rand() * 0.5, rot: rand() * 6.28, r: 0, h: 0 });
+    const one = { kind: 'mushroom', x, z, s: 0.8 + rand() * 0.5, rot: rand() * 6.28, r: 0, h: 0 };
+    if (!onWater(x, z)) props.push(one);
   }
   // 한 모양을 여러 개로 그린다: 칸마다 한 덩어리로 구웠을 때는 먼 덤불·버섯도 고운 모양 그대로라 숲 한가운데 장면의 4분의 1이었다
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
@@ -161,11 +165,11 @@ function* buildUnder(group) {
   yield;
   const list = props.filter((p) => p.kind === 'mushroom');
   const shape = (far) => mergeGeometries(propParts({ kind: 'mushroom', x: 0, z: 0, s: 1, rot: 0, far }));
-  const geo = shape(false);
-  instancedCells(group, list, (n) => addOutline(new THREE.InstancedMesh(geo, vertexColorToonMany, n), 0.02), (mesh, j, i) => {
+  const geo = shape(0);
+  instancedCells(group, list, (n) => addOutline(new THREE.InstancedMesh(geo, natureToonMany, n), 0.02), (mesh, j, i) => {
     const p = list[i];
     mesh.setMatrixAt(j, m.compose(v.set(p.x, 0, p.z), q.setFromAxisAngle(Y, p.rot), sc.setScalar(p.s)));
-  }, { tall: 3, cell: PROP_CELL, lo: shape(true), near: LINE_NEAR, line: LINE_NEAR });
+  }, { tall: 3, cell: PROP_CELL, lo: [shape(1), shape(2)], near: LINE_NEAR, far: 25, line: LINE_NEAR });
   yield;
 }
 
@@ -181,7 +185,7 @@ function* buildGlow(group, low, thin) {
     if (i % 1000 === 999) yield;
     const x = FOREST.x0 + rand() * (FOREST.x1 - FOREST.x0), z = FOREST.z0 + rand() * (FOREST.z1 - FOREST.z0);
     const dk = depthOf(x, z) / 2;
-    if (noise(x * 1.6, z * 1.6) < 0.45 + dk * 0.2 || forestEdge(x, z) < 0.5 || forestPathDist(x, z) < FOREST_PATH_HALF + 0.4 || inThicket(x, z, 0.3)) continue;
+    if (noise(x * 1.6, z * 1.6) < 0.45 + dk * 0.2 || forestEdge(x, z) < 0.5 || forestPathDist(x, z) < FOREST_PATH_HALF + 0.4 || inThicket(x, z, 0.3) || onWater(x, z)) continue;
     tufts.push({ x, z, s: 0.8 + rand() * 0.7, rot: rand() * 6.28, tall: 0.85 + rand() * 0.4, hue: rand(), light: 1.18 + rand() * 0.14 }); // light: 어두운 숲 바닥보다 조금 밝게
   }
   yield;
@@ -193,8 +197,8 @@ function* buildGlow(group, low, thin) {
   }, { tall: 0, lo: grassTuft('meadow', true, 8), near: 8 });
   yield;
   // 빛나는 버섯: 반딧불 숲속에만 (빛 받지 않는 재질이라 어두운 땅에서 환하게 보인다)
-  const cap = new THREE.SphereGeometry(0.16, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.7, 1).translate(0, 0.22, 0);
-  const stem = new THREE.CylinderGeometry(0.04, 0.05, 0.22, 6, 1, true).translate(0, 0.11, 0);
+  const cap = glowCap(); // 가장자리와 갓 밑이 더 밝다
+  const stem = new THREE.CylinderGeometry(0.03, 0.05, 0.23, 5, 1, true).translate(0, 0.115, 0);
   const shrooms = [];
   for (let i = 0; shrooms.length < (low ? 220 : 420) && i < 20000; i++) {
     if (i % 1000 === 999) yield;
@@ -204,7 +208,8 @@ function* buildGlow(group, low, thin) {
     shrooms.push(c ? { x: c.x + (rand() - 0.5) * 1.6, z: c.z + (rand() - 0.5) * 1.6, s: 0.6 + rand() * 0.8, h: c.h } : { x, z, s: 0.8 + rand() * 0.8, h: rand() < 0.6 ? 0.5 : 0.82 });
   }
   const pose = (o) => m.compose(p.set(o.x, 0, o.z), q.identity(), s.setScalar(o.s));
-  const stemMat = toon(0xe8e0c8), capMat = basic(0xffffff);
+  const stemMat = toon(0xe8e0c8), capMat = basic(0xffffff, { vertexColors: true });
+  for (let i = shrooms.length; i--;) if (onWater(shrooms[i].x, shrooms[i].z)) shrooms.splice(i, 1);
   instancedCells(group, shrooms, (n) => new THREE.InstancedMesh(stem, stemMat, n), (mesh, j, i) => mesh.setMatrixAt(j, pose(shrooms[i])), { tall: 0 });
   instancedCells(group, shrooms, (n) => new THREE.InstancedMesh(cap, capMat, n), (mesh, j, i) => {
     mesh.setMatrixAt(j, pose(shrooms[i]));
@@ -230,7 +235,7 @@ function* buildGlow(group, low, thin) {
 // 숲에만 있는 재질(반딧불 · 빛나는 버섯 갓과 줄기)의 견본: 숲은 늦게 만드므로 셰이더는 로딩 때 이것으로 미리 준비한다 (main.js warmJobs)
 export function forestSamples() {
   const g = new THREE.Group(), geo = new THREE.BoxGeometry(0.01, 0.01, 0.01);
-  const cap = new THREE.InstancedMesh(geo, basic(0xffffff), 1);
+  const cap = new THREE.InstancedMesh(glowCap().scale(0.01, 0.01, 0.01), basic(0xffffff, { vertexColors: true }), 1);
   cap.setColorAt(0, new THREE.Color());
   return g.add(new THREE.InstancedMesh(geo, basic(0xfff27a), 1), cap, new THREE.InstancedMesh(geo, toon(0xe8e0c8), 1));
 }

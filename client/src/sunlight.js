@@ -1,6 +1,7 @@
 // 거울 · 그림자 · 햇빛: 모래 피라미드의 방 기믹(dungeon-traps.js)과 파라오 고양이의 한낮의 해(monsters/sungimmick.js)가 같이 쓴다
 import * as THREE from 'three';
-import { toon, noSnow, addOutline, curveDrop } from './materials.js';
+import { toon, noSnow, addOutline, curveDrop, paint } from './materials.js';
+import { mergeSkinned, surfaced, wear } from './surface.js';
 import { groundMark, shape } from './monsters/groundmark.js';
 
 const PI = Math.PI;
@@ -72,12 +73,11 @@ export function createBeam(parent, color = '#ffe58a', r = 0.16) {
 // 서 있는 둥근 거울 (높이 size m, 바닥이 y=0): 돌 받침 + 두 기둥 + 금테 거울. 거울면은 rot 쪽(+z)을 봄
 const M = {};
 export function propMirror(size) {
-  M.stone ??= noSnow(toon(0xc9a06a)); M.dark ??= noSnow(toon(0x9c7146)); M.gold ??= noSnow(toon(0xe8b23c)); M.blue ??= noSnow(toon(0x3f7fb8));
+  M.stone ??= surfaced(noSnow(toon(0xffffff, { vertexColors: true }))); M.gold ??= noSnow(toon(0xe8b23c)); M.blue ??= noSnow(toon(0x3f7fb8));
   const face = noSnow(toon(0xa9c4d4, { emissive: 0xffe9a0, emissiveIntensity: 0 }));
   const group = new THREE.Group(), plate = new THREE.Group();
   const put = (g, m, to, line = 0.018) => { const o = new THREE.Mesh(g, m); if (line) addOutline(o, line / size); o.frustumCulled = false; to.add(o); return o; };
-  put(new THREE.CylinderGeometry(0.26, 0.32, 0.12, 24).translate(0, 0.06, 0), M.stone, group);
-  put(new THREE.CylinderGeometry(0.2, 0.24, 0.08, 24).translate(0, 0.16, 0), M.dark, group);
+  put(mergeSkinned([[0.26, 0.32, 0.12, 0.06, 0xc9a06a], [0.2, 0.24, 0.08, 0.16, 0xb58a58]].map(([a, b, h, y, c]) => wear(paint(new THREE.CylinderGeometry(a, b, h, 24).translate(0, y, 0), c), 'stone'))), M.stone, group); // 두 단 돌 받침
   group.add(plate);
   put(new THREE.CylinderGeometry(0.045, 0.055, 0.1, 12).translate(0, 0.24, 0), M.gold, plate);
   put(new THREE.TorusGeometry(0.33, 0.045, 10, 40).translate(0, 0.62, 0), M.gold, plate);

@@ -11,6 +11,7 @@ import { itemName, LACK } from '../../shared/shop.js';
 import { fmtC } from './shop.js';
 import { paint, litToon, addOutline, basic } from './materials.js';
 import { floorToon, parquet } from './ground-tex.js';
+import { mergeSkinned, wear, logGeometry, hewn, roofSlope } from './surface.js';
 import { HOME_HOURS, openAt } from '../../shared/weather.js';
 import { makeFx } from './build.js';
 import { askBox } from './ask.js';
@@ -130,6 +131,7 @@ function cyl(r, len, x, y, z, color, axis = 'y', seg = 6, rTop = r, open = false
   else if (axis === 'z') g.rotateX(Math.PI / 2);
   return paint(g.translate(x, y, z), color);
 }
+const wood = (g) => wear(g, 'wood'), planks = (g) => wear(g, 'plank'); // 겉면 결 (surface.js): 자작나무·황금 나무처럼 색만으로 나무인 줄 모르는 것도 있어 적어 준다
 const sphere = (r, x, y, z, color, sx = 1, sy = 1, sz = 1, seg = 8) => paint(new THREE.SphereGeometry(r, seg, Math.max(4, seg - 2)).scale(sx, sy, sz).translate(x, y, z), color);
 // 작은 눈사람 (굿즈 가구): 발밑 (x, y, z) · 크기 k · 목도리 색 · flat 이면 액자 그림처럼 납작하게. 앞은 -z
 function snowFig(x, y, z, k, scarf, flat = false) {
@@ -143,7 +145,7 @@ function snowFig(x, y, z, k, scarf, flat = false) {
     ...[0.3, 0.7].map((t) => sphere(B * 0.08, x, y + B * (0.5 + t), z - B * 0.97 * d, 0x2b2b33, 1, 1, 0.5, 5)),
   ];
 }
-const rock = (r, x, y, z, color, rand) => paint(new THREE.IcosahedronGeometry(r, 0).scale(1 + rand() * 0.3, 0.6 + rand() * 0.25, 1 + rand() * 0.2).rotateY(rand() * Math.PI).translate(x, y, z), color);
+const rock = (r, x, y, z, color, rand) => wear(paint(new THREE.IcosahedronGeometry(r, 0).scale(1 + rand() * 0.3, 0.6 + rand() * 0.25, 1 + rand() * 0.2).rotateY(rand() * Math.PI).translate(x, y, z), color), 'stone');
 // 위를 보는 작은 동그란 판 (꽃술)
 const dot = (r, x, y, z, color) => paint(new THREE.CircleGeometry(r, 5).rotateX(-Math.PI / 2).translate(x, y, z), color);
 const gem = (r, x, y, z, color, tall = 1.6, tilt = 0) => paint(new THREE.OctahedronGeometry(r, 0).scale(1, tall, 1).rotateZ(tilt).translate(x, y, z), color);
@@ -198,52 +200,53 @@ function grain(wd, c, w, h, rand, n = 2) {
 }
 
 // 선 하나: 좌우로 뻗은 모양 (가운데 0, 앞뒤 ±z). 앞뒤로 뻗는 선이면 부르는 쪽이 돌린다 · base: 바닥 윗면 높이
-function edgeParts(id, kind, base, rand) {
+// tips: 통나무 벽의 왼쪽(-x)·오른쪽(+x) 끝이 집 모서리인지 (모서리에서만 통나무 끝이 밖으로 나오고, 옆 벽과 이어지는 쪽은 한 통나무처럼 맞닿는다)
+function edgeParts(id, kind, base, rand, tips = [1, 1]) {
   const wd = woodOf(id);
   const hard = wd.tree === 'hard';
   const out = [];
-  // 통나무 쌓기 (원목 벽은 굵고, 모서리 밖으로 삐져나와 나이테가 보인다)
+  // 통나무 쌓기 (원목 벽은 굵고, 모서리 밖으로 삐져나와 나이테가 보인다). 나뭇결은 겉면 결이 그리고, 자작나무 껍질의 검은 가로 무늬만 따로 붙인다
+  const birch = wd.tree === 'birch' || wd.tree === 'sbirch';
   const logs = (y0, y1) => {
     const n = Math.max(1, Math.round((y1 - y0) / (hard ? 0.3 : 0.24)));
     const s = (y1 - y0) / n;
     const r = s * 0.56;
-    const len = hard ? 1.3 : 1;
     for (let k = 0; k < n; k++) {
       const y = y0 + s * (k + 0.5);
-      const c = k % 2 ? dark(wd.bark, 0.88) : wd.bark;
-      out.push(cyl(r, len, 0, y, 0, c, 'x', 6, r, !hard)); // 원목만 끝을 막는다 (나머지는 모서리 기둥이 가림)
-      for (const side of [1, -1]) if (rand() < 0.6) out.push(...place(grain(wd, c, len * 0.8, s * 0.5, rand, 1), 0, y, side * r * 0.87, side > 0 ? 0 : Math.PI));
-      if (hard) for (const e of [1, -1]) {
-        out.push(paint(new THREE.CircleGeometry(r * 0.86, 6).rotateY((e * Math.PI) / 2).translate(e * (len / 2 + 0.002), y, 0), wd.inner));
-        out.push(paint(new THREE.CircleGeometry(r * 0.3, 6).rotateY((e * Math.PI) / 2).translate(e * (len / 2 + 0.004), y, 0), dark(wd.inner, 0.75)));
-      }
+      const c = k % 2 ? dark(wd.bark, 0.9) : wd.bark;
+      if (hard) { // 모서리 밖으로 나온 길이가 줄마다 다르다
+        const out1 = tips.map((t, i) => (t ? 0.24 + ((k * 7 + i * 3) % 4) * 0.025 : 0)), L = 1 + out1[0] + out1[1];
+        const g = logGeometry(r, L, c, { seed: Math.round(y * 10), end: wd.inner, taper: 0 }).rotateZ(Math.PI / 2).translate((out1[1] - out1[0]) / 2, y, 0);
+        g.userData.even = true; // 이어진 토막끼리 밝기가 다르면 벽이 세로로 끊겨 보인다
+        out.push(g);
+      } else { const g = wood(cyl(r, 1, 0, y, 0, c, 'x', 6, r, true)); g.userData.even = true; out.push(g); } // 끝은 모서리 기둥이 가린다
+      if (birch) for (const side of [1, -1]) if (rand() < 0.6) out.push(...place(grain({ tree: 'birch' }, c, 0.8, s * 0.5, rand, 1), 0, y, side * r * 0.87, side > 0 ? 0 : Math.PI));
     }
   };
   if (kind === 'wall') { logs(0, H); return out; }
   if (kind === 'window') {
     logs(0, 0.8);
     logs(1.5, H);
-    for (const s of [-1, 1]) out.push(box(0.12, 0.7, 0.18, s * 0.44, 1.15, 0, wd.inner));
+    for (const s of [-1, 1]) out.push(wood(box(0.12, 0.7, 0.18, s * 0.44, 1.15, 0, wd.inner)));
     out.push(box(0.76, 0.7, 0.04, 0, 1.15, 0, 0xbfe3f0));
     // 나뭇가지 창살 (창문 벽 재료: 나뭇가지)
     for (const z of [-0.035, 0.035]) out.push(cyl(0.022, 0.7, 0, 1.15, z, BRANCH.bark, 'y', 5), cyl(0.02, 0.76, 0, 1.17, z, dark(BRANCH.bark, 0.9), 'x', 5));
-    out.push(box(0.94, 0.06, 0.34, 0, 0.8, 0, wd.inner), box(0.94, 0.08, 0.22, 0, 1.52, 0, dark(wd.bark, 0.8)));
+    out.push(wood(box(0.94, 0.06, 0.34, 0, 0.8, 0, wd.inner)), wood(box(0.94, 0.08, 0.22, 0, 1.52, 0, dark(wd.bark, 0.8))));
     return out;
   }
   // 문: 위는 통나무, 문짝은 세로 널빤지. 나무 문은 돌 손잡이·돌 디딤돌 (재료: 돌멩이), 고목 문은 쇠 고리와 이끼
   const old = wd.tree === 'old';
   logs(1.6, H);
-  for (const s of [-1, 1]) out.push(box(0.12, 1.6, 0.2, s * 0.44, 0.8, 0, dark(wd.bark, 0.85)));
+  for (const s of [-1, 1]) out.push(wood(box(0.12, 1.6, 0.2, s * 0.44, 0.8, 0, dark(wd.bark, 0.85))));
   const dw = 0.76;
-  for (let k = 0; k < 4; k++) out.push(box(dw / 4 - 0.014, 1.56, 0.07, -dw / 2 + (k + 0.5) * (dw / 4), 0.78, 0, k % 2 ? wd.inner : dark(wd.inner, 0.88)));
+  out.push(planks(box(dw, 1.56, 0.07, 0, 0.78, 0, dark(wd.inner, 0.94))));
   for (const z of [-0.045, 0.045]) {
-    for (const y of [0.35, 1.2]) out.push(box(dw - 0.06, old ? 0.06 : 0.09, 0.025, 0, y, z, old ? 0x3a3634 : dark(wd.bark, 0.9)));
-    out.push(...place(grain(wd, wd.inner, dw, 1.4, rand, old ? 3 : 2), 0, 0.78, z + Math.sign(z) * 0.012, z > 0 ? 0 : Math.PI));
+    for (const y of [0.35, 1.2]) out.push(wear(box(dw - 0.06, old ? 0.06 : 0.09, 0.025, 0, y, z, old ? 0x3a3634 : dark(wd.bark, 0.9)), old ? null : 'wood'));
     if (old) out.push(paint(new THREE.TorusGeometry(0.06, 0.012, 4, 10).translate(0.22, 0.85, z + Math.sign(z) * 0.03), 0x3a3634));
     else out.push(sphere(0.045, 0.24, 0.85, z + Math.sign(z) * 0.03, STONES3[2], 1, 1, 1, 6));
   }
   // 디딤돌 (바닥 아래로 들어가는 안쪽 것은 가려진다)
-  for (const z of [-0.32, 0.32]) out.push(paint(new THREE.BoxGeometry(0.8, 0.08, 0.3).rotateY((rand() - 0.5) * 0.15).translate((rand() - 0.5) * 0.06, 0.05 - base, z), STONES3[Math.floor(rand() * 3)]));
+  for (const z of [-0.32, 0.32]) out.push(hewn(0.8, 0.1, 0.32, STONES3[Math.floor(rand() * 3)], rand() * 99, 0.1).rotateY((rand() - 0.5) * 0.15).translate((rand() - 0.5) * 0.06, -base, z));
   return out;
 }
 // 마당 장식: 울타리(나뭇가지) · 꽃상자(꽃+목재) · 우체통(목재+돌멩이) · 문패(목재)
@@ -320,18 +323,18 @@ function yardPiece(out, [id, cx, cz], d, x, z, w, l, fence, rand) {
       for (const [dx, dz] of dirs) for (const y of [0.3, 0.6]) out.push(box(dx ? 0.5 : 0.05, 0.08, dz ? 0.5 : 0.05, x + dx * 0.25, y, z + dz * 0.25, wd.inner));
       break;
     }
-    case 'ystep': out.push(paint(new THREE.CylinderGeometry(0.34, 0.36, 0.06, 7).scale(1, 1, 0.8 + rand() * 0.2).rotateY(rand() * 3).translate(x, 0.03, z), STONES3[Math.floor(rand() * 3)])); break;
+    case 'ystep': out.push(wear(paint(new THREE.CylinderGeometry(0.34, 0.36, 0.06, 7).scale(1, 1, 0.8 + rand() * 0.2).rotateY(rand() * 3).translate(x, 0.03, z), STONES3[Math.floor(rand() * 3)]), 'stone')); break;
     case 'ygravel':
       out.push(box(0.98, 0.03, 0.98, x, 0.015, z, 0xc9c2b6));
       for (let k = 0; k < 7; k++) out.push(dot(0.06 + rand() * 0.04, x + (rand() - 0.5) * 0.8, 0.032, z + (rand() - 0.5) * 0.8, STONES3[k % 4]));
       break;
-    case 'ydeck': for (let k = 0; k < 4; k++) out.push(box(0.98, 0.06, 0.23, x, 0.03, z - 0.375 + k * 0.25, k % 2 ? wd.inner : dark(wd.inner, 0.9))); break;
+    case 'ydeck': for (let k = 0; k < 4; k++) out.push(wood(box(0.98, 0.06, 0.23, x, 0.03, z - 0.375 + k * 0.25, k % 2 ? wd.inner : dark(wd.inner, 0.9)))); break;
     case 'yflower':
       out.push(box(0.9, 0.04, 0.9, x, 0.02, z, 0x6b4a30));
       for (let k = 0; k < 9; k++) { const fx = x - 0.3 + (k % 3) * 0.3 + (rand() - 0.5) * 0.08, fz = z - 0.3 + Math.floor(k / 3) * 0.3 + (rand() - 0.5) * 0.08, y = 0.22 + rand() * 0.1; out.push(cyl(0.012, y, fx, y / 2, fz, LEAF, 'y', 3), cyl(0.07, 0.03, fx, y, fz, PETALS[k % PETALS.length], 'y', 5), dot(0.03, fx, y + 0.016, fz, 0xffd84a)); }
       break;
     case 'ywood':
-      for (const [dy, dz2, n] of [[0.11, 0, 3], [0.3, 0, 2]]) for (let k = 0; k < n; k++) out.push(cyl(0.11, 0.8, x + (k - (n - 1) / 2) * 0.23, dy, z + dz2, BRANCH.bark, 'z', 7), cyl(0.09, 0.81, x + (k - (n - 1) / 2) * 0.23, dy, z + dz2, BRANCH.inner, 'z', 7));
+      for (const [dy, dz2, n] of [[0.11, 0, 3], [0.3, 0, 2]]) for (let k = 0; k < n; k++) out.push(logGeometry(0.11, 0.8, BRANCH.bark, { seed: rand() * 99, end: BRANCH.inner }).rotateX(Math.PI / 2).translate(x + (k - (n - 1) / 2) * 0.23, dy, z + dz2));
       break;
     case 'ypond': pond(w / 2 - 0.1, l / 2 - 0.1, false); break;
     case 'ybigpond': pond(w / 2 - 0.1, l / 2 - 0.1, true); break;
@@ -358,20 +361,19 @@ export function homeGeometry(lot, h) {
   if (!h.at) return null;
   const yard = yardParts(lot, h);
   const house = h.lv ? houseGeometry(lot, h) : tentGeometry(lot, h);
-  return yard.length ? mergeGeometries([house, ...yard].filter(Boolean).map((g) => (g.index ? g.toNonIndexed() : g))) : house;
+  return yard.length ? mergeGeometries([house, mergeSkinned(yard)].filter(Boolean)) : house;
 }
 function houseGeometry(lot, h) {
   const at = h.at;
   const parts = [];
   const base = h.trim ? 0.22 : 0.1; // 바닥 윗면 높이 (주춧돌 테두리가 있으면 돌 위)
-  const rx = cellAt(at, 1, 0)[0] - cellAt(at, 0, 0)[0]; // 오른쪽이 +x(1) 인지 -x(-1) 인지
   const fl = floors(h);
   const isFloor = new Set(fl.map(([, x, z]) => `${x},${z}`));
   for (const [id, x, z] of fl) {
     const [wx, wz] = cellAt(at, x, z);
     if (h.trim) {
       // 돌 주춧돌: 바깥 둘레에 회색·붉은·검은 돌멩이를 섞어 쌓는다
-      parts.push(box(1.0, 0.2, 1.0, wx, 0.1, wz, dark(STONE, 0.85)));
+      parts.push(wear(box(1.0, 0.2, 1.0, wx, 0.1, wz, dark(STONE, 0.85)), 'wall'));
       const rand = rng(`trim${lot}:${x}:${z}`);
       for (const [nx, nz] of [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]]) {
         if (isFloor.has(`${nx},${nz}`)) continue;
@@ -381,9 +383,12 @@ function houseGeometry(lot, h) {
         for (const t of [-0.25, 0.25]) parts.push(rock(0.2 + rand() * 0.04, mx + ax * (t + (rand() - 0.5) * 0.06) + (bx - wx) * 0.02, 0.11, mz + az * (t + (rand() - 0.5) * 0.06) + (bz - wz) * 0.02, STONES3[Math.floor(rand() * 4)], rand));
       }
     }
-    parts.push(box(1, 0.1, 1, wx, base - 0.05, wz, woodOf(id).inner));
+    parts.push(wood(box(1, 0.1, 1, wx, base - 0.05, wz, woodOf(id).inner)));
   }
   const corners = new Map();
+  const walls = new Map(); // 벽 자리 '가로,세로 가운데:방향' → 부품 id (이어진 벽인지 본다)
+  const wallKey = (x, z, s) => `${x.toFixed(1)},${z.toFixed(1)}:${s}`;
+  for (const [id, x, z, s] of h.parts) if (['wall', 'window', 'door'].includes(houseItem(id)?.def.kind)) walls.set(wallKey(...edgeAt(at, x, z, s), s), id);
   const tall = h.lv >= UP_LV ? 2 : 1; // 2층집: 벽을 한 층 더 (2층 문 자리는 창문)
   const winId = h.parts.find(([pid]) => houseItem(pid)?.def.kind === 'window')?.[0];
   for (const [id, x, z, s] of h.parts) {
@@ -396,25 +401,26 @@ function houseGeometry(lot, h) {
     }
     if (!['wall', 'window', 'door'].includes(kind)) continue;
     const [wx, wz] = edgeAt(at, x, z, s);
-    for (const g of edgeParts(id, kind, base, rand)) parts.push((s === 1 ? g.rotateY(Math.PI / 2) : g).translate(wx, base, wz));
+    const tips = [-1, 1].map((e) => !walls.has(s === 1 ? wallKey(wx, wz - e, 1) : wallKey(wx + e, wz, 0))); // 옆으로 돌린 벽은 +x 가 -z 쪽
+    for (const g of edgeParts(id, kind, base, rand, tips)) parts.push((s === 1 ? g.rotateY(Math.PI / 2) : g).translate(wx, base, wz));
     if (tall > 1) { // 2층 벽: 층 사이 띠 + 같은 벽 (문은 창문으로)
       const [id2, kind2] = kind === 'door' && winId ? [winId, 'window'] : [id, kind];
-      parts.push((s === 1 ? box(0.18, 0.1, 1.04, 0, 0, 0, dark(woodOf(id).bark, 0.7)) : box(1.04, 0.1, 0.18, 0, 0, 0, dark(woodOf(id).bark, 0.7))).translate(wx, base + H + 0.03, wz));
-      for (const g of edgeParts(id2, kind2, base, rng(`up${lot}:${x}:${z}:${s}`))) parts.push((s === 1 ? g.rotateY(Math.PI / 2) : g).translate(wx, base + H + 0.08, wz));
+      parts.push(wood(s === 1 ? box(0.18, 0.1, 1.04, 0, 0, 0, dark(woodOf(id).bark, 0.7)) : box(1.04, 0.1, 0.18, 0, 0, 0, dark(woodOf(id).bark, 0.7))).translate(wx, base + H + 0.03, wz));
+      for (const g of edgeParts(id2, kind2, base, rng(`up${lot}:${x}:${z}:${s}`), tips)) parts.push((s === 1 ? g.rotateY(Math.PI / 2) : g).translate(wx, base + H + 0.08, wz));
     }
     // 선 양 끝 모서리에 기둥 (같은 모서리는 하나만 · 원목 벽끼리 만나는 모서리는 통나무 끝이 엇갈려 기둥이 없다)
     const hard = woodOf(id).tree === 'hard';
-    const ends = s === 0 ? [[wx - 0.5 * rx, wz], [wx + 0.5 * rx, wz]] : [[wx, wz - 0.5], [wx, wz + 0.5]];
+    const ends = [-1, 1].filter((e, i) => tips[i]).map((e) => (s === 0 ? [wx + e * 0.5, wz] : [wx, wz - e * 0.5])); // 벽이 곧게 이어지는 자리에는 세우지 않는다
     for (const [cx, cz] of ends) {
       const key = `${cx.toFixed(2)},${cz.toFixed(2)}`;
       if (!corners.has(key) || corners.get(key)[3]) corners.set(key, [cx, cz, woodOf(id).bark, hard]);
     }
   }
   const wallH = H * tall + (tall - 1) * 0.08; // 지붕이 얹히는 높이 (바닥 윗면에서)
-  for (const [cx, cz, c, hard] of corners.values()) if (!hard) parts.push(cyl(0.11, wallH + 0.06, cx, base + (wallH + 0.06) / 2, cz, dark(c, 0.8), 'y', 6));
+  for (const [cx, cz, c, hard] of corners.values()) if (!hard) parts.push(wood(cyl(0.12, wallH + 0.06, cx, base + (wallH + 0.06) / 2, cz, dark(c, 0.8), 'y', 7, 0.105, true)));
   if (h.roof && fl.length) {
     // 지붕: 바닥 전체를 덮는 박공. 용마루는 앞뒤로 → 길에서 보면 세모 박공이 보인다
-    // 풀 지붕은 마른 풀·푸른 풀 다발을 겹겹이, 통나무 지붕은 그 나무 통나무를 나란히 (끝에 나이테)
+    // 비탈마다 두툼한 판 하나 (surface.js roofSlope): 풀 지붕은 짚을 겹겹이 인 결, 통나무 지붕은 통나무를 쪼갠 너와를 인 결이고 그 밑을 받친 통나무 끝이 박공 밖으로 나온다
     const pts = fl.map(([, x, z]) => cellAt(at, x, z));
     const x0 = Math.min(...pts.map((p) => p[0])) - 0.5;
     const x1 = Math.max(...pts.map((p) => p[0])) + 0.5;
@@ -428,46 +434,29 @@ function houseGeometry(lot, h) {
     const [id] = h.roof;
     const grass = id === 'roof_grass';
     const wd = woodOf(id), roofC = ROOF_PAINT[h.lv] ?? wd.bark;
-    const rand = rng(`roof${lot}`);
     // 박공 세모 (벽 나무 색): 옆으로 눕힌 세 모서리 기둥, 단면 밑변 1.732 · 높이 1.5
     const wallId = h.parts.find(([pid]) => houseItem(pid)?.def.kind === 'wall')?.[0] ?? 'wall_oak';
     const g = new THREE.CylinderGeometry(1, 1, 1, 3, 1, false, Math.PI / 2).rotateZ(Math.PI / 2).translate(0, 0.5, 0)
       .scale(len - 0.24, hh / 1.5, wid / 1.732).rotateY(Math.PI / 2).toNonIndexed();
     g.computeVertexNormals(); // 면마다 각지게
-    parts.push(paint(g.translate(cx, y0, cz), dark(woodOf(wallId).bark, 0.92)));
+    parts.push(planks(paint(g.translate(cx, y0, cz), dark(woodOf(wallId).bark, 0.92))));
     const half = wid / 2;
     const sl = Math.hypot(hh, half);
     const a = Math.atan2(hh, half);
-    const n = Math.ceil(sl / (grass ? 0.26 : 0.2));
-    const step = sl / n;
-    for (const s of [-1, 1]) {
-      for (let k = 0; k < n; k++) {
-        const d = (k + 0.5) * step;
-        const lift = grass ? 0.05 + (n - k) * 0.012 : step * 0.45;
-        const px = cx + s * (half - d * Math.cos(a)) + s * Math.sin(a) * lift;
-        const py = y0 + d * Math.sin(a) + Math.cos(a) * lift;
-        if (grass) {
-          const l = len + (rand() - 0.5) * 0.16;
-          parts.push(paint(new THREE.BoxGeometry(step * 1.4, k === 0 ? 0.14 : 0.09, l).rotateZ(-s * a).translate(px, py, cz + (rand() - 0.5) * 0.08), THATCH[(k + (rand() < 0.3 ? 1 : 0)) % THATCH.length]));
-        } else {
-          const c = k % 2 ? dark(roofC, 0.88) : roofC;
-          parts.push(cyl(step * 0.55, len, px, py, cz, c, 'z', 6, step * 0.55, true)); // 끝은 나이테 판이 덮는다
-          for (const e of [1, -1]) parts.push(paint(new THREE.CircleGeometry(step * 0.55, 6).rotateY(e > 0 ? 0 : Math.PI).translate(px, py, cz + e * (len / 2 + 0.003)), wd.inner));
-        }
-      }
+    for (const s of [-1, 1]) { // roofSlope 는 앞뒤 비탈을 만드니 옆으로 돌려 얹는다
+      parts.push(roofSlope(len, [half + 0.04, 0.02], [0, hh + 0.1], grass ? THATCH[s > 0 ? 0 : 2] : s > 0 ? roofC : dark(roofC, 0.93), { thick: grass ? 0.2 : 0.11, skin: grass ? 'thatch' : 'shake', rag: grass ? 0.08 : 0.035, moss: grass ? 0.9 : 0.3, dark: grass ? 0x6f5f34 : 0x4a3526, seed: lot + s }).rotateY((s * Math.PI) / 2).translate(cx, y0, cz));
+      if (!grass) for (const t of [0.12, 0.55]) parts.push(logGeometry(0.075, len - 0.08, dark(wd.bark, 0.9), { seed: lot + t, end: wd.inner, seg: 7 }).rotateX(Math.PI / 2).translate(cx + s * half * (1 - t), y0 + hh * t - 0.05, cz)); // 지붕을 받친 통나무
     }
     // 용마루
     if (grass) {
-      parts.push(cyl(0.15, len + 0.1, cx, y0 + hh + 0.06, cz, dark(THATCH[0], 0.92), 'z', 6));
-      for (let t = -len / 2 + 0.4; t < len / 2 - 0.2; t += 0.8) parts.push(cyl(0.165, 0.06, cx, y0 + hh + 0.06, cz + t, 0x8a6a3a, 'z', 6));
-    } else parts.push(cyl(0.13, len + 0.12, cx, y0 + hh + 0.08, cz, dark(roofC, 0.75), 'z', 6));
+      parts.push(wear(cyl(0.15, len + 0.1, cx, y0 + hh + 0.12, cz, dark(THATCH[0], 0.9), 'z', 7), 'thatch'));
+      for (let t = -len / 2 + 0.4; t < len / 2 - 0.2; t += 0.8) parts.push(cyl(0.165, 0.06, cx, y0 + hh + 0.12, cz + t, 0x8a6a3a, 'z', 7, 0.165, true));
+    } else parts.push(logGeometry(0.11, len + 0.12, dark(roofC, 0.75), { seed: lot, end: wd.inner }).rotateX(Math.PI / 2).translate(cx, y0 + hh + 0.15, cz));
     // 큰 2층집: 지붕 뒤쪽에 돌 굴뚝 (섞인 돌멩이)
     if (h.lv >= 7) {
       const [hx, hz] = [cx + wid * 0.22, cz + (z1 - z0) * 0.2 * (at[2] === 's' ? -1 : 1)];
       const top = y0 + hh * 0.75 + 0.9;
-      parts.push(box(0.7, top - y0, 0.7, hx, (top + y0) / 2, hz, dark(STONE, 0.9)), box(0.82, 0.14, 0.82, hx, top, hz, dark(STONE, 0.7)));
-      const rand2 = rng(`chim${lot}`);
-      for (let k = 0; k < 6; k++) parts.push(rock(0.12, hx + (rand2() - 0.5) * 0.6, y0 + 0.4 + k * 0.25, hz + 0.36, STONES3[k % 4], rand2));
+      parts.push(wear(box(0.7, top - y0, 0.7, hx, (top + y0) / 2, hz, STONE), 'wall'), hewn(0.84, 0.15, 0.84, dark(STONE, 0.78), lot, 0.06).translate(hx, top - 0.06, hz), wear(box(0.4, 0.05, 0.4, hx, top + 0.08, hz, 0x2e2a28), null)); // 돌담 굴뚝 · 얹은 돌 · 검은 굴뚝 구멍
     }
     // 곁방 집(Lv8): 지붕 양쪽에 지붕창 하나씩 · 저택(Lv9): 둘씩 + 용마루에 바람개비
     if (h.lv >= 8) {
@@ -478,16 +467,16 @@ function houseGeometry(lot, h) {
         const px = cx + s * (half - d * Math.cos(a));
         const py = y0 + d * Math.sin(a);
         const wx = px + s * 0.12;
-        parts.push(box(0.7, 0.7, 0.86, wx - s * 0.2, py + 0.3, cz + dz, wallC.bark)); // 지붕창 몸통
+        parts.push(planks(box(0.7, 0.7, 0.86, wx - s * 0.2, py + 0.3, cz + dz, wallC.bark))); // 지붕창 몸통
         parts.push(box(0.03, 0.4, 0.46, wx + s * 0.16, py + 0.32, cz + dz, 0xcfeefa)); // 유리
         for (const t of [-1, 1]) parts.push(box(0.05, 0.5, 0.05, wx + s * 0.17, py + 0.32, cz + dz + t * 0.25, wallC.inner));
         parts.push(box(0.05, 0.05, 0.56, wx + s * 0.17, py + 0.32 + 0.24, cz + dz, wallC.inner), box(0.05, 0.05, 0.56, wx + s * 0.17, py + 0.1, cz + dz, wallC.inner), box(0.05, 0.4, 0.04, wx + s * 0.17, py + 0.32, cz + dz, wallC.inner));
-        for (const t of [-1, 1]) parts.push(paint(new THREE.BoxGeometry(0.86, 0.07, 0.56).rotateX(t * 0.6).translate(wx - s * 0.15, py + 0.78, cz + dz + t * 0.21), grass ? THATCH[0] : dark(roofC, 0.85))); // 작은 박공 지붕
+        for (const t of [-1, 1]) parts.push(wear(paint(new THREE.BoxGeometry(0.86, 0.07, 0.56).rotateX(t * 0.6).translate(wx - s * 0.15, py + 0.78, cz + dz + t * 0.21), grass ? THATCH[0] : dark(roofC, 0.85)), grass ? 'thatch' : 'shake')); // 작은 박공 지붕
       }
       if (h.lv >= 10) { // 큰 저택: 반대쪽에도 굴뚝 (연기 대신 붉은 기와 모자)
         const [hx, hz] = [cx - wid * 0.22, cz + (z1 - z0) * 0.2 * (at[2] === 's' ? 1 : -1)];
         const top = y0 + hh * 0.75 + 0.7;
-        parts.push(box(0.6, top - y0, 0.6, hx, (top + y0) / 2, hz, dark(STONE, 0.95)), box(0.74, 0.12, 0.74, hx, top, hz, 0xa4503a));
+        parts.push(wear(box(0.6, top - y0, 0.6, hx, (top + y0) / 2, hz, STONE), 'wall'), wear(box(0.74, 0.12, 0.74, hx, top, hz, 0xa4503a), 'plaster'));
       }
       if (h.lv >= 9) { // 바람개비: 기둥 · 화살 · 동서남북 막대
         const vy = y0 + hh + 0.15;
@@ -496,7 +485,7 @@ function houseGeometry(lot, h) {
       }
     }
   }
-  return parts.length ? mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))) : null;
+  return parts.length ? mergeSkinned(parts) : null;
 }
 // 텐트 (단계 0): 2 × 2 자리 가운데에 세모 천막. 용마루는 앞뒤로 (길에서 보면 세모)
 // 천은 용마루에서 팽팽하고 비탈 가운데가 살짝 처지며, 아래 자락은 밖으로 벌어져 말뚝 사이마다 둥글게 들린다
@@ -537,7 +526,7 @@ function tentGeometry(lot, h) {
     g.computeVertexNormals();
     return paint(g, color);
   };
-  const parts = [paint(new THREE.CircleGeometry(1.6, 12).rotateX(-Math.PI / 2).scale(1, 1, 1.2).translate(cx, 0.012, cz), 0x9c9a5e)]; // 밟혀 드러난 흙
+  const parts = [paint(new THREE.CircleGeometry(1.6, 24).rotateX(-Math.PI / 2).scale(1, 1, 1.2).translate(cx, 0.012, cz), 0x9c9a5e)]; // 밟혀 드러난 흙
   for (const s of [-1, 1]) {
     parts.push(sheet(s, 0, 1, s > 0 ? CANVAS : CANVAS_D, 0, false), sheet(s, 0, 1, CANVAS_D, -0.03, true));
     parts.push(sheet(s, 0.84, 0.97, STRIPE, 0.008, false)); // 자락 위 초록 띠
@@ -582,7 +571,9 @@ function tentGeometry(lot, h) {
     for (let k = 0; k <= PEGS; k++) { const q = P(s, 1, k / PEGS); parts.push(peg(q[0] + s * 0.05, q[2], s * 0.6, 0)); }
   }
   parts.push(box(1.0, 0.02, 0.45, cx, 0.02, front + f * 0.12, CANVAS_D)); // 문 앞으로 삐져나온 깔개
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+  const cloth = [CANVAS, CANVAS_D].map((c) => new THREE.Color(c).r); // 천: 옅은 얼룩 (새하얀 종이처럼 보이지 않게). 등불 유리는 색이 바뀌면 밤에 안 켜지니 천만 고른다
+  for (const g of parts) if (cloth.some((r) => Math.abs(g.attributes.color.getX(0) - r) < 1e-4)) wear(g, 'plaster');
+  return mergeSkinned(parts);
 }
 export function createHomes(scene) {
   const group = new THREE.Group();

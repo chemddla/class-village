@@ -1,9 +1,9 @@
 // 마을 건물 시안 화면: 건물마다 나무 시대 Lv1·Lv3·Lv5 와 돌 시대 모습을 나란히 세워 본다 (모양은 build.js 그대로)
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildingWithFx, makeFx, bridgeSketch, setMuseumStage } from './build.js';
-import { vertexColorToon, addOutline, TIME } from './materials.js';
+import { litToon, addOutline, TIME } from './materials.js';
+import { mergeSkinned } from './surface.js';
 import { PLOTS, plotBody } from '../../shared/world.js';
 
 const canvas = document.getElementById('c');
@@ -22,8 +22,10 @@ scene.add(ground);
 
 // 게임 재질은 둥근 지평선(멀수록 내려감)과 마을 언덕 높이를 셰이더에서 더한다 → 시안의 평평한 땅에서는 끈다
 // (재질들이 같은 uniforms 묶음을 나눠 쓰므로, 처음 그릴 때 한 번 바꾸면 윤곽선까지 다 꺼진다)
-const compile = vertexColorToon.onBeforeCompile;
-vertexColorToon.onBeforeCompile = (shader, r) => {
+const wall = litToon(); // 게임의 건물과 같은 재질 (?night: 창에 불)
+wall.userData.lit.value = location.search.includes('night') ? 1 : 0;
+const compile = wall.onBeforeCompile;
+wall.onBeforeCompile = (shader, r) => {
   compile(shader, r);
   shader.uniforms.uCurve.value = 0;
   shader.uniforms.uTerrainInfo.value.x = 1e6; // 언덕 지도 바깥 → 높이 0
@@ -50,8 +52,8 @@ IDS.forEach((id, row) => {
       wm.position.set((col - 1) * S, 0.0, (row - MID) * S + (id === 'dock' ? -D / 2 - 7 + 1 : 0));
       scene.add(wm);
     }
-    const geo = mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
-    const mesh = addOutline(new THREE.Mesh(geo, vertexColorToon), 0.025);
+    const geo = mergeSkinned(parts);
+    const mesh = addOutline(new THREE.Mesh(geo, wall), 0.025);
     mesh.position.set((col - 1) * S, 0, (row - MID) * S);
     scene.add(mesh);
     if (fx.length) { const g = makeFx(fx); g.position.copy(mesh.position); scene.add(g); } // 움직이는 불·연기
@@ -75,3 +77,33 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
   for (const t of tags) { const v = t.pos.clone().project(camera); t.el.style.left = `${(v.x + 1) / 2 * innerWidth}px`; t.el.style.top = `${(1 - v.y) / 2 * innerHeight}px`; t.el.style.display = v.z < 1 ? '' : 'none'; }
 });
+// 콘솔에서 여럿을 한 장에 견준다: shots([[줄, 칸, 거리, 높이, 방향], …], 열 수)
+window.shots = (list, cols = 3) => {
+  document.getElementById('shots')?.remove();
+  const box = document.createElement('div');
+  box.id = 'shots';
+  box.style.cssText = `position:fixed;inset:0;z-index:9;display:grid;gap:2px;background:#fff;grid-template-columns:repeat(${cols},1fr);grid-auto-rows:${100 / Math.ceil(list.length / cols)}vh`;
+  const was = renderer.getSize(new THREE.Vector2()), ratio = renderer.getPixelRatio();
+  renderer.setPixelRatio(1);
+  renderer.setSize(900, 680, false);
+  const cam = new THREE.PerspectiveCamera(35, 900 / 680, 0.3, 200);
+  const tris = [];
+  for (const [row, col, far = 13, up = 0.42, turn = -0.45, ty = 1.6] of list) {
+    const x = (col - 1) * S, z = (row - MID) * S;
+    cam.position.set(x + Math.sin(turn) * far, ty + far * up, z + Math.cos(turn) * far);
+    cam.lookAt(x, ty, z);
+    TIME.value = 1;
+    renderer.render(scene, cam);
+    const one = scene.children.find((o) => o.isMesh && o.geometry.attributes.color && Math.abs(o.position.x - x) < 0.1 && Math.abs(o.position.z - z) < 0.1);
+    tris.push(`${NAMES[IDS[row]]} ${one.geometry.attributes.position.count / 3}`);
+    const d = document.createElement('div');
+    d.style.cssText = `background:url(${renderer.domElement.toDataURL('image/jpeg', 0.92)}) center/cover`;
+    d.innerHTML = `<b style="background:#fffb;padding:1px 5px">${tris.at(-1)}</b>`;
+    box.append(d);
+  }
+  document.body.append(box);
+  renderer.setPixelRatio(ratio);
+  renderer.setSize(was.x, was.y, false);
+  return tris;
+};
+window.allTris = () => scene.children.filter((o) => o.isMesh && o.geometry.attributes.color).map((o) => [IDS[Math.round(o.position.z / S + MID)], Math.round(o.position.x / S + 1), o.geometry.attributes.position.count / 3]);

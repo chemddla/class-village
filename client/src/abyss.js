@@ -15,7 +15,8 @@ import {
 } from '../../shared/abyss.js';
 import { abyssHero, abyssState } from '../../shared/abyss-hero.js';
 import { ei } from './emoji-icons.js';
-import { paint, vertexColorToon, toon, addOutline } from './materials.js';
+import { paint, vertexColorToon, skinToon, toon, addOutline } from './materials.js';
+import { mergeSkinned, wear, hewn, logGeometry } from './surface.js';
 import { groundToon } from './ground-tex.js';
 import { makeBox } from './dungeon.js';
 import { openAbyssJobPick } from './job-pick.js';
@@ -79,6 +80,10 @@ function buildGround(D, look) {
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   return new THREE.Mesh(geo, groundToon());
 }
+// 결이 있는 겉면으로 한 덩어리로 (surface.js). 갈색·잿빛은 색만 보고 나무·돌을 고르고, 헷갈리는 색만 여기 적는다
+const SKIN = new Map([...[0xc98a5a, 0xb3784c].map((c) => [c, 'plaster']), ...[0xdccba6, 0xc9b78f].map((c) => [c, 'stone']), ...[0xe3ca90, 0x6e5a4a, 0xe9c04e, 0xe8c35a, 0xd9604a].map((c) => [c, null])]); // 질그릇 · 부러진 기둥 · 모래와 쇠테와 버섯
+const dress = (g, c) => { paint(g, c); return g.userData.skin === undefined && SKIN.has(c) ? wear(g, SKIN.get(c)) : g; };
+const solid = (parts, line) => addOutline(new THREE.Mesh(mergeSkinned(parts), skinToon), line);
 // 굴 벽: 걸을 곳 가장자리 바로 밖에 바위를 두 겹으로 (안쪽은 낮고 바깥은 높게). 한 덩어리로 합쳐 그린다
 function buildWalls(D, look, seed) {
   const rand = seeded(seed), parts = [];
@@ -89,16 +94,16 @@ function buildWalls(D, look, seed) {
     if (o > -0.9 || o < -4.6) continue;
     const far = o < -2.6; // 바깥 겹
     const r = far ? 1.9 + rand() * 0.9 : 1.1 + rand() * 0.6;
-    parts.push(paint(new THREE.DodecahedronGeometry(r, 0).rotateY(rand() * 6).scale(1, (far ? 1.5 : 1.0) + rand() * 0.4, 1).translate(px, r * (far ? 0.9 : 0.45), pz), look.rock[rand() < 0.5 ? 0 : 1]));
+    parts.push(wear(paint(new THREE.DodecahedronGeometry(r, 0).rotateY(rand() * 6).scale(1, (far ? 1.5 : 1.0) + rand() * 0.4, 1).translate(px, r * (far ? 0.9 : 0.45), pz), look.rock[rand() < 0.5 ? 0 : 1]), 'stone'));
   }
   if (!parts.length) return null;
-  return addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => g.toNonIndexed())), vertexColorToon), 0.03);
+  return solid(parts, 0.03);
 }
 // 구역마다 다른 꾸밈: 방 가장자리와 바닥에 놓는다 (부딪히지 않는 작은 것들, 한 덩어리로 합쳐 그린다)
 //   흙굴: 돌멩이 · 풀포기 / 뿌리 굴: 땅 위로 솟은 뿌리 · 버섯 / 물 고인 굴: 물웅덩이 · 물풀 / 모래 무덤: 항아리 · 부러진 기둥 · 모래 더미
 function buildDecor(D, key, seed) {
   const rand = seeded(seed ^ 0x2f6b1d), parts = [];
-  const put = (g, x, z, c, turn = rand() * 6.28) => parts.push(paint(g.rotateY(turn).translate(x, 0, z), c));
+  const put = (g, x, z, c, turn = rand() * 6.28) => parts.push(dress(g.rotateY(turn).translate(x, 0, z), c));
   const edge = { // 방 가장자리에 세우는 것
     soil: (x, z) => {
       if (rand() < 0.5) { const r = 0.22 + rand() * 0.2; put(new THREE.DodecahedronGeometry(r, 0).translate(0, r * 0.6, 0), x, z, rand() < 0.5 ? 0x9a8a76 : 0x857765); }
@@ -135,7 +140,7 @@ function buildDecor(D, key, seed) {
       inside(zn.dx + Math.sin(a) * r, zn.dz + Math.cos(a) * r);
     }
   }
-  return parts.length ? addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => g.toNonIndexed())), vertexColorToon), 0.025) : null;
+  return parts.length ? solid(parts, 0.025) : null;
 }
 // 굴 밖 어둠: 칸을 감싼 큰 상자의 안쪽 면 (하늘·먼 땅이 보이지 않게)
 function buildDark(look) {
@@ -146,11 +151,13 @@ function buildDark(look) {
 // 돌문: 길목 가운데를 막는 돌판. 열리면 땅속으로 내려간다
 function buildDoor(L, look) {
   const g = new THREE.Group();
-  const slab = addOutline(new THREE.Mesh(mergeGeometries([
-    paint(new THREE.BoxGeometry(DOOR.w, DOOR.h, DOOR.d).translate(0, DOOR.h / 2, 0), 0xa59a8c),
+  const rows = [[-1.72, 0, 1.72], [-1.3, 1.3], [-1.72, 0, 1.72]], rh = DOOR.h / rows.length; // 어긋나게 쌓은 큰 돌 세 줄
+  const slab = solid([
+    wear(paint(new THREE.BoxGeometry(DOOR.w - 0.3, DOOR.h - 0.2, DOOR.d - 0.3).translate(0, DOOR.h / 2 - 0.1, 0), 0x5c5448), null), // 틈 사이로 보이는 속
+    ...rows.flatMap((xs, r) => xs.map((x, i) => hewn(DOOR.w / xs.length - 0.03, rh, DOOR.d, [0xa59a8c, 0x9c9184, 0xaea395][(r + i) % 3], r * 5 + i + 1, 0.05).translate(x, r * rh, 0))),
     paint(new THREE.BoxGeometry(DOOR.w * 0.72, 0.28, DOOR.d + 0.12).translate(0, DOOR.h * 0.62, 0), 0x8c8173),
     paint(new THREE.BoxGeometry(0.3, DOOR.h * 0.5, DOOR.d + 0.12).translate(0, DOOR.h * 0.3, 0), 0x8c8173),
-  ].map((p) => p.toNonIndexed())), vertexColorToon), 0.035);
+  ], 0.035);
   g.add(slab);
   g.position.set(L.gx, 0, L.gz);
   g.rotation.y = L.rot;
@@ -160,8 +167,8 @@ function buildDoor(L, look) {
 function buildStairs(zn) {
   const g = new THREE.Group(), parts = [];
   for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; parts.push(paint(new THREE.DodecahedronGeometry(0.42, 0).rotateY(i).translate(Math.sin(a) * 2.25, 0.2, Math.cos(a) * 2.25), i % 2 ? 0x9a8f80 : 0x877c6e)); }
-  for (let i = 0; i < 4; i++) parts.push(paint(new THREE.BoxGeometry(1.5, 0.22, 0.5).translate(0, 0.12 - i * 0.02, 1.4 - i * 0.55), [0xb9ad9a, 0x9f9483, 0x7d7467, 0x554f46][i]));
-  g.add(addOutline(new THREE.Mesh(mergeGeometries(parts.map((p) => p.toNonIndexed())), vertexColorToon), 0.03));
+  for (let i = 0; i < 4; i++) parts.push(hewn(1.56, 0.22, 0.52, [0xb9ad9a, 0x9f9483, 0x7d7467, 0x554f46][i], i + 2, 0.07).translate(0, 0.01 - i * 0.02, 1.4 - i * 0.55)); // 닳은 디딤돌
+  g.add(solid(parts, 0.03));
   const hole = new THREE.Mesh(new THREE.CircleGeometry(1.95, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0b0907, fog: false }));
   hole.position.y = 0.03;
   const ring = new THREE.Mesh(new THREE.RingGeometry(ABYSS.stairs.r - 0.14, ABYSS.stairs.r, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.55, fog: false, depthWrite: false }));
@@ -171,7 +178,7 @@ function buildStairs(zn) {
   return { g, ring };
 }
 // 돌 받침 위에 물건을 얹어 한 덩어리로: parts 는 늘 있는 것, glow 는 받고 나면 사라지는 것 (샘물 · 보석 · 펼친 책)
-const lump = (parts) => addOutline(new THREE.Mesh(mergeGeometries(parts.map((p) => p.toNonIndexed())), vertexColorToon), 0.03);
+const lump = (parts) => solid(parts, 0.03);
 // 신비한 방 가운데 물건: heal 회복의 샘 (돌 테두리 + 물) · stat 힘의 제단 (돌단 + 붉은 보석) · levelup 지혜의 서재 (책 받침대 + 펼친 책)
 function buildBoon(zn) {
   const g = new THREE.Group(), base = [], glow = [];
@@ -180,10 +187,10 @@ function buildBoon(zn) {
     base.push(paint(new THREE.CylinderGeometry(1.2, 1.2, 0.12, 14).translate(0, 0.06, 0), 0x6f6a60));
     glow.push(paint(new THREE.CylinderGeometry(1.05, 1.05, 0.1, 14).translate(0, 0.3, 0), 0x7fd4e8), paint(new THREE.SphereGeometry(0.22, 8, 6).translate(0, 0.75, 0), 0xc8f1f8));
   } else if (zn.boon === 'stat') {
-    base.push(paint(new THREE.BoxGeometry(1.7, 0.35, 1.7).translate(0, 0.18, 0), 0x8c8477), paint(new THREE.BoxGeometry(1.15, 0.7, 1.15).translate(0, 0.7, 0), 0xa39a8b), paint(new THREE.BoxGeometry(1.4, 0.18, 1.4).translate(0, 1.14, 0), 0x8c8477));
+    base.push(hewn(1.75, 0.36, 1.75, 0x8c8477, 1, 0.06), hewn(1.2, 0.36, 1.2, 0xa39a8b, 2, 0.05).translate(0, 0.35, 0), hewn(1.14, 0.36, 1.14, 0x9a9183, 3, 0.05).translate(0, 0.7, 0), hewn(1.45, 0.19, 1.45, 0x8c8477, 4, 0.05).translate(0, 1.05, 0));
     glow.push(paint(new THREE.OctahedronGeometry(0.42, 0).scale(1, 1.35, 1).translate(0, 1.95, 0), 0xe8584a));
   } else {
-    base.push(paint(new THREE.BoxGeometry(0.5, 1.1, 0.5).translate(0, 0.55, 0), 0x8a623c), paint(new THREE.BoxGeometry(1.5, 0.14, 1.0).rotateX(-0.35).translate(0, 1.2, 0), 0x9c7146), paint(new THREE.BoxGeometry(1.0, 0.16, 1.0).translate(0, 0.08, 0), 0x74502f));
+    base.push(logGeometry(0.27, 1.1, 0x8a623c, { seed: 2, seg: 9, taper: 0.3 }).translate(0, 0.6, 0), paint(new THREE.BoxGeometry(1.5, 0.14, 1.0).rotateX(-0.35).translate(0, 1.2, 0), 0x9c7146), paint(new THREE.BoxGeometry(1.0, 0.16, 1.0).translate(0, 0.08, 0), 0x74502f));
     glow.push(paint(new THREE.BoxGeometry(0.6, 0.1, 0.8).rotateX(-0.35).translate(-0.33, 1.32, 0), 0xf4ecd6), paint(new THREE.BoxGeometry(0.6, 0.1, 0.8).rotateX(-0.35).translate(0.33, 1.32, 0), 0xf4ecd6), paint(new THREE.BoxGeometry(0.1, 0.13, 0.84).rotateX(-0.35).translate(0, 1.33, 0), 0x6a4fb0));
   }
   const glowMesh = lump(glow);
@@ -191,12 +198,13 @@ function buildBoon(zn) {
   g.position.set(zn.dx, 0, zn.dz);
   return { g, glow: glowMesh };
 }
+const planks = (w, h, d, y, z, c) => { const g = wear(new THREE.BoxGeometry(w, h, d).translate(0, y, z), 'plank'); g.userData.lie = true; return paint(g, c); }; // 눕혀 댄 널
 // 상자 (정예 방을 비우면 가운데에): 몸통 + 뚜껑 (열리면 뒤로 젖혀진다)
 function buildChest(zn) {
   const g = new THREE.Group();
-  const body = lump([paint(new THREE.BoxGeometry(1.5, 0.8, 1.0).translate(0, 0.4, 0), 0x9c6a3a), paint(new THREE.BoxGeometry(1.58, 0.16, 1.08).translate(0, 0.16, 0), 0x6e5a4a), paint(new THREE.BoxGeometry(0.26, 0.3, 0.1).translate(0, 0.62, 0.52), 0xe9c04e)]);
+  const body = lump([planks(1.5, 0.8, 1.0, 0.4, 0, 0x9c6a3a), dress(new THREE.BoxGeometry(1.58, 0.16, 1.08).translate(0, 0.16, 0), 0x6e5a4a), ...[-0.52, 0.52].map((x) => dress(new THREE.BoxGeometry(0.14, 0.82, 1.06).translate(x, 0.4, 0), 0x6e5a4a)), dress(new THREE.BoxGeometry(0.26, 0.3, 0.1).translate(0, 0.62, 0.52), 0xe9c04e)]);
   const lid = new THREE.Group();
-  lid.add(lump([paint(new THREE.BoxGeometry(1.5, 0.34, 1.0).translate(0, 0.17, 0.5), 0xb27a44), paint(new THREE.BoxGeometry(1.58, 0.12, 1.08).translate(0, 0.32, 0.5), 0x6e5a4a)]));
+  lid.add(lump([planks(1.5, 0.34, 1.0, 0.17, 0.5, 0xb27a44), ...[-0.52, 0.52].map((x) => dress(new THREE.BoxGeometry(0.14, 0.4, 1.08).translate(x, 0.2, 0.5), 0x6e5a4a)), dress(new THREE.BoxGeometry(1.56, 0.1, 1.06).translate(0, 0.05, 0.5), 0x6e5a4a)]));
   lid.position.set(0, 0.8, -0.5);
   g.add(body, lid);
   g.position.set(zn.dx, 0, zn.dz);
@@ -207,7 +215,7 @@ function buildStatue(zn) {
   const g = new THREE.Group();
   const eyes = new THREE.Mesh(mergeGeometries([new THREE.SphereGeometry(0.11, 8, 6).translate(-0.24, 1.78, 0.5), new THREE.SphereGeometry(0.11, 8, 6).translate(0.24, 1.78, 0.5)]), new THREE.MeshBasicMaterial({ color: 0xffd84a, fog: false }));
   g.add(lump([
-    paint(new THREE.BoxGeometry(1.5, 0.4, 1.5).translate(0, 0.2, 0), 0x8c8477),
+    hewn(1.55, 0.4, 1.55, 0x8c8477, 6, 0.07),
     paint(new THREE.CylinderGeometry(0.5, 0.68, 0.95, 8).translate(0, 0.87, 0), 0xa39a8b),
     paint(new THREE.DodecahedronGeometry(0.62, 1).translate(0, 1.72, 0), 0xb1a899),
     paint(new THREE.ConeGeometry(0.2, 0.42, 5).translate(-0.42, 2.3, 0), 0x958c7e), paint(new THREE.ConeGeometry(0.2, 0.42, 5).translate(0.42, 2.3, 0), 0x958c7e),
@@ -218,7 +226,7 @@ function buildStatue(zn) {
 function disposeAll(root) {
   root.traverse((o) => {
     o.geometry?.dispose();
-    for (const m of [].concat(o.material ?? [])) if (m !== vertexColorToon) m.dispose?.();
+    for (const m of [].concat(o.material ?? [])) if (m !== vertexColorToon && m !== skinToon) m.dispose?.();
   });
 }
 

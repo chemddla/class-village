@@ -121,7 +121,7 @@ function roomGeometry() {
     parts.push(box(1.7, 0.09, 1.2, x, top + 0.02, z, WOOD), box(1.6, 0.06, 0.06, x, FLOOR + 0.2, z, WOOD_D));
     const y = top + 0.075;
     parts.push(box(1.36, 0.015, 0.92, x, y, z, 0xf3dfb0), rod(0.035, 0.96, 'z', x - 0.68, y + 0.02, z, 0xe2c78e), rod(0.035, 0.96, 'z', x + 0.68, y + 0.02, z, 0xe2c78e));
-    [[-0.36, 0.12, 0.27, 0xa8c86a], [0.08, -0.14, 0.25, 0x5f8f4e], [0.42, 0.16, 0.2, 0x6fa8a0], ...(GROUNDS.desert ? [[0.47, -0.25, 0.16, 0xe6bd72]] : [])].forEach(([dx, dz, r, c], k) => {
+    [[-0.36, 0.12, 0.27, 0xa8c86a], [0.08, -0.14, 0.25, 0x5f8f4e], [0.42, 0.16, 0.2, 0x6fa8a0], ...(GROUNDS.desert ? [[0.47, -0.25, 0.16, 0xe6bd72]] : []), ...(GROUNDS.mount ? [[-0.27, -0.31, 0.13, 0xeef4fa]] : [])].forEach(([dx, dz, r, c], k) => {
       parts.push(paint(new THREE.CylinderGeometry(r, r, 0.012, 20).scale(1.05, 1, 0.85).translate(x + dx, y + 0.012, z + dz), c));
       parts.push(cyl(0.012, 0.24, x + dx, y + 0.13, z + dz, WOOD_D), box(0.13, 0.08, 0.012, x + dx + 0.07, y + 0.21, z + dz, [RED, NAVY, GOLD, RED, NAVY][k])); // 깃발 핀
     });

@@ -143,6 +143,7 @@ import { createBurger } from './burger.js';
 import { createFpsBow } from './fps-bow.js';
 import { createClouds } from './clouds.js';
 import { createWeather } from './weather.js';
+import { createGroundShadow } from './ground-shadow.js';
 import { createSnow } from './snow.js';
 import { SNOW, SNOW_GOOD_BY_ID } from '../../shared/snow.js';
 import { phaseOf, WEATHER_BY_ID } from '../../shared/weather.js';
@@ -159,7 +160,7 @@ import { GREAT_TOOL, GREAT_WHIRL, GREAT_AIR, GREAT_DASH, GREAT_FLINCH, GREAT_CRA
 import { createInput, keyLabel, onBindsChange, BIND_ACTIONS } from './input.js';
 import { createKeyset, watchKeyText } from './keyset.js';
 import { fossilIconHtml } from './fossil-art.js';
-import { updateShown, setTerrain, setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines, setObjSnow, LAMPS, litToon, vertexColorToon, addOutline } from './materials.js';
+import { updateShown, setTerrain, setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines, setObjSnow, LAMPS, litToon, vertexColorToon, skinToon, addOutline } from './materials.js';
 import { FX } from './fx.js';
 import * as HealerFx from './healer-fx.js';
 import { canvasTexture, setMaxAnisotropy } from './villager/textures.js';
@@ -290,6 +291,8 @@ sun.position.set(8, 15, 6);
 scene.add(sun);
 // 하루 시간(새벽·낮·해질녘·밤)과 날씨(비·눈·벚꽃잎·낙엽): 하늘·빛·안개·구름 색을 바꾸고 흩날리는 것을 그린다 (client/src/weather.js)
 const weather = createWeather(scene, { hemi, sun, clouds });
+const groundShadow = createGroundShadow(renderer, scene); // 땅에 지는 햇빛 그림자 (client/src/ground-shadow.js): 지금은 마을에서만, 가벼운 모드는 끔. ?sunshade=0 끔 · 1 가벼운 모드에서도 켬
+const SUN_SHADE_ON = params.get('sunshade');
 const snowView = createSnow(scene); // 눈사람 · 굴리는 눈덩이 (client/src/snow.js)
 const snowBalls = new Map(); // 땅에 놓인 눈덩이: 번호 → 서버 Snowball (G로 잡는다)
 const snowBallNear = (x, z) => [...snowBalls.values()].some((b) => Math.hypot(b.x / 100 - x, b.z / 100 - z) - b.d / 200 < SNOW.grab); // 서버는 0.3m 더 봐준다
@@ -4808,6 +4811,7 @@ function showDesert(on) {
 let mountAt = 0;
 function showMount(on) {
   onMount = on;
+  if (on) setTimeout(renderTut); // 메인 퀘스트 '눈꽃 설산 들어가기'
   mountAt = 0; // 들어올 때는 눈밭에서 시작
   if (on) { if (!mount) { mount = buildMount(scene, { low: LOW }); dungeon.attach('mount', mount); } weather.trees.snow = weather.trees.ground = 1; } // 눈은 처음부터 다 쌓여 있다
   else if (room?.state.wx !== 'snow') weather.trees.snow = weather.trees.ground = 0; // 산에서 쌓인 눈이 마을까지 따라오지 않게
@@ -9350,7 +9354,7 @@ const warmJobs = [
     for (const [id, d] of Object.entries(DECOR_BY_ID)) g.add(makeDecor(id, spots.find((p) => p.cat === d.cat) ?? spots[0]).g);
     // 학생 집(home.js: 밤에 창이 켜지는 litToon)·집 안 방(vertexColorToon)도 입장 뒤 서버 상태로 세운다 (기록 [늦은 셰이더 무엇] 'Mesh<Group MeshToonMaterial 꼭짓점색' 23번)
     const box = new THREE.BoxGeometry(0.01, 0.01, 0.01);
-    for (const mat of [litToon(), vertexColorToon]) g.add(addOutline(new THREE.Mesh(box, mat), 0.02));
+    for (const mat of [litToon(), vertexColorToon, skinToon]) g.add(addOutline(new THREE.Mesh(box, mat), 0.02));
     warmChars.push({ root: g }); // 붙잡아 둔다
     warmCompile(g);
   },
@@ -11533,7 +11537,7 @@ function updateOthers(now) {
 
 // 개발 중 점검용 (그리기 횟수 등 확인)
 // step: 화면이 가려져 그리기가 멈춘 동안에도 내 캐릭터만 정해진 시간만큼 움직여 보는 점검용
-if (import.meta.env.DEV) window.__game = { openShop, openBuild, toast, weather, LAMPS, fpsBow, field, forest, VIEW, viewReach, setCurveCenter, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, huntDogs, huntHawks, traps, flares, needles, teslaBalls, zaps, isShocked, spreadShock, setArrows, hereMonsters, fieldMonsters, showMap, stats, catNpcs, mercs, getHit, stunMe, honeySlow, statusMe, bossStatusMe, myStatus, monsterOpts, abyss, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
+if (import.meta.env.DEV) window.__game = { openShop, openBuild, toast, weather, groundShadow, sun, LAMPS, fpsBow, field, forest, VIEW, viewReach, setCurveCenter, village, renderer, scene, camera, others, cam, local, input, FX, goLow, arrows, huntDogs, huntHawks, traps, flares, needles, teslaBalls, zaps, isShocked, spreadShock, setArrows, hereMonsters, fieldMonsters, showMap, stats, catNpcs, mercs, getHit, stunMe, honeySlow, statusMe, bossStatusMe, myStatus, monsterOpts, abyss, get me() { return me; }, get room() { return room; }, step(dt) { updateMe(dt); me?.update(dt); } };
 
 // ── 매 장면 ──
 const clock = new THREE.Clock();
@@ -11701,6 +11705,7 @@ function goLow() {
   store.set(sessionStorage, 'autoLow', '1');
   renderer.setPixelRatio(Math.min(devicePixelRatio, 0.75));
   setLines(false);
+  if (SUN_SHADE_ON !== '1') groundShadow.free();
   setMaxAnisotropy(LOW_ANISO, false); // 앞으로 만들 그림만 (이미 올린 것을 다시 올리면 멈춘다)
   noLines = true;
   me?.setOutline(false);
@@ -12095,6 +12100,7 @@ function frame() {
   archerStep(dt);
   viewSphere.radius = 3;
   storeChest.root.visible = !onField && storeChest.ready();
+  storeChest.root.userData.shade = donateBox.root.userData.shade = true; // 땅에 그림자를 드리운다 (ground-shadow.js)
   donateBox.root.visible = !onField;
   if (villageBuild?.donate?.until) donateBox.set(villageBuild.donate); // 잔치가 끝나면 간판을 바꾼다 (바뀔 때만 다시 그린다)
   storeChest.open(shopOpen === 'store' || chestBusy(), dt);
@@ -12153,6 +12159,8 @@ function frame() {
   decorView.tick(realDt, decorRiders(), weather.night, loading.isConnected ? 100 : 4); // 마을 꾸밈: 새로 생긴 것은 뿅 · 불빛은 둥실 · 그네·시소는 탄 사람과 함께 움직인다
   // 자리 계산은 위에서 보이기·자리를 다 정한 뒤에 한 번 (꾸밈 뿅·그네도 같은 장면에 맞는 자리로 그려진다)
   for (const o of scene.children) if (o.visible) { if (o.userData.map) updateShown(o); else o.updateMatrixWorld(true); } // 숨긴 것 아래는 건너뜀 (scene.matrixWorldAutoUpdate 끔)
+  // 로딩 화면이 덮은 동안에도 굽는다: 첫 굽기의 셰이더 준비가 들어온 뒤에 걸리지 않게
+  groundShadow.update(realDt, sun, camTarget.x, camTarget.z, SUN_SHADE_ON === '0' || (LOW && SUN_SHADE_ON !== '1') || onField || onRace || onArena || inRoom !== 0 ? 0 : weather.shine);
   // 로딩 화면이 덮은 동안에는 첫 장면과 걷기 직전 장면만 그린다: 안 보이는 장면을 매번 그리느라 셰이더 준비가 늦어졌다
   if (!loading.isConnected || !firstDrawn || coverReady) renderer.render(scene, camera);
   const rT1 = performance.now();

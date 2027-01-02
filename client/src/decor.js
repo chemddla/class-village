@@ -5,8 +5,9 @@ import { storeUpRow } from './village-store.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MATS, countMat, buildLevel } from '../../shared/ages.js';
 import { DECOR, DECOR_BY_ID, DECOR_CATS, DECOR_TABS, DECOR_SPOTS, SPOT_BY_ID, cellKey, YARD_STEPS, yardStep, yardNext, yardStepName, decorCost, cannotDecor, decorPrice, paveJoin, decorFits, decorTodo, paveCovers, paveOutline, outranks, PAVE_NB, PAVE_TIER, isFloor, withFill, yardName, yardWhere, spotOpen, spotCount, spotPoint, SWING, SEESAW, swingAngle, swingOffset, seesawTilt, seesawRise } from '../../shared/decor.js';
-import { paint, vertexColorToon, addOutline, basic, terrainH, TIME, CURVE, VIEW, LAMPS, LAMP_N, LAMP_TINT, liveGlows, curveOnly } from './materials.js';
+import { paint, skinToon, addOutline, basic, terrainH, TIME, CURVE, VIEW, LAMPS, LAMP_N, LAMP_TINT, liveGlows, curveOnly } from './materials.js';
 import { floorToon } from './ground-tex.js';
+import { mergeSkinned, wear, logGeometry, hewn, roofSlope } from './surface.js';
 import { fireRing, flower, rock, leafCluster, FLOWERS, makeFx } from './build.js';
 import { fmtC } from './shop.js';
 import { LACK } from '../../shared/shop.js';
@@ -28,11 +29,8 @@ const box = (w, h, d, x, y, z, color, { rx = 0, ry = 0, rz = 0 } = {}) => paint(
 const cyl = (r, h, x, y, z, color, { rx = 0, rz = 0, ry = 0, seg = 10, r2 = r } = {}) =>
   paint(new THREE.CylinderGeometry(r2, r, h, seg).rotateX(rx).rotateZ(rz).rotateY(ry).translate(x, y, z), color);
 const ball = (r, x, y, z, color, sy = 1) => paint(new THREE.IcosahedronGeometry(r, 1).scale(1, sy, 1).translate(x, y, z), color);
-// 옆으로 누운 통나무 (x 쪽으로 길게) + 양 끝 나이테
-function logX(parts, len, r, x, y, z, color = C.log) {
-  parts.push(cyl(r, len, x, y, z, color, { rz: Math.PI / 2 }));
-  for (const s of [-1, 1]) parts.push(cyl(r * 0.85, 0.02, x + s * (len / 2 + 0.005), y, z, C.logEnd, { rz: Math.PI / 2 }));
-}
+// 통나무: 자리마다 굵기가 다르고 양 끝은 나이테 (surface.js). 그대로면 서 있고 rz 를 주면 눕는다
+const log = (r, len, x, y, z, { color = C.log, rz = 0, ry = 0, seg = 9 } = {}) => logGeometry(r, len, color, { seed: Math.round((x * 7.3 + y * 31.7 + z * 13.1) * 10), end: C.logEnd, seg }).rotateZ(rz).rotateY(ry).translate(x, y, z);
 // 판자 벤치 (등받이 · 팔걸이): 의자 셋이 같이 쓴다
 function plankBench(parts, wood, dark) {
   for (let i = 0; i < 3; i++) parts.push(box(1.4, 0.05, 0.13, 0, 0.45, -0.15 + i * 0.15, i % 2 ? dark : wood));
@@ -44,7 +42,7 @@ function plankBench(parts, wood, dark) {
   for (const y of [0.72, 0.88]) parts.push(box(1.4, 0.11, 0.04, 0, y, -0.25 - (y - 0.7) * 0.15, wood, { rx: -0.15 }));
 }
 function flowerBox(parts, x, y, z, w, d = 0.45) {
-  parts.push(box(w, 0.32, d, x, y + 0.16, z, C.log), box(w + 0.06, 0.05, d + 0.06, x, y + 0.33, z, C.logDark), box(w - 0.08, 0.04, d - 0.08, x, y + 0.31, z, C.soil));
+  parts.push(wear(box(w, 0.32, d, x, y + 0.16, z, C.log), 'wood'), box(w + 0.06, 0.05, d + 0.06, x, y + 0.33, z, C.logDark), box(w - 0.08, 0.04, d - 0.08, x, y + 0.31, z, C.soil));
   const n = Math.max(3, Math.round(w / 0.17));
   for (let k = 0; k < n; k++) for (const dz of [-d / 4, d / 4]) flower(parts, x - w / 2 + 0.1 + k * ((w - 0.2) / (n - 1)) + (dz > 0 ? 0.04 : 0), y + 0.38 + (k % 2) * 0.04, z + dz, FLOWERS[(k + (dz > 0 ? 2 : 0)) % FLOWERS.length], 0.1, 0.08);
 }
@@ -525,13 +523,13 @@ function decorParts(id, s) {
   if (isFloor(DECOR_BY_ID[id]?.cat)) paveParts(parts, id, s);
   switch (id) {
     case 'bench_log': // 반 가른 통나무 (잘린 면이 위로 · 둥근 면이 아래로) + 그루터기 다리 둘
-      parts.push(paint(new THREE.CylinderGeometry(0.2, 0.2, 1.45, 12, 1, false, 0, Math.PI).rotateZ(-Math.PI / 2).translate(0, 0.36, 0), C.log));
-      parts.push(box(1.45, 0.02, 0.4, 0, 0.365, 0, C.logEnd));
-      for (const sx of [-0.5, 0.5]) parts.push(cyl(0.15, 0.36, sx, 0.18, 0, C.logDark, { r2: 0.13 }));      break;
+      parts.push(paint(new THREE.CylinderGeometry(0.19, 0.21, 1.45, 10, 1, false, 0, Math.PI).rotateZ(-Math.PI / 2).translate(0, 0.36, 0), C.log));
+      parts.push(box(1.47, 0.03, 0.4, 0, 0.365, 0, C.logEnd));
+      for (const sx of [-0.5, 0.5]) parts.push(log(0.15, 0.36, sx, 0.18, 0, { color: C.logDark }));
+      break;
     case 'stool_stump': // 낮은 그루터기 셋 + 가운데 납작한 돌 탁자
       for (const [x, z] of [[0, 0.55], [-0.48, -0.28], [0.48, -0.28]]) {
-        parts.push(cyl(0.2, 0.4, x, 0.2, z, C.log, { r2: 0.18 }), cyl(0.17, 0.02, x, 0.41, z, C.logEnd));
-        parts.push(cyl(0.08, 0.01, x, 0.425, z, 0xc99a68));
+        parts.push(log(0.2, 0.42, x, 0.21, z, { seg: 10 }));
       }
       parts.push(rock(0, 0, 0, 0.26, C.stone, 3));
       break;
@@ -548,7 +546,7 @@ function decorParts(id, s) {
     case 'planter_round': // 돌을 둘러 쌓은 화단 + 작은 나무 + 꽃
       for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; parts.push(rock(Math.sin(a) * 0.62, 0, Math.cos(a) * 0.62, 0.16, [C.stone, 0xc48a68, C.stoneDark][k % 3], k + 5)); }
       parts.push(cyl(0.6, 0.18, 0, 0.09, 0, C.soil));
-      parts.push(cyl(0.06, 0.9, 0, 0.6, 0, C.log), ball(0.38, 0, 1.15, 0, C.leaf), ball(0.26, 0.2, 1.3, 0.12, 0x7fc45a), ball(0.24, -0.18, 1.32, -0.1, 0x5fa443));
+      parts.push(cyl(0.06, 0.9, 0, 0.6, 0, C.log, { r2: 0.04, seg: 7 }), ball(0.36, 0, 1.15, 0, C.leaf), ball(0.25, 0.2, 1.3, 0.12, 0x7fc45a), ball(0.23, -0.18, 1.32, -0.1, 0x5fa443));
       for (const a of [0.4, 1.6, 2.8, 4.0, 5.2]) parts.push(ball(0.06, 0.12 * Math.sin(a) + Math.sin(a + 0.6) * 0.25, 1.15 + (a % 1) * 0.2, Math.cos(a + 0.6) * 0.25, 0xff7a5a)); // 열매
       for (let k = 0; k < 6; k++) { const a = k + 0.5; flower(parts, Math.sin(a) * 0.4, 0.2, Math.cos(a) * 0.4, FLOWERS[k % FLOWERS.length], 0.09, 0.06); }
       break;
@@ -591,10 +589,14 @@ function decorParts(id, s) {
       glow.push({ x: 0, y: 1.98, z: 0, r: 0.2, c: 0xbfeaff, gem: true, pulse: true, halo: 1.8 });
       break;
     case 'well': { // 돌 둘레 + 기둥 둘 + 맞배지붕 + 도르래와 두레박
-      for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; parts.push(rock(Math.sin(a) * 0.72, 0, Math.cos(a) * 0.72, 0.2, [C.stone, C.stoneDark, 0xa39d92][k % 3], k)); parts.push(rock(Math.sin(a + 0.22) * 0.7, 0.3, Math.cos(a + 0.22) * 0.7, 0.17, [0xa39d92, C.stone, C.stoneDark][k % 3], k + 30)); }
-      parts.push(cyl(0.6, 0.02, 0, 0.5, 0, 0x2a4a5a));
-      for (const s of [-1, 1]) parts.push(cyl(0.07, 1.9, s * 0.82, 0.95, 0, C.log));
-      for (const s of [-1, 1]) parts.push(box(2.0, 0.06, 0.75, 0, 2.05, s * 0.3, 0xc49a45, { rx: s * 0.6 }));
+      // 돌담처럼 쌓은 몸통 + 위에 둘러 얹은 돌 열하나 + 밑동에 기댄 돌 몇
+      parts.push(wear(paint(new THREE.CylinderGeometry(0.8, 0.86, 0.5, 16, 1, true).translate(0, 0.25, 0), C.stone), 'wall'), wear(paint(new THREE.CylinderGeometry(0.58, 0.58, 0.3, 14, 1, true).scale(-1, 1, 1).translate(0, 0.42, 0), C.stoneDark), 'wall'));
+      for (let k = 0; k < 11; k++) { const a = ((k + 0.5) / 11) * Math.PI * 2; parts.push(hewn(0.47, 0.13 + (k % 3) * 0.012, 0.32, [C.stone, 0xa39d92, 0xbdb7ab][k % 3], k, 0.14).rotateY(a).translate(Math.sin(a) * 0.71, 0.47, Math.cos(a) * 0.71)); }
+      for (const [a, r] of [[0.7, 0.15], [1.1, 0.1], [3.3, 0.13], [5.2, 0.16]]) parts.push(rock(Math.sin(a) * 0.92, 0, Math.cos(a) * 0.92, r, C.stoneDark, a));
+      parts.push(cyl(0.58, 0.02, 0, 0.42, 0, 0x2a4a5a, { seg: 14 }));
+      for (const s of [-1, 1]) parts.push(log(0.075, 1.95, s * 0.78, 0.97, 0, { seg: 8 }), box(0.06, 0.06, 0.95, s * 0.78, 1.84, 0, C.logDark));
+      for (const s of [-1, 1]) parts.push(roofSlope(2.1, [s * 0.66, 1.8], [0, 2.26], s > 0 ? 0xa9835a : 0x9c774f, { thick: 0.07, rag: 0.03, sag: 0.02, seed: s + 2 }));
+      parts.push(log(0.05, 2.14, 0, 2.3, 0, { color: C.logDark, rz: Math.PI / 2, seg: 7 }));
       parts.push(box(1.8, 0.08, 0.08, 0, 1.7, 0, C.logDark), cyl(0.012, 0.75, 0, 1.3, 0, C.rope), cyl(0.12, 0.2, 0, 0.88, 0, C.pine, { r2: 0.14 }), box(0.3, 0.03, 0.03, 0, 1.0, 0, C.iron));
       break;
     }
@@ -602,15 +604,14 @@ function decorParts(id, s) {
       fireRing(parts, 0, 0, 0.45);
       for (let i = 0; i < 4; i++) { const r = i * Math.PI / 2 + 0.4; parts.push(cyl(0.06, 0.6, Math.cos(r) * 0.2, 0.24, -Math.sin(r) * 0.2, C.logDark, { rz: 0.55, ry: r })); }
       for (const [x, z, ry] of [[0, 1.3, 0], [0, -1.3, 0], [1.3, 0, Math.PI / 2], [-1.3, 0, Math.PI / 2]]) {
-        parts.push(cyl(0.17, 0.75, x, 0.3, z, C.log, { rz: Math.PI / 2, ry }));
-        for (const e of [-1, 1]) parts.push(cyl(0.15, 0.02, x + Math.cos(ry) * e * 0.38, 0.3, z - Math.sin(ry) * e * 0.38, C.logEnd, { rz: Math.PI / 2, ry }));
+        parts.push(log(0.17, 0.76, x, 0.3, z, { rz: Math.PI / 2, ry, seg: 10 }));
       }
       fx.push({ type: 'fire', x: 0, y: 0.05, z: 0, s: 0.75 }, { type: 'smoke', x: 0, y: 0.9, z: 0, s: 0.35 });
       glow.push({ x: 0, y: 0.3, z: 0, r: 0, c: 0xffb050, halo: 2.4, light: { y: 0.9, r: 6, fire: true } }); // 광장 가운데를 밝히고 일렁인다 (더 넓히면 불가와 먼 곳이 똑같이 밝아 불 둘레가 안 산다)
       break;
     case 'swing': // A 자 통나무 틀 + 그네 둘
       for (const sx of [-1.05, 1.05]) for (const sz of [-1, 1]) parts.push(cyl(0.07, 2.25, sx, 1.05, sz * 0.38, C.log, { rx: sz * 0.36 }));
-      logX(parts, 2.3, 0.08, 0, 2.08, 0, C.logDark);
+      parts.push(log(0.085, 2.3, 0, 2.08, 0, { color: C.logDark, rz: Math.PI / 2, seg: 8 }));
       [-0.45, 0.45].forEach((sx, i) => { // 줄 둘 + 의자: 가로대(높이 SWING.top)에 매단 채 따로 흔들린다
         const m = [];
         const L = SWING.top - SWING.seat;
@@ -629,7 +630,7 @@ function decorParts(id, s) {
       break;
     case 'scarecrow': // 기둥 + 가로대 + 옷 + 밀짚 머리 + 모자
       parts.push(cyl(0.05, 1.9, 0, 0.95, 0, C.logDark), cyl(0.04, 1.3, 0, 1.35, 0, C.logDark, { rz: Math.PI / 2 }));
-      parts.push(box(0.5, 0.55, 0.26, 0, 1.2, 0, 0x5a8ad1), box(0.52, 0.1, 0.28, 0, 0.98, 0, 0xb05a3a));
+      parts.push(wear(box(0.5, 0.55, 0.26, 0, 1.2, 0, 0x5a8ad1), 'plaster'), box(0.52, 0.1, 0.28, 0, 0.98, 0, 0xb05a3a));
       for (const s of [-1, 1]) parts.push(box(0.4, 0.16, 0.18, s * 0.42, 1.35, 0, 0x5a8ad1), ball(0.08, s * 0.66, 1.35, 0, C.straw));
       parts.push(ball(0.2, 0, 1.68, 0, C.straw), ball(0.025, -0.07, 1.72, 0.18, 0x3a3030), ball(0.025, 0.07, 1.72, 0.18, 0x3a3030), box(0.1, 0.02, 0.02, 0, 1.62, 0.19, 0xb05a3a));
       parts.push(cyl(0.3, 0.03, 0, 1.84, 0, 0xc49a45), cyl(0.14, 0.2, 0, 1.94, 0, 0xc49a45, { r2: 0.1 }));
@@ -645,7 +646,7 @@ function decorParts(id, s) {
       break;
     }
     case 'sundial': // 돌 받침 + 둥근 판 + 시각 눈금 + 세모 바늘
-      parts.push(cyl(0.55, 0.5, 0, 0.25, 0, C.stoneDark, { r2: 0.45, seg: 12 }), cyl(0.62, 0.08, 0, 0.54, 0, 0xd6d0c4, { seg: 24 }));
+      parts.push(cyl(0.55, 0.5, 0, 0.25, 0, C.stoneDark, { r2: 0.45, seg: 12 }), wear(cyl(0.62, 0.08, 0, 0.54, 0, 0xd6d0c4, { seg: 24 }), 'stone'));
       for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; parts.push(box(0.03, 0.02, k % 3 ? 0.08 : 0.14, Math.sin(a) * 0.5, 0.59, Math.cos(a) * 0.5, 0x6c6763, { ry: a })); }
       parts.push(paint(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 3, 1, false, 0, Math.PI / 2).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).translate(0, 0.58, 0), 0xc8913a));
       parts.push(ball(0.06, 0, 0.6, 0, 0xbfeaff));
@@ -662,7 +663,7 @@ function shapeOf(id, s) {
   const key = isFloor(DECOR_BY_ID[id]?.cat) ? `${id}:${s.id ?? `${s.x},${s.z}`}:${s.join ?? ''}:${paveSolid ? 1 : 0}` : id; // 바닥 모양은 자리 넓이·이음마다 다르다
   if (!shapes.has(key)) {
     const { parts, fx, glow, movers } = decorParts(id, s);
-    const merge = (list) => mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g)));
+    const merge = isFloor(DECOR_BY_ID[id]?.cat) ? (list) => mergeGeometries(list.map((g) => (g.index ? g.toNonIndexed() : g))) : mergeSkinned; // 바닥은 바닥 결(ground-tex.js), 세워 둔 것은 시설물 결
     shapes.set(key, { geo: merge(parts), fx, glow, movers: movers.map((m) => ({ ...m, geo: merge(m.parts) })) });
   }
   return shapes.get(key);
@@ -687,7 +688,7 @@ export function makeDecor(id, s) { // 시안 화면(client/decor.html)도 쓴다
   const y0 = terrainH(s.x, s.z); // 불빛 자리에만 더한다: 물체는 셰이더(materials.js)가 언덕 높이를 더하니, 여기서 또 올리면 언덕에서 붕 뜬다
   g.position.set(s.x, 0, s.z);
   g.rotation.y = s.rot;
-  const paved = isFloor(DECOR_BY_ID[id]?.cat), body = new THREE.Mesh(sh.geo, paved ? floorToon('pave') : vertexColorToon);
+  const paved = isFloor(DECOR_BY_ID[id]?.cat), body = new THREE.Mesh(sh.geo, paved ? floorToon('pave') : skinToon);
   g.add(paved ? body : addOutline(body, 0.02)); // 바닥 돌 수천 개에 테두리를 두르면 지저분하고 무겁다
   const bobs = [], halos = [], lights = []; // lights: 둘레 캐릭터·물체를 실제로 밝히는 빛 (세상 좌표, 반지름)
   for (const l of sh.glow) {
@@ -716,7 +717,7 @@ export function makeDecor(id, s) { // 시안 화면(client/decor.html)도 쓴다
   const moving = sh.movers.map((m) => {
     const p = new THREE.Group();
     p.position.set(...m.at);
-    p.add(addOutline(new THREE.Mesh(m.geo, vertexColorToon), 0.02));
+    p.add(addOutline(new THREE.Mesh(m.geo, skinToon), 0.02));
     g.add(p);
     return { p, ride: m.ride, i: m.i ?? 0, amp: 0, tilt: seesawTilt(0, false, false) };
   });

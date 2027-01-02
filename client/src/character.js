@@ -1,7 +1,8 @@
 // 마을 캐릭터: 쇼룸과 같은 주민 모델(createVillager)을 마을 이동·애니메이션에 연결한다
 import * as THREE from 'three';
 import { ANIM, COLORS, TOOLS, WORLD, WALK_SPEED, RUN_SPEED, bowSpec } from '../../shared/world.js';
-import { blobGeometry, curveDrop } from './materials.js';
+import { curveDrop, footShadow, personShadow, footPose } from './materials.js';
+import { measureShape } from './shadow-shape.js';
 import { makeLabel, makeBubble } from './label.js';
 import { createVillager, PRESETS } from './villager/villager.js';
 import { ACTIONS, SHAKE, BOBBER, MOVE, bowDrawn, DIVE, EAT_MOUTH, eatReach } from './villager/actions.js';
@@ -123,9 +124,9 @@ export function lookFor(colorIndex, look = {}) {
 
 // 발밑 그림자: 몸 전체를 둥근 지평선만큼 내리므로, 셰이더로 한 번 더 내리지 않는 재질을 쓴다
 // 땅에 바짝 붙인다: 높이 띄우면 그림자가 신발 밑창을 덮어 발이 땅에 묻힌 것처럼 보인다 (겹침 깜빡임은 polygonOffset으로)
-const shadowMat = new THREE.MeshBasicMaterial({
+const shadowMat = footShadow(new THREE.MeshBasicMaterial({
   color: 0x2a3b1a, transparent: true, opacity: 0.24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-});
+}), true);
 
 function lerpAngle(a, b, t) {
   let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
@@ -241,12 +242,19 @@ export class Character {
   // seg: 곡면 칸 수 배율 (다른 학생은 늘 몇 m 떨어져 보이므로 더 낮게: 삼각형이 배율의 제곱만큼 준다)
   constructor(name, colorIndex, look = {}, { deferToon = false, seg = 0.5, lazy = false, farLod = false } = {}) { // lazy: 몸은 villager.buildSteps() 로 나눠 만든다 (deferToon 과 함께)
     this.root = new THREE.Group();
+    this.root.userData.noShadow = true; // 땅에 굽는 그림자(ground-shadow.js)에는 안 넣는다: 늘 움직이므로 발밑 그림자(footShadow)가 대신한다
     this.root.userData.whole = true; // 숨긴 부품 아래의 뼈도 쓰인다 (materials.js updateShown)
     this.colorIndex = colorIndex;
     this.farLod = farLod; // 아주 먼 거리용 모양도 만든다 (lodSteps · 고양이 주민: cat-npcs.js)
     // 여러 명이 함께 보이므로 표정 텍스처는 1/4 해상도, 머리·몸 곡면도 가볍게 (hairSegs 는 segScale 이 한 번 더 줄인다)
     this.villager = createVillager(lookFor(colorIndex, look), { texScale: 0.25, hairSegs: 320, segScale: seg, lazy });
     this.villager.root.scale.setScalar(SCALE);
+    // 발밑 그림자 (몸 윤곽을 재어 넣으므로 toon 보다 먼저 만든다)
+    const shadow = personShadow(shadowMat);
+    shadow.position.y = 0.004;
+    this.shadow = shadow;
+    shadow.renderOrder = 1;
+    this.root.add(shadow);
     // 마을 그림체에 맞춘 툰 명암 + 쇼룸보다 35% 얇은 외곽선 (멀리서 내려다봐도 뭉개지지 않게)
     if (!deferToon) this.toon();
     // 도구를 바꿔 쥐면 새로 생긴 도구에도 툰 명암·외곽선을 입힌다 (몸은 처음 한 번이면 되지만 도구는 쥘 때마다 새로 만들어진다)
@@ -272,12 +280,6 @@ export class Character {
     this.trails = {};
     this.netPath = [];
     this.netSegs = [];
-
-    const shadow = new THREE.Mesh(blobGeometry, shadowMat);
-    shadow.position.y = 0.004;
-    this.shadow = shadow;
-    shadow.renderOrder = 1;
-    this.root.add(shadow);
 
     this.label = makeLabel(name);
     this.labelY = LABEL_Y; // 머리 위 이름표 높이 (키 작은 캐릭터는 낮춘다: cat-npcs.js)
@@ -352,7 +354,13 @@ export class Character {
     yield;
     // 관절마다 따로 남은 굳은 부품(머리·손·발과 그 외곽선)도 재질마다 한 메시로: 한 명 그리기 횟수를 줄인다 (학생이 모이면 그리기 횟수가 렉의 가장 큰 몫)
     // paint: 재질이 하나뿐인 작은 부품(앞치마 버클 등)도 색을 칠해 한 메시로 (고양이 한 마리 그리기 횟수가 13번이었다)
-    if (!this.batched) { batchRigid(this.villager.root, held, { paint: true }); this.batched = true; }
+    if (!this.batched) {
+      batchRigid(this.villager.root, held, { paint: true });
+      this.batched = true;
+      yield;
+      yield* measureShape(this.shadow.userData.shape, this.villager.root, rig); // 햇빛 그림자에 쓸 몸 윤곽 (새 몸을 만들었을 때 한 번)
+      yield;
+    }
     // 손에 든 도구·등에 멘 것도 도구마다 재질별 한 메시로: 부품은 그대로 움직이고(찌·릴·화살) 묶은 메시가 그 자리를 따라 그린다.
     // 낚싯대 하나가 부품 25개라 외곽선까지 그리기 50번이었다 (광장 고양이 넷이 낚싯대를 들면 200번). 도구는 바꿔 쥐어도 다시 쓰므로(takeOut) 한 번만 묶는다
     for (const sock of [rightSocket, leftSocket, rig.spine, rig.pelvis]) {
@@ -534,8 +542,8 @@ export class Character {
     this.aura.update(this.villager.rig, this.lightAura && inHand === 'woodMace' ? { el: 'light', n: magic?.el === 'light' ? magic.n ?? 0 : 0 } : magic, this.time); // 속성을 부여한 무기의 색 (client/src/enh-aura.js) · 빛의 기운은 부여한 속성보다 앞선다 (빛 룬으로 강화한 단계는 그대로)
     this.body.scale.copy(this.sq);
     this.body.updateMatrixWorld(true);
-    // 발밑에 딱 맞는 크기로, 뛰어오르면 작아져 높이가 읽힌다
-    this.shadow.scale.setScalar(0.8 / (1 + this.villager.root.position.y * 0.9));
+    // 발밑에 딱 맞는 크기로, 뛰어오르면 작아져 높이가 읽힌다. 햇빛 아래서는 팔다리를 따라 눕는 몸 모양
+    footPose(this.shadow, this.root, this.villager.rig, 0.8 / (1 + this.villager.root.position.y * 0.9));
 
     // 둥근 지평선: 캐릭터 전체를 땅과 같은 만큼 내린다 (주민 재질에는 휘는 셰이더가 없음)
     this.standY = Character.ground?.(this.root.position.x, this.root.position.z, this) ?? 0; // 딛고 선 높이 (평평한 땅은 0, 경주장 시소·기둥·다리 위면 그 높이)
@@ -819,6 +827,7 @@ export class Character {
     this.unsay();
     for (const k in this.trails) this.trails[k].dispose();
     this.villager.dispose();
+    this.shadow.dispose(); // 뼈 자리를 실은 칸만 (판과 재질은 모두 함께 쓴다)
     for (const [, , lo, , , far] of this.lods ?? []) { lo.dispose(); far?.dispose(); } // 가벼운 모양의 index (속성은 원래 모양 것이라 위에서 함께 치워졌다)
     this.label.material.map.dispose();
     this.label.material.dispose();

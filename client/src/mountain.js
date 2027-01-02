@@ -7,7 +7,9 @@ import {
   mountEdge, mountPathDist, mountZone, cliffZ, lakeIn, crevasseIn, driftIn,
 } from '../../shared/mountain.js';
 import { PORTALS, terrainH } from '../../shared/world.js';
-import { GLOWS, basic, toon, noSnow, swayToon, windToon, vertexColorToon, vertexColorToonMany, addOutline, instancedCells, tiled, paint, cullMesh } from './materials.js';
+import { GLOWS, basic, toon, noSnow, swayToon, windToon, vertexColorToon, vertexColorToonMany, litToon, skinToon, stoneToon, stoneToonMany, addOutline, instancedCells, tiled, paint, cullMesh } from './materials.js';
+import { mergeStones, hasStone, shadeFacets, pebble, snowRock, stony } from './stones.js';
+import { mergeSkinned, wear, logGeometry, hewn, roofSlope } from './surface.js';
 import { snowGround, edgeLayer } from './village.js';
 import { grassTuft, bladed } from './grass.js';
 import { makeFx } from './build.js';
@@ -62,24 +64,16 @@ function buildGround() {
 // ── 모양 틀 ──
 const bare = (g) => { g.deleteAttribute('uv'); return g; };
 const flat = (g) => (g.index ? g.toNonIndexed() : g);
-const merge = (parts) => { const m = mergeGeometries(parts.map((g) => flat(bare(g)))); m.computeBoundingSphere(); return m; };
+// 돌(stones.js)이 섞였으면 면마다 밝기를 달리하고 결 자리를 남긴다 (userData.stone → skin 이 돌결 재질을 고른다)
+const merge = (parts) => {
+  const stone = hasStone(parts), m = stone ? mergeStones(parts.map((g, i) => (g.userData.stone ? shadeFacets(g, i) : flat(g)))) : mergeGeometries(parts.map((g) => flat(bare(g))));
+  if (stone) m.userData.stone = true;
+  m.computeBoundingSphere();
+  return m;
+};
+const skin = (g, many = false) => (g.userData.stone ? (many ? stoneToonMany : stoneToon) : many ? vertexColorToonMany : vertexColorToon);
 const box = (w, h, d, c) => paint(new THREE.BoxGeometry(w, h, d), c);
 const WHITE = 0xf6faff, WOOD = 0x8a5c38, WOOD_D = 0x6b4630, STONE = 0x9aa2b0, STONE_D = 0x7b8494, ICE_C = 0xb9e3f6, ICE_L = 0xdaf2fc;
-// 눈 덮인 바위 (반지름 1 · 높이 1, 밑이 y 0): 아래는 잿빛, 위쪽 면은 눈
-function rockGeometry(seed, detail = 1) {
-  const g = flat(bare(new THREE.DodecahedronGeometry(1, detail))).scale(1, 0.56, 1).translate(0, 0.46, 0), p = g.attributes.position;
-  const col = new Float32Array(p.count * 3), c = new THREE.Color(), lo = C(0x6f7b91), hi = C(0x98a3b6), snow = C(WHITE);
-  for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + 0.12 * Math.sin(a * 3 + seed) + 0.07 * Math.sin(a * 5 - seed * 2); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
-  for (let i = 0; i < p.count; i += 3) { // 면마다 한 색: 위를 보는 면은 눈
-    const y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3;
-    c.copy(lo).lerp(hi, smooth(y, 0.1, 0.7));
-    if (y > 0.62 + 0.08 * Math.sin(i + seed)) c.copy(snow);
-    for (let k = 0; k < 3; k++) col.set([c.r, c.g, c.b], (i + k) * 3);
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  return g;
-}
 // 자작나무: 검은 무늬가 진 흰 줄기 · 잎이 진 가지 · 가지 끝에 얹힌 눈
 function birchGeometry(seg = 7) {
   const parts = [paint(new THREE.CylinderGeometry(0.1, 0.17, 4.6, seg).translate(0, 2.3, 0), 0xf4efe4)];
@@ -111,7 +105,7 @@ function spikeGeometry() {
 function flagGeometry() {
   const parts = [paint(new THREE.CylinderGeometry(0.045, 0.06, 2.9, 5).translate(0, 1.45, 0), WOOD_D), paint(new THREE.SphereGeometry(0.09, 6, 5).translate(0, 2.94, 0), 0xf0c14b)];
   for (const f of [1, -1]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0.04, 2.8, 0, 0.04, 2.05, 0, 1.15, 2.4, 0], 3)); g.setIndex(f > 0 ? [0, 1, 2] : [0, 2, 1]); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); parts.push(paint(g, 0xf0763a)); }
-  for (let i = 0; i < 5; i++) parts.push(paint(new THREE.DodecahedronGeometry(0.2 + (i % 2) * 0.06).translate(Math.cos(i * 1.26) * 0.24, 0.1, Math.sin(i * 1.26) * 0.24), i % 2 ? STONE : STONE_D));
+  for (let i = 0; i < 5; i++) parts.push(paint(pebble(0.2 + (i % 2) * 0.06).translate(Math.cos(i * 1.26) * 0.24, 0.1, Math.sin(i * 1.26) * 0.24), i % 2 ? STONE : STONE_D));
   parts.push(paint(new THREE.SphereGeometry(0.3, 6, 4).scale(1, 0.35, 1).translate(0, 0.26, 0), WHITE));
   return merge(parts);
 }
@@ -134,39 +128,56 @@ function twigGeometry() {
 const BIT_GEO = {
   mound: () => merge([paint(new THREE.SphereGeometry(0.62, 8, 5).scale(1.35, 0.4, 1).translate(0, 0.04, 0), 0xf3f8fe), paint(new THREE.SphereGeometry(0.36, 7, 4).scale(1.2, 0.42, 1).translate(0.55, 0.02, 0.2), 0xe9f1fa)]),
   twig: () => twigGeometry(),
-  stones: () => merge([[0, 0, 0.26, 0], [0.44, 0.12, 0.17, 1], [-0.22, 0.36, 0.14, 2]].flatMap(([x, z, r, k]) => [paint(new THREE.DodecahedronGeometry(r).scale(1.15, 0.7, 1).rotateY(k * 1.3).translate(x, r * 0.35, z), k % 2 ? STONE : STONE_D), paint(new THREE.SphereGeometry(r * 0.8, 6, 4).scale(1.1, 0.35, 1).translate(x, r * 0.62, z), WHITE)])),
+  stones: () => merge([[0, 0, 0.26, 0], [0.44, 0.12, 0.17, 1], [-0.22, 0.36, 0.14, 2]].flatMap(([x, z, r, k]) => [paint(pebble(r).scale(1.15, 0.7, 1).rotateY(k * 1.3).translate(x, r * 0.35, z), k % 2 ? STONE : STONE_D), paint(new THREE.SphereGeometry(r * 0.8, 6, 4).scale(1.1, 0.35, 1).translate(x, r * 0.62, z), WHITE)])),
   tuft: (far) => grassTuft('snow', far), // 마른 풀 (grass.js)
 };
 // 하나씩 있는 큰 것: 자리에 맞춰 놓은 조각들을 한 메시로 (멀거나 화면 밖이면 cullMesh 가 뺀다)
 function putOne(group, parts, tall, line = 0.04) {
-  const mesh = new THREE.Mesh(merge(parts), vertexColorToon);
+  const geo = merge(parts), mesh = new THREE.Mesh(geo, skin(geo));
+  if (line) addOutline(mesh, line);
+  mesh.geometry.computeBoundingSphere();
+  cullMesh(mesh, tall);
+  group.add(mesh);
+}
+// 사람이 만든 것: 나뭇결·돌결·천 얼룩이 있는 겉면으로 (surface.js). mat: 밤에 창불이 켜지는 집은 litToon
+function putBuilt(group, parts, tall, line = 0.04, mat = skinToon) {
+  const mesh = new THREE.Mesh(mergeSkinned(parts.map((g, i) => (g.userData.stone ? shadeFacets(wear(g, 'stone'), i) : g))), mat);
   if (line) addOutline(mesh, line);
   mesh.geometry.computeBoundingSphere();
   cullMesh(mesh, tall);
   group.add(mesh);
 }
 const at = (parts, o, rot = 0) => parts.map((g) => g.rotateY(rot).translate(o.x, 0, o.z));
-// 맞배지붕: 세모 벽 둘과 눈 덮인 지붕 널 둘 (폭 w · 깊이 d · 처마 높이 y · 용마루까지 up)
-function gable(w, d, y, up, wall) {
+// 맞배지붕: 세모 벽 둘 · 너와를 인 비탈 둘 · 그 위에 얹힌 눈 (폭 w · 깊이 d · 처마 높이 y · 용마루까지 up). 눈은 처마보다 짧고 끝이 들쭉날쭉해 밑의 너와가 드러난다
+function gable(w, d, y, up, wall, skin = 'wood') {
   const tri = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, up)]);
-  const a = Math.atan2(up, w / 2), len = Math.hypot(up, w / 2) + 0.5;
-  return [paint(new THREE.ExtrudeGeometry(tri, { depth: d, bevelEnabled: false }).translate(0, y, -d / 2), wall),
-    ...[-1, 1].flatMap((k) => [box(len, 0.16, d + 0.7, WOOD_D).rotateZ(-k * a).translate(k * (w / 4 + 0.12), y + up / 2 + 0.02, 0), box(len + 0.1, 0.3, d + 0.9, WHITE).rotateZ(-k * a).translate(k * (w / 4 + 0.12), y + up / 2 + 0.24, 0)])];
+  const k = up / (w / 2), side = (g, s) => g.rotateY(s * Math.PI / 2), eave = w / 2 + 0.42; // roofSlope 는 z 쪽으로 오르는 비탈이라 옆으로 돌려 앉힌다
+  return [wear(paint(new THREE.ExtrudeGeometry(tri, { depth: d, bevelEnabled: false }).translate(0, y, -d / 2), wall), skin),
+    ...[-1, 1].flatMap((s) => [
+      side(roofSlope(d + 0.8, [eave, y + up - eave * k + 0.06], [0, y + up + 0.06], WOOD_D, { thick: 0.16, skin: 'shake', moss: 0, seed: s + 2 }), s),
+      side(wear(roofSlope(d + 0.62, [eave - 0.2, y + up - (eave - 0.2) * k + 0.27], [0, y + up + 0.27], WHITE, { thick: 0.28, rag: 0.13, sag: 0.05, moss: 0, dark: 0xc3d4ea, seed: s + 5 }), null), s),
+    ]),
+    wear(paint(new THREE.CylinderGeometry(0.24, 0.24, d + 0.6, 7).rotateX(Math.PI / 2).scale(1.25, 0.7, 1).translate(0, y + up + 0.3, 0), WHITE), null)]; // 용마루에 쌓인 눈
 }
 // 통나무 산장: 통나무 벽 · 눈 덮인 지붕 · 불 켜진 창 · 굴뚝 · 장작더미. 문은 남쪽
 function lodgeParts() {
-  const parts = [box(7.2, 2.6, 4.4, WOOD).translate(0, 1.3, 0)];
-  for (let i = 0; i < 5; i++) parts.push(box(7.4, 0.13, 4.6, WOOD_D).translate(0, 0.32 + i * 0.5, 0));
+  const parts = [box(6.9, 2.6, 4.1, WOOD_D).translate(0, 1.3, 0), ...[[0, 2.06, 7.3, 0.35], [0, -2.06, 7.3, 0.35], [3.46, 0, 0.35, 4.3], [-3.46, 0, 0.35, 4.3]].map(([x, z, w, d]) => hewn(w, 0.2, d, STONE_D, x + z, 0.08).translate(x, 0, z))]; // 통나무 뒤를 막는 속 · 주춧돌
+  for (let i = 0; i < 7; i++) for (const s of [-1, 1]) { // 벽: 앞뒤와 옆 통나무가 반 층씩 엇갈려 모서리에서 서로 물린다
+    const tone = [WOOD, 0x94653e, 0x80542f][(i + (s > 0 ? 1 : 0)) % 3], o = (k) => ({ seed: i * 5 + s + k, seg: 7, taper: 0.06, end: 0xd9ad76 });
+    parts.push(logGeometry(0.2, 7.8, tone, o(1)).rotateZ(Math.PI / 2).translate(0, 0.36 + i * 0.36, s * 2.03));
+    if (i < 6) parts.push(logGeometry(0.2, 5.0, tone, o(9)).rotateX(Math.PI / 2).translate(s * 3.43, 0.54 + i * 0.36, 0));
+  }
   parts.push(...gable(7.2, 4.4, 2.6, 2.1, 0x7a5234));
-  parts.push(box(1.15, 1.95, 0.14, 0x4a3324).translate(1.1, 0.98, 2.24), box(1.4, 0.16, 0.5, WHITE).translate(1.1, 2.05, 2.4));
+  parts.push(wear(box(1.15, 1.95, 0.14, 0x6a4a32), 'plank').translate(1.1, 0.98, 2.24), ...[0.5, 1.5].map((y) => box(1.05, 0.1, 0.06, 0x4a3324).translate(1.1, y, 2.33)), ...[-1, 1].map((s) => box(0.12, 2.1, 0.24, WOOD_D).translate(1.1 + s * 0.62, 1.05, 2.22)), box(1.5, 0.14, 0.3, WOOD_D).translate(1.1, 2.06, 2.26), box(1.4, 0.13, 0.42, WHITE).translate(1.1, 2.18, 2.3)); // 널문 · 문틀 · 그 위의 눈
   for (const x of [-2.1, -0.6]) parts.push(box(1.05, 0.95, 0.1, 0xffd98a).translate(x, 1.55, 2.24), box(1.2, 0.09, 0.14, WOOD_D).translate(x, 1.55, 2.27), box(0.09, 1.0, 0.14, WOOD_D).translate(x, 1.55, 2.27));
-  parts.push(box(0.9, 1.9, 0.9, STONE).translate(-2.3, 4.3, -0.9), box(1.05, 0.22, 1.05, WHITE).translate(-2.3, 5.32, -0.9));
-  for (let i = 0; i < 7; i++) parts.push(paint(new THREE.CylinderGeometry(0.16, 0.16, 1.2, 6).rotateX(Math.PI / 2).translate(4.3 + (i % 4) * 0.34 + (i > 3 ? 0.17 : 0), 0.17 + (i > 3 ? 0.3 : 0), 1.2), i % 2 ? 0x9a6a42 : WOOD));
+  parts.push(wear(box(0.9, 1.9, 0.9, STONE), 'wall').translate(-2.3, 4.3, -0.9), hewn(1.06, 0.16, 1.06, STONE_D, 4, 0.06).translate(-2.3, 5.2, -0.9), box(0.98, 0.18, 0.98, WHITE).translate(-2.3, 5.43, -0.9));
+  for (let i = 0; i < 7; i++) parts.push(logGeometry(0.16, 1.2, i % 2 ? 0x9a6a42 : WOOD, { seed: i, seg: 7 }).rotateX(Math.PI / 2).translate(4.3 + (i % 4) * 0.34 + (i > 3 ? 0.17 : 0), 0.17 + (i > 3 ? 0.3 : 0), 1.2));
   return at(parts, LODGE);
 }
 // 얼어붙은 물레방아: 돌집 · 고드름이 달린 큰 바퀴 (동쪽)
 function millParts() {
-  const parts = [box(4.6, 2.8, 4.2, STONE).translate(0, 1.4, 0), box(4.8, 0.3, 4.4, STONE_D).translate(0, 0.15, 0), ...gable(4.6, 4.2, 2.8, 1.7, 0x8f96a3), box(1.0, 1.8, 0.14, 0x4a3324).translate(-0.8, 0.9, 2.14)];
+  const parts = [wear(box(4.6, 2.8, 4.2, STONE), 'wall').translate(0, 1.4, 0), ...gable(4.6, 4.2, 2.8, 1.7, 0x8f96a3, 'wall'), wear(box(1.0, 1.8, 0.14, 0x6a4a32), 'plank').translate(-0.8, 0.9, 2.14), ...[0.5, 1.35].map((y) => box(0.9, 0.1, 0.06, 0x4a3324).translate(-0.8, y, 2.23)), hewn(1.5, 0.26, 0.34, STONE_D, 3, 0.08).translate(-0.8, 1.8, 2.12)]; // 막돌로 쌓은 집 · 널문 · 문 위 돌
+  for (const [sx, sz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) for (let i = 0; i < 5; i++) parts.push(hewn(i % 2 ? 0.44 : 0.62, 0.56, i % 2 ? 0.62 : 0.44, i % 2 ? STONE_D : 0xa9b1bf, i + sx * 3 + sz * 7, 0.06).translate(sx * 2.12, i * 0.56, sz * 1.92)); // 모서리 돌: 긴 쪽이 번갈아 물린다
   const wheel = [paint(new THREE.TorusGeometry(2.1, 0.17, 6, 18), WOOD), paint(new THREE.TorusGeometry(1.5, 0.1, 5, 16), WOOD_D), paint(new THREE.CylinderGeometry(0.22, 0.22, 0.9, 8).rotateX(Math.PI / 2), WOOD_D)];
   for (let i = 0; i < 4; i++) wheel.push(box(4.1, 0.13, 0.13, WOOD_D).rotateZ(i * Math.PI / 4));
   for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; wheel.push(box(0.12, 0.5, 0.8, WOOD).rotateZ(a).translate(Math.cos(a + Math.PI / 2) * 2.1, Math.sin(a + Math.PI / 2) * 2.1, 0)); }
@@ -180,7 +191,7 @@ function towerParts() {
   const parts = [];
   for (const [dx, dz, n, s] of [[0, 0, 7, 1], [2.6, 1.2, 5, 0.75], [-2.4, 1.6, 6, 0.85], [1.2, -2.4, 4, 0.7], [-1.6, -2, 3, 0.65]]) {
     let y = 0;
-    for (let i = 0; i < n; i++) { const r = (0.62 - i * 0.07) * s, h = r * 0.62; parts.push(paint(new THREE.DodecahedronGeometry(r).scale(1.15, 0.55, 1).rotateY(i * 1.3).translate(dx + Math.sin(i * 2) * 0.04, y + h * 0.5, dz), i % 2 ? STONE : STONE_D)); y += h; }
+    for (let i = 0; i < n; i++) { const r = (0.62 - i * 0.07) * s, h = r * 0.62; parts.push(paint(pebble(r).scale(1.15, 0.55, 1).rotateY(i * 1.3).translate(dx + Math.sin(i * 2) * 0.04, y + h * 0.5, dz), i % 2 ? STONE : STONE_D)); y += h; }
     parts.push(paint(new THREE.SphereGeometry(0.3 * s, 7, 4).scale(1.1, 0.5, 1).translate(dx, y + 0.02, dz), WHITE));
   }
   return at(parts, TOWERS);
@@ -191,7 +202,7 @@ function springParts() {
   for (let i = 0; i < 26; i++) {
     const a = i * 0.2417; if (Math.sin(a * 2 + 0.6) > 0.82) continue; // 남동쪽은 터서 다가설 자리를 둔다
     const d = SPRING.water + 0.1 + Math.sin(i * 2.3) * 0.2, r = 0.42 + ((i * 0.37) % 1) * 0.3;
-    parts.push(paint(new THREE.DodecahedronGeometry(r).scale(1.2, 0.72, 1).rotateY(i).translate(Math.cos(a) * d, r * 0.25, Math.sin(a) * d), [STONE, STONE_D, 0xb3bac6][i % 3]));
+    parts.push(paint(pebble(r).scale(1.2, 0.72, 1).rotateY(i).translate(Math.cos(a) * d, r * 0.25, Math.sin(a) * d), [STONE, STONE_D, 0xb3bac6][i % 3]));
     if (i % 3 === 0) parts.push(paint(new THREE.SphereGeometry(r * 0.8, 6, 4).scale(1.1, 0.4, 1).translate(Math.cos(a) * d, r * 0.62, Math.sin(a) * d), WHITE));
   }
   parts.push(paint(new THREE.CylinderGeometry(0.42, 0.36, 0.6, 10).translate(6.4, 0.3, 2.2), WOOD), paint(new THREE.TorusGeometry(0.41, 0.03, 4, 12).rotateX(Math.PI / 2).translate(6.4, 0.5, 2.2), 0x4a3b2e));
@@ -200,16 +211,21 @@ function springParts() {
 }
 // 돌 대피소: 돌을 둥글게 쌓은 집 · 눈 덮인 지붕 · 남쪽 문 · 문 옆 등불
 function shelterParts() {
-  const parts = [paint(new THREE.SphereGeometry(3.1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.95, 1), STONE), paint(new THREE.SphereGeometry(2.7, 12, 5, 0, Math.PI * 2, 0, Math.PI / 3.1).scale(1, 0.95, 1).translate(0, 0.42, 0), WHITE)];
-  for (let i = 0; i < 14; i++) { const a = i * 0.449; parts.push(paint(new THREE.DodecahedronGeometry(0.5).scale(1.2, 0.7, 1).rotateY(i).translate(Math.cos(a) * 3.05, 0.25, Math.sin(a) * 3.05), i % 2 ? STONE_D : 0xb3bac6)); }
-  parts.push(box(1.3, 1.9, 0.5, 0x3a3038).translate(0, 0.95, 2.86), box(1.7, 0.28, 0.7, STONE_D).translate(0, 2.0, 2.9), ...[-1, 1].map((k) => box(0.3, 2.0, 0.7, STONE_D).translate(k * 0.8, 1.0, 2.9)));
+  const dome = paint(new THREE.SphereGeometry(3.1, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.95, 1), STONE), uv = dome.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 18.7, uv.getY(i) * 4.9); // 둥근 벽을 펼친 길이(m)로: 막돌 줄눈이 둘레를 따라 이어진다 (18.7 = 그림 너비의 배수라 이음매가 없다)
+  dome.userData.flat = true;
+  const parts = [wear(dome, 'wall'), paint(new THREE.SphereGeometry(2.7, 12, 5, 0, Math.PI * 2, 0, Math.PI / 3.1).scale(1, 0.95, 1).translate(0, 0.42, 0), WHITE)];
+  for (let i = 0; i < 14; i++) { const a = i * 0.449; parts.push(paint(pebble(0.5).scale(1.2, 0.7, 1).rotateY(i).translate(Math.cos(a) * 3.05, 0.25, Math.sin(a) * 3.05), i % 2 ? STONE_D : 0xb3bac6)); }
+  parts.push(box(1.3, 1.9, 0.5, 0x3a3038).translate(0, 0.95, 2.86), hewn(2.1, 0.32, 0.78, STONE_D, 8, 0.07).translate(0, 1.96, 2.9), ...[-1, 1].flatMap((k) => [0, 1, 2].map((i) => hewn(i % 2 ? 0.3 : 0.38, 0.67, 0.72, i % 2 ? 0xa9b1bf : STONE_D, k * 5 + i, 0.07).translate(k * 0.82, i * 0.66, 2.9)))); // 문 양옆에 쌓은 돌
   parts.push(paint(new THREE.CylinderGeometry(0.05, 0.05, 1.7, 5).translate(1.9, 0.85, 3.3), WOOD_D), box(0.34, 0.4, 0.34, 0xffd98a).translate(1.9, 1.85, 3.3), box(0.42, 0.08, 0.42, WOOD_D).translate(1.9, 2.08, 3.3));
   return at(parts, SHELTER);
 }
+// 팽팽하지 않은 천: 가운데 줄을 안으로 당겨 살짝 처지게
+const slack = (g) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i)) < 0.01) p.setXYZ(i, p.getX(i) * 0.88, p.getY(i), p.getZ(i) * 0.88); g.computeVertexNormals(); return g; };
 // 얼음낚시 천막과 얼음 구멍
 function fishParts() {
   const parts = [];
-  for (let i = 0; i < 8; i++) parts.push(paint(new THREE.CylinderGeometry(0.06, 1.75, 2.5, 1, 1, true, i * Math.PI / 4, Math.PI / 4).translate(0, 1.25, 0), i % 2 ? 0xd8604a : 0xfbeed2));
+  for (let i = 0; i < 8; i++) parts.push(wear(paint(slack(new THREE.CylinderGeometry(0.06, 1.75, 2.5, 1, 2, true, i * Math.PI / 4, Math.PI / 4)).translate(0, 1.25, 0), i % 2 ? 0xd8604a : 0xf3e6cb), 'plaster'));
   parts.push(paint(new THREE.CylinderGeometry(0.04, 0.04, 0.8, 5).translate(0, 2.8, 0), WOOD_D), paint(new THREE.SphereGeometry(0.12, 6, 5).translate(0, 3.25, 0), 0xf0c14b));
   const out = at(parts, FISH_HUT);
   for (const h of FISH_HOLES) out.push(paint(new THREE.TorusGeometry(FISH_HOLE_R + 0.06, 0.11, 4, 20).rotateX(Math.PI / 2).translate(h.x, 0.05, h.z), WHITE),
@@ -240,11 +256,11 @@ function bonesParts() {
 // 출렁다리: 얼음 골짜기를 건너는 널빤지 다리와 밧줄
 function bridgeParts() {
   const parts = [], len = CREVASSE.half * 2 + 3;
-  for (let d = -len / 2; d <= len / 2; d += 0.82) parts.push(box(BRIDGE.half * 2 - 0.5, 0.12, 0.66, Math.round(d * 3) % 2 ? WOOD : 0x9a6a42).translate(0, 0.1, d));
+  for (let d = -len / 2; d <= len / 2; d += 0.82) { const r = Math.abs(Math.sin(d * 7.7)); parts.push(box(BRIDGE.half * 2 - 0.6 + r * 0.24, 0.11, 0.68, Math.round(d * 3) % 2 ? WOOD : 0x9a6a42).rotateY((r - 0.5) * 0.05).translate((r - 0.5) * 0.08, 0.1, d)); } // 널마다 길이와 놓인 각이 조금씩 다르다
   for (const k of [-1, 1]) {
-    for (const e of [-1, 1]) parts.push(paint(new THREE.CylinderGeometry(0.11, 0.13, 1.6, 6).translate(k * (BRIDGE.half - 0.2), 0.8, e * (len / 2 + 0.3)), WOOD_D), paint(new THREE.SphereGeometry(0.2, 6, 4).scale(1, 0.5, 1).translate(k * (BRIDGE.half - 0.2), 1.64, e * (len / 2 + 0.3)), WHITE));
-    for (const y of [0.75, 1.25]) parts.push(box(0.06, 0.06, len + 0.6, 0xcbb383).translate(k * (BRIDGE.half - 0.2), y, 0));
-    for (let d = -len / 2 + 1; d < len / 2; d += 1.64) parts.push(box(0.04, 1.15, 0.04, 0xcbb383).translate(k * (BRIDGE.half - 0.2), 0.68, d));
+    for (const e of [-1, 1]) parts.push(logGeometry(0.13, 1.64, WOOD_D, { seed: k * 2 + e, seg: 7 }).translate(k * (BRIDGE.half - 0.2), 0.8, e * (len / 2 + 0.3)), paint(new THREE.SphereGeometry(0.2, 6, 4).scale(1, 0.5, 1).translate(k * (BRIDGE.half - 0.2), 1.64, e * (len / 2 + 0.3)), WHITE));
+    for (const y of [0.75, 1.25]) parts.push(wear(box(0.06, 0.06, len + 0.6, 0xcbb383), null).translate(k * (BRIDGE.half - 0.2), y, 0));
+    for (let d = -len / 2 + 1; d < len / 2; d += 1.64) parts.push(wear(box(0.04, 1.15, 0.04, 0xcbb383), null).translate(k * (BRIDGE.half - 0.2), 0.68, d));
   }
   return at(parts, { x: BRIDGE.x, z: CREVASSE.z });
 }
@@ -262,14 +278,14 @@ function summitParts() {
   for (const f of [1, -1]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0.08, 6.8, 0, 0.08, 5.1, 0, 2.9, 5.95, 0], 3)); g.setIndex(f > 0 ? [0, 1, 2] : [0, 2, 1]); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); parts.push(paint(g, 0xe8453f)); }
   const TINT = [0x4f8fd8, 0xf6f6f0, 0xe8453f, 0x5fae5a, 0xf0c14b];
   for (const a of [0.6, 2.5, 4.4]) for (let i = 1; i < 10; i++) { const t = i / 10, d = t * 6.5, y = 6.4 * (1 - t) - Math.sin(t * Math.PI) * 0.9 + 0.3; parts.push(box(0.36, 0.42, 0.03, TINT[i % 5]).rotateY(-a).translate(Math.cos(a) * d, y, Math.sin(a) * d)); }
-  for (let i = 0; i < 9; i++) parts.push(paint(new THREE.DodecahedronGeometry(0.42 + (i % 3) * 0.1).scale(1.1, 0.7, 1).translate(Math.cos(i * 0.7) * 0.75, 0.2, Math.sin(i * 0.7) * 0.75), i % 2 ? STONE : STONE_D));
+  for (let i = 0; i < 9; i++) parts.push(paint(pebble(0.42 + (i % 3) * 0.1).scale(1.1, 0.7, 1).translate(Math.cos(i * 0.7) * 0.75, 0.2, Math.sin(i * 0.7) * 0.75), i % 2 ? STONE : STONE_D));
   parts.push(paint(new THREE.SphereGeometry(0.9, 8, 4).scale(1.2, 0.3, 1.2).translate(0, 0.5, 0), WHITE));
   return at(parts, SUMMIT_FLAG);
 }
 // 모닥불 자리: 둘러 놓은 돌과 장작 (불꽃은 build.js 의 것)
 function fireParts(f) {
   const parts = [];
-  for (let i = 0; i < 9; i++) parts.push(paint(new THREE.DodecahedronGeometry(0.22).translate(Math.cos(i * 0.7) * 0.72, 0.1, Math.sin(i * 0.7) * 0.72), i % 2 ? STONE : STONE_D));
+  for (let i = 0; i < 9; i++) parts.push(paint(pebble(0.22).translate(Math.cos(i * 0.7) * 0.72, 0.1, Math.sin(i * 0.7) * 0.72), i % 2 ? STONE : STONE_D));
   for (let i = 0; i < 4; i++) parts.push(paint(new THREE.CylinderGeometry(0.09, 0.11, 1.0, 6).rotateZ(0.95).rotateY(i * 1.57).translate(Math.cos(i * 1.57) * 0.22, 0.3, -Math.sin(i * 1.57) * 0.22), 0x7a5236));
   if (f.rest) for (const a of [0.9, 2.6]) parts.push(paint(new THREE.CylinderGeometry(0.26, 0.26, 1.5, 8).rotateZ(Math.PI / 2).rotateY(-a + Math.PI / 2).translate(Math.cos(a) * 1.9, 0.26, Math.sin(a) * 1.9), WOOD)); // 쉼터에는 앉을 통나무
   return at(parts, f);
@@ -326,10 +342,10 @@ export function buildMount(scene, { low = false } = {}) {
 
   group.add(buildGround());
   const { cliffs, rocks, birches, firs, spikes, flags, bits } = MOUNT_MAP;
-  const rockMat = toon(0xffffff, { vertexColors: true });
+  const rockMat = stony(toon(0x8d98ab, { vertexColors: true }), { snow: true });
   const shade = (o) => col.setScalar(0.92 + (o.rot % 1) * 0.12);
   for (let k = 0; k < 3; k++) {
-    const near = rockGeometry(k * 2.1 + 1), far = rockGeometry(k * 2.1 + 1, 0);
+    const near = snowRock([2, 5, 9][k]), far = snowRock([2, 5, 9][k], true);
     many(rocks.filter((o) => o.look === k), near, rockMat, (o) => [o.r, o.h], { tall: 10, lo: far, line: 0.012, tint: shade });
     many(cliffs.filter((o) => o.look === k), near, rockMat, (o) => [o.r, o.h * 1.8], { tall: 16, lo: far, line: 0.012, tint: shade }); // 절벽 줄: 땅이 이미 솟아 있어 바위는 턱만 덮는다
   }
@@ -338,20 +354,21 @@ export function buildMount(scene, { low = false } = {}) {
   many(spikes, spikeGeometry(), vertexColorToonMany, (o) => [o.s], { tall: 4 });
   many(flags, flagGeometry(), swayToon(0xffffff, { vertexColors: true }), () => [1], { tall: 4, thin: () => {} });
   const thinned = [], bitMat = toon(0xffffff, { vertexColors: true }), dry = () => windToon(0xffffff, { vertexColors: true, bury: false }), bitWind = dry(), bitGrass = bladed(noSnow(dry())); // 눈 위로 나온 잔가지·마른 풀 (풀잎은 면이 하늘을 봐서 눈을 칠하면 새하얘진다)
-  for (const [kind, make] of Object.entries(BIT_GEO)) many(bits.filter((o) => o.kind === kind), make(), kind === 'tuft' ? bitGrass : kind === 'twig' ? bitWind : bitMat, (o) => [o.s * (kind === 'mound' ? 1.3 : 1.15)], { tall: 1.5, lo: kind === 'tuft' ? make(true) : undefined, thin: (mesh) => thinned.push(mesh) });
-  putOne(group, lodgeParts(), 8);
-  putOne(group, millParts(), 8);
+  for (const [kind, make] of Object.entries(BIT_GEO)) many(bits.filter((o) => o.kind === kind), make(), kind === 'tuft' ? bitGrass : kind === 'twig' ? bitWind : kind === 'stones' ? stoneToonMany : bitMat, (o) => [o.s * (kind === 'mound' ? 1.3 : 1.15)], { tall: 1.5, lo: kind === 'tuft' ? make(true) : undefined, thin: (mesh) => thinned.push(mesh) });
+  const warm = litToon(); // 산장 창과 대피소 등불: 밤이 되면 켜진다 (lights)
+  putBuilt(group, lodgeParts(), 8, 0.03, warm);
+  putBuilt(group, millParts(), 8, 0.03);
   putOne(group, towerParts(), 5, 0.03);
   putOne(group, springParts(), 2, 0.025);
-  putOne(group, shelterParts(), 6);
-  putOne(group, fishParts(), 5, 0.03);
+  putBuilt(group, shelterParts(), 6, 0.03, warm);
+  putBuilt(group, fishParts(), 5, 0.03);
   group.add(cullMesh(new THREE.Mesh(holeWater(), noSnow(toon(0xffffff, { vertexColors: true })))));
   putOne(group, fallsParts(), 26, 0.05);
   putOne(group, bonesParts(), 9);
-  putOne(group, bridgeParts(), 6, 0.025);
+  putBuilt(group, bridgeParts(), 6, 0.025);
   putOne(group, gateParts(), 12, 0.05);
   putOne(group, summitParts(), 10, 0.03);
-  for (const f of CAMPFIRES) putOne(group, fireParts(f), 2, 0.02);
+  for (const f of CAMPFIRES) putBuilt(group, fireParts(f), 2, 0.02);
   // 불꽃: 모닥불(쉼터는 연기도) · 온천 김. 멀면 끄고, 밤에는 둘레를 밝힌다 (GLOWS → decor.js 가 가까운 등을 골라 셰이더에 넘긴다)
   const fires = CAMPFIRES.map((f) => {
     const fx = makeFx([{ type: 'fire', x: f.x, y: 0.25, z: f.z, s: f.rest ? 1.5 : 1.15 }, ...(f.rest && !low ? [{ type: 'smoke', x: f.x, y: 1.6, z: f.z, s: 0.8 }] : [])]);
@@ -363,6 +380,7 @@ export function buildMount(scene, { low = false } = {}) {
   group.add(steam);
   const lights = (me, night) => {
     const now = performance.now();
+    warm.userData.lit.value = Math.min(1, night);
     for (const f of fires) {
       const near = Math.hypot(f.x - me.x, f.z - me.z) < 42;
       f.fx.visible = near;

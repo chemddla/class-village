@@ -308,23 +308,30 @@ function createSunMoon(scene) {
     return s;
   };
   const sun = mk(sunTex, 5), moon = mk(moonTex, 16); // 해가 너무 커서 가까워 보이지 않게 18 → 5
+  // 하늘의 해·달은 빛이 오는 쪽(화면 앞쪽, +z)에 떠 있다: 그래야 그림자가 해 반대쪽으로 눕는다. 처음 시점에서는 등 뒤라 안 보이고, 시점을 뒤로 돌려 올려다보면 보인다
+  // ang: 동(0) → 서(π) · el: 높이(라디안) · LIGHT_X, LIGHT_Z: 빛이 오는 자리의 좌우 폭과 앞뒤 (update 의 out 과 함께 쓴다)
+  const LIGHT_X = 12, LIGHT_Z = 6;
+  const toward = (ang, el, out) => {
+    const x = Math.cos(ang) * LIGHT_X, k = Math.cos(el) / Math.hypot(x, LIGHT_Z);
+    return out.set(x * k, Math.sin(el), LIGHT_Z * k);
+  };
   // 하루 자리 t 가 span 안에서 어디쯤인지 → 하늘 위 방향 (반원) · 높이(라디안)
   const arc = (t, [a, b], out, h) => {
     let u = ((t - a) % 1 + 1) % 1 / (b - a);
     if (u > 1) return null;
     const ang = u * Math.PI;
     const el = -0.1 + Math.sin(ang) * h; // 기본 시점(내려다봄)에서 시점을 올리면 보이는 높이까지만
-    out.set(Math.cos(ang) * Math.cos(el), Math.sin(el), -Math.sin(ang) * Math.cos(el));
+    toward(ang, el, out);
     return ang;
   };
-  // 달: 반원을 다 돌면 너무 빨라 보여서, 앞쪽 하늘 가운데 MOON_SWEEP 만큼만 천천히 지나간다. 지평선을 오르내리는 대신 밤 처음·끝에 스르르 나타나고 사라진다
+  // 달: 반원을 다 돌면 너무 빨라 보여서, 남쪽 하늘 가운데 MOON_SWEEP 만큼만 천천히 지나간다. 지평선을 오르내리는 대신 밤 처음·끝에 스르르 나타나고 사라진다
   const MOON_SWEEP = 0.7, MOON_EL = 0.09; // 지나가는 각도 (라디안, 약 40도) · 높이
   const moonArc = (t, [a, b], out) => {
     const u = ((t - a) % 1 + 1) % 1 / (b - a);
     if (u > 1) return null;
     const ang = Math.PI / 2 - MOON_SWEEP / 2 + u * MOON_SWEEP;
     const el = MOON_EL + Math.sin(u * Math.PI) * 0.03;
-    out.set(Math.cos(ang) * Math.cos(el), Math.sin(el), -Math.sin(ang) * Math.cos(el));
+    toward(ang, el, out);
     return ang;
   };
   const moonFade = (t, [a, b]) => { const u = ((t - a) % 1 + 1) % 1 / (b - a); return u > 1 ? 0 : Math.min(1, u / 0.12, (1 - u) / 0.12); };
@@ -339,17 +346,17 @@ function createSunMoon(scene) {
       api.lit = moonLit(p);
       const q = Math.round(p * 128) / 128; // 조금씩 바뀔 때만 다시 그린다
       if (q !== drawnPhase) { drawnPhase = q; drawMoon(moonCtx, q); moonTex.needsUpdate = true; }
-      const aS = arc(t, SUN_SPAN, dSun, 0.32), aM = moonArc(t, MOON_SPAN, dMoon); // 달은 북두칠성 아래로 지나게 낮게
+      const aS = arc(t, SUN_SPAN, dSun, 0.32), aM = moonArc(t, MOON_SPAN, dMoon);
       const kS = aS === null ? 0 : fade(dSun.y), kM = moonFade(t, MOON_SPAN);
       sun.visible = show && kS > 0.01;
       moon.visible = show && kM > 0.01;
       if (sun.visible) { sun.position.copy(dSun).multiplyScalar(R).add(cam).setY(dSun.y * R); sun.material.opacity = kS * (0.15 + clear * 0.85); sun.material.color.copy(tint).lerp(WHITE, 0.4); }
       if (moon.visible) { moon.position.copy(dMoon).multiplyScalar(R).add(cam).setY(dMoon.y * R); moon.material.opacity = kM * (0.2 + clear * 0.8) * (0.4 + 0.6 * api.lit); } // 보름달일수록 밝다
       // 빛이 오는 쪽: 해(없으면 달)가 동→서로 가는 만큼 옆으로 옮기고, 낮게 뜰수록 비스듬히. 앞뒤(z)는 원래처럼 화면 쪽에서 비춰 얼굴이 어둡지 않게
-      const ang = aS ?? aM ?? Math.PI / 2;
+      const ang = (kS > 0.01 ? aS : aM ?? aS) ?? Math.PI / 2; // 해가 지평선 아래로 내려가면 바로 달 쪽에서
       api.moonK = show ? kM : 0;
       api.sunK = show ? kS : 0;
-      return out.set(Math.cos(ang) * 12, 6 + Math.sin(ang) * 11, 6);
+      return out.set(Math.cos(ang) * LIGHT_X, 6 + Math.sin(ang) * 11, LIGHT_Z);
     },
   });
 }
@@ -461,6 +468,7 @@ export function createWeather(scene, { hemi, sun, clouds = null }) {
         });
       }
       CLOUD_SHADE.value = indoor ? 0 : (1 - ov) * (1 - L.star * 0.85); // 땅의 구름 그림자: 흐리거나 밤이면 옅어지고 건물 안에는 없다
+      api.shine = indoor ? 0 : (1 - ov) * (sunMoon.sunK + (1 - sunMoon.sunK) * sunMoon.moonK * sunMoon.lit * 0.5); // 땅에 지는 그림자 짙기 (ground-shadow.js): 맑은 낮 1 · 흐리면 0 · 달밤에는 희미하게
       // 밤빛은 달이 찬 만큼: 보름달 밤은 지금처럼, 초승·그믐 밤은 더 어둡게
       const moonLight = 1 - (indoor ? 0 : L.star) * (1 - sunMoon.lit);
       sun.intensity *= 0.3 + 0.7 * moonLight;

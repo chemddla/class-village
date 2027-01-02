@@ -5,11 +5,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FIELD, FIELD_MAP, FIELD_POND, FIELD_MONSTERS, PORTALS, fieldEdge } from '../../shared/world.js';
-import { propParts, plantBushes } from './props.js';
+import { propMesh, plantBushes } from './props.js';
 import { toon, windToon, swayToon, hangToon, reedToon, noSnow, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, farLines, LOD_NEAR, LOD_FAR, LINES, cullMesh } from './materials.js';
 import { grained, treeStretch, BIRCH_BARK } from './trees.js';
 import { grassTuft, grassTint, bladed } from './grass.js';
-import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, FAR_SEG, VERY_FAR_SEG, reedClump, seasonLeaves, snowGround, edgeLayer, glintMaterial } from './village.js';
+import { padGeometry, lotusGeometry, daisyHead, daisyStem, natured } from './nature.js';
+import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, FAR_SEG, VERY_FAR_SEG, reedClump, seasonLeaves, snowGround, edgeLayer } from './village.js';
+import { poolSurface, poolMaterial } from './water.js';
 import { buildPortal } from './portal.js';
 
 const MEADOW_A = new THREE.Color(0xbfe08a); // 햇볕 드는 연두 풀밭 (마을보다 밝고 노르스름)
@@ -68,24 +70,20 @@ function buildGround() {
 
 function buildPond(group) {
   const p = FIELD_POND;
-  const water = new THREE.Mesh(new THREE.CircleGeometry(p.r + 0.15, 40).rotateX(-Math.PI / 2),
-    noSnow(toon(0x7fcfe6, { transparent: true, opacity: 0.88 })));
+  const water = new THREE.Mesh(poolSurface(() => p.r), poolMaterial()); // water.js
   water.position.set(p.x, -0.07, p.z);
   group.add(water);
-  // 윤슬: 못 위에서 반짝이는 햇빛 (village.js glintMaterial)
-  const glint = new THREE.Mesh(new THREE.CircleGeometry(p.r + 0.15, 24).rotateX(-Math.PI / 2), glintMaterial('pond-glint', (p.r + 0.15) * 2 * 1.3, (p.r + 0.15) * 2 * 1.3, 0, 'disc'));
-  glint.position.set(p.x, -0.06, p.z);
-  group.add(glint);
   // 연잎 몇 장과 물가 갈대
   const rand = seeded(77);
   const pads = [];
   for (let i = 0; i < 5; i++) {
     const a = rand() * Math.PI * 2;
     const d = rand() * (p.r - 0.8);
-    pads.push(paint(new THREE.CircleGeometry(0.3 + rand() * 0.15, 14, 0.3, Math.PI * 2 - 0.6).rotateX(-Math.PI / 2)
-      .translate(p.x + Math.cos(a) * d, -0.05, p.z + Math.sin(a) * d), i % 2 ? 0x6fb555 : 0x82c464));
+    const r = 0.3 + rand() * 0.15, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+    pads.push(padGeometry(i % 2 ? 0x6fb555 : 0x82c464).scale(r, r, r).rotateY(a * 5).translate(x, -0.05, z));
+    if (i % 2) pads.push(lotusGeometry(0.17, i % 4 === 1 ? 0xf4a6c4 : 0xfbe3ea).translate(x + r * 0.5, -0.04, z + r * 0.5));
   }
-  group.add(new THREE.Mesh(mergeGeometries(pads), vertexColorToon));
+  group.add(new THREE.Mesh(mergeGeometries(pads), natured(toon(0xffffff, { vertexColors: true }))));
   const reeds = [];
   for (let i = 0; i < 15; i++) {
     const a = rand() * Math.PI * 2;
@@ -240,7 +238,7 @@ function buildProps(group) {
     if (!cells.has(key)) cells.set(key, []);
     cells.get(key).push(p);
   }
-  for (const list of cells.values()) group.add(cullMesh(addOutline(new THREE.Mesh(mergeGeometries(list.flatMap(propParts)), vertexColorToon), 0.02), 3));
+  for (const list of cells.values()) group.add(cullMesh(addOutline(propMesh(list), 0.02), 3));
 }
 
 // 풀이 자랄 곳: 들판 안, 흙길·연못·바위·나무 밖
@@ -282,23 +280,20 @@ function buildMeadow(group, low, thin) {
 
   // 들꽃: 노랑·하양·주홍 (마을보다 들판다운 색)
   const palette = [0xfff08a, 0xffffff, 0xffbe94, 0xffd35c].map((c) => new THREE.Color(c));
-  const stem = new THREE.CylinderGeometry(0.018, 0.024, 0.26, 5, 1, true).translate(0, 0.13, 0); // 밑면·윗면은 땅·꽃에 가려 안 보여 뺀다 (풀잎도)
-  const headGeo = (w, h) => paint(new THREE.SphereGeometry(0.07, w, h).scale(1, 0.45, 1).translate(0, 0.27, 0), 0xffffff);
-  const head = headGeo(8, 5);
+  const head = daisyHead(), stem = daisyStem();
   const flowers = [];
   for (let tries = 0; flowers.length < (low ? 1050 : 1925) && tries < 35000; tries++) {
     const x = FIELD.x + (rand() * 2 - 1) * FIELD.r;
     const z = FIELD.z + (rand() * 2 - 1) * FIELD.r;
     if (grassy(x, z)) flowers.push({ x, z, c: Math.floor(rand() * palette.length), s: 0.7 + rand() * 0.5 });
   }
-  const stemMat = windToon(0x6aa84f);
-  const headMat = windToon(0xffffff, { vertexColors: true });
-  const pose = (i) => m.compose(p.set(flowers[i].x, 0, flowers[i].z), q.identity(), s.setScalar(flowers[i].s));
-  instancedCells(group, flowers, (n) => thin(new THREE.InstancedMesh(stem, stemMat, n)), (mesh, j, i) => mesh.setMatrixAt(j, pose(i)), { tall: 0 });
-  instancedCells(group, flowers, (n) => thin(new THREE.InstancedMesh(head, headMat, n)), (mesh, j, i) => {
+  const petalMat = windToon(0xffffff, { vertexColors: true, side: THREE.DoubleSide }), stemMat = petalMat; // 얇은 꽃잎과 잎이라 양면. 줄기도 같은 셰이더
+  const pose = (i) => m.compose(p.set(flowers[i].x, 0, flowers[i].z), q.setFromEuler(e.set(0, (flowers[i].x * 7.3 + flowers[i].z * 3.1) % 6.28, 0)), s.setScalar(flowers[i].s));
+  instancedCells(group, flowers, (n) => thin(new THREE.InstancedMesh(stem, stemMat, n)), (mesh, j, i) => mesh.setMatrixAt(j, pose(i)), { tall: 0, lo: daisyStem(true), near: FAR });
+  instancedCells(group, flowers, (n) => thin(new THREE.InstancedMesh(head, petalMat, n)), (mesh, j, i) => {
     mesh.setMatrixAt(j, pose(i));
     mesh.setColorAt(j, palette[flowers[i].c]);
-  }, { tall: 0, lo: headGeo(6, 3), near: FAR });
+  }, { tall: 0, lo: daisyHead(true), near: FAR });
 }
 
 export function buildField(scene, { low = false } = {}) {

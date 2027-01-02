@@ -9,7 +9,7 @@ import { createDog, COATS, DOG_BITE_AT } from './dog.js';
 import { DOG_ATTACKS } from './dog-tricks.js';
 import { nextJob, doTime } from './dog-mind.js';
 import { makeLabel } from './label.js';
-import { curveDrop, blobGeometry } from './materials.js';
+import { curveDrop, blobGeometry, footShadow } from './materials.js';
 import { JOB2, DOG_NAME, resolveMove, RUN_SPEED, toCm, fromCm, angleToByte, byteToAngle, SKILLS } from '../../shared/world.js';
 import { ICO } from './icons.js';
 
@@ -41,7 +41,7 @@ const LOOK_MAX = 0.85, LOOK_FAR = 6; // 고개를 돌리는 한계 · 이보다 
 
 // 털색: 주인이 고른 것 (플레이어 dg, shared/world.js dogCoat)
 // 발밑 그림자 (몬스터 그림자와 같은 꼴): 개와 함께 돌고, 앞뒤로 긴 몸에 맞게 조금 길쭉하게
-const SHADOW_MAT = new THREE.MeshBasicMaterial({ color: 0x2a3b1a, transparent: true, opacity: 0.24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+const SHADOW_MAT = footShadow(new THREE.MeshBasicMaterial({ color: 0x2a3b1a, transparent: true, opacity: 0.24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
 function makeDogView(scene, coat, name) {
   const g = new THREE.Group();
   const shadow = new THREE.Mesh(blobGeometry, SHADOW_MAT);

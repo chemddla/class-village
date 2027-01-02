@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { makeDecor, setLampLight, createDecorView, setPaveSolid } from './decor.js';
-import { vertexColorToon, TIME, toon, setCurveStrength } from './materials.js';
+import { vertexColorToon, skinToon, TIME, toon, setCurveStrength } from './materials.js';
 setCurveStrength(0); // 등불 자리 계산(decor.js)도 평평한 땅 기준으로
 import { DECOR, DECOR_BY_ID, DECOR_SPOTS, SPOT_BY_ID, withFill, yardName, yardStepName, paveJoin, spotsOf, swingAngle, seesawTilt } from '../../shared/decor.js';
 import { PLAZA, PLOTS } from '../../shared/world.js';
@@ -23,12 +23,14 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), toon(0x9fd27a))
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
 // 게임 재질의 둥근 지평선·언덕 높이를 끈다 (building-sketch.js 와 같음)
-const compile = vertexColorToon.onBeforeCompile;
-vertexColorToon.onBeforeCompile = (shader, r) => {
-  compile(shader, r);
-  shader.uniforms.uCurve.value = 0;
-  shader.uniforms.uTerrainInfo.value.x = 1e6;
-};
+for (const mat of [vertexColorToon, skinToon]) {
+  const compile = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, r) => {
+    compile(shader, r);
+    shader.uniforms.uCurve.value = 0;
+    shader.uniforms.uTerrainInfo.value.x = 1e6;
+  };
+}
 
 const SX = 5.5, SZ = 7; // 꾸밈 사이 간격
 const plaza = new URLSearchParams(location.search).has('plaza'); // ?plaza: 광장 의자 자리에 실제 방향대로 세워 본다

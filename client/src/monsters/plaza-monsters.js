@@ -4,7 +4,7 @@
 // (서버가 따로 몬스터를 관리하지 않는 맛보기용. 가까이 다가가면 내 화면에서만 깜짝 놀란다)
 import { PLAZA, PLAZA_PAVED, WORLD, FIELD_MAP, monsterStats, defCut, STATUS } from '../../../shared/world.js';
 import * as THREE from 'three';
-import { curveDrop, blobGeometry } from '../materials.js';
+import { curveDrop, blobGeometry, footShadow } from '../materials.js';
 import { createNalgaekong } from './nalgaekong.js';
 import { createMongdang } from './mongdang.js';
 import { createBanjjok } from './banjjok.js';
@@ -276,6 +276,7 @@ const SAND_SHADOW = SHADOW_MAT.clone(); // 사막 몬스터: 풀밭용 초록빛
 SAND_SHADOW.color.set(0x5a3c18);
 const SNOW_SHADOW = SHADOW_MAT.clone(); // 설산 몬스터: 눈 위에서는 푸르스름한 그림자
 SNOW_SHADOW.color.set(0x3a5670);
+footShadow(SHADOW_MAT); // 햇빛 그림자가 있는 마을에서는 해 반대쪽으로 길게
 const SNOW_KINDS = new Set(['tokki', 'bunpil', 'alpaka', 'dambi', 'penggwin', 'bada', 'wonsung', 'durumi', 'yakeu', 'pyobeom', 'agiyong', 'seorin']);
 const SAND_KINDS = new Set(['yeou', 'jeongal', 'seonin', 'ttat', 'domabaem', 'sapo', 'doksuri', 'sanyang', 'kobeura', 'soettong', 'jakal', 'mira']);
 const BLOB_R = 0.45; // blobGeometry 반지름 (m)

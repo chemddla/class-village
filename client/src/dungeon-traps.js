@@ -4,16 +4,20 @@
 import * as THREE from 'three';
 import { DG } from '../../shared/dungeon.js';
 import { monsterStats } from '../../shared/world.js';
-import { curveDrop, toon, noSnow, basic, addOutline } from './materials.js';
+import { curveDrop, toon, noSnow, basic, addOutline, paint } from './materials.js';
+import { wear, logGeometry } from './surface.js';
+import { skinMesh } from './dungeon-cave.js';
 import { groundMark, shape, warning } from './monsters/groundmark.js';
 import { createSandFlow, flowPull } from './monsters/sandflow.js';
 import { floatText } from './monsters/bossgimmick.js';
 import { propHourglass } from './hourglass.js';
-import { stoneGeometry } from './props.js';
+import { stoneGeometry, shadeFacets, stony, whiten } from './stones.js';
 import { propMirror, createShades, createFlash, createBeam, inShade } from './sunlight.js';
 import { FX } from './fx.js';
 
 const PI = Math.PI;
+const still = (parts, line = 0.02) => { const m = skinMesh(parts, line); m.traverse((o) => { o.frustumCulled = false; }); return m; }; // 움직이지 않는 몸을 한 덩어리로
+const part = (g, color, skin) => wear(paint(g, color), skin);
 const HINT = {
   crack: '바닥에 금이 가 있어요! 한자리에 오래 서 있지 말아요',
   rocks: '위에서 바위가 떨어져요! 빨간 그림자를 피해요 (몬스터도 맞아요)',
@@ -88,8 +92,7 @@ export function createTraps(group, sx, D, oz = DG.z) { // oz: 칸 가운데 z (�
       const a = [-2.2, 2.2, -1.05, 1.05, PI, 0.4][i % 6] + Math.floor(i / 6) * 0.55, r = q.zn.r + 0.2, x = q.x + Math.sin(a) * r, z = q.z + Math.cos(a) * r, g = new THREE.Group();
       g.position.set(x, 0, z);
       const put = (geo, color, opt) => { const m = addOutline(new THREE.Mesh(geo, noSnow(toon(color, opt))), 0.02); m.frustumCulled = false; g.add(m); return m; };
-      put(new THREE.CylinderGeometry(0.11, 0.16, 1.7, 8).translate(0, 0.85, 0), 0x8a5a36);
-      put(new THREE.CylinderGeometry(0.36, 0.2, 0.3, 14).translate(0, 1.8, 0), 0xe8b23c);
+      g.add(still([logGeometry(0.135, 1.7, 0x8a5a36, { seed: i, taper: 0.5 }).translate(0, 0.85, 0), part(new THREE.CylinderGeometry(0.36, 0.2, 0.3, 14).translate(0, 1.8, 0), 0xe8b23c, null)]));
       const fire = put(new THREE.SphereGeometry(0.3, 14, 10).scale(1, 1.7, 1).translate(0, 2.3, 0), 0xffa62e, { emissive: 0xff8a1a, emissiveIntensity: 0.8 }), core = put(new THREE.SphereGeometry(0.16, 12, 8).scale(1, 1.6, 1).translate(0, 2.2, 0.17), 0xfff0a0, { emissive: 0xffe07a, emissiveIntensity: 0.9 });
       group.add(g);
       return { x, z, fire, core, k: 0, lit: false, pool: mark('disc', '#ffc45a', 0) };
@@ -144,8 +147,7 @@ export function createTraps(group, sx, D, oz = DG.z) { // oz: 칸 가운데 z (�
       const put = (geo, color, opt) => { const m = addOutline(new THREE.Mesh(geo, noSnow(toon(color, opt))), 0.02); m.frustumCulled = false; g.add(m); return m; };
       let fire = null, core = null, spike = null;
       if (type === 'fire') { // 돌 화로
-        put(new THREE.CylinderGeometry(0.34, 0.26, 0.7, 10).translate(0, 0.35, 0), 0x8f8a86);
-        put(new THREE.CylinderGeometry(0.5, 0.36, 0.26, 12).translate(0, 0.83, 0), 0x6f6a68);
+        g.add(still([part(new THREE.CylinderGeometry(0.34, 0.26, 0.7, 10).translate(0, 0.35, 0), 0x8893a3, 'stone'), part(new THREE.CylinderGeometry(0.5, 0.36, 0.26, 12).translate(0, 0.83, 0), 0x747f90, 'stone')]));
         fire = put(new THREE.SphereGeometry(0.32, 14, 10).scale(1, 1.7, 1).translate(0, 1.3, 0), 0xffa62e, { emissive: 0xff8a1a, emissiveIntensity: 0.8 });
         core = put(new THREE.SphereGeometry(0.17, 12, 8).scale(1, 1.6, 1).translate(0, 1.2, 0.18), 0xfff0a0, { emissive: 0xffe07a, emissiveIntensity: 0.9 });
       } else { // 천장에 매달린 고드름 (밑에는 물웅덩이)
@@ -219,7 +221,7 @@ export function createTraps(group, sx, D, oz = DG.z) { // oz: 칸 가운데 z (�
   // 낙석: 예고 그림자 셋 · 떨어지는 바위 셋
   const rockZ = Z.find((q) => q.T.kind === 'rocks');
   const rocks = rockZ ? Array.from({ length: rockZ.T.n }, (_, i) => {
-    const w = warning('disc'), m = addOutline(new THREE.Mesh(rockZ.T.ice ? new THREE.ConeGeometry(rockZ.T.r * 0.34, rockZ.T.r * 1.7, 7).rotateX(PI) : stoneGeometry(rockZ.T.r * 0.62, i + 2, 0), noSnow(toon(rockZ.T.ice ? 0xd8f1fb : 0xb98a5a))), 0.03); // ice: 바위 대신 고드름 (온천 굴)
+    const w = warning('disc'), m = addOutline(new THREE.Mesh(rockZ.T.ice ? new THREE.ConeGeometry(rockZ.T.r * 0.34, rockZ.T.r * 1.7, 7).rotateX(PI) : shadeFacets(whiten(stoneGeometry(rockZ.T.r * 0.64, i + 2, 0, 1)), i), rockZ.T.ice ? noSnow(toon(0xd8f1fb)) : stony(noSnow(toon(0xb98a5a, { vertexColors: true })))), 0.03); // ice: 바위 대신 고드름 (온천 굴)
     for (const e of w.meshes) group.add(e);
     m.visible = false; m.frustumCulled = false;
     group.add(m);
@@ -254,7 +256,7 @@ export function createTraps(group, sx, D, oz = DG.z) { // oz: 칸 가운데 z (�
   const ARROW = [[[-0.16, 0], [0.16, 0], [-0.16, 0.6], [0.16, 0.6], [-0.46, 0.6], [0.46, 0.6], [0, 1]], [0, 2, 1, 1, 2, 3, 4, 6, 5]];
   for (const q of Z) if (q.T.kind === 'gale') {
     const pole = new THREE.Group(), cloth = new THREE.Group();
-    const stick = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 4.4, 8).translate(0, 2.2, 0), noSnow(toon(0x8a6238))), 0.02);
+    const stick = still([logGeometry(0.08, 4.4, 0x8a6238, { seed: q.i, taper: 0.3 }).translate(0, 2.2, 0)]);
     const flag = addOutline(new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.8, 6, 1).translate(0.8, 0, 0), noSnow(toon(0xe8453f, { side: THREE.DoubleSide }))), 0.02);
     cloth.position.y = 3.9; cloth.add(flag);
     pole.add(stick, cloth);
@@ -272,9 +274,9 @@ export function createTraps(group, sx, D, oz = DG.z) { // oz: 칸 가운데 z (�
     if (q.T.reel) { // 얼레 발판 넷 (DIRS 차례: 북 · 동 · 남 · 서 쪽 끝) · 떠오르는 연
       q.reels = DIRS.map(([, a]) => {
         const x = q.x + Math.sin(a) * q.T.reel, z = q.z + Math.cos(a) * q.T.reel, g = new THREE.Group();
-        const drum = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.7, 12).rotateZ(PI / 2), noSnow(toon(0xf4f1ea))), 0.02);
+        const drum = still([part(new THREE.CylinderGeometry(0.27, 0.27, 0.6, 12, 1, true).rotateZ(PI / 2), 0xf4f1ea, 'thatch'), ...[-1, 1].map((k) => part(new THREE.CylinderGeometry(0.36, 0.36, 0.07, 12).rotateZ(PI / 2).translate(k * 0.33, 0, 0), 0xa8794a, 'wood'))]); // 실을 감은 얼레 · 양 끝 나무판
         drum.position.y = 0.75; // 제자리에서 돌도록 자리는 mesh 에 준다
-        const legs = addOutline(new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.75, 0.16).translate(0, 0.375, 0), noSnow(toon(0x8a6238))), 0.02);
+        const legs = still([...[-1, 1].map((k) => part(new THREE.BoxGeometry(0.1, 0.85, 0.2).translate(k * 0.46, 0.425, 0), 0x8a6238, 'wood')), part(new THREE.BoxGeometry(1.1, 0.12, 0.16).translate(0, 0.2, 0), 0x7a5430, 'wood')]); // 얼레를 받친 두 다리와 가로대
         g.add(drum, legs); g.rotation.y = a; g.position.set(x + Math.sin(a) * 1.7, 0, z + Math.cos(a) * 1.7);
         for (const m of [drum, legs]) m.frustumCulled = false;
         group.add(g);

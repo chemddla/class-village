@@ -2,11 +2,12 @@
 // 꿀나무 언덕 꿀나무와 벌집 · 곰굴 바위 굴. 빈터 가장자리에는 돌·덤불·풀을 두르고, 빈터 안에는 밟고 지나가는 낮은 풀·꽃·자갈만 흩는다
 // (부딪힘은 없다: 큰 것은 빈터 바깥 숲 쪽에만, 다니는 길목 입구 앞은 비운다). 칸마다 한 덩어리로 합쳐 그린다 (dungeon.js buildSlot)
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DG, DG_ZONES, DG_LINKS, DG_MOBS, DG_BOSS, DG_EXIT, DG_DEN, inDen, DG_CREEK, creekWave, creekHalf, dungeonBlocked } from '../../shared/dungeon.js';
-import { paint, vertexColorToon, addOutline, windToon, instancedCells } from './materials.js';
+import { paint, stoneToon, skinToon, addOutline, windToon, instancedCells } from './materials.js';
 import { grassTuft, grassTint, bladed } from './grass.js';
-import { propParts, plantBushes, stoneGeometry, shadeFacets } from './props.js';
+import { propMesh, plantBushes } from './props.js';
+import { stoneGeometry, shadeFacets, mergeStones } from './stones.js';
+import { mergeSkinned, logGeometry } from './surface.js';
 
 const ni = (g) => (g.index ? g.toNonIndexed() : g);
 function seeded(seed) {
@@ -47,10 +48,9 @@ export function* buildDecor(group, sx, openness, floorAt) {
   const clump = (lx, lz, r, n, fn) => { for (let k = 0; k < n; k++) { const a = rand() * 6.28, d = Math.pow(rand(), 1.6) * r; fn(lx + Math.cos(a) * d, lz + Math.sin(a) * d, k); } };
   const flowerPatch = (lx, lz, r = 0.6, n = 5 + Math.floor(rand() * 5), c = pickFlower()) => clump(lx, lz, r, n, (x, z) => { if (!onPath(x, z, 0.9) && !nearSpot(x, z)) flower(x, z, c); });
   const grassClump = (lx, lz, r = 0.5, n = 4 + Math.floor(rand() * 5), s = 1) => clump(lx, lz, r, n, (x, z) => { if (!onPath(x, z, 0.9) && !nearSpot(x, z)) tuft(x, z, s * (0.75 + rand() * 0.5)); });
-  // 돌: 땅에 반쯤 묻히고, 큰 돌은 위에 이끼가 얹히기도
+  // 돌: 땅에 반쯤 묻힌다 (위의 이끼는 돌결이 그린다)
   const rock = (lx, lz, r, seed) => {
-    (r < 0.2 ? small : parts).push(shadeFacets(paint(stoneGeometry(r, seed).scale(1, 0.62 + (seed % 5) * 0.06, 1).rotateY(seed).translate(sx + lx, r * 0.08, DG.z + lz), ROCKS[seed % 3]), seed));
-    if (r > 0.34 && seed % 3 !== 0) put(new THREE.SphereGeometry(r * 0.62, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.35, 0.9).rotateY(seed), lx - r * 0.1, r * 0.42, lz + r * 0.05, MOSS[seed % 2]);
+    (r < 0.2 ? small : parts).push(shadeFacets(paint(stoneGeometry(r, seed % 40, 0.6, r < 0.2 ? -1 : 1).scale(1, 0.62 + (seed % 5) * 0.06, 1).rotateY(seed).translate(sx + lx, r * 0.08, DG.z + lz), ROCKS[seed % 3]), seed));
   };
   const fern = (lx, lz, s = 1) => { // 고사리: 바닥에서 비스듬히 퍼진 길쭉한 잎
     for (let k = 0; k < 6; k++) {
@@ -100,10 +100,12 @@ export function* buildDecor(group, sx, openness, floorAt) {
     const zn = DG_ZONES[0];
     const L = DG_LINKS[0];
     const px = zn.dx + 2.4, pz = zn.dz - 4.2;
-    put(new THREE.CylinderGeometry(0.07, 0.09, 1.6, 7), px, 0.8, pz, 0x8a5f36);
     const arrow = new THREE.Shape();
     arrow.moveTo(-0.55, -0.17); arrow.lineTo(0.35, -0.17); arrow.lineTo(0.6, 0); arrow.lineTo(0.35, 0.17); arrow.lineTo(-0.55, 0.17); arrow.lineTo(-0.55, -0.17);
-    put(new THREE.ExtrudeGeometry(arrow, { depth: 0.07, bevelEnabled: false }).translate(0, 0, -0.035).rotateY(L.rot - Math.PI / 2), px, 1.35, pz, 0xc8925a); // 화살표가 숲길 쪽
+    const sign = addOutline(new THREE.Mesh(mergeSkinned([logGeometry(0.08, 1.6, 0x8a5f36, { seed: 4, seg: 7, taper: 0.3 }).translate(0, 0.8, 0),
+      paint(new THREE.ExtrudeGeometry(arrow, { depth: 0.07, bevelEnabled: false }).translate(0, 0, -0.035).rotateY(L.rot - Math.PI / 2).translate(0, 1.35, 0), 0xc8925a)]), skinToon), 0.02); // 화살표가 숲길 쪽
+    sign.position.set(sx + px, 0, DG.z + pz);
+    group.add(sign);
     put(new THREE.SphereGeometry(0.16, 8, 5).scale(1.6, 0.6, 1.2), px, 1.6, pz, 0x7fae4f); // 팻말 위 이끼
     prop('log', zn.dx + 5.4, zn.dz - 0.5, 0.8, 0.2);
     prop('stump', zn.dx - 5.2, zn.dz + 1.5, 0.9);
@@ -258,10 +260,10 @@ export function* buildDecor(group, sx, openness, floorAt) {
   yield;
   plantBushes(group, props.filter((o) => o.kind === 'bush'), { cell: 20 });
   const hard = props.filter((o) => o.kind !== 'bush');
-  if (hard.length) group.add(addOutline(new THREE.Mesh(mergeGeometries(hard.flatMap(propParts)), vertexColorToon), 0.02));
+  if (hard.length) group.add(addOutline(propMesh(hard), 0.02));
   yield;
-  group.add(addOutline(new THREE.Mesh(mergeGeometries(parts.map(ni)), vertexColorToon), 0.02));
-  group.add(new THREE.Mesh(mergeGeometries(small.map(ni)), vertexColorToon));
+  group.add(addOutline(new THREE.Mesh(mergeStones(parts), stoneToon), 0.02));
+  group.add(new THREE.Mesh(mergeStones(small), stoneToon));
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
   const geo = grassTuft('low'), mat = bladed(windToon(0xffffff, { vertexColors: true }));
   instancedCells(group, tufts, (n) => new THREE.InstancedMesh(geo, mat, n), (mesh, j, i) => {
@@ -271,19 +273,8 @@ export function* buildDecor(group, sx, openness, floorAt) {
   }, { tall: 0, lo: grassTuft('low', true), near: 8 });
 }
 
-// 울퉁불퉁한 바위 덩어리: 깎은 면이 보이는 둥근 돌 (같은 자리 꼭짓점은 같이 움직여 면이 벌어지지 않는다)
-function lump(r, seed, detail = 1, rough = 0.16) {
-  const geo = new THREE.IcosahedronGeometry(r, detail);
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const h = Math.sin(x * 12.9898 / r + y * 78.233 / r + z * 37.719 / r + seed) * 43758.5453;
-    const k = 1 + ((h - Math.floor(h)) - 0.5) * 2 * rough;
-    pos.setXYZ(i, x * k, y * k, z * k);
-  }
-  geo.computeVertexNormals();
-  return geo;
-}
+// 바위 덩어리 (stones.js). detail 0 은 자갈. 쌓은 사이로 굴 속이 비치지 않게 조금 크게 깎는다
+const lump = (r, seed, detail = 1) => stoneGeometry(r * 1.08, Math.round(seed * 10) % 97, 0, detail ? (r > 1 ? 2 : 1) : -1);
 // 곰굴: 보스방 북쪽 끝의 이끼 낀 바위 언덕을 파고든 굴 입구 (양옆·처마 바위). 입구 앞에 쓰러진 꿀단지 하나, 애기곰이 자는 자리에 짚 둥지
 // 싸움터(곰굴 빈터, 반지름 r) 안쪽은 비워 둔다: 언덕 앞면은 빈터 가장자리 쯤, 둥지는 납작해 밟고 지나간다
 function buildCave(parts, sx, small, tufts) {
@@ -291,7 +282,7 @@ function buildCave(parts, sx, small, tufts) {
   const X = sx + cave.dx, Z = DG.z + cave.dz; // 곰굴 빈터 가운데
   const ROCK = [0xa39582, 0x958771, 0xb2a58e, 0x8c7f6b];
   const MOSS = [0x7fae5a, 0x8dbb62, 0x6f9e4f];
-  const put = (geo, x, y, z, c) => parts.push(paint(geo.translate(X + x, y, Z + z), c));
+  const put = (geo, x, y, z, c) => { const g = paint(geo.translate(X + x, y, Z + z), c); parts.push(g.userData.stone ? shadeFacets(g, parts.length) : g); };
   // 바위 언덕: 큰 덩어리들이 겹쳐 쌓인 둔덕 (앞줄은 낮게, 뒷줄은 높게) + 꼭대기 이끼
   const hill = [
     [0, 0.2, -19.4, 6, 1.35, 0.85, 0.8], [-6.8, 0, -14.8, 3.6, 1.1, 0.8, 1], [6.9, 0, -15, 3.9, 1.1, 0.75, 1],
@@ -299,8 +290,8 @@ function buildCave(parts, sx, small, tufts) {
     [-9.8, 0, -16.5, 2.6, 1, 0.7, 1], [10, 0, -16.8, 2.8, 1, 0.7, 1],
   ];
   hill.forEach(([x, y, z, r, a, b, c], i) => {
-    put(lump(r, i * 3.1, 1, 0.12).scale(a, b, c), x, y, z, ROCK[i % ROCK.length]);
-    if (i !== 1 && i !== 2) put(lump(r * 0.62, i + 9, 1, 0.1).scale(a * 1.05, 0.32, c * 1.05), x + 0.3, y + r * b * 0.86, z - 0.4, MOSS[i % MOSS.length]); // 이끼 모자
+    put(lump(r, i * 3.1, 1).scale(a, b, c), x, y, z, ROCK[i % ROCK.length]);
+    if (i !== 1 && i !== 2) put(lump(r * 0.62, i + 9, 1).scale(a * 1.05, 0.32, c * 1.05), x + 0.3, y + r * b * 0.86, z - 0.4, MOSS[i % MOSS.length]); // 이끼 모자
   });
   // 굴 입구: 바위 언덕을 파고든 울퉁불퉁한 구멍. 바깥 테두리는 흙빛, 가운데로 갈수록 어두워져 깊어 보인다
   const MZ = DG_DEN.mz; // 입구 앞면 (빈터 가운데에서 북쪽으로)
@@ -355,25 +346,25 @@ function buildCave(parts, sx, small, tufts) {
   floor.computeVertexNormals();
   parts.push(floor);
   // 굴 속 벽 밑에 굴러떨어진 돌 몇 개 (안이라 어둡게)
-  [[-1.85, -1.5, 0.42, 0x4f4539], [2.0, -2.3, 0.5, 0x3d352c], [-1.4, -2.85, 0.32, 0x2f2822], [1.55, -0.6, 0.26, 0x5e5445]].forEach(([x, dz, r, c], i) => put(lump(r, 90 + i, 1, 0.2).scale(1.1, 0.6, 1), x, r * 0.2, MZ + dz, c));
+  [[-1.85, -1.5, 0.42, 0x4f4539], [2.0, -2.3, 0.5, 0x3d352c], [-1.4, -2.85, 0.32, 0x2f2822], [1.55, -0.6, 0.26, 0x5e5445]].forEach(([x, dz, r, c], i) => put(lump(r, 90 + i, 1).scale(1.1, 0.6, 1), x, r * 0.2, MZ + dz, c));
   // 굴 위를 덮은 지붕 바위 · 양옆 뒤쪽 벽 바위 (굴 속이 밖에서 비치지 않게)
-  put(lump(2.8, 57, 1, 0.12).scale(1.35, 0.62, 1.05), 0, 4.35, MZ - 2.6, ROCK[0]);
-  put(lump(1.6, 58, 1, 0.1).scale(1.6, 0.3, 1.1), 0.2, 5.25, MZ - 2.7, MOSS[0]);
-  for (const e of [-1, 1]) put(lump(1.6, 59 + e, 1, 0.13).scale(0.9, 1.35, 1.2), e * 3.7, 0.8, MZ - 2.6, ROCK[(e + 1) % 4]);
+  put(lump(2.8, 57, 1).scale(1.35, 0.62, 1.05), 0, 4.35, MZ - 2.6, ROCK[0]);
+  put(lump(1.6, 58, 1).scale(1.6, 0.3, 1.1), 0.2, 5.25, MZ - 2.7, MOSS[0]);
+  for (const e of [-1, 1]) put(lump(1.6, 59 + e, 1).scale(0.9, 1.35, 1.2), e * 3.7, 0.8, MZ - 2.6, ROCK[(e + 1) % 4]);
   // 입구 둘레 바위: 크기가 다른 덩어리가 엇갈려 쌓여 들쭉날쭉한 아치를 이룬다 (왼쪽·오른쪽 생김새가 다르게)
-  put(lump(1.5, 51, 1, 0.17).scale(0.95, 1.3, 0.9), -3.5, 0.7, MZ - 0.5, ROCK[1]); // 왼쪽 큰 바위
-  put(lump(0.62, 55, 1, 0.2).scale(1.15, 0.7, 1), -2.75, 0.18, MZ + 0.55, ROCK[3]); // 그 앞 작은 바위
-  put(lump(1.7, 52, 1, 0.16).scale(1.0, 1.0, 0.85), 3.45, 0.5, MZ - 0.6, ROCK[0]); // 오른쪽 넓은 바위
-  put(lump(0.78, 56, 1, 0.2).scale(1, 0.8, 0.95), 2.65, 0.32, MZ + 0.3, ROCK[2]);
-  put(lump(0.3, 62, 0, 0.2).scale(1, 0.7, 1), 3.35, 0.1, MZ + 1.15, ROCK[1]);
-  put(lump(1.2, 53, 1, 0.18).scale(1.1, 0.9, 0.9), -1.75, 2.65, MZ - 0.4, ROCK[1]); // 아치 왼쪽
-  put(lump(1.35, 63, 1, 0.16).scale(1.4, 0.75, 0.95), 0.15, 3.2, MZ - 0.6, ROCK[2]); // 아치 가운데 (가장 높이)
-  put(lump(1.15, 64, 1, 0.18).scale(1.05, 0.95, 0.9), 1.95, 2.8, MZ - 0.45, ROCK[3]); // 아치 오른쪽
-  put(lump(0.85, 54, 1, 0.1).scale(1.6, 0.3, 1), 0.35, 3.9, MZ - 0.8, MOSS[2]); // 위에 이끼
-  put(lump(0.5, 65, 1, 0.1).scale(1.4, 0.3, 1), 2.1, 3.55, MZ - 0.55, MOSS[0]);
-  put(lump(0.55, 66, 1, 0.1).scale(1.5, 0.35, 1.1), -3.55, 2.35, MZ - 0.6, MOSS[1]);
+  put(lump(1.5, 51, 1).scale(0.95, 1.3, 0.9), -3.5, 0.7, MZ - 0.5, ROCK[1]); // 왼쪽 큰 바위
+  put(lump(0.62, 55, 1).scale(1.15, 0.7, 1), -2.75, 0.18, MZ + 0.55, ROCK[3]); // 그 앞 작은 바위
+  put(lump(1.7, 52, 1).scale(1.0, 1.0, 0.85), 3.45, 0.5, MZ - 0.6, ROCK[0]); // 오른쪽 넓은 바위
+  put(lump(0.78, 56, 1).scale(1, 0.8, 0.95), 2.65, 0.32, MZ + 0.3, ROCK[2]);
+  put(lump(0.3, 62, 0).scale(1, 0.7, 1), 3.35, 0.1, MZ + 1.15, ROCK[1]);
+  put(lump(1.2, 53, 1).scale(1.1, 0.9, 0.9), -1.75, 2.65, MZ - 0.4, ROCK[1]); // 아치 왼쪽
+  put(lump(1.35, 63, 1).scale(1.4, 0.75, 0.95), 0.15, 3.2, MZ - 0.6, ROCK[2]); // 아치 가운데 (가장 높이)
+  put(lump(1.15, 64, 1).scale(1.05, 0.95, 0.9), 1.95, 2.8, MZ - 0.45, ROCK[3]); // 아치 오른쪽
+  put(lump(0.85, 54, 1).scale(1.6, 0.3, 1), 0.35, 3.9, MZ - 0.8, MOSS[2]); // 위에 이끼
+  put(lump(0.5, 65, 1).scale(1.4, 0.3, 1), 2.1, 3.55, MZ - 0.55, MOSS[0]);
+  put(lump(0.55, 66, 1).scale(1.5, 0.35, 1.1), -3.55, 2.35, MZ - 0.6, MOSS[1]);
   // 입구 앞 자갈: 두어 군데 몰려서
-  [[-2.1, 0.95, 0.2], [-1.8, 1.2, 0.12], [1.3, 1.65, 0.16], [2.0, 1.05, 0.21], [2.25, 1.3, 0.11], [-0.4, 2.3, 0.1]].forEach(([x, dz, r], i) => put(lump(r, 60 + i, 0, 0.2).scale(1, 0.6, 1), x, r * 0.25, MZ + dz, ROCK[(i + 1) % 4]));
+  [[-2.1, 0.95, 0.2], [-1.8, 1.2, 0.12], [1.3, 1.65, 0.16], [2.0, 1.05, 0.21], [2.25, 1.3, 0.11], [-0.4, 2.3, 0.1]].forEach(([x, dz, r], i) => put(lump(r, 60 + i, 0).scale(1, 0.6, 1), x, r * 0.25, MZ + dz, ROCK[(i + 1) % 4]));
   const pot = [
     paint(new THREE.SphereGeometry(0.42, 14, 10).scale(1, 0.95, 1), 0xd9893a),
     paint(new THREE.CylinderGeometry(0.27, 0.3, 0.14, 14).translate(0, 0.42, 0), 0xf3e2c0),
@@ -387,10 +378,10 @@ function buildCave(parts, sx, small, tufts) {
   // 둥근 고리가 아니라 짚 뭉치를 둘러 쌓은 낮은 더미: 뭉치마다 크기·높이가 다르고, 지푸라기는 아무렇게나 얽혀 둘레를 따라 눕는다
   const STRAW = [0xd6b06a, 0xc79e58, 0xe0bf7c, 0xbf9450];
   let sr = 31; const r01 = () => { sr = (sr * 16807) % 2147483647; return sr / 2147483647; };
-  put(lump(1.0, 61, 1, 0.12).scale(1, 0.12, 0.9), bx, 0.02, bz, 0xb48e55); // 바닥에 깔린 눌린 짚
+  put(new THREE.IcosahedronGeometry(1, 1).scale(1, 0.12, 0.9), bx, 0.02, bz, 0xb48e55); // 바닥에 깔린 눌린 짚
   for (let i = 0; i < 11; i++) { // 테두리 짚 뭉치
     const a = (i / 11) * Math.PI * 2 + (r01() - 0.5) * 0.35, d = 0.82 + (r01() - 0.5) * 0.16, r = 0.26 + r01() * 0.12;
-    put(lump(r, 80 + i, 1, 0.22).scale(1.5, 0.42 + r01() * 0.2, 0.85).rotateY(-a + Math.PI / 2), bx + Math.cos(a) * d, 0.05, bz + Math.sin(a) * d * 0.9, STRAW[i % STRAW.length]);
+    put(new THREE.IcosahedronGeometry(r, 1).scale(1.5, 0.42 + r01() * 0.2, 0.85).rotateY(-a + Math.PI / 2), bx + Math.cos(a) * d, 0.05, bz + Math.sin(a) * d * 0.9, STRAW[i % STRAW.length]);
   }
   for (let i = 0; i < 34; i++) { // 지푸라기: 둘레를 따라 비스듬히 눕고 몇 가닥은 삐죽
     const a = r01() * Math.PI * 2, d = 0.55 + r01() * 0.55, l = 0.35 + r01() * 0.4;
@@ -407,7 +398,7 @@ function buildCave(parts, sx, small, tufts) {
     const a = -1.35 + (i / 11) * 2.7;
     const x = Math.sin(a) * (cave.r + 0.6), z = -Math.cos(a) * (cave.r + 0.6) * 0.95;
     if (Math.abs(x) < 3.4) continue; // 굴 입구 앞은 비움
-    put(lump(0.28 + (i % 3) * 0.1, 70 + i, 0, 0.2).scale(1, 0.6, 1), x, 0.1, z, ROCK[i % 4]);
+    put(lump(0.28 + (i % 3) * 0.1, 70 + i, 0).scale(1, 0.6, 1), x, 0.1, z, ROCK[i % 4]);
     tufts.push({ x: X + x + 0.4, z: Z + z + 0.3, s: 1.2, hue: (i * 0.37) % 1, rot: i * 2.1, tall: 1 }); // 풀 한 포기
   }
 }

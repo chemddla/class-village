@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { homeGeometry, roomGeometry, roomFx } from './home.js';
-import { vertexColorToon, addOutline, TIME } from './materials.js';
+import { vertexColorToon, litToon, addOutline, TIME } from './materials.js';
 import { FOSSILS, BUGS, FISH } from '../../shared/world.js';
 import { newHome, stageParts, STAGE_NAMES, putFurn, floorOrigin, floorHome, TREES, FURNITURE, HOUSE_LV_MAX, houseItem } from '../../shared/house.js';
 
@@ -20,16 +20,19 @@ const sun = new THREE.DirectionalLight(0xfff1e0, 2.0);
 sun.position.set(-20, 30, 25);
 scene.add(sun);
 // 게임 재질의 둥근 지평선·언덕 높이를 끈다 (building-sketch.js 와 같다)
-const compile = vertexColorToon.onBeforeCompile;
-vertexColorToon.onBeforeCompile = (shader, r) => {
-  compile(shader, r);
-  shader.uniforms.uCurve.value = 0;
-  shader.uniforms.uTerrainInfo.value.x = 1e6;
-};
+const wall = litToon(); // 바깥 집은 게임처럼 시설물 결을 입는다
+for (const mat of [vertexColorToon, wall]) {
+  const compile = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, r) => {
+    compile(shader, r);
+    shader.uniforms.uCurve.value = 0;
+    shader.uniforms.uTerrainInfo.value.x = 1e6;
+  };
+}
 if (view !== 'house') document.getElementById('title').classList.add('dark'); // 어두운 배경에서 글이 보이게
 const tags = [];
 const add = (geo, x, z, text) => {
-  const m = addOutline(new THREE.Mesh(geo, vertexColorToon), 0.02);
+  const m = addOutline(new THREE.Mesh(geo, view === 'house' ? wall : vertexColorToon), 0.02);
   m.position.set(x, 0, z);
   scene.add(m);
   if (text) tags.push({ text, pos: new THREE.Vector3(x, 0.2, z + 2) });

@@ -5,8 +5,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TERRAIN } from '../../shared/world.js';
 import { ARENA, CAVE, CAVE_ROOFS, COVERS, mapCovers, duelCovers, SLOT_MAP, DUEL_MAPS, duelYaw, DUEL_SLOT_X, DUEL_TEAM_MAX, DUEL_KINDS, DUEL_TDM, duelTeamOk, DUEL_WIN, DUEL_AMMO, DUEL_PRIZE, DUEL_HP, TEAM, duelSlot } from '../../shared/duel.js';
-import { paint, vertexColorToon, addOutline, windToon, basic } from './materials.js';
-import { plantBushes, stoneGeometry, shadeFacets } from './props.js';
+import { paint, stoneToon, skinToon, addOutline, windToon, basic } from './materials.js';
+import { mergeSkinned, wear, skinOf, logGeometry, hewn } from './surface.js';
+import { plantBushes } from './props.js';
+import { stoneGeometry, shadeFacets, mergeStones, rockBox } from './stones.js';
 import { grassTuft, grassTint, bladed } from './grass.js';
 import { turfToon, floorToon } from './ground-tex.js';
 import { ICO } from './icons.js';
@@ -24,10 +26,12 @@ const blob = (r, x, y, z, c, sy = 1) => paint(new THREE.IcosahedronGeometry(r, 1
 
 // 엄폐물 하나 (가운데 x·z): 큰 바위 (울퉁불퉁 둘) · 덤불 (둥근 잎 뭉치 + 작은 꽃) · 나무 · 그루터기 · 쓰러진 통나무 (나이테 + 이끼)
 // 지형: 나무 울타리 (목책) · 모래주머니 (두 줄로 쌓은 자루) · 나무 상자 (테두리 판) · 쌓은 상자 · 장작 더미 · 돌기둥 · 나무통 · 담장 · 건초 수레
+const planks = (g) => wear(g, 'plank'); // 세워 댄 널
+const lie = (g) => { g.userData.lie = true; return planks(g); }; // 눕혀 댄 널
 function crateParts(w, h, d, x, y, z) {
   const c = 0x6e4a2a;
   return [
-    box(w, h, d, x, y + h / 2, z, 0xc08a4e),
+    lie(box(w, h, d, x, y + h / 2, z, 0xc08a4e)),
     box(w + 0.04, 0.12, d + 0.04, x, y + 0.06, z, c), box(w + 0.04, 0.12, d + 0.04, x, y + h - 0.06, z, c),
     ...[-1, 1].flatMap((sx) => [-1, 1].map((sz) => box(0.12, h, 0.12, x + sx * (w / 2 - 0.04), y + h / 2, z + sz * (d / 2 - 0.04), c))),
   ];
@@ -108,18 +112,23 @@ function halo(x, y, z, size, color) {
 const GLOW_MAT = basic(0xffffff, { vertexColors: true }); // 스스로 빛나는 수정
 const CRYSTAL_LIGHT = [new THREE.Color(0x5fd6e8), new THREE.Color(0xa58af0)];
 
-function coverParts({ kind, w, d, h, x: lx = 0 }, x, z, seed, cave = false) { // cave: 석굴 맵 (바위 빛깔을 굴 벽과 맞춘다)
+// 나무·돌·천으로 만든 것: 결이 있는 겉면(surface.js)으로 따로 합쳐 그린다. 바위·수정은 돌결 재질 그대로
+const BUILT = new Set(['tower', 'stair', 'wall', 'sill', 'low', 'pillar', 'barrel', 'fence', 'cart', 'step', 'deck', 'crate', 'crates', 'box', 'stump', 'log', 'tree']);
+const DRESS = new Map([...[0xb39c6e, 0xcdb98a, 0xbfa97a, 0xd6c49a].map((c) => [c, 'plaster']), ...[0xe3c66a, 0xd4b257, 0xf0da8a].map((c) => [c, 'thatch']), ...[0x8a6a2e, 0x5a5048].map((c) => [c, null])]); // 자루 천 · 짚 · 노끈과 쇠테
+const hue = new THREE.Color();
+// 결은 만들 때 정해 둔다: 석굴은 나중에 수정 빛을 색에 구워 넣어서(bakeCaveLight) 색만 보고는 고를 수 없다
+function asBuilt(g) {
+  const c = g.attributes.color, hex = hue.setRGB(c.getX(0), c.getY(0), c.getZ(0)).getHex();
+  if (g.userData.skin === undefined) wear(g, DRESS.has(hex) ? DRESS.get(hex) : skinOf(hex));
+  g.userData.built = true;
+  return g;
+}
+const coverParts = (c, ...at) => { const p = coverShapes(c, ...at); if (BUILT.has(c.kind)) p.forEach(asBuilt); return p; };
+function coverShapes({ kind, w, d, h, x: lx = 0 }, x, z, seed, cave = false) { // cave: 석굴 맵 (바위 빛깔을 굴 벽과 맞춘다)
   if (kind === 'tower') { // 높은 망루: 판자 두른 나무 몸통 + 버팀 띠 + 판자 깐 윗면 + 둘레 난간 (앉으면 숨는 판자 벽 + 손잡이 가로대). 계단 쪽(대결장 바깥쪽 x)은 난간을 튼다
-    const p = [box(w - 0.1, h - 0.06, d - 0.1, x, (h - 0.06) / 2, z, 0x8a5f3b)];
-    const boards = Math.max(4, Math.round(w / 0.4));
-    for (let i = 0; i < boards; i++) { // 몸통 세로 판자 (네 면)
-      const t = -w / 2 + (i + 0.5) * (w / boards);
-      const c = i % 2 ? 0x9a6a40 : 0x8a5c36;
-      for (const s of [-1, 1]) { p.push(box(w / boards - 0.03, h - 0.1, 0.05, x + t, (h - 0.1) / 2, z + s * (d / 2 - 0.03), c)); p.push(box(0.05, h - 0.1, w / boards - 0.03, x + s * (w / 2 - 0.03), (h - 0.1) / 2, z + t, c)); }
-    }
+    const p = [planks(box(w - 0.02, h - 0.06, d - 0.02, x, (h - 0.06) / 2, z, 0x94653b))]; // 몸통: 세로 널은 결 그림으로 (예전에는 판자를 하나씩 세웠다)
     for (let y = 0.6; y < h - 0.3; y += 1.1) for (const s of [-1, 1]) { p.push(box(w + 0.04, 0.12, 0.08, x, y, z + s * (d / 2), 0x5e3f24)); p.push(box(0.08, 0.12, d + 0.04, x + s * (w / 2), y, z, 0x5e3f24)); } // 버팀 띠
-    const planks = Math.max(3, Math.round(w / 0.45));
-    for (let i = 0; i < planks; i++) p.push(box(w / planks - 0.04, 0.07, d, x - w / 2 + (i + 0.5) * (w / planks), h - 0.035, z, i % 2 ? 0xc08a4e : 0xb07a42)); // 윗면 판자
+    p.push(lie(box(w, 0.07, d, x, h - 0.035, z, 0xb98448))); // 윗면 널
     const top = h + 1.15;
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       p.push(box(0.22, top, 0.22, x + sx * (w / 2 - 0.11), top / 2, z + sz * (d / 2 - 0.11), 0x6e4a2a)); // 모서리 기둥 (땅부터 난간 위까지)
@@ -139,7 +148,7 @@ function coverParts({ kind, w, d, h, x: lx = 0 }, x, z, seed, cave = false) { //
     return p;
   }
   if (kind === 'stair') { // 나무 계단 한 칸: 판자 두른 단 + 조금 튀어나온 발판 (칸마다 높이가 달라 이어 놓으면 계단)
-    return [box(w, h, d, x, h / 2, z, seed % 2 ? 0x7a5232 : 0x84593a), box(w + 0.06, 0.07, d + 0.04, x, h - 0.035, z, 0xc08a4e)];
+    return [planks(box(w, h, d, x, h / 2, z, seed % 2 ? 0x7a5232 : 0x84593a)), box(w + 0.06, 0.07, d + 0.04, x, h - 0.035, z, 0xc08a4e)];
   }
   if (kind === 'wall' || kind === 'sill') { // 나무 울타리 (목책): 세운 통나무 + 뾰족한 머리 + 가로 띠 둘. sill: 허리 높이 목책 (창 자리: 넘겨 쏜다)
     const long = w >= d;
@@ -153,8 +162,8 @@ function coverParts({ kind, w, d, h, x: lx = 0 }, x, z, seed, cave = false) { //
     for (let i = 0; i < n; i++) {
       const [px, pz] = along(((i + 0.5) / n - 0.5) * L);
       const hh = h - 0.25 - rnd(seed + i) * 0.22;
-      p.push(paint(new THREE.CylinderGeometry(r * 0.96, r, hh, 6).translate(px, hh / 2, pz), i % 2 ? 0xa8784a : 0x9a6a3e));
-      p.push(paint(new THREE.ConeGeometry(r * 0.96, 0.32, 6).translate(px, hh + 0.16, pz), 0xc89a62));
+      p.push(paint(new THREE.CylinderGeometry(r * 0.96, r, hh, 6, 1, true).translate(px, hh / 2, pz), i % 2 ? 0xa8784a : 0x9a6a3e));
+      p.push(paint(new THREE.ConeGeometry(r * 0.96, 0.32, 6, 1, true).translate(px, hh + 0.16, pz), 0xc89a62));
     }
     for (const y of h > 2 ? [0.6, h - 0.9] : [0.35]) p.push(bar(y, 0.12, r * 2 + 0.06, 0x6e4a2a)); // 가로 띠
     return p;
@@ -166,7 +175,7 @@ function coverParts({ kind, w, d, h, x: lx = 0 }, x, z, seed, cave = false) { //
     const n = Math.max(2, Math.round(L / 0.72));
     const bag = L / n;
     const r = 0.17;
-    const p = [box(long ? L - 0.12 : S * 0.45, h * 0.88, long ? S * 0.45 : L - 0.12, x, h * 0.44, z, 0xb39c6e)]; // 속 (자루 사이 이음매로 화살이 새지 않게)
+    const p = [box(long ? L - 0.3 : S * 0.24, h * 0.86, long ? S * 0.24 : L - 0.3, x, h * 0.43, z, 0xb39c6e)]; // 속 (자루 사이 이음매로 화살이 새지 않게)
     for (let row = 0; row < 3; row++) {
       const m = n - (row % 2);
       const across = S * (0.62 - row * 0.05) / (2 * r);
@@ -187,7 +196,7 @@ function coverParts({ kind, w, d, h, x: lx = 0 }, x, z, seed, cave = false) { //
     const p = [];
     for (let i = 0; i < n; i++) {
       const k = 1 - i * 0.04 + (rnd(seed + i) - 0.5) * 0.08;
-      p.push(shadeFacets(paint(new THREE.BoxGeometry(w * k, bh - 0.05, d * k).toNonIndexed().rotateY((rnd(seed + i + 9) - 0.5) * 0.25).translate(x, bh * (i + 0.5), z), [0xb3ada2, 0xa49e93, 0xbab4a8][i % 3]), seed + i));
+      p.push(hewn(w * k, bh - 0.02, d * k, [0xb3ada2, 0xa49e93, 0xbab4a8][i % 3], seed + i, 0.07).rotateY((rnd(seed + i + 9) - 0.5) * 0.25).translate(x, bh * i, z));
     }
     p.push(box(w * 0.86, h, d * 0.86, x, h / 2, z, 0x8f8a80)); // 속 (돌 사이 줄눈: 틈으로 화살이 새지 않게)
     p.push(blob(0.2, x + w * 0.45, 0.25, z + 0.1, 0x7aa34e, 0.5));
@@ -200,7 +209,7 @@ function coverParts({ kind, w, d, h, x: lx = 0 }, x, z, seed, cave = false) { //
       paint(new THREE.CylinderGeometry(r * 0.86, r, h / 2, 14).translate(x, h * 0.75, z), rnd(seed + 5) < 0.5 ? 0xa8784a : 0x9a6a3e),
       paint(new THREE.CylinderGeometry(r, r * 0.86, h / 2, 14).translate(x, h * 0.25, z), rnd(seed + 5) < 0.5 ? 0xa8784a : 0x9a6a3e),
       ring(h * 0.12, r * 0.9), ring(h * 0.5, r), ring(h * 0.88, r * 0.9),
-      paint(new THREE.CylinderGeometry(r * 0.82, r * 0.82, 0.03, 14).translate(x, h + 0.01, z), 0xc89a62),
+      wear(paint(new THREE.CircleGeometry(r * 0.82, 14).rotateX(-Math.PI / 2).translate(x, h + 0.02, z), 0xc89a62), 'plank'),
     ];
   }
   if (kind === 'fence') { // 나무 담장: 세로 널빤지 (높이가 조금씩 다름) + 가로대 둘
@@ -267,9 +276,8 @@ function coverParts({ kind, w, d, h, x: lx = 0 }, x, z, seed, cave = false) { //
     return p;
   }
   if (kind === 'deck') { // 나무 망루: 판자를 세워 두른 단단한 나무 단 + 판자 깐 윗면 + 모서리 기둥 (디딤돌에서 점프해 오른다)
-    const p = [box(w - 0.1, h - 0.06, d - 0.1, x, (h - 0.06) / 2, z, 0x8a5f3b)];
-    const planks = Math.max(3, Math.round(w / 0.45));
-    for (let i = 0; i < planks; i++) p.push(box(w / planks - 0.04, 0.07, d, x - w / 2 + (i + 0.5) * (w / planks), h - 0.035, z, i % 2 ? 0xc08a4e : 0xb07a42)); // 윗면 판자
+    const p = [planks(box(w - 0.06, h - 0.06, d - 0.06, x, (h - 0.06) / 2, z, 0x8a5f3b))];
+    p.push(lie(box(w, 0.07, d, x, h - 0.035, z, 0xb98448))); // 윗면 널
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) p.push(box(0.18, h, 0.18, x + sx * (w / 2 - 0.09), h / 2, z + sz * (d / 2 - 0.09), 0x6e4a2a)); // 모서리 기둥
     for (const y of [0.25, h - 0.3]) { // 둘레 가로대
       for (const s of [-1, 1]) { p.push(box(w, 0.1, 0.06, x, y, z + s * (d / 2 - 0.02), 0x6e4a2a)); p.push(box(0.06, 0.1, d, x + s * (w / 2 - 0.02), y, z, 0x6e4a2a)); }
@@ -299,8 +307,7 @@ function coverParts({ kind, w, d, h, x: lx = 0 }, x, z, seed, cave = false) { //
         const s2 = ((col + 0.5) / cols - 0.5) * S;
         const y = r + row * r * 1.8;
         const dt = (rnd(k + 5) - 0.5) * 0.15;
-        p.push(paint(at(turn(new THREE.CylinderGeometry(rr, rr, len, 8)), dt, s2, y), rnd(k + 1) < 0.5 ? 0x8a5f3b : 0x7a5232));
-        for (const e of [-1, 1]) p.push(paint(at(turn(new THREE.CylinderGeometry(rr * 0.82, rr * 0.82, 0.03, 8)), dt + e * (len / 2 + 0.01), s2, y), 0xe3c08a));
+        p.push(at(turn(logGeometry(rr, len, rnd(k + 1) < 0.5 ? 0x8a5f3b : 0x7a5232, { seed: k, end: 0xe3c08a })), dt, s2, y)); // 끝 나이테까지 한 부품
       }
     }
     return p;
@@ -312,7 +319,7 @@ function coverParts({ kind, w, d, h, x: lx = 0 }, x, z, seed, cave = false) { //
   if (kind === 'crag') { // 바위벽 (석굴): 크고 작은 바위를 두 층으로 엇갈려 쌓은 벽 + 군데군데 뾰족한 꼭대기 · 속 바위 (바위 사이 틈으로 화살이 새지 않게)
     const long = w >= d;
     const len = long ? w : d, th = long ? d : w;
-    const p = [shadeFacets(paint(new THREE.BoxGeometry(w * 0.7, h * 0.85, d * 0.7).toNonIndexed().translate(x, h * 0.425, z), 0x5f584f), seed)];
+    const p = [shadeFacets(paint(rockBox(w * 0.7, h * 0.85, d * 0.7).translate(x, h * 0.425, z), 0x5f584f), seed)];
     const along = (t, y, sx, sy, sz, sd, c) => {
       const g = stoneGeometry(1, sd, 0.2).scale(...(long ? [sx, sy, sz] : [sz, sy, sx])).rotateY((rnd(sd + 5) - 0.5) * 0.5).rotateZ((rnd(sd + 6) - 0.5) * 0.3);
       p.push(shadeFacets(paint(g.translate(long ? x + t : x, y, long ? z : z + t), c), sd));
@@ -332,7 +339,7 @@ function coverParts({ kind, w, d, h, x: lx = 0 }, x, z, seed, cave = false) { //
     return p;
   }
   if (kind === 'rubble' || kind === 'ledge' || kind === 'slab') { // 석굴 올라서는 돌: 돌무더기 · 바위 단 · 디딤돌. 작은 속 네모를 큰 돌덩이로 빙 둘러 감싸고, 위에 납작하고 울퉁불퉁한 윗돌 (올라서는 높이 h)
-    const p = [shadeFacets(paint(new THREE.BoxGeometry(w * 0.8, h - 0.08, d * 0.8).toNonIndexed().translate(x, (h - 0.08) / 2, z), 0x5f584f), seed)];
+    const p = [shadeFacets(paint(rockBox(w * 0.8, h - 0.08, d * 0.8).translate(x, (h - 0.08) / 2, z), 0x5f584f), seed)];
     p.push(shadeFacets(paint(stoneGeometry(1, seed, 0.9).scale(w * 0.62, 0.14, d * 0.62).rotateY(rnd(seed) * 6.28).translate(x, h - 0.08, z), 0x7b7266), seed)); // 윗돌 (바닥보다 조금 밝게: 올라설 곳이 보이게)
     const n = kind === 'slab' ? 5 : 7;
     for (let i = 0; i < n; i++) { // 둘레 돌덩이 (윗면보다 낮게: 올라서는 데 걸리지 않게)
@@ -377,7 +384,7 @@ function coverParts({ kind, w, d, h, x: lx = 0 }, x, z, seed, cave = false) { //
     const p = [
       shadeFacets(paint(stoneGeometry(1, seed, 0.25).scale(w * 0.5, h * 0.5, d * 0.55).rotateY(rnd(seed) * 6.28).translate(x, h * 0.45, z), 0x6f675d), seed),
       shadeFacets(paint(stoneGeometry(1, seed + 1, 0.2).scale(w * 0.2, h * 0.42, d * 0.42).rotateZ(-0.3).translate(x + w * 0.38, h * 0.35, z - d * 0.1), 0x766d62), seed + 1),
-      shadeFacets(paint(stoneGeometry(1, seed + 2, 0.5).scale(w * 0.26, h * 0.16, d * 0.24).rotateY(rnd(seed + 2) * 6.28).translate(x - w * 0.08, h * 0.9, z + d * 0.05), 0x7b7266), seed + 2),
+      shadeFacets(paint(stoneGeometry(1, seed + 2, 0.5).scale(w * 0.26, h * 0.2, d * 0.24).rotateY(rnd(seed + 2) * 6.28).translate(x - w * 0.08, h * 0.82, z + d * 0.05), 0x7b7266), seed + 2),
     ];
     for (let i = 0; i < 3; i++) {
       const a = rnd(seed + i + 10) * 6.28;
@@ -474,7 +481,8 @@ const BUILD_MS = 8;
 const CHUNK = 700; // 한 메시로 합치는 조각 수 (합치기·외곽선은 중간에 쉴 수 없어 나눈다)
 export function buildArenas() {
   const { hx, hz, z } = ARENA;
-  const merged = (parts) => addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.02);
+  const merged = (parts) => addOutline(new THREE.Mesh(mergeStones(parts), stoneToon), 0.02);
+  const mergedBuilt = (parts) => addOutline(new THREE.Mesh(mergeSkinned(parts), skinToon), 0.02); // 나무·돌·천으로 만든 것
   // 대결장들 밑 넓은 풀밭: 없으면 울타리 너머가 하늘이라 바닥이 뚫린 것처럼 보였다 (양쪽 대결장 세 곳씩 한 장)
   // 북쪽 끝은 언덕 높이 지도(TERRAIN, z > -136) 밖에서 멈춘다: 모서리 꼭짓점 하나가 그 안에 들어가면 셰이더가 그 점만 언덕만큼 올려
   // 큰 삼각형이 통째로 기울어 대결장 바닥 위로 군데군데 솟았다 (친구 발이 바닥에 묻혀 보이던 것)
@@ -500,7 +508,9 @@ export function buildArenas() {
   }
   // 조각들을 CHUNK 개씩 합쳐 g 에 붙인다
   function* addMerged(g, parts) {
-    for (let i = 0; i < parts.length; i += CHUNK) { g.add(merged(parts.slice(i, i + CHUNK))); yield; }
+    for (const [list, join] of [[parts.filter((p) => !p.userData.built), merged], [parts.filter((p) => p.userData.built), mergedBuilt]]) {
+      for (let i = 0; i < list.length; i += CHUNK) { g.add(join(list.slice(i, i + CHUNK))); yield; }
+    }
   }
   function* buildField(slot, cx, k) {
     const parts = [];
@@ -512,12 +522,12 @@ export function buildArenas() {
     // 둘레: 나무 울타리 (기둥 + 가로대 두 줄)
     const fence = (x0, z0, len, alongX) => {
       const rail = (y) => (alongX ? box(len, 0.1, 0.07, x0, y, z0, 0xb58352) : box(0.07, 0.1, len, x0, y, z0, 0xb58352));
-      parts.push(rail(0.42), rail(0.78));
+      parts.push(asBuilt(rail(0.42)), asBuilt(rail(0.78)));
       const n = Math.round(len / 2);
       for (let i = 0; i <= n; i++) {
         const t = -len / 2 + (i * len) / n;
-        parts.push(box(0.16, 1, 0.16, alongX ? x0 + t : x0, 0.5, alongX ? z0 : z0 + t, 0x8a5f3b));
-        parts.push(paint(new THREE.ConeGeometry(0.115, 0.12, 4).rotateY(Math.PI / 4).translate(alongX ? x0 + t : x0, 1.06, alongX ? z0 : z0 + t), 0x8a5f3b)); // 뾰족한 기둥 머리
+        parts.push(asBuilt(box(0.16, 1, 0.16, alongX ? x0 + t : x0, 0.5, alongX ? z0 : z0 + t, 0x8a5f3b)));
+        parts.push(asBuilt(paint(new THREE.ConeGeometry(0.115, 0.12, 4).rotateY(Math.PI / 4).translate(alongX ? x0 + t : x0, 1.06, alongX ? z0 : z0 + t), 0x8a5f3b))); // 뾰족한 기둥 머리
       }
     };
     for (const s of [-1, 1]) { fence(cx, z + s * (hz + 0.35), hx * 2 + 0.7, true); yield; fence(cx + s * (hx + 0.35), z, hz * 2 + 0.7, false); yield; }
