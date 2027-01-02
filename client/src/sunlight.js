@@ -77,7 +77,7 @@ export function propMirror(size) {
   const face = noSnow(toon(0xa9c4d4, { emissive: 0xffe9a0, emissiveIntensity: 0 }));
   const group = new THREE.Group(), plate = new THREE.Group();
   const put = (g, m, to, line = 0.018) => { const o = new THREE.Mesh(g, m); if (line) addOutline(o, line / size); o.frustumCulled = false; to.add(o); return o; };
-  put(mergeSkinned([[0.26, 0.32, 0.12, 0.06, 0xc9a06a], [0.2, 0.24, 0.08, 0.16, 0xb58a58]].map(([a, b, h, y, c]) => wear(paint(new THREE.CylinderGeometry(a, b, h, 24).translate(0, y, 0), c), 'stone'))), M.stone, group); // 두 단 돌 받침
+  put(mergeSkinned([[0.26, 0.32, 0.12, 0.06, 0xb08654], [0.2, 0.24, 0.08, 0.16, 0xdcb987]].map(([a, b, h, y, c]) => wear(paint(new THREE.CylinderGeometry(a, b, h, 24).translate(0, y, 0), c), 'stone'))), M.stone, group); // 두 단 돌 받침
   group.add(plate);
   put(new THREE.CylinderGeometry(0.045, 0.055, 0.1, 12).translate(0, 0.24, 0), M.gold, plate);
   put(new THREE.TorusGeometry(0.33, 0.045, 10, 40).translate(0, 0.62, 0), M.gold, plate);

@@ -144,8 +144,8 @@ function buildDecor(D, key, seed) {
 }
 // 굴 밖 어둠: 칸을 감싼 큰 상자의 안쪽 면 (하늘·먼 땅이 보이지 않게)
 function buildDark(look) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(150, 46, 250), new THREE.MeshBasicMaterial({ color: look.dark, side: THREE.BackSide, fog: false }));
-  m.position.y = 22.9;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(150, 80, 250), new THREE.MeshBasicMaterial({ color: look.dark, side: THREE.BackSide, fog: false }));
+  m.position.y = 6; // 밑면 y -34: 땅은 둥근 지평선만큼 내려가는데 이 상자는 곧아서, 밑면이 얕으면 몇 걸음 밖 바닥을 모두 가린다
   return m;
 }
 // 돌문: 길목 가운데를 막는 돌판. 열리면 땅속으로 내려간다

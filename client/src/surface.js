@@ -363,9 +363,9 @@ vec2 skin = texture(uSkin, vec3(vSkin.xy, max(vSkin.z - 1.0, 0.0))).rg - 0.5;
 if (vSkin.z > 0.5) {
   float skinStone = step(2.5, vSkin.z) * step(vSkin.z, 4.5);
   float skinLight = smoothstep(0.55, 0.9, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))); // 아주 밝은 면은 결이 옅다
-  diffuseColor.rgb *= 1.0 + skin.r * (1.7 - 0.6 * skinLight);
-  diffuseColor.rgb *= 1.0 + skin.g * vec3(0.34, 0.24, 0.12);
   float skinFar = min(1.0, smoothstep(1.5, 1.8, diffuseColor.r / max(diffuseColor.b, 0.01)) + smoothstep(1.05, 1.2, diffuseColor.b / max(diffuseColor.r, 0.01))) * skinStone; // 모래빛 돌(사막)·푸른 돌(설산): 이끼가 안 앉고 흙도 덜 튄다
+  diffuseColor.rgb *= 1.0 + skin.r * (1.7 - 0.6 * skinLight);
+  diffuseColor.rgb *= 1.0 + skin.g * mix(vec3(0.34, 0.24, 0.12), vec3(0.2), skinFar); // 얼룩: 모래빛·푸른 돌은 밝기만 (누런 얼룩이 푸르스름해 보인다)
   float skinLow = (1.0 - smoothstep(0.0, 0.85, vHoleY + skin.g * 0.9)) * (1.0 - max(vObjSnowUp, 0.0)); // 벽 밑동: 튄 흙
   diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.61, 0.5), skinLow * 0.75 * (1.0 - skinFar * 0.7));
   float skinMoss = skinStone * smoothstep(0.06, 0.24, skin.g + skinLow * 0.12 + max(vObjSnowUp, 0.0) * 0.06) * (1.0 - skinLight) * (1.0 - skinFar);
