@@ -11,6 +11,7 @@ import { groundMark, shape, warning } from './monsters/groundmark.js';
 import { createSandFlow, flowPull } from './monsters/sandflow.js';
 import { floatText } from './monsters/bossgimmick.js';
 import { propHourglass } from './hourglass.js';
+import { propReel, propFlagpole } from './reel.js';
 import { stoneGeometry, shadeFacets, stony, whiten } from './stones.js';
 import { propMirror, createShades, createFlash, createBeam, inShade } from './sunlight.js';
 import { FX } from './fx.js';
@@ -255,13 +256,8 @@ export function createTraps(group, sx, D, oz = DG.z) { // oz: 칸 가운데 z (�
   };
   const ARROW = [[[-0.16, 0], [0.16, 0], [-0.16, 0.6], [0.16, 0.6], [-0.46, 0.6], [0.46, 0.6], [0, 1]], [0, 2, 1, 1, 2, 3, 4, 6, 5]];
   for (const q of Z) if (q.T.kind === 'gale') {
-    const pole = new THREE.Group(), cloth = new THREE.Group();
-    const stick = still([logGeometry(0.08, 4.4, 0x8a6238, { seed: q.i, taper: 0.3 }).translate(0, 2.2, 0)]);
-    const flag = addOutline(new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.8, 6, 1).translate(0.8, 0, 0), noSnow(toon(0xe8453f, { side: THREE.DoubleSide }))), 0.02);
-    cloth.position.y = 3.9; cloth.add(flag);
-    pole.add(stick, cloth);
+    const { pole, cloth, flag } = propFlagpole({ seed: q.i });
     pole.position.set(q.x, 0, q.z - (q.T.reel ? 0 : q.zn.r - 1.2)); // 얼레 방은 한가운데, 다른 방은 북쪽 벽 앞
-    for (const m of [stick, flag]) m.frustumCulled = false;
     group.add(pole);
     Object.assign(q, { pole, cloth, flag, a: 0, blew: -1, done: -1, wrong: -1, kiteT: 9,
       arrows: Array.from({ length: 6 }, () => { const m = groundMark(ARROW[0], ARROW[1], new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })); group.add(m.mesh); return m; }),
@@ -273,12 +269,8 @@ export function createTraps(group, sx, D, oz = DG.z) { // oz: 칸 가운데 z (�
     if (q.T.icy) q.floor = mark('disc', '#d9f3ff', 0);
     if (q.T.reel) { // 얼레 발판 넷 (DIRS 차례: 북 · 동 · 남 · 서 쪽 끝) · 떠오르는 연
       q.reels = DIRS.map(([, a]) => {
-        const x = q.x + Math.sin(a) * q.T.reel, z = q.z + Math.cos(a) * q.T.reel, g = new THREE.Group();
-        const drum = still([part(new THREE.CylinderGeometry(0.27, 0.27, 0.6, 12, 1, true).rotateZ(PI / 2), 0xf4f1ea, 'thatch'), ...[-1, 1].map((k) => part(new THREE.CylinderGeometry(0.36, 0.36, 0.07, 12).rotateZ(PI / 2).translate(k * 0.33, 0, 0), 0xa8794a, 'wood'))]); // 실을 감은 얼레 · 양 끝 나무판
-        drum.position.y = 0.75; // 제자리에서 돌도록 자리는 mesh 에 준다
-        const legs = still([...[-1, 1].map((k) => part(new THREE.BoxGeometry(0.1, 0.85, 0.2).translate(k * 0.46, 0.425, 0), 0x8a6238, 'wood')), part(new THREE.BoxGeometry(1.1, 0.12, 0.16).translate(0, 0.2, 0), 0x7a5430, 'wood')]); // 얼레를 받친 두 다리와 가로대
-        g.add(drum, legs); g.rotation.y = a; g.position.set(x + Math.sin(a) * 1.7, 0, z + Math.cos(a) * 1.7);
-        for (const m of [drum, legs]) m.frustumCulled = false;
+        const x = q.x + Math.sin(a) * q.T.reel, z = q.z + Math.cos(a) * q.T.reel, { group: g, drum } = propReel();
+        g.rotation.y = a; g.position.set(x + Math.sin(a) * 1.7, 0, z + Math.cos(a) * 1.7);
         group.add(g);
         return { x, z, drum, stay: 0, rim: mark('ring', '#ffe37a', 0.8, { inner: 0.84 }), fill: mark('disc', '#7be08a', 0.55) };
       });

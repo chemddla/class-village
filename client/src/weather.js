@@ -119,6 +119,7 @@ function createFalling(scene) {
   }
   for (const o of [rain, snow, ...Object.values(flakes).map((F) => F.mesh)]) { o.frustumCulled = false; o.visible = false; o.renderOrder = 5; scene.add(o); }
   const amount = { rain: 0, snow: 0, petals: 0, leaves: 0 }; // 지금 내리는 양 0~1 (바뀔 때 스르르)
+  let wasX = null, wasZ = 0, snap = 0; // 바로 앞 장면의 내 자리 (다른 지역으로 건너뛰었는지 본다) · 건너뛴 뒤 날씨를 바로 맞추는 남은 시간(초)
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p3 = new THREE.Vector3(), s3 = new THREE.Vector3();
   const wrap = (v, half) => ((v + half) % (half * 2) + half * 2) % (half * 2) - half;
   const near = (v, c) => c + wrap(v - c, BOX.r); // 세상 자리를 내 둘레 상자 안으로 되감기 (멀어진 것만 반대편으로 옮겨진다)
@@ -135,7 +136,12 @@ function createFalling(scene) {
     // cx, cz: 내 자리 (내리는 것은 세상에 떠 있고, 이 둘레 상자 밖으로 나간 것만 반대편으로 옮긴다) · show: 밖에 있어서 보여야 하면 true
     update(dt, t, wx, cx, cz, show) {
       // 날씨가 바뀌면 20초에 걸쳐 조금씩 늘고 준다 (집 안에 들어가면 안 보일 뿐, 양은 그대로)
-      for (const k of Object.keys(amount)) amount[k] = Math.max(0, Math.min(1, amount[k] + ((wx === k ? 1 : 0) - amount[k] > 0 ? 1 : -1) * dt / 20));
+      // 다른 지역으로 건너뛰면 바로 그곳 날씨로: 설산의 눈이 사막·굴속까지 따라와 20초 동안 내리지 않게 (wx 는 자리보다 한두 장면 늦게 바뀌므로 1초 동안 맞춘다)
+      if (wasX !== null && Math.hypot(cx - wasX, cz - wasZ) > 60) snap = 1;
+      const jumped = snap > 0;
+      snap = Math.max(0, snap - dt);
+      wasX = cx; wasZ = cz;
+      for (const k of Object.keys(amount)) amount[k] = jumped ? (wx === k ? 1 : 0) : Math.max(0, Math.min(1, amount[k] + ((wx === k ? 1 : 0) - amount[k] > 0 ? 1 : -1) * dt / 20));
       // 비
       rain.visible = show && amount.rain > 0.01;
       if (rain.visible) {

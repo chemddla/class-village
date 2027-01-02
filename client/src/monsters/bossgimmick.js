@@ -18,6 +18,7 @@ import { curveDrop } from '../materials.js';
 import { fillTextEmoji } from '../emoji-icons.js';
 import { groundMark, shape } from './groundmark.js';
 import { FX } from '../fx.js';
+import { propReel, propFlagpole, disposeProp } from '../reel.js';
 import { RIDDLES, RIDDLE_ORDERS } from '../../../shared/riddles.js';
 
 const PI = Math.PI;
@@ -629,19 +630,12 @@ PUZZLES.reel = ({ G, E, label }) => {
   const spot = (i, r = G.padR) => [E.x + Math.sin(WINDS[i].a) * r, E.z + Math.cos(WINDS[i].a) * r];
   const mat = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
   const mark = (loc, ix, color, opacity) => { const m = groundMark(loc, ix, mat(color, opacity)); m.mesh.visible = false; E.scene.add(m.mesh); return m; };
-  const solid = (geo, color) => { const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide })); m.frustumCulled = false; return m; };
   // 깃대와 깃발 (방 가운데) · 얼레 넷
-  const pole = new THREE.Group(), cloth = new THREE.Group();
-  cloth.add(solid(new THREE.PlaneGeometry(2.2, 1.2).translate(1.15, 0, 0), '#e8453f'));
-  cloth.position.y = 6.2;
-  pole.add(solid(new THREE.CylinderGeometry(0.1, 0.13, 7, 8).translate(0, 3.5, 0), '#8a6238'), cloth);
+  const { pole, cloth } = propFlagpole({ h: 7, r: 0.12, w: 2.2, t: 1.2, top: 6.2 });
   pole.visible = false;
   E.scene.add(pole);
   const reels = WINDS.map((w, i) => {
-    const [dl, di] = shape('disc'), [rl, ri] = shape('ring', { inner: 0.86 }), g = new THREE.Group();
-    const drum = solid(new THREE.CylinderGeometry(0.42, 0.42, 0.9, 12).rotateZ(PI / 2), '#f4f1ea');
-    drum.position.y = 0.95; // 제자리에서 돌도록 자리는 mesh 에 준다
-    g.add(drum, solid(new THREE.BoxGeometry(1.3, 0.95, 0.2).translate(0, 0.475, 0), '#8a6238'));
+    const [dl, di] = shape('disc'), [rl, ri] = shape('ring', { inner: 0.86 }), { group: g, drum } = propReel(1.45);
     g.rotation.y = w.a; g.visible = false;
     E.scene.add(g);
     return { g, drum, disc: mark(dl, di, '#4f8fd8', 0.45), rim: mark(rl, ri, '#ffffff', 0.95), tag: floatText(E.scene, 2.2), i };
@@ -709,8 +703,8 @@ PUZZLES.reel = ({ G, E, label }) => {
     },
     dispose() {
       for (const m of [...arrows, ...reels.flatMap((r) => [r.disc, r.rim])]) { m.mesh.removeFromParent(); m.mesh.geometry.dispose(); m.mesh.material.dispose(); }
-      for (const r of reels) { r.tag.dispose(); r.g.removeFromParent(); r.g.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); }
-      pole.removeFromParent(); pole.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+      for (const r of reels) { r.tag.dispose(); disposeProp(r.g); }
+      disposeProp(pole);
     },
   };
 };
