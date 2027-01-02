@@ -9615,6 +9615,7 @@ function attach(r) {
         renderInfo();
         renderQuests();
         showCombatBtns();
+        drawWeaponEl(); // 빛의 기운은 배우면 켜져 있다
         renderSkills();
         renderTut();
       });
@@ -9626,7 +9627,6 @@ function attach(r) {
         if (prev !== undefined && strikeStep(prev, mySkills) === 2 && strikeStep(v, mySkills) === 3) toast(`단축키에 넣었어요! ${slotKey('strike')} 키로 ${eul(nm)} 써 봐요`);
         if (prev !== undefined && strikeStep(prev, mySkills) === 3 && strikeStep(v, mySkills) === 0) { toast(`${nm} 스킬 퀘스트 완료! 경험치 +${skillQuestXp('strike').toLocaleString()}`); taleEnd('strike'); }
         renderSkills();
-        drawWeaponEl(); // 빛의 기운은 배우면 켜져 있다
         renderQuests();
       });
       $(p).listen('aq', (v, prev) => {
@@ -9723,6 +9723,7 @@ function attach(r) {
         if (prev !== undefined && p.j2 === myJ2 && JOB2[myJ2]?.aura && auraOn(myDg) !== auraOn(prev)) toast(`${eul(JOB2[myJ2].trait)} ${auraOn(myDg) ? '켰어요' : '껐어요'}`); // 전직하며 처음으로 돌아간 것은 알리지 않는다
         if (prev !== undefined && p.j2 === myJ2 && myJ2 === 'exorcist' && knowsSkill('lightAura') && auraOn(myDg) !== auraOn(prev)) { toast(auraOn(myDg) ? '빛의 기운을 켰어요. 메이스가 빛 속성이에요' : '빛의 기운을 껐어요. 메이스가 원래 속성으로 돌아갔어요'); renderQuick(); }
         renderSkills();
+        drawWeaponEl();
       });
       $(p).listen('js', (v) => { myJs = v ?? 0; renderSkills(); renderQuests(); });
       $(p).listen('jv', (v) => { myJv = v ?? ''; renderQuests(); });
@@ -9730,11 +9731,11 @@ function attach(r) {
       $(p).listen('jn', (v) => { myJn = v ?? 0; renderSkills(); renderQuests(); });
       $(p).listen('j2', (v, prev) => {
         myJ2 = v ?? '';
+        drawWeaponEl();
         renderWho();
         renderTut(); // 메인 퀘스트 Lv30 장 (2차 전직을 마쳐야 열림)
         calcAb(); // 2차 직업 몫 능력치 (화염술사 불 속성 공격력)
         if (prev !== undefined && v && JOB2[v]) toast(`${iga(JOB2[v].name)} 됐어요! 새 스킬은 스킬 창(K)에서 봐요`);
-        drawWeaponEl();
         if (prev === '' && v) taleEnd(v); // 2차 전직을 마친 이야기 (마을회관에서 바꾼 것은 빼고)
         if (prev !== undefined && v === 'hunt') setTimeout(() => toast('스킬 창(K) → 사냥꾼 탭에서 사냥개를 켜면 함께 사냥해요', 6000), prev ? 2600 : 7800); // 전직 소식과 이야기 다음에
         if (prev && prev !== v) dropSlots((s) => s.j2 && s.j2 !== v); // 2차 직업을 바꿈
@@ -9742,7 +9743,6 @@ function attach(r) {
         if (prev !== undefined) slotJob2(job2Actives(v).filter((k) => mySkills.includes(k) || (!SKILL_QUESTS[k] && SKILLS[k].lv <= Math.max(JOB2_LEVEL, levelOf(myXp).lv))));
         if (prev !== undefined && v) tellTrain({ j2: prev }); // Lv 35 넘어 2차 직업이 정해지면 스킬 퀘스트가 바로 열린다
         renderInfo();
-        drawWeaponEl();
         renderQuests();
         if (!wieldable(local.equip) || !local.equip) equipTool(myWeapon()); // 2차 전직을 지워 못 쓰게 된 2차 무기는 내려놓는다
         holdGiven();
