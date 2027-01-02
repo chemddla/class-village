@@ -7,6 +7,8 @@ import { TUT_STEPS, toCm, xpAt } from '../shared/world.js';
 import { PARTY_XP, PARTY_LOOT, PARTY_MAX, PARTY_POS_EVERY } from '../shared/party.js';
 import { setupMercTeam } from './mercteam.js';
 import { setupParty } from './party.js';
+import { setupRush } from './rush.js';
+import { RUSH_PORTAL, rushSlot } from '../shared/rush.js';
 
 // 레벨마다 하나씩 열린다 · 건물 안내 글에도 그 이름이 있다
 assert.deepEqual(Object.keys(MERC_JOIN).sort(), MERC_ALL.map((m) => m.id).sort());
@@ -25,8 +27,8 @@ for (const lv of [1, 5, 12, 40, 60]) assert.equal(teamDmg(lv), catDmg(lv), '용�
 for (const m of MERCS) if (m.at) assert.ok(mercPlaces(m).length && mercPlaces(m).every((g) => GROUNDS[g].name), m.name);
 
 // 방 흉내
-const REAL = Date.now();
-let clock = REAL;
+// 시각을 정해 둔다: 용병은 시각마다 자리를 옮겨서(mercAt) 진짜 시계로 돌리면 들판에 용병이 하나뿐인 때에 실패했다
+let clock = Date.parse('2027-01-02T10:10:00+09:00');
 Date.now = () => clock;
 const world = (lv, n = 2) => {
   const on = {}, ticks = [], sent = [], cast = [], players = new Map(), clients = [];
@@ -42,10 +44,11 @@ const world = (lv, n = 2) => {
   room.mercTeam = setupMercTeam(room);
   const by = (sid) => clients.find((c) => c.sessionId === sid);
   const step = (sec, hunters = []) => { for (let k = 0; k < sec; k++) { clock += 1000; for (const s of hunters) room.mercTeam.hunt(s, 'f1'); for (const [f, ms] of ticks) if (ms === 1000) f(); } };
+  const gate = (sid) => { const p = players.get(sid); p.x = toCm(RUSH_PORTAL.x); p.z = toCm(RUSH_PORTAL.z); }; // 몬스터 러시 포탈 앞으로
   const pos = () => { for (const [f, ms] of ticks) if (ms === PARTY_POS_EVERY) f(); };
   const last = (sid, t) => sent.filter((m) => m[0] === sid && m[1] === t).at(-1)?.[2];
   const did = (sid, t) => sent.filter((m) => m[0] === sid && m[1] === t).length;
-  return { room, on, sent, cast, players, by, step, pos, last, did, say: (sid, t, m) => on[t](by(sid), m) };
+  return { room, on, sent, cast, players, by, step, gate, pos, last, did, say: (sid, t, m) => on[t](by(sid), m) };
 };
 
 // 사무소가 없으면 · 사냥하지 않으면 · 튜토리얼 전이면 · 마을에서는 묻지 않는다
@@ -195,4 +198,80 @@ for (const how of ['partyLeave', 'partyDisband', 'gone']) {
   }
   assert.ok(seen.has('captain') && seen.has('forest1') && seen.has('forest2'), [...seen].join());
 }
+// 파티 보너스는 열린 사냥터 어디서나 붙는다 (사막처럼 나중에 열린 곳도)
+for (const g of Object.keys(GROUNDS)) {
+  const w = world(3, 1), p = w.players.get('a'), [x, z] = g === 'field' ? [0, 250] : MERCS.find((m) => m.at?.[g]).at[g];
+  assert.ok(GROUNDS[g].in(x, z), g);
+  p.x = toCm(x); p.z = toCm(z);
+  assert.ok(w.room.party.mercIn('a', 0, 1));
+  assert.deepEqual(w.room.party.bonus('a'), { xp: 1 + PARTY_XP, loot: 1 + PARTY_LOOT }, `${GROUNDS[g].name} 파티 보너스`);
+}
+// 몬스터 러시에 함께 온 용병도 파티원이다: 출발하면 파티 · 판이 끝나거나 나가면 저절로 헤어진다
+{
+  const rushWorld = (lv, n) => {
+    const w = world(lv, n), { room, players } = w;
+    room.rush = setupRush(room, { office: () => lv });
+    for (const sid of players.keys()) w.gate(sid);
+    return w;
+  };
+  const enter = (w, ...sids) => { for (const s of sids) { w.gate(s); assert.ok(w.room.rush.go(w.by(s), w.players.get(s)), `${s} 입장`); } };
+  const go = (w, s, merc = true) => { if (merc) assert.ok(w.room.rush.setMerc(w.by(s), w.players.get(s), true)); assert.ok(w.room.rush.start(w.by(s), w.players.get(s))); return w.room.rush.mercOf(s)?.[1] ?? -1; };
+  const pair = (w, ...sids) => { w.say(sids[0], 'partyCreate'); for (const s of sids.slice(1)) { w.say(sids[0], 'partyInvite', s); w.say(s, 'partyAnswer', [sids[0], true]); } };
+
+  // 혼자: 용병과 둘이 파티 → 그만둘 수 없고 → 나가면 파티도 끝
+  const w = rushWorld(3, 2);
+  enter(w, 'a');
+  assert.equal(w.last('a', 'party'), undefined, '출발 전에는 파티가 아니다');
+  const i = go(w, 'a');
+  assert.ok(i >= 0);
+  assert.deepEqual([w.last('a', 'party').camp, w.last('a', 'party').members.length, w.last('a', 'party').auto], [[i], 1, true], '용병과 둘이 파티');
+  w.say('a', 'partyLeave'); w.say('a', 'partyDisband'); w.pos();
+  assert.deepEqual(w.last('a', 'party').camp, [i], '러시 동안은 용병과의 파티가 이어진다');
+  assert.ok(w.room.rush.out(w.by('a'), w.players.get('a'))); w.pos();
+  assert.equal(w.last('a', 'party'), null, '나가면 파티도 끝');
+  assert.equal(w.room.rush.mercSids().length, 0);
+  // 용병 없이 출발하면 파티가 생기지 않는다
+  enter(w, 'b'); assert.equal(go(w, 'b', false), -1); w.pos();
+  assert.equal(w.last('b', 'party'), undefined, '용병이 없으면 그대로');
+
+  // 친구 둘: 있던 파티에 용병이 들어오고, 시간이 다 되어 끝나면 친구끼리의 파티는 남는다
+  const v = rushWorld(5, 4);
+  pair(v, 'a', 'b'); enter(v, 'a', 'b');
+  const j = go(v, 'a');
+  for (const s of ['a', 'b']) assert.deepEqual([v.last(s, 'party').camp, v.last(s, 'party').members.length], [[j], 2], s);
+  // 자리: 친구 둘 + 용병 하나 → 한 명만 더 들어올 수 있다
+  v.say('c', 'partyJoin', 'a'); v.say('a', 'partyReqAnswer', ['c', true]);
+  assert.equal(v.last('a', 'party').members.length, 3);
+  v.say('d', 'partyJoin', 'a');
+  assert.match(v.last('d', 'partyMsg'), /용병까지/, '용병이 쓰는 자리에는 못 들어온다');
+  // 러시 중에 파티를 나가도 용병과는 파티다
+  v.say('b', 'partyLeave'); v.pos();
+  assert.deepEqual([v.last('b', 'party').camp, v.last('b', 'party').members.length], [[j], 1]);
+  assert.deepEqual(v.last('a', 'party').camp, [j]);
+  clock += 3600e3; v.pos(); v.pos();
+  assert.equal(v.room.rush.runOf(0), null, '시간이 다 됨');
+  assert.deepEqual([v.last('a', 'party').camp, v.last('a', 'party').members.length], [[], 2], '친구끼리의 파티는 남는다');
+  assert.equal(v.last('b', 'party'), null);
+
+  // 네 명 파티는 자리가 없다 (한 명이 밖에 있어도)
+  const f4 = rushWorld(5, 4);
+  pair(f4, 'a', 'b', 'c', 'd'); enter(f4, 'a', 'b', 'c');
+  assert.equal(f4.room.rush.setMerc(f4.by('a'), f4.players.get('a'), true), false);
+  assert.match(f4.last('a', 'dgMsg'), /파티 한 자리/);
+
+  // 사냥터에서 함께 싸우던 용병은 그대로 러시에 함께 온다 (파티에 같은 용병이 둘이 되지 않는다)
+  const h = rushWorld(1, 1);
+  h.players.get('a').x = toCm(0); h.players.get('a').z = toCm(250);
+  for (let t = 0; t < 120 && !h.did('a', 'mercAsk'); t++) h.step(1, ['a']);
+  const own = h.last('a', 'mercAsk');
+  h.say('a', 'mercAnswer', [own, true]);
+  assert.equal(h.last('a', 'party').mercs[0][0], own);
+  enter(h, 'a');
+  assert.equal(go(h, 'a'), own, '함께 싸우던 용병이 온다');
+  assert.deepEqual([h.last('a', 'party').mercs, h.last('a', 'party').camp], [[], [own]]);
+  assert.deepEqual(h.last('a', 'mercEnd'), [own, 'join']);
+  assert.equal(h.room.mercTeam.owner(own), null);
+  assert.equal(rushSlot(h.players.get('a').x / 100, h.players.get('a').z / 100), 0);
+}
+
 console.log('mercteam ok');

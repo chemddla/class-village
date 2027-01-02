@@ -27,7 +27,7 @@ export function setupMercTeam(room) {
   const tell = () => room.broadcast('mercTeam', list());
   const wait = (sid, ms, no = 0) => cool.set(sid, { until: Date.now() + ms, no });
 
-  // 동료를 끝낸다. why: 'time' 시간 다 됨 · 'away' 사냥터를 떠남 · 'bye' 돌려보냄 · 'seat' 자리를 비켜 줌 · 'party' 파티가 끝남
+  // 동료를 끝낸다. why: 'time' 시간 다 됨 · 'away' 사냥터를 떠남 · 'bye' 돌려보냄 · 'seat' 자리를 비켜 줌 · 'party' 파티가 끝남 · 'rush' 몬스터 러시에 다른 용병이 옴 · 'join' 그대로 러시에 함께 옴
   function end(i, why, now = Date.now()) {
     const t = team.get(i);
     if (!t) return;
@@ -60,7 +60,7 @@ export function setupMercTeam(room) {
       if (now - h.at > TEAM.fresh || h.at - h.from < TEAM.hunt || (cool.get(sid)?.until ?? 0) > now) continue;
       const g = dailyOpen(players.get(sid)) && ground(sid);
       if (!g || [...team.values()].some((t) => t.sid === sid && t.ask) || !room.party.mercRoom(sid, teamMax(lv))) continue;
-      const cats = MERCS.map((m, i) => i).filter((i) => mercOpen(i, lv) && !team.has(i) && rest[i] <= now && (MERCS[i].at ? mercAt(i, now).g === g : true));
+      const cats = MERCS.map((m, i) => i).filter((i) => mercOpen(i, lv) && !team.has(i) && !room.rush?.mercAway(i) && rest[i] <= now && (MERCS[i].at ? mercAt(i, now).g === g : true));
       if (cats.length) picks.push([sid, cats]);
     }
     if (!picks.length) return;
@@ -105,6 +105,7 @@ export function setupMercTeam(room) {
 
   return {
     list, end,
+    ground, // 그 학생이 있는 사냥터 (아니면 undefined · 파티 보너스에도 쓴다: server/party.js bonus)
     // 학생이 몬스터에게 피해를 줬다 (server/index.js monHit)
     hunt(sid, id) {
       if (!BOSS_ID.test(id) && !Object.values(GROUNDS).some((g) => g.id.test(id))) return;

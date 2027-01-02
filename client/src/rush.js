@@ -227,7 +227,7 @@ export function createRush({ scene, villageGroup, villageLabels, send, toast, on
     mercBtn.classList.toggle('hidden', !text);
     mercBtn.classList.toggle('on', on);
     mercTip.classList.toggle('hidden', !text);
-    mercTip.textContent = on ? `${RUSH_MERC.max}명까지 · 용병이 오면 몬스터 체력이 조금 늘어요` : '누르면 고양이 용병이 함께 싸워요';
+    mercTip.textContent = on ? `용병도 파티가 돼요 (친구는 ${RUSH_MERC.max}명까지) · 몬스터 체력이 조금 늘어요` : '누르면 고양이 용병이 함께 싸워요';
   }
   const hud = document.createElement('div');
   hud.id = 'rushHud';

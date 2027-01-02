@@ -10472,7 +10472,7 @@ function attach(r) {
     for (let i = 0; i < MERCS.length; i++) { const t = mercs.team().get(i); if (!(t?.ask && t.sid === r.sessionId)) party.mercDone(i); }
     if (shopOpen === 'merc') renderShop();
   });
-  r.onMessage('mercEnd', ([i, why]) => { const s = { time: '함께 싸우는 시간이 끝나 돌아갔어요', away: '사냥터를 오래 비워서 돌아갔어요', bye: '제자리로 돌아갔어요', seat: '친구에게 자리를 비켜 주고 돌아갔어요' }[why]; if (s && MERCS[i]) toast(`${mercName(i)}: ${s}`); });
+  r.onMessage('mercEnd', ([i, why]) => { const s = { time: '함께 싸우는 시간이 끝나 돌아갔어요', away: '사냥터를 오래 비워서 돌아갔어요', bye: '제자리로 돌아갔어요', seat: '친구에게 자리를 비켜 주고 돌아갔어요', rush: '몬스터 러시에는 다른 용병이 함께해서 돌아갔어요' }[why]; if (s && MERCS[i]) toast(`${mercName(i)}: ${s}`); });
   r.send('merc');
   // 고양이 이야기 (shared/tales.js · server/tales.js)
   r.onMessage('tale', (tl) => {

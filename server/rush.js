@@ -11,6 +11,7 @@
 // 쓰러진 학생은 쉼터에서 일어나 구경한다 (화면이 쉼터에 붙들고, 몬스터는 노리지 않는다). 보스 라운드를 깨면 다시 싸운다. 있는 학생이 모두 구경 중이면 끝
 // 고양이 용병: 출발 전에 야영지에서 켜고 끈다 ('rushMerc' 켤지). 출발할 때 RUSH_MERC.max 명 이하면 가까이서 치는 용병 하나가 함께 온다 (그 판의 몬스터 체력이 조금 는다)
 //   화면마다 용병을 움직이고 한 대마다 'rushAid' [몬스터 id, x cm, z cm] 를 보낸다. 서버가 간격(gap)을 지켜 'monHit' ['merc:번호:보낸 학생', …] 으로 모두에게 전한다
+//   함께 온 용병은 판이 끝날 때까지 야영지 학생들의 파티원이다 (server/party.js campSync · 혼자면 저절로 파티가 생긴다)
 //   'rush' 소식의 열째 값: 함께 온 용병 번호 (없으면 -1 · 출발 전에 켜 두었으면 -2) · 열한째: 용병을 부를 수 있는 마을인지 1/0
 // 출발과 용병 고르기: 파티장이 그 야영지에 있으면 파티장만 (파티가 아니거나 파티장이 없으면 누구나)
 // 결과 창의 공격왕·수호왕: 판 동안 준 피해·받은 피해 (server/index.js monFight 에 쌓인 것을 몬스터가 쓰러지거나 판이 끝날 때 옮겨 센다 · 용병은 빼고 · 둘 이상일 때만)
@@ -38,10 +39,14 @@ export function setupRush(room, { saves = () => [], office = () => 0 } = {}) {
   const nearGate = (p, far) => Math.hypot(fromCm(p.x) - RUSH_PORTAL.x, fromCm(p.z) - RUSH_PORTAL.z) <= far;
   const want = RUSH_SLOTS.map(() => false); // 자리마다: 출발할 때 용병을 데려갈지
   // 함께 갈 용병: 사무소 레벨로 열린 용병 가운데 아무나 (RUSH_MERC.tools 의 무기를 든). 아직 하나도 안 열렸으면 그 가운데 가장 먼저 열리는 용병
-  function pickMerc() {
+  // 학생(who)이 사냥터에서 함께 싸우던 용병이 있으면 그 용병이 이어서 오고, 아니면 다른 학생·다른 야영지와 싸우고 있지 않은 용병부터
+  function pickMerc(who) {
     const all = MERCS.map((m, i) => i).filter((i) => RUSH_MERC.tools.includes(MERCS[i].tool));
     const open = all.filter((i) => mercOpen(i, officeLv()));
-    if (open.length) return open[Math.floor(Math.random() * open.length)];
+    const own = open.find((i) => who.includes(room.mercTeam?.owner(i)));
+    if (own !== undefined) return own;
+    const free = open.filter((i) => !room.mercTeam?.busy(i) && !runs.some((r) => r?.merc === i)), list = free.length ? free : open;
+    if (list.length) return list[Math.floor(Math.random() * list.length)];
     return all.find((i) => MERCS[i].at) ?? all[0] ?? -1;
   }
   const roundOf = (r, round = r.round) => rushRound(round, r.base, r.n, r.merc >= 0);
@@ -121,6 +126,8 @@ export function setupRush(room, { saves = () => [], office = () => 0 } = {}) {
     const top = (map) => { const e = [...map].filter(([sid, v]) => v > 0 && players.has(sid)).sort((a, b) => b[1] - a[1])[0]; return e ? [players.get(e[0]).name ?? '친구', Math.round(e[1])] : null; };
     return [top(r.dealt), top(r.taken), top(r.healed)];
   }
+  // 용병이 올 자리가 있나: 용병도 파티 한 자리를 쓴다 (야영지에 없는 파티 친구까지 센다)
+  const mercFits = (who) => Math.max(who.length, ...who.map((sid) => room.party.members(sid).length + 1)) <= RUSH_MERC.max;
   const clearedOf = (r) => (r.phase === RUSH_PHASE.rest ? r.round : r.round - 1);
   function end(k, why, who = inside()[k]) {
     const r = runs[k];
@@ -130,6 +137,7 @@ export function setupRush(room, { saves = () => [], office = () => 0 } = {}) {
     const top = kings(r, k, who);
     for (const sid of who) clientOf(sid)?.send('rushEnd', [cleared, why, pay(r, sid, cleared, why), top]);
     tell(k, who);
+    if (r.merc >= 0) room.party.campSync?.(); // 용병과 헤어진다
   }
   room.clock.setInterval(() => {
     const now = Date.now();
@@ -218,9 +226,11 @@ export function setupRush(room, { saves = () => [], office = () => 0 } = {}) {
       const who = inside()[k], no = notLead(client.sessionId, who);
       if (no) { client.send('dgMsg', `출발은 ${no}`); return false; }
       const base = Math.round(who.reduce((a, sid) => a + levelOf(players.get(sid).xp ?? 0).lv, 0) / who.length);
-      const merc = want[k] && who.length <= RUSH_MERC.max && officeLv() >= 1 ? pickMerc() : -1;
+      const merc = want[k] && mercFits(who) && officeLv() >= 1 ? pickMerc(who) : -1;
+      if (want[k] && !mercFits(who)) for (const sid of who) clientOf(sid)?.send('dgMsg', '파티가 꽉 차서 고양이 용병은 함께 못 왔어요');
       runs[k] = { merc, aidAt: 0, dealt: new Map(), taken: new Map(), healed: new Map(), seed: 1 + Math.floor(Math.random() * 9998), base, n: who.length, round: 1, phase: RUSH_PHASE.fight, out: 0, dead: new Set(), until: Date.now() + RUSH.limit * 1000, down: new Set() };
       tell(k, who);
+      if (merc >= 0) room.party.campSync?.(); // 함께 온 용병과 파티가 된다
       return true;
     },
     // 용병을 데려갈지 (출발 전에만 · 야영지에 있는 누구나)
@@ -230,7 +240,7 @@ export function setupRush(room, { saves = () => [], office = () => 0 } = {}) {
       const no = notLead(client.sessionId, inside()[k]);
       if (no) { client.send('dgMsg', `고양이 용병은 ${no}`); return false; }
       if (on && officeLv() < 1) { client.send('dgMsg', '용병 사무소를 지으면 고양이 용병을 부를 수 있어요'); return false; }
-      if (on && inside()[k].length > RUSH_MERC.max) { client.send('dgMsg', `고양이 용병은 ${RUSH_MERC.max}명까지만 함께 가요`); return false; }
+      if (on && !mercFits(inside()[k])) { client.send('dgMsg', `용병도 파티 한 자리를 써요. 파티가 ${RUSH_MERC.max}명 이하일 때 함께 가요`); return false; }
       want[k] = !!on;
       tell(k);
       return true;
@@ -284,6 +294,10 @@ export function setupRush(room, { saves = () => [], office = () => 0 } = {}) {
       client.send('rushRank', [rushRank([...rows.values()]).map((a) => [String(a.name ?? ''), a.best, a.cat]), stOf(p, 'rushBest'), rushDay(room.who?.get(client.sessionId)?.ru, dailyDay()).r]);
     },
     inside,
+    // 그 학생과 함께 싸우는 용병 [야영지, 용병 번호] (없으면 null) · 용병과 함께 싸우는 학생 모두 · 그 용병이 러시에 나가 있나 (server/party.js · mercteam.js)
+    mercOf(sid) { const p = players.get(sid), k = p ? slotOf(p) : -1; return runs[k]?.merc >= 0 ? [k, runs[k].merc] : null; },
+    mercSids() { return runs.some((r) => r?.merc >= 0) ? inside().flatMap((who, k) => (runs[k]?.merc >= 0 ? who : [])) : []; },
+    mercAway: (i) => runs.some((r) => r?.merc === i),
     runOf: (k) => runs[k],
   };
 }

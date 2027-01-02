@@ -19,7 +19,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
   const panel = document.getElementById('party-panel');
   const askEl = document.getElementById('party-ask');
   const hud = document.getElementById('party-hud');
-  let party = null; // { leader, members: [[sid, 이름, 색], …], mercs: [{ i 용병 번호, sid 함께 싸우는 친구, until }, …] }
+  let party = null; // { leader, members: [[sid, 이름, 색], …], mercs: [{ i 용병 번호, sid 함께 싸우는 친구, until }, …] (몬스터 러시에 함께 온 용병은 { i, camp: true }) }
   const pos = new Map(); // 파티원 sid → { x, z } (서버가 0.5초마다 알려 줌, m)
   const hpOf = new Map(); // 나와 파티원 sid → [체력 %, 보호막 %] (서버가 자리와 같이 알려 줌 · 내 것은 tick 이 넣는다)
   const buffsOf = new Map(); // 나와 파티원 sid → [[스킬 이름, 끝나는 때(ms)], …]
@@ -37,6 +37,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
   let later = null; // 다른 물음에 답하는 동안 기다리는 용병의 물음 { i, until }
   const mercName = (i) => `${MERCS[i].rank} ${MERCS[i].name}`;
   const mins = (until) => Math.max(1, Math.ceil((until - performance.now()) / 60000)); // 남은 시간 (분)
+  const stay = (m) => (m.camp ? '러시 동안' : `${mins(m.until)}분`); // 미니 체력바의 짧은 글
   const size = () => party.members.length + party.mercs.length;
   const send = (type, msg) => getRoom()?.send(type, msg);
   const mySid = () => getRoom()?.sessionId;
@@ -81,20 +82,20 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
         <i style="background:${hex(COLORS[color % COLORS.length])}"></i>
         <span>${party.leader === sid ? (ei('👑') + ' ') : ''}${esc(name)}${sid === mySid() ? ' <small>(나)</small>' : ''}</span>
         ${lead && sid !== mySid() ? `<button type="button" data-act="kick" data-sid="${esc(sid)}">내보내기</button>` : ''}
-      </div>`).join('') + party.mercs.map(({ i, sid, until }) => `<div class="party-row merc">
+      </div>`).join('') + party.mercs.map(({ i, sid, until, camp }) => `<div class="party-row merc">
         <i>${ICO.merc}</i>
-        <span>${mercName(i)} <small>(${mins(until)}분 남음)</small></span>
-        ${lead || sid === mySid() ? `<button type="button" data-act="mercbye" data-id="${i}">돌려보내기</button>` : ''}
+        <span>${mercName(i)} <small>(${camp ? '러시가 끝날 때까지' : `${mins(until)}분 남음`})</small></span>
+        ${!camp && (lead || sid === mySid()) ? `<button type="button" data-act="mercbye" data-id="${i}">돌려보내기</button>` : ''}
       </div>`).join('');
     panel.innerHTML = `${TIP_BTN}<h3>파티 <small>(${size()}/${PARTY_MAX})</small></h3>
       <div class="party-list">${rows}</div>
       ${lead ? how : ''}
       ${listHtml}
       ${bonus}
-      <div class="party-btns">
+      ${party.members.length < 2 && party.mercs.some((m) => m.camp) ? '<p class="party-note">용병과의 파티는<br>몬스터 러시가 끝나면 저절로 끝나요.</p>' : `<div class="party-btns">
         <button type="button" data-act="leave">파티 나가기</button>
         ${lead ? '<button type="button" class="danger" data-act="disband">파티 없애기</button>' : ''}
-      </div>
+      </div>`}
       ${lead && party.members.length > 1 ? '<p class="party-note">파티장이 나가면<br>다음 친구가 파티장이 돼요.</p>' : ''}`;
   }
 
@@ -105,12 +106,12 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
     const none = rows.length + pals.length < 2;
     hud.classList.toggle('hidden', hudOff || none);
     if (none) { if (hud.childElementCount) hud.innerHTML = ''; return; }
-    const key = my + rows.map((m) => m.join(',')).join('|') + (party.leader) + pals.map((m) => `${m.i}:${mins(m.until)}`).join();
+    const key = my + rows.map((m) => m.join(',')).join('|') + (party.leader) + pals.map((m) => `${m.i}:${stay(m)}`).join();
     if (hud.dataset.key !== key) { // 파티원이 바뀌었을 때만 줄을 다시 만든다
       hud.dataset.key = key;
       hud.innerHTML = rows.map(([sid, name, color]) => `<div class="pm${sid === my ? ' me' : ''}" data-sid="${esc(sid)}">
           <span><i style="background:${hex(COLORS[color % COLORS.length])}"></i>${party.leader === sid ? ei('👑') : ''}${esc(name)}</span>
-          <div class="bar"><b></b><u></u></div><div class="pbuffs"></div></div>`).join('') + pals.map((m) => `<div class="pm merc"><span>${ICO.merc}${MERCS[m.i].name} <small>${mins(m.until)}분</small></span></div>`).join(''); // 고양이 용병은 다치지 않는다: 이름과 남은 시간만
+          <div class="bar"><b></b><u></u></div><div class="pbuffs"></div></div>`).join('') + pals.map((m) => `<div class="pm merc"><span>${ICO.merc}${MERCS[m.i].name} <small>${stay(m)}</small></span></div>`).join(''); // 고양이 용병은 다치지 않는다: 이름과 남은 시간만
       buffRows = [...hud.querySelectorAll('.pm[data-sid]')].map((row) => [row.dataset.sid, buffCells(row.querySelector('.pbuffs'))]);
     }
     for (const row of hud.querySelectorAll('.pm[data-sid]')) {
@@ -182,7 +183,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
     // 새 방에 붙을 때마다: 파티 소식 받기 + 지금 파티를 다시 묻기
     attach(r) {
       r.onMessage('party', (v) => {
-        party = v && Array.isArray(v.members) ? { ...v, mercs: (v.mercs ?? []).map(([i, sid, left]) => ({ i, sid, until: performance.now() + left })) } : null;
+        party = v && Array.isArray(v.members) ? { ...v, mercs: [...(v.mercs ?? []).map(([i, sid, left]) => ({ i, sid, until: performance.now() + left })), ...(v.camp ?? []).map((i) => ({ i, camp: true }))] } : null;
         const ids = new Set(party?.members.map((m) => m[0]));
         for (const sid of pos.keys()) if (!ids.has(sid)) pos.delete(sid);
         for (const m of [hpOf, buffsOf]) for (const sid of m.keys()) if (!ids.has(sid)) m.delete(sid);
@@ -228,7 +229,7 @@ export function createParty({ toast, getRoom, getMe, others, onChange, onList })
         return { label: '파티 가입 신청', act: 'join' };
       }
       if (party && !isLeader()) return { label: '파티 초대 (파티장만 할 수 있어요)', off: true };
-      if (party && party.members.length >= PARTY_MAX) return { label: `파티 초대 (꽉 찼어요 ${PARTY_MAX}/${PARTY_MAX})`, off: true };
+      if (party && party.members.length + party.mercs.filter((m) => m.camp).length >= PARTY_MAX) return { label: `파티 초대 (꽉 찼어요 ${PARTY_MAX}/${PARTY_MAX})`, off: true };
       return { label: '파티 초대', act: 'invite' };
     },
     act(sid, name) {
