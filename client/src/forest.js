@@ -2,6 +2,7 @@
 // 여기서는 땅(구역마다 색) · 둘레 숲 · 덤불 덩이 · 띄엄띄엄 선 나무 · 풀 · 버섯 · 반딧불 숲속의 빛나는 버섯 · 포탈만 그린다
 // 숲 안에 있을 때만 보인다 (main.js showForest)
 // 도형 자료만 70MB 라 처음에는 포탈만 만들고, 들판에서 숲 포탈에 다가가거나 숲에 들어설 때 한 조각씩 나눠 만든다 (main.js forestBuild)
+import { gatherCells } from './gather-cells.js';
 import * as THREE from 'three';
 import { FOREST, FOREST_EDGE, FOREST_MID, FOREST_MAP, FOREST_WALLS, forestEdge, forestDepth, forestPathDist, FOREST_PATH_HALF, FOREST_ENTRY, FOREST_POND, POND_R, FOREST_OLD_TREE, FOREST_SPRINGS, forestSpringAt } from '../../shared/forest.js';
 import { PORTALS, FOREST_GATHER } from '../../shared/world.js';
@@ -266,6 +267,7 @@ export function buildForest(scene, { low = false } = {}) {
   group.add(portal.group, portal.label);
   group.visible = false;
   scene.add(group);
+  gatherCells(scene, group); // 칸마다 따로 그리지 않고 종류마다 한 번에
   group.userData.map = true; // 자리 계산은 보이는 것만 (materials.js updateShown)
   return {
     group,
