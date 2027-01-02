@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { outcropStones } from '../../shared/world.js';
-import { paint, toon, swayToon, addOutline, instancedCells, vertexColorToon, stoneToon } from './materials.js';
+import { paint, toon, swayToon, addOutline, TREE_LINE, instancedCells, vertexColorToon, stoneToon } from './materials.js';
 import { stumpGeometry, bushCanopy, BUSH_GREEN, grained } from './trees.js';
 import { stoneGeometry, shadeFacets, mergeStones, hasStone, stony } from './stones.js';
 import { logGeometry, hayGeometry, mushroomCluster, natured, LOOK } from './nature.js';
@@ -20,7 +20,7 @@ let bushLods = null, bushMat = null; // 모든 맵이 같은 모양·재질을 �
 export function bushMesh(n, stage = 0) { // n 포기 (자리·색은 부르는 곳이 놓는다). stage: 거리별 모양 (0 가까이), 아주 작게 심을 때는 1
   bushLods ??= [0, 1, 2].map((k) => bushCanopy(k));
   bushMat ??= grained(swayToon(0xffffff, { vertexColors: true }), 'leaf');
-  return addOutline(new THREE.InstancedMesh(bushLods[stage], bushMat, n), 0.02, { sway: true });
+  return addOutline(new THREE.InstancedMesh(bushLods[stage], bushMat, n), TREE_LINE.leaf, { sway: true });
 }
 export function plantBushes(group, list, { dark = 1, cell, near = 14, line = 10 } = {}) {
   if (!list.length) return;
