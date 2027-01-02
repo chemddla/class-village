@@ -4,12 +4,13 @@
 // 빙결·기절·묶기는 받지 않는다 (서버가 움직이는 보스라 한 화면만 멈추면 어긋난다). 화상 피해는 받는다
 // 보스 몸·자세: 티라노 (아이들 그림에서 고른 디자인). 다른 보스가 생기면 몸·자세만 따로 만들고 틀(self)은 그대로 쓴다
 import * as THREE from 'three';
-import { toon, addOutline } from '../materials.js';
+import { toon, addOutline as outlineOf } from '../materials.js';
 import { batchRigid } from '../villager/toon.js';
 import { warning } from './groundmark.js';
 import { FX } from '../fx.js';
 import { defCut } from '../../../shared/world.js';
 import { RAID_ID, RAID_BOSS_NOW, RAID_BOSSES, RAID_PATTERNS, raidHits, raidSpots, raidRage } from '../../../shared/raid.js';
+const addOutline = (m, t) => outlineOf(m, t, { exact: true }); // 아주 멀리서도 보는 몸이라 적힌 굵기 그대로 (게임에서는 몸 배율이 곱해져 이보다 가늘다)
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const ease = (t) => THREE.MathUtils.smoothstep(t, 0, 1);
@@ -23,7 +24,7 @@ function tyrannoBody() {
   // 크기 기준: 머리 폭 5.8 · 머리 높이 약 5.2 (턱 밑 6.4m → 꼭대기 11.6m) · 몸통 폭 5.5 · 꼬리 약 7m
   const SKIN = 0x6cbd3a;
   const skin = toon(SKIN), dark = toon(0x3d8a35), ink = toon(0x161616), white = toon(0xffffff), tooth = toon(0xfdf6dc), blush = toon(0xf4a0aa), lineMat = toon(0x2c5524);
-  const LINE = 0.08; // 멀리서도 몸 윤곽이 읽히게
+  const LINE = 0.045; // 멀리서도 몸 윤곽이 읽히게
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const UP = V(0, 1, 0), FWD = V(0, 0, 1);
   const ball = (r, mat, sx = 1, sy = 1, sz = 1, line = LINE) => {
@@ -277,7 +278,7 @@ function tyrannoBody() {
     decal(at(k * 0.95, 3.6, 3.65), 0.18, 0.13, eyeMat, { lift: 0.015 });
     // 송곳니 둘: 주둥이 앞쪽 위턱 아랫선에 매달림 (앞에서 보면 앞니 양옆) · 위턱과 아래턱이 만나는 자리를 재서 붙인다
     const fs = seamAt(k * 1.15, 4.0) || at(k * 1.15, MOUTH_Y, 4.0);
-    { const t = lift(fs, 0.02); face(put(neck, addOutline(new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.32, 12).rotateX(Math.PI).translate(0, -0.12, 0), tooth), 0.035), t.x, t.y, t.z)); }
+    { const t = lift(fs, 0.02); face(put(neck, addOutline(new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.32, 12).rotateX(Math.PI).translate(0, -0.12, 0), tooth), 0.013), t.x, t.y, t.z)); }
     // 분홍 볼: 눈 바로 아래 · 얼굴 곡면에 밀착
     decal(at(k * 2.6, 2.15, 0.2), 0.5, 0.36, blushMat, { lift: 0.018 });
     // 머리 옆 점무늬: 볼 뒤로 셋, 뒤통수 곡선을 따라 고르게 · 긴 쪽이 곡선 방향으로 눕는다

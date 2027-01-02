@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { weld, indexedNormals } from '../weld.js';
-import { OUTLINE_MIN, LINES, lineMat } from '../materials.js';
+import { OUTLINE_MIN, LINES, LINE_CAP, lineMat } from '../materials.js';
 
 export const OUTLINE_COLOR = 0x4a3525; // 검정 대신 따뜻한 짙은 갈색
 // 눈·렌즈 같은 평면 데칼과 그물·발목 입구처럼 얇은 면에는 외곽선을 두르지 않음
@@ -59,7 +59,9 @@ export function outlineMaterial(thickness, color, seam = null, skinned = false) 
       // -1 ~ -2: 윤곽까지 점점 지운다 (-2 면 다 지움). 1 로 지우는 곳과 -1 사이를 섞으면 0 을 지나며 선이 반쯤 생겨 혹처럼 남는다
       olK = noLine >= -1.0 ? 1.0 + noLine * olS : (1.0 - olS) * (2.0 + noLine);
     }
-    transformed += normalize(normal) * max(uLine, uOutlineMin * olD / length(olM[0].xyz)) * olK * (1.0 - seamCut);
+    float olW = length(olM[0].xyz), olP = uOutlineMin * olD / olW;
+    // 상한은 olK 를 곱한 뒤에: 한 메시로 묶은 부품은 저마다의 굵기가 olK 에 들어 있다 (batchRigid)
+    transformed += normalize(normal) * min(max(uLine, olP) * olK, max(${LINE_CAP} / olW, olP)) * (1.0 - seamCut);
   }`); // 앞뒤 면이 맞붙어 법선이 0이 된 꼭짓점은 그대로
     };
     m.customProgramCacheKey = () => 'outline'; // 두께·색이 달라도 셰이더는 하나 (휘는 메시용은 three 가 알아서 가른다)

@@ -70,7 +70,7 @@ export function makeCamel(ridden = false) {
   GEO ??= { body: merge(bodyParts()), head: merge(headParts()), leg: merge(legParts()), tail: merge(tailParts()) };
   const group = new THREE.Group(), core = new THREE.Group();
   if (ridden) GEO.fur ??= new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: vertexColorToon.gradientMap });
-  const part = (geo, x, y, z) => { const m = new THREE.Mesh(geo, ridden ? GEO.fur : vertexColorToon); if (ridden) bodyOutline(m, 0.018); else addOutline(m, 0.018); m.position.set(x, y, z); return m; };
+  const part = (geo, x, y, z) => { const m = new THREE.Mesh(geo, ridden ? GEO.fur : vertexColorToon); if (ridden) bodyOutline(m, 0.0075); else addOutline(m, 0.018); m.position.set(x, y, z); return m; };
   const body = part(GEO.body, 0, 0, 0), head = part(GEO.head, ...NECK), tail = part(GEO.tail, 0, 1.12, -0.62);
   const legs = LEGS.map(([x, z]) => part(GEO.leg, x, HIP, z));
   core.add(body, head, tail);

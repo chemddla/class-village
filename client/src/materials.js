@@ -398,6 +398,8 @@ export function setLines(on) { LINES.on = on; LINES.k.value = on ? 1 : 0; for (c
 
 // ── 외곽선: 법선 방향으로 부풀린 뒷면 껍질 (캐릭터와 같은 갈색, 둥근 지평선도 똑같이 적용) ──
 const OUTLINE_COLOR = 0x4a3525;
+// 크게 키운 물건(큰 바위·보스)은 도형과 함께 선도 굵어지므로, 화면 속 실제 굵기가 이보다 굵어지지 않게 막는다 (m). 캐릭터·몬스터(toon.js)도 같이 쓴다
+export const LINE_CAP = 0.012;
 const outlineMats = new Map();
 // many: InstancedMesh 용은 따로 (vertexColorToonMany 와 같은 까닭)
 function outlineMaterial(t, sway = false, bury = false, many = false) {
@@ -413,7 +415,7 @@ if (dot(normal, normal) > 1e-12) {
 #endif
   float olS = length(olM[0].xyz);
   float olD = -(viewMatrix * olM * vec4(transformed, 1.0)).z;
-  transformed += normalize(normal) * max(uLine, uOutlineMin * olD / olS);
+  transformed += normalize(normal) * max(min(uLine, max(uLine, ${LINE_CAP}) / olS), uOutlineMin * olD / olS);
 }${bury ? BURY_GLSL : ''}`;
     // 두께는 셰이더 밖 값(uLine)으로: 숫자를 셰이더에 박으면 두께마다 셰이더를 따로 컴파일한다 (캐릭터 외곽선 toon.js 와 같은 까닭)
     const curved = addCurve(m, pre, `curved-outline:${sway}:${bury}`).onBeforeCompile;
@@ -438,7 +440,7 @@ mat4 olM = modelMatrix;
 olM = olM * instanceMatrix;
 #endif
 float olS = length(olM[0].xyz);
-float olT = max(uLine, uOutlineMin * -(viewMatrix * olM * vec4(transformed, 1.0)).z / olS);
+float olT = max(min(uLine, max(uLine, ${LINE_CAP}) / olS), uOutlineMin * -(viewMatrix * olM * vec4(transformed, 1.0)).z / olS);
 vLeafUv = uv;
 vLeafCut = uv.x > 19.5 ? max(0.5 - olT / cardSize * ${LINE_REACH}, 0.08) : -1.0;
 if (uv.x < 19.5) transformed += normal * olT; // 과일·가지는 껍질로
@@ -492,9 +494,12 @@ function hullGeometry(geo) {
 }
 // sway: 흔들리는 나무 잎(swayToon)에 두를 때 true — 외곽선도 함께 흔들린다
 // bury: buryToon 에 두를 때 true — 외곽선도 함께 눈에 묻힌다
+// 물건마다 적힌 굵기(0.012~0.08)를 캐릭터 외곽선(약 8mm)에 맞춰 얇게: 7.5mm 까지는 적힌 대로, 그보다 굵은 것은 7.5mm 아니면 적힌 값의 3/8 가운데 굵은 쪽, 아무리 굵어도 LINE_CAP 까지
+const thinLine = (t) => Math.min(Math.max(Math.min(t, 0.0075), t * 0.375), LINE_CAP);
 export const TREE_LINE = { trunk: 0.0075, leaf: 0.006 }; // 나무 외곽선 굵기 (m): 줄기·밑동 · 잎 (풀숲도)
-export function addOutline(mesh, thickness = 0.035, { sway = false, bury = false } = {}) {
+export function addOutline(mesh, thickness = 0.035, { sway = false, bury = false, exact = false } = {}) {
   if (!LINES.on) return mesh;
+  if (!exact) thickness = thinLine(thickness); // exact: 적힌 굵기 그대로 (멀리서 보는 레이드 보스)
   const geo = hullGeometry(mesh.geometry);
   const mat = leafKind(mesh.geometry) ? leafLineMaterial(thickness, sway, leafKind(mesh.geometry)) : outlineMaterial(thickness, sway, bury, !!mesh.isInstancedMesh);
   let o;
