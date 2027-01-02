@@ -5105,7 +5105,11 @@ function durabilityBar(t) {
   const k = Math.min(1, local.dura[name] / maxDura(name));
   return `<span class="dura${local.dura[name] <= wearWarn(name) ? ' low' : ''}"><i style="width:${Math.round(k * 100)}%"></i></span>`;
 }
-const duraText = (t) => (WEAR_TOOLS.includes(TOOLS[t]) && !WEAPONS.includes(TOOLS[t]) ? ` · 남은 횟수 ${local.dura[TOOLS[t]]}/${maxDura(TOOLS[t])}` : '') + (TOOLS[t] === JOB2.exorcist.tool && lightOn() ? ` · ${ELEMENTS.light.name} 속성 (${SKILLS.lightAura.name})` : weaponMagic(myMg, TOOLS[t]) ? ` · ${magicLabel(weaponMagic(myMg, TOOLS[t]))}` : '');
+const duraText = (t) => (WEAR_TOOLS.includes(TOOLS[t]) && !WEAPONS.includes(TOOLS[t]) ? ` · 남은 횟수 ${local.dura[TOOLS[t]]}/${maxDura(TOOLS[t])}` : '');
+// 무기에 붙은 속성: 글로 적지 않고 칸 오른쪽 위에 작은 속성 그림으로만 보여 준다 (부여도 강화도 안 한 노말 무기는 없음)
+const elBadge = (m) => (m && (m.el !== 'neutral' || m.n) ? `<span class="el-badge">${itemSvg(RUNE_BY_EL[m.el].id)}</span>` : '');
+const myElBadge = (t) => elBadge(TOOLS[t] === JOB2.exorcist.tool && lightOn() ? { el: 'light' } : weaponMagic(myMg, TOOLS[t])); // 빛의 기운을 켜 두면 메이스는 빛
+const drawWeaponEl = () => { renderQuick(); renderInv(); }; // 빛의 기운이 켜지거나 꺼질 수 있는 때 (스킬을 배움 · 켜고 끔 · 2차 직업이 바뀜) 무기 칸을 다시 그린다
 // 소모품 칸 그림 (가방 개수가 바뀔 때마다 renderInv 가 다시 그린다)
 // (함수로 만들어 두어 이 줄보다 먼저 그려도 된다)
 function useGroupEl() { return (useGroupEl.el ??= Object.assign(document.createElement('div'), { className: 'use-group' })); }
@@ -5231,7 +5235,7 @@ function renderQuick() {
   wb.type = 'button';
   wb.className = `weapon-cell${w ? (w === local.tool ? ' on' : '') : ' empty'}`;
   wb.title = w ? `${toolLabel(TOOLS[w])} (지금 쓰는 무기${w === local.equip ? '' : ' · 눌러서 들기'})${duraText(w)}` : '무기가 없어요 (장비 창에서 무기를 넣어요)';
-  wb.innerHTML = w ? toolIcon(TOOLS[w]) + durabilityBar(w) : '';
+  wb.innerHTML = w ? toolIcon(TOOLS[w]) + durabilityBar(w) + myElBadge(w) : '';
   wb.onclick = () => { if (w !== local.equip) equipTool(w); };
   ui.quick.appendChild(wb);
   ui.quick.appendChild(useGroupEl()); // 소모품 칸 1~4
@@ -5342,7 +5346,7 @@ function renderInv() {
     .sort((a, b) => isLifeItem(a) - isLifeItem(b) || a - b)) { // 정렬 차례: 무기 먼저, 그다음 생활 도구 (각각 도구 번호 차례)
     const life = isLifeItem(t);
     const name = toolLabel(TOOLS[t]);
-    const b = cell(toolIcon(TOOLS[t]) + durabilityBar(t), { cls: life ? 'life' : '', title: `${name}${duraText(t)} (눌러서 장착)` });
+    const b = cell(toolIcon(TOOLS[t]) + durabilityBar(t) + myElBadge(t), { cls: life ? 'life' : '', title: `${name}${duraText(t)} (눌러서 장착)` });
     b.onclick = () => {
       if (!life) { // 무기 칸은 하나: 있던 무기는 가방으로, 새 무기를 바로 든다
         if (!wieldable(t)) { equipTool(t); return; } // 못 쓰는 무기는 까닭만 알린다
@@ -6542,7 +6546,7 @@ function renderEquip() {
   if (equipPanel.classList.contains('hidden')) return;
   const cell = (act, icon, { cls = '', badge = '', color = '', title = '' } = {}) => `<button type="button" class="inv-cell ${cls}" data-eq="${act}" title="${title}"><i>${icon}</i>${badge ? `<small>${badge}</small>` : ''}${color ? `<b style="background:${color}"></b>` : ''}</button>`;
   const tools = (kind, arr, what) => arr.map((t, i) => (t !== null && invItems.includes(t)
-    ? cell(`${kind}:${i}`, toolIcon(TOOLS[t]) + durabilityBar(t), { cls: t === local.equip ? 'on' : '', title: `${toolLabel(TOOLS[t])}${duraText(t)} (${kind === 'w' && t !== local.equip ? '눌러서 들기' : '눌러서 가방으로'})` })
+    ? cell(`${kind}:${i}`, toolIcon(TOOLS[t]) + durabilityBar(t) + myElBadge(t), { cls: t === local.equip ? 'on' : '', title: `${toolLabel(TOOLS[t])}${duraText(t)} (${kind === 'w' && t !== local.equip ? '눌러서 들기' : '눌러서 가방으로'})` })
     : cell(`${kind}:${i}`, '', { cls: 'empty', title: `빈칸: 가방(I)에서 ${what} 눌러 넣어요` }))).join('');
   const by = wornBySlot(myWorn);
   const set = armorBonus(myWorn).set;
@@ -7414,14 +7418,15 @@ function renderPeek() {
   const row = (k, v) => `<div class="info-row"><span>${k}</span><b>${v}</b></div>`;
   const pct = (v) => `${Math.round(v * 1000) / 10}%`;
   const tool = TOOLS[p.t] ?? 'none';
-  const toolName = `${up.includes(tool) ? STONE_UP[tool].name : EQUIPMENT[tool]?.label ?? '맨손'}${weaponMagic(mg, tool) ? ` · ${magicLabel(weaponMagic(mg, tool))}` : ''}`;
+  const toolName = up.includes(tool) ? STONE_UP[tool].name : EQUIPMENT[tool]?.label ?? '맨손';
+  const toolEl = elBadge(tool === JOB2.exorcist.tool && p.j2 === 'exorcist' && auraOn(p.dg) && knowsSkillOf('lightAura', p.sk ?? '', p.job, lv, p.j2) ? { el: 'light' } : weaponMagic(mg, tool));
   const by = wornBySlot(worn);
   const cell = (icon, badge, title, color) => `<div class="inv-cell ${color ? 'on' : 'empty'}" title="${title}"><i>${icon}</i>${badge ? `<small>${badge}</small>` : ''}${color ? `<b style="background:${color}"></b>` : ''}</div>`;
   peekPanel.innerHTML = `<h3>친구 정보</h3>
     <div class="who">${escHtml(p.name)} <small>Lv ${lv} · ${jobTitle(p.job, p.j2)}</small></div>
     <h4>장비</h4>
     <div class="equip-grid peek-equip">
-      <div><p class="inv-label">손에 든 것</p><div class="equip-col">${cell(toolIcon(tool, up) ?? ei('✋'), '', toolName, tool !== 'none' ? '#e9dcc3' : '')}</div></div>
+      <div><p class="inv-label">손에 든 것</p><div class="equip-col">${cell((toolIcon(tool, up) ?? ei('✋')) + toolEl, '', toolName, tool !== 'none' ? '#e9dcc3' : '')}</div></div>
       <div><p class="inv-label">방어구</p><div class="equip-col inv-armor">${Object.entries(ARMOR_SLOTS).map(([slot, s]) => {
     const ar = ARMOR_BY_ID[by[slot]];
     return ar ? cell(armorSvg(ar), s.name, `${ar.name}: ${armorText(ar)}`, ARMOR_TIERS[ar.tier].color) : cell(s.icon, s.name, `${s.name}: 안 입었어요`, '');
@@ -9610,6 +9615,7 @@ function attach(r) {
         if (prev !== undefined && strikeStep(prev, mySkills) === 2 && strikeStep(v, mySkills) === 3) toast(`단축키에 넣었어요! ${slotKey('strike')} 키로 ${eul(nm)} 써 봐요`);
         if (prev !== undefined && strikeStep(prev, mySkills) === 3 && strikeStep(v, mySkills) === 0) { toast(`${nm} 스킬 퀘스트 완료! 경험치 +${skillQuestXp('strike').toLocaleString()}`); taleEnd('strike'); }
         renderSkills();
+        drawWeaponEl(); // 빛의 기운은 배우면 켜져 있다
         renderQuests();
       });
       $(p).listen('aq', (v, prev) => {
@@ -9717,6 +9723,7 @@ function attach(r) {
         renderTut(); // 메인 퀘스트 Lv30 장 (2차 전직을 마쳐야 열림)
         calcAb(); // 2차 직업 몫 능력치 (화염술사 불 속성 공격력)
         if (prev !== undefined && v && JOB2[v]) toast(`${iga(JOB2[v].name)} 됐어요! 새 스킬은 스킬 창(K)에서 봐요`);
+        drawWeaponEl();
         if (prev === '' && v) taleEnd(v); // 2차 전직을 마친 이야기 (마을회관에서 바꾼 것은 빼고)
         if (prev !== undefined && v === 'hunt') setTimeout(() => toast('스킬 창(K) → 사냥꾼 탭에서 사냥개를 켜면 함께 사냥해요', 6000), prev ? 2600 : 7800); // 전직 소식과 이야기 다음에
         if (prev && prev !== v) dropSlots((s) => s.j2 && s.j2 !== v); // 2차 직업을 바꿈
@@ -9724,6 +9731,7 @@ function attach(r) {
         if (prev !== undefined) slotJob2(job2Actives(v).filter((k) => mySkills.includes(k) || (!SKILL_QUESTS[k] && SKILLS[k].lv <= Math.max(JOB2_LEVEL, levelOf(myXp).lv))));
         if (prev !== undefined && v) tellTrain({ j2: prev }); // Lv 35 넘어 2차 직업이 정해지면 스킬 퀘스트가 바로 열린다
         renderInfo();
+        drawWeaponEl();
         renderQuests();
         if (!wieldable(local.equip) || !local.equip) equipTool(myWeapon()); // 2차 전직을 지워 못 쓰게 된 2차 무기는 내려놓는다
         holdGiven();
