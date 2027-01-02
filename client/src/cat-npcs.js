@@ -846,8 +846,16 @@ function spotsFor(kind, from, cat, env) {
   return out;
 }
 
+// 처음부터 광장에 나와 있는 고양이들의 몸: 한 마리마다 쉬며 만든다 (step(끝난 만큼 0~1): 로딩 막대를 그릴 틈). 한꺼번에 만들면 이 PC 2.5초 동안 로딩 막대가 멈췄다
+export async function plazaBodies(step) {
+  const out = [];
+  for (const def of CATS.slice(0, PLAZA_CATS)) { out.push(makeCat(def)); await step(out.length / PLAZA_CATS); }
+  return out;
+}
+
 // parent: 마을 그룹 · env: { field: 들판 그룹, send(종류, 내용): 서버에 보내기, drops(): 땅에 떨어진 것 Map(번호 → { x, z, f, d }),
-//   bugs(): 곤충 Map(번호 → { x, y, z }), monster(id): 그 몬스터 자리 { x, z } (모르면 null), sidOf(캐릭터): 그 학생 세션 번호 }
+//   bugs(): 곤충 Map(번호 → { x, y, z }), monster(id): 그 몬스터 자리 { x, z } (모르면 null), sidOf(캐릭터): 그 학생 세션 번호 ·
+//   bodies: 미리 만든 광장 고양이 몸 (plazaBodies) }
 export function createCatNpcs(parent, env = {}) {
   const group = new THREE.Group();
   group.name = '고양이 NPC';
@@ -872,7 +880,7 @@ export function createCatNpcs(parent, env = {}) {
   // 19마리를 한꺼번에 만드느라 로딩이 이 PC 에서 4초, 태블릿은 몇 배 길었는데 들어왔을 때 바깥에 보이는 것은 몇 마리뿐이다 (2027-01-01)
   const late = []; // 몸을 아직 다 안 만든 고양이들
   const cats = CATS.map((def, idx) => {
-    const char = idx >= PLAZA_CATS ? catChar(def) : makeCat(def);
+    const char = idx >= PLAZA_CATS ? catChar(def) : env.bodies?.[idx] ?? makeCat(def);
     let at = ringPoint(def.angle, 5);
     if (!standable(at.x, at.z)) at = ringPoint(def.angle, 3.6);
     const nap = idx >= PLAZA_CATS; // 처음부터 광장이 붐비지 않게: 넘치는 고양이는 집에서 자다가 나온다 (맡은 건물이 서 있으면 곧장 일하러)

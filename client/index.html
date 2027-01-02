@@ -16,7 +16,7 @@
   <div id="loading" class="ld" role="status">
     <div class="ld-mid">
       <h1 class="ld-title">우리 반 마을</h1>
-      <div class="ld-bar"><i></i></div>
+      <div class="ld-bar" role="progressbar" aria-label="불러오기" aria-valuemin="0" aria-valuemax="100"><i></i></div>
       <p>마을을 준비하고 있어요…</p>
       <div class="ld-tips" aria-hidden="true">
         <span>나무를 흔들면 열매가 떨어져요</span>
@@ -54,7 +54,7 @@
     addEventListener('error', (e) => {
       const box = document.querySelector('#loading p');
       if (!box || !document.getElementById('loading').isConnected) return;
-      if (e.target?.tagName === 'SCRIPT' || e.target?.tagName === 'LINK') {
+      if (e.target?.tagName === 'SCRIPT' || e.target?.tagName === 'LINK' || /module script|dynamically imported/i.test(e.message)) { // 뒤의 둘: boot.js 가 부른 파일을 못 받음
         if (Date.now() - (+sessionStorage.getItem('staleReload') || 0) > 60000) { sessionStorage.setItem('staleReload', Date.now()); location.reload(); return; }
         box.textContent = '게임 파일을 못 받았어요. 새로 고침해 주세요';
       } else box.textContent = '오류가 났어요: ' + (e.message || e.error) + ' (선생님께 이 글을 보여 주세요)';
@@ -305,6 +305,6 @@
   <!-- 다시 연결 중 -->
   <div id="reconnect" class="hidden"><div class="card">연결이 잠깐 끊겼어요.<br>다시 이어 주는 중이에요.<br>조금만 기다려 주세요!</div></div>
 
-  <script type="module" src="/src/main.js"></script>
+  <script type="module" src="/src/boot.js"></script>
 </body>
 </html>

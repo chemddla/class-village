@@ -570,8 +570,8 @@ body:has(#quizHud:not(.hidden)) #toast { top: calc(max(12px, env(safe-area-inset
 .ld .ld-mid { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px 16px 0; text-align: center; }
 .ld .ld-title { margin: 0 0 6px; font-size: clamp(30px, 7vmin, 46px); font-weight: 800; letter-spacing: 1px; text-shadow: 0 3px 0 rgba(255, 250, 240, 0.9); }
 .ld .ld-bar { flex: none; width: min(220px, 60vw); height: 18px; border: 3px solid var(--line); border-radius: 999px; background: var(--card); overflow: hidden; box-shadow: var(--lift); }
-.ld .ld-bar i { display: block; width: 45%; height: 100%; border-radius: 999px; background: var(--go) var(--hatch); animation: ld-slide 1.5s ease-in-out infinite alternate; will-change: transform; }
-@keyframes ld-slide { from { transform: translateX(-12%); } to { transform: translateX(134%); } }
+/* --p: 끝낸 만큼 0~1 (load-bar.js). 늘이지 않고 왼쪽에서 밀어 넣어 둥근 끝이 찌그러지지 않는다 */
+.ld .ld-bar i { display: block; height: 100%; border-radius: 999px; background: var(--go) var(--hatch); transform: translateX(calc((var(--p, 0) - 1) * 100%)); transition: transform 0.3s ease-out; will-change: transform; }
 .ld p { margin: 0; }
 /* 도움말: 같은 자리에 겹쳐 두고 4초씩 돌아가며 보인다 */
 .ld .ld-tips { display: grid; margin-top: 4px; font-size: 14px; font-weight: 500; }
@@ -588,8 +588,8 @@ body:has(#quizHud:not(.hidden)) #toast { top: calc(max(12px, env(safe-area-inset
 .ld .ld-cloud.b { top: 14%; height: min(48px, 8vh); animation-duration: 110s; animation-delay: -70s; }
 @keyframes ld-drift { from { transform: translateX(-140px); } to { transform: translateX(100vw); } }
 @media (max-height: 420px) { .ld .ld-tips { display: none; } .ld .ld-mid { gap: 10px; } }
-/* 움직임 줄이기를 켠 기기: 구름은 세워 두고, 진행 막대는 가운데에 멈춰 둔다 (도움말 바뀌기와 가림막 흐려지기는 그대로) */
-@media (prefers-reduced-motion: reduce) { .ld .ld-cloud { animation: none; transform: translateX(22vw); } .ld .ld-cloud.b { transform: translateX(64vw); } .ld .ld-bar i { animation: none; transform: translateX(60%); } }
+/* 움직임 줄이기를 켠 기기: 구름은 세워 두고, 진행 막대는 미끄러지지 않고 바로 찬다 (도움말 바뀌기와 가림막 흐려지기는 그대로) */
+@media (prefers-reduced-motion: reduce) { .ld .ld-cloud { animation: none; transform: translateX(22vw); } .ld .ld-cloud.b { transform: translateX(64vw); } .ld .ld-bar i { transition: none; } }
 /* 지역 이동 가림막 (main.js coverZone): 그 지역 하늘빛(--zone)과 풍경(src/zone-art.js)으로 덮는다. 지역 이름과 막대는 0.4초 넘게 걸릴 때만 나타난다
    걷힐 때는 그대로 베낀 것(.ld-out)이 스르르 흐려진다 */
 .ld.zone { background: var(--zone, #bfe6ff); }

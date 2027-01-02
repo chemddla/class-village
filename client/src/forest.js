@@ -245,15 +245,18 @@ export function buildForest(scene, { low = false } = {}) {
   const thinned = [];
   const thin = () => { for (const mesh of thinned) mesh.count = Math.ceil(mesh.count / 2); thinned.length = 0; };
   let cullTrees = null, glow = null;
-  let steps = null, ground = false, ready = false; // 만드는 중 · 땅은 다 됐는지 · 모두 다 됐는지
+  let steps = null, ground = false, ready = false, made = 0; // 만드는 중 · 땅은 다 됐는지 · 모두 다 됐는지 · 끝낸 만큼 0~1 (로딩 막대)
   function* build(from) {
     group.add(yield* buildGround(low));
     ground = true;
+    made = 0.3;
     yield;
     yield* buildTrees(group, low, from, (f) => { cullTrees = f; });
     group.add(buildOldTree());
+    made = 0.7;
     yield;
     yield* buildUnder(group);
+    made = 0.85;
     const full = !low; // 풀을 처음부터 반만 심었으면 더 줄이지 않는다
     glow = yield* buildGlow(group, low, (mesh) => { if (full) thinned.push(mesh); return mesh; });
     if (low) thin(); // 심는 도중에 가벼운 모드로 바뀌었으면
@@ -269,6 +272,7 @@ export function buildForest(scene, { low = false } = {}) {
     labels: [portal.label],
     entry: FOREST_ENTRY,
     get ready() { return ready; },
+    get made() { return ready ? 1 : made; },
     get started() { return ready || !!steps; },
     // 한 장면에 ms 까지 이어서 만든다 (from: 가까운 곳부터 만들 자리). now: 숲에 들어섰다 → 땅은 이 장면에 다 (발밑이 비지 않게)
     build(ms, from = FOREST_ENTRY, now = false) {

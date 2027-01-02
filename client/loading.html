@@ -30,6 +30,7 @@
       if (only && only !== name) continue;
       const ld = document.importNode(src, true);
       ld.removeAttribute('id');
+      ld.querySelector('.ld-bar').style.setProperty('--p', 0.6); // 막대가 반쯤 찬 모습으로
       if (name !== '입장') {
         ld.classList.add('zone', 'ld-out', 'shown');
         ld.style.setProperty('--zone', ZONE_ART[name]?.sky ?? '');

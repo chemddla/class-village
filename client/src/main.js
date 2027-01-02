@@ -1,6 +1,7 @@
 // 우리 반 마을 - 1단계 시제품 (이동 + 동시 접속)
 import { ei, emojiHtml } from './emoji-icons.js';
 import { ZONE_ART } from './zone-art.js';
+import { loadPlan, loadDone, paint } from './load-bar.js';
 import * as THREE from 'three';
 import { Client, getStateCallbacks } from 'colyseus.js';
 import {
@@ -165,7 +166,7 @@ import { FX } from './fx.js';
 import * as HealerFx from './healer-fx.js';
 import { canvasTexture, setMaxAnisotropy } from './villager/textures.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
-import { createCatNpcs, CAT_RADIUS } from './cat-npcs.js';
+import { createCatNpcs, plazaBodies, CAT_RADIUS } from './cat-npcs.js';
 import { createMercs, mercText, mercName } from './mercs.js';
 import { renderMercPanel } from './merc-panel.js';
 import { MERC_DAY, MERC_SKILLS, MERCS, GROUNDS, mercQuest, mercWhy, mercStops, mercNext } from '../../shared/mercs.js';
@@ -335,7 +336,14 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
+// 로딩 막대 (load-bar.js): 여기부터 catNpcs 까지는 오래 걸리는 것 사이마다 쉬어 막대를 그린다. 몫은 2027-01-02 에 잰 시간의 비.
+// 쉬는 곳은 이 안에서만 늘린다: 더 아래에는 자판·마우스 듣기가 걸려 있어, 쉬는 사이에 눌리면 아직 안 만든 것을 찾다 오류가 난다
+const built = async (k) => { loadDone('build', k); await paint(); };
+loadDone('files'); // 여기까지 왔으면 파일은 다 받았고 코드도 다 돌렸다 (크기를 못 센 것이 있어도 몫을 마저 채운다)
+loadDone('code');
+await built(0.06);
 const village = buildVillage(scene, { low: LOW });
+await built(0.28);
 const CAT_GREET_REACH = 2.8; // 고양이에게 이만큼(m) 가까우면 H 로 말을 건다 (마을회관 창구 너머까지: 창구 앞에 서면 1.8~2.6m)
 const TALK_AWAY = 4; // 이야기하던 고양이와 이만큼(m) 멀어지면 끝낸다
 const catPeople = []; // 고양이가 쳐다볼 캐릭터 (나·다른 학생): 매 장면 같은 배열을 다시 쓴다
@@ -358,7 +366,10 @@ const swamp = buildSwamp(scene, { low: LOW }); // 안개 늪: 깊은 숲 서쪽 
 let desert = null; // 사막 (shared/desert.js): 아주 넓어 처음 들어갈 때 만든다 (showDesert)
 const raidMap = buildRaid(scene, { low: LOW }); // 레이드 싸움터: 들판 동쪽 너머 (shared/raid.js)
 // 마을·들판을 돌아다니는 앞치마 고양이들 (마을 그룹에 붙고, 들판에 가면 들판 그룹으로 옮겨 붙는다). 하는 일은 서버를 거쳐 실제로 일어난다
+await built(0.4);
+const bodies = await plazaBodies((k) => built(0.4 + 0.5 * k));
 const catNpcs = createCatNpcs(village.group, {
+  bodies,
   field: field.group,
   send: (type, msg) => room?.send(type, msg),
   drops: () => drops,
@@ -10851,7 +10862,7 @@ if (store.get(sessionStorage, 'joined') && join.canResume()) {
   ui.join.classList.add('hidden');
   autoResume = true;
   resume().then((how) => (how === 'denied' ? (autoResume = false, backToJoin('개인 코드가 바뀌었거나 학급이 없어졌어요. 선생님께 확인하고 다시 넣어 주세요', true)) : resumed()));
-}
+} else loadDone('join'); // 돌아갈 곳이 없어 입장 화면이 뜬다: 로딩 막대가 접속을 기다리지 않게 (boot.js 가 넣어 둔 몫)
 
 // ── 내 캐릭터 움직이기 ──
 // 활 조준·지팡이 기 모으기: 방향키를 누르면 그쪽으로 BOW_AIM_TURN 빠르기로 천천히 돌아선다 (걷지는 않는다)
@@ -11601,6 +11612,8 @@ let coverReady = false; // 걷을 준비가 끝남: 그 상태로 한 장면을 
 let waitMeUntil = 0; // 0 이 아니면 이때(performance.now)까지 로딩 화면을 덮어 둔다 (너무 오래 걸리면 그냥 걷는다)
 function coverUntilMe() {
   coverReady = false;
+  loadPlan('join');
+  loadMost.clear();
   zoneCover = false;
   loading.classList.remove('zone');
   loading.style.removeProperty('--zone');
@@ -11644,6 +11657,8 @@ let zoneCoverAt = 0; // 가림막을 올린 때
 function coverZone(name) {
   zoneCover = true;
   coverReady = false;
+  loadPlan('zone');
+  loadMost.clear();
   loading.classList.add('zone');
   loading.style.setProperty('--zone', ZONE_ART[name]?.sky ?? '');
   loadingArt.innerHTML = ZONE_ART[name]?.art ?? VILLAGE_ART;
@@ -11656,6 +11671,31 @@ function coverZone(name) {
 const nearLeft = (queue) => queue.some((m) => Math.hypot(m.x - me.x, m.z - me.z) < VIEW.reach + 5);
 const zoneBusy = () => !!me && ((onForest && (forestBossQueue.length || nearLeft(forestQueue))) || (onSwamp && (swampBossQueue.length || nearLeft(swampQueue)))
   || (onDesert && desertQueue.length > 0) || (onMount && mountQueue.length > 0) || (onDungeon && dgQueue.length > 0)); // 설산이 빠져 있어 가림막이 걷힌 뒤에 몬스터를 만드느라 멈췄다 (2027-01-01)
+// 로딩 막대: 장면마다 남은 일을 세어 끝난 만큼 채운다 (load-bar.js). 로딩 화면이 걷히는 조건(frame)과 같은 것을 센다
+const LOAD_JOBS = { field: fieldJobs.length, warm: warmJobs.length };
+const loadMost = new Map(); // 이번에 덮은 동안 가장 많이 남았던 수 (일 이름 → 수)
+const loadShare = (name, left) => { // 남은 수 → 끝난 몫 0~1
+  const most = Math.max(left, loadMost.get(name) ?? 0);
+  loadMost.set(name, most);
+  return most ? 1 - left / most : 1;
+};
+const nearCount = (queue) => queue.filter((m) => Math.hypot(m.x - me.x, m.z - me.z) < VIEW.reach + 5).length;
+function showLoad() {
+  loadDone('first');
+  loadDone('field', 1 - fieldJobs.length / LOAD_JOBS.field);
+  loadDone('warm', 1 - warmJobs.length / LOAD_JOBS.warm);
+  if (warm.done) loadDone('shader');
+  else if (warm.finalQueued) { const ps = renderer.info.programs ?? []; loadDone('shader', 0.3 + 0.6 * ps.filter((p) => warm.used.has(p)).length / (ps.length || 1)); }
+  if (zoneCover) {
+    if (!me || zoneHeld) return; // 아직 지역을 바꾸기 전
+    const left = (onForest ? forestBossQueue.length + nearCount(forestQueue) : 0) + (onSwamp ? swampBossQueue.length + nearCount(swampQueue) : 0) + (onDesert ? desertQueue.length : 0)
+      + (onMount ? mountQueue.length : 0) + (onDungeon ? dgQueue.length : 0) + (fieldShown() ? nearCount(fieldQueue.map((i) => FIELD_MOBS[i])) : 0) + decorView.left();
+    const mobs = loadShare('mobs', left);
+    loadDone('zone', onForest && !forest.ready ? forest.made * 0.7 : onForest ? 0.7 + 0.3 * mobs : mobs);
+  } else if (me) {
+    loadDone('join', 0.3 + (villageBuild ? 0.1 + 0.3 * loadShare('decor', decorView.left()) : 0) + 0.3 * loadShare('chars', pendingChars.size));
+  } else if (room) loadDone('join', 0.15);
+}
 let firstDrawn = false;
 let firstDrawnAt = 0; // 첫 장면을 그린 때: 로딩 화면 제한 시간은 여기서부터 잰다 (frame)
 const viewMatrix = new THREE.Matrix4();
@@ -12204,6 +12244,7 @@ function frame() {
     || (autoResume && !room && now > firstDrawnAt + 8000))) {
     if (coverReady) uncover(); else coverReady = true;
   }
+  if (loading.isConnected) showLoad();
   if (warm.done) countLate(); // 미리 준비한 뒤 새로 생긴 셰이더 (서버 기록 [늦은 셰이더])
   if (me && onArena) { // 대결장 이름표: 우리 팀 푸른색 · 상대 팀 붉은색 (마을로 나가면 party.dots 가 파티 색으로 되돌린다)
     for (const [sid, o] of others) o.char.setParty(duel.tag(sid));
@@ -12283,6 +12324,13 @@ function startLoop() {
 }
 // 첫 장면은 셰이더를 다 같이 만들어 놓고 그린다: 바로 그리면 물체마다 셰이더를 하나씩 만들고 끝날 때까지 기다려, 첫 장면 하나에 3초가 걸렸다 (2026-12-26 측정).
 // 로딩 화면이 덮고 있는 동안이다. 준비가 늦거나 실패해도 8초 뒤에는 그냥 시작한다
+loadDone('build');
+await paint();
 renderer.compileAsync(scene, camera).then(startLoop, startLoop);
+const firstTick = setInterval(() => { // 로딩 막대: 첫 장면 셰이더 가운데 다 만들어진 수 (나머지 반은 첫 장면 그리기)
+  if (looping) { clearInterval(firstTick); return; }
+  const ps = renderer.info.programs ?? [];
+  if (ps.length) loadDone('first', 0.5 * ps.filter((p) => p.isReady()).length / ps.length);
+}, 100);
 setTimeout(startLoop, 8000);
 if (import.meta.env.DEV) window.__game.frame = frame; // 점검용: 창이 가려져 있어도 한 장면에 드는 시간을 잴 수 있게

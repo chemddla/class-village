@@ -798,6 +798,7 @@ export function createDecorView(parent) {
   return {
     group,
     busy: () => todo.size > 0, // 아직 만드는 중 (로딩 화면이 기다린다)
+    left: () => todo.size, // 아직 못 만든 수 (로딩 막대)
     // 서버가 보낸 꾸밈 상태 ({ 자리 id: [꾸밈 id, 이름] }): 바뀐 자리만 다시 세운다
     update(decor = {}) {
       decor = withFill(decor); // 동네 정비 (터 바닥이 동네에 반 넘게 깔리면 그 동네 맨땅도 깐다)
