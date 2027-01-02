@@ -1,5 +1,6 @@
 // 마을 풍경 만들기 (풀밭, 강, 다리, 나무, 바위, 꽃, 울타리, 건물 예정지)
 import * as THREE from 'three';
+import { gatherCells } from './gather-cells.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mergeSkinned } from './surface.js';
 import {
@@ -218,7 +219,7 @@ function buildRiverDecor(group) {
   }
   const padLists = [pads.filter((o) => o.light), pads.filter((o) => !o.light)];
   const placePad = (o, mesh, j, t) => mesh.setMatrixAt(j, m.compose(p.set(o.x, -0.04 + Math.sin(t * 1.3 + o.ph) * 0.006, o.z), q.setFromAxisAngle(Y, o.rot), sc.setScalar(o.r)));
-  const padAt = padLists.map((list, k) => instancedCells(group, list, (n) => new THREE.InstancedMesh(padGeos[k], padMat, n),
+  const padAt = padLists.map((list, k) => instancedCells(group, list, (n) => { const mesh = new THREE.InstancedMesh(padGeos[k], padMat, n); mesh.userData.loose = true; return mesh; }, // loose: 늘 까딱거려 모아 그리지 않는다
     (mesh, j, i) => placePad(list[i], mesh, j, 0), { tall: 1 }));
   instancedCells(group, lotus, (n) => new THREE.InstancedMesh(lotusGeo, lotusMat, n),
     (mesh, j, i) => mesh.setMatrixAt(j, m.compose(p.set(lotus[i].x, -0.03, lotus[i].z), q.setFromAxisAngle(Y, lotus[i].x * 7), sc.setScalar(0.85 + (Math.abs(lotus[i].x) % 1) * 0.35))), { tall: 1 });
@@ -3514,6 +3515,7 @@ export function buildVillage(scene, { low = false } = {}) {
   group.add(portal.group, portal.label);
   labels.push(portal.label);
   scene.add(group);
+  for (const g of [group, fieldPart, forestPart, swampPart, desertPart, mountPart]) gatherCells(scene, g); // 칸마다 따로 그리지 않고 종류마다 한 번에
   group.userData.map = true; // 자리 계산은 보이는 것만 (materials.js updateShown)
 
   // 가장 가까운 나무·바위 번호 (reach 안에 없으면 -1)

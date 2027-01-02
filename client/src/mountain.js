@@ -2,6 +2,7 @@
 // 여기서는 땅(눈 · 절벽 면 · 다진 눈길 · 얼음 호수 · 온천 물) · 절벽 바위 · 자작나무 · 전나무 · 얼음 기둥 · 표지(산장·물레방아·돌탑·온천·폭포·뼈·다리·대피소·얼음 문·꼭대기 깃발) · 모닥불 · 눈 발자국 · 포탈만 그린다
 // 사막처럼 넓어서 게임을 켤 때 만들지 않고 처음 들어갈 때 만든다 (main.js showMount). 설산 안에 있을 때만 보인다
 import * as THREE from 'three';
+import { gatherCells } from './gather-cells.js';
 import {
   MOUNT, MOUNT_EDGE, MOUNT_MID, MOUNT_MAP, MOUNT_PATH_HALF, RESTS, LODGE, SPRING, SHELTER, LAKE, MILL, TOWERS, FISH_HUT, FISH_HOLES, FISH_HOLE_R, FALLS, BIG_BONES, ICE_GATE, CREVASSE, BRIDGE, SUMMIT_FLAG, CAMPFIRES,
   mountEdge, mountPathDist, mountZone, cliffZ, lakeIn, crevasseIn, driftIn,
@@ -422,6 +423,7 @@ export function* buildMount(scene, { low = false } = {}) {
   yield part();
   const stops = buildMountStops(group); // 쉼터 이정표 · 썰매
   scene.add(group);
+  gatherCells(scene, group); // 칸마다 따로 그리지 않고 종류마다 한 번에
   group.userData.map = true; // 자리 계산은 보이는 것만 (materials.js updateShown)
   const setLow = () => { for (const mesh of thinned) mesh.count = Math.ceil(mesh.count / 2); thinned.length = 0; };
   if (low) setLow();

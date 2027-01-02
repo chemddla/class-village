@@ -3,6 +3,7 @@
 // 들판 안 나무·바위·꺾는 꽃은 마을 목록(WORLD)에 붙어 village.js 가 그린다 (벌목·바위 깨기·과일·채집이 마을과 똑같이 됨).
 // 여기서는 땅·연못·둘레 숲·풀숲·장식 꽃·지형지물(통나무·그루터기·덤불·건초더미·돌탑·바위 언덕·버섯)만 그린다
 import * as THREE from 'three';
+import { gatherCells } from './gather-cells.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FIELD, FIELD_MAP, FIELD_POND, FIELD_MONSTERS, PORTALS, fieldEdge } from '../../shared/world.js';
 import { propMesh, plantBushes } from './props.js';
@@ -315,6 +316,7 @@ export function buildField(scene, { low = false } = {}) {
   // 깊은 숲·안개 늪·사막으로 가는 포탈은 없앴다 (2027-01-01): 마을 사냥터 포탈에서 고른다
   group.visible = false;
   scene.add(group);
+  gatherCells(scene, group); // 칸마다 따로 그리지 않고 종류마다 한 번에
   group.userData.map = true; // 자리 계산은 보이는 것만 (materials.js updateShown)
   return {
     group,

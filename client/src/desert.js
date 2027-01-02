@@ -2,6 +2,7 @@
 // 여기서는 땅(구역마다 색 · 바람 물결 · 다진 길 · 오아시스 물) · 붉은 바위와 협곡 · 선인장 · 야자수 · 갈대 · 마른 덤불 · 유적(기둥·집터·신전·석상·피라미드) · 묻힌 배 · 큰 뼈 · 천막촌 · 굴러다니는 풀 뭉치 · 포탈만 그린다
 // 아주 넓어서(꼭짓점 7만 개) 게임을 켤 때 만들지 않고 처음 들어갈 때 만든다 (main.js showDesert). 사막 안에 있을 때만 보인다
 import * as THREE from 'three';
+import { gatherCells } from './gather-cells.js';
 import {
   DESERT, DESERT_EDGE, DESERT_MID, DESERT_MAP, DESERT_PATH_HALF, OASES, ARCHES, STATUE_PLAZA, PYRAMID, PYRAMID_DOOR, SMALL_PYRAMIDS, STATUES,
   BRAZIERS, bedDist, OBELISKS, SHIP, BONES, RIBS, SKULL, CAMP, TENTS, TEMPLE, BALANCED, zoneDepth, desertEdge, desertBlocked,
@@ -672,6 +673,7 @@ export function* buildDesert(scene, { low = false } = {}) {
   yield part();
   const stops = buildStops(group); // 오아시스 이정표 · 낙타
   scene.add(group);
+  gatherCells(scene, group); // 칸마다 따로 그리지 않고 종류마다 한 번에
   group.userData.map = true; // 자리 계산은 보이는 것만 (materials.js updateShown)
   const setLow = () => { for (const mesh of thinned) mesh.count = Math.ceil(mesh.count / 2); thinned.length = 0; };
   if (low) setLow();

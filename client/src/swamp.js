@@ -2,6 +2,7 @@
 // 여기서는 땅(구역마다 색 · 진흙물 · 깊은 물) · 둘레 나무 · 버드나무·고사목 · 나무 다리 · 갈대 · 안개 수렁의 도깨비불 · 포탈만 그린다
 // 늪 안에 있을 때만 보인다 (main.js showSwamp)
 import * as THREE from 'three';
+import { gatherCells } from './gather-cells.js';
 import { SWAMP, SWAMP_EDGE, SWAMP_MID, SWAMP_MAP, SWAMP_RINGS, SWAMP_ENTRY, SWAMP_NEST, NEST_WATER, SWAMP_POND, POND_WATER, swampEdge, swampDepth, swampPathDist, SWAMP_PATH_HALF, swampMudAt, inSwampRing } from '../../shared/swamp.js';
 import { PORTALS } from '../../shared/world.js';
 import { toon, noSnow, reedToon, basic, vertexColorToonMany, skinToon, addOutline, instancedCells, tiled, paint } from './materials.js';
@@ -253,6 +254,7 @@ export function buildSwamp(scene, { low = false } = {}) {
   group.add(portal.group, portal.label);
   group.visible = false;
   scene.add(group);
+  gatherCells(scene, group); // 칸마다 따로 그리지 않고 종류마다 한 번에
   group.userData.map = true; // 자리 계산은 보이는 것만 (materials.js updateShown)
   return {
     group,
