@@ -4,6 +4,7 @@
 // 재질 없이 모양과 그림만 있는 파일: 재질은 materials.js 의 litToon · skinToon
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { anisoAt } from './villager/textures.js';
 
 const { clamp, smoothstep } = THREE.MathUtils;
 // 결의 종류: 그림 차례 · 그림 한 장이 덮는 크기 [u 쪽, v 쪽] (m)
@@ -336,7 +337,7 @@ function skinTexture() {
   t.format = THREE.RGFormat;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  t.generateMipmaps = true; t.anisotropy = anisoAt(4); t.needsUpdate = true; // 가벼운 모드면 더 낮게
   return t;
 }
 // 툰 재질(toon)에 시설물 결을 입힌다. 땅에 가까운 벽은 흙먼지로 어둡고, 잿빛 돌은 얼룩진 자리에 이끼가 낀다
