@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FIELD, FIELD_MAP, FIELD_POND, FIELD_MONSTERS, PORTALS, fieldEdge } from '../../shared/world.js';
 import { propMesh, plantBushes } from './props.js';
-import { toon, windToon, swayToon, hangToon, reedToon, noSnow, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, farLines, LOD_NEAR, LOD_FAR, LINES, cullMesh } from './materials.js';
+import { toon, windToon, swayToon, hangToon, reedToon, noSnow, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, farLines, LOD_NEAR, LOD_FAR, LINES, cullMesh, farHidden } from './materials.js';
 import { grained, treeStretch, BIRCH_BARK } from './trees.js';
 import { grassTuft, grassTint, bladed } from './grass.js';
 import { padGeometry, lotusGeometry, daisyHead, daisyStem, natured } from './nature.js';
@@ -191,6 +191,7 @@ export function* treeSteps(group, list, kit = {}) {
       s.radius = r + drop / 2;
       const d = Math.hypot(x - cx, z - cz) - r;
       mesh.visible = d < VIEW.reach + TREE_TALL; // 둥근 지평선 아래로 넘어가 안 보이는 먼 칸은 뺀다
+      if (mesh.visible) farHidden.delete(mesh); else farHidden.add(mesh); // 멀어서 숨은 것이지 없어진 것이 아니다 (ground-shadow.js)
       swapLod(mesh, lods, d > (kit.far ?? LOD_FAR) ? 2 : !LINES.on || d > LOD_NEAR ? 1 : 0); // 가벼운 모드: 가까운 칸도 거친 모양
       farLines(mesh, d > lineNear);
     }

@@ -14,7 +14,7 @@
 //   나침반 소라게 나침반 파도(tide: 바늘이 멈춘 쪽 반원) · 줄자 모래지렁이 줄자 뻗기(stretch: 5·10·15m 가운데 불러 준 만큼만)·솟구치기(dive) · 사막 보스는 정해진 체력에서 기믹(gimmick, bossgimmick.js)
 // 상태 이상 (onStatus): 늑대 우두머리·왕악어 물기 출혈 · 엄마곰 땅울림 기절 · 만년필 먹물 방울과 물감통 뿌리기 시야 가림 · 다람쥐 도토리 어질어질 · 왕두꺼비 독 안개 중독
 import * as THREE from 'three';
-import { curveDrop, blobGeometry } from '../materials.js';
+import { curveDrop, blobGeometry, footShadow } from '../materials.js';
 import { outBack } from './forestkit.js';
 import { groundMark, shape, warning, warnMat, FAN_HALF } from './groundmark.js';
 import { LUMPS } from './poof.js';
@@ -374,6 +374,7 @@ function pileMesh() {
 const SHADOW_MAT = new THREE.MeshBasicMaterial({ color: 0x2a3b1a, transparent: true, opacity: 0.24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 const SAND_SHADOW = SHADOW_MAT.clone(); // 모래 위: 풀밭용 초록빛 그림자 대신 갈색
 SAND_SHADOW.color.set(0x5a3c18);
+footShadow(SHADOW_MAT); // 햇빛 그림자가 있는 깊은 숲에서는 해 반대쪽으로 길게
 
 // x, z: 제자리 (자는 곳) · arena: 싸움터 반지름 · heading: 자는 동안 바라보는 쪽 · hpMul: 체력 배수 (던전)
 // onAttack(x, z, 능력치, id): 내 캐릭터가 맞음 (맞았으면 true) · onSlow(초, 알림): 내 캐릭터가 느려짐 · onStatus(st, 능력치, 이름): 큰 공격 상태 이상

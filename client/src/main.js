@@ -291,7 +291,7 @@ sun.position.set(8, 15, 6);
 scene.add(sun);
 // 하루 시간(새벽·낮·해질녘·밤)과 날씨(비·눈·벚꽃잎·낙엽): 하늘·빛·안개·구름 색을 바꾸고 흩날리는 것을 그린다 (client/src/weather.js)
 const weather = createWeather(scene, { hemi, sun, clouds });
-const groundShadow = createGroundShadow(renderer, scene); // 땅에 지는 햇빛 그림자 (client/src/ground-shadow.js): 지금은 마을에서만, 가벼운 모드는 끔. ?sunshade=0 끔 · 1 가벼운 모드에서도 켬
+const groundShadow = createGroundShadow(renderer, scene); // 땅에 지는 햇빛 그림자 (client/src/ground-shadow.js): 마을·들판·깊은 숲에서만 (sunShadeHere), 가벼운 모드는 끔. ?sunshade=0 끔 · 1 가벼운 모드에서도 켬
 const SUN_SHADE_ON = params.get('sunshade');
 const snowView = createSnow(scene); // 눈사람 · 굴리는 눈덩이 (client/src/snow.js)
 const snowBalls = new Map(); // 땅에 놓인 눈덩이: 번호 → 서버 Snowball (G로 잡는다)
@@ -4702,6 +4702,8 @@ let hurryUntil = 0;
 const hurry = () => hurryUntil;
 const raidMonsters = []; // 레이드 보스 하나 (들어가면 만들고 나가면 치운다)
 const fieldShown = () => onField && !onDungeon && !onForest && !onSwamp && !onRaid && !onRush && !onAbyss && !onDesert && !onMount; // 들판 풍경·몬스터가 보이는지
+// 땅에 햇빛 그림자를 굽는 맵인지 (ground-shadow.js). 숲은 다 만들어진 뒤부터: 나무가 늘 때마다 다시 굽지 않게
+const sunShadeHere = () => (onForest ? forest.ready && !onDungeon : !onField || fieldShown());
 // 지금 있는 맵의 날개콩만 (다른 맵 몬스터는 숨기고 움직이지 않는다)
 // 마을에서 광장 몬스터까지 함께 줄 때는 배열 하나를 다시 쓴다 (한 장면에 여러 번 불려 매번 새 배열을 만들면 메모리 정리 멈춤이 는다)
 const hereAll = [];
@@ -12160,7 +12162,7 @@ function frame() {
   // 자리 계산은 위에서 보이기·자리를 다 정한 뒤에 한 번 (꾸밈 뿅·그네도 같은 장면에 맞는 자리로 그려진다)
   for (const o of scene.children) if (o.visible) { if (o.userData.map) updateShown(o); else o.updateMatrixWorld(true); } // 숨긴 것 아래는 건너뜀 (scene.matrixWorldAutoUpdate 끔)
   // 로딩 화면이 덮은 동안에도 굽는다: 첫 굽기의 셰이더 준비가 들어온 뒤에 걸리지 않게
-  groundShadow.update(realDt, sun, camTarget.x, camTarget.z, SUN_SHADE_ON === '0' || (LOW && SUN_SHADE_ON !== '1') || onField || onRace || onArena || inRoom !== 0 ? 0 : weather.shine);
+  groundShadow.update(realDt, sun, camTarget.x, camTarget.z, SUN_SHADE_ON === '0' || (LOW && SUN_SHADE_ON !== '1') || !sunShadeHere() || onRace || onArena || inRoom !== 0 ? 0 : weather.shine);
   // 로딩 화면이 덮은 동안에는 첫 장면과 걷기 직전 장면만 그린다: 안 보이는 장면을 매번 그리느라 셰이더 준비가 늦어졌다
   if (!loading.isConnected || !firstDrawn || coverReady) renderer.render(scene, camera);
   const rT1 = performance.now();

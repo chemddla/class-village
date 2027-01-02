@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { canvasTexture, anisoAt } from '../villager/textures.js';
 import { syncToon, batchRigid } from '../villager/toon.js';
-import { curveDrop } from '../materials.js';
+import { curveDrop, blobGeometry, footShadow } from '../materials.js';
 import { monsterStats, defCut } from '../../../shared/world.js';
 import { angerMark, angerPulse } from './anger.js';
 import { createMongdang } from './mongdang.js';
@@ -562,6 +562,8 @@ const BOSS_SIZE = 1.6; // 다른 들판 몬스터보다 이만큼 크게 (너비
 const SCALE = 1.5 * 1.7 * 2 * BOSS_SIZE; // plaza-monsters 의 SCALE × BOSS_SIZE
 const OUTLINE_SCALE = 0.65; // 마을 주민과 같은 외곽선 배율
 const BODY_R = 1.05; // 캐릭터가 지나가지 못하는 둥근 몸 (m)
+// 발밑 그림자: 다른 몬스터와 같은 색 (plaza-monsters.js)
+const SHADOW_MAT = footShadow(new THREE.MeshBasicMaterial({ color: 0x2a3b1a, transparent: true, opacity: 0.24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
 const SPEED = 1.5; // 쫓아오는 빠르기 (m/s)
 const HOME_SPEED = 2.6; // 제자리로 돌아가는 빠르기
 const BITE_REACH = 1.3; // 몸 가장자리에서 이만큼 안이면 물기
@@ -630,6 +632,11 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
   syncToon(root, true, OUTLINE_SCALE);
   batchRigid(root); // 재질이 같은 부품끼리 한 번에 그린다
   root.userData.batches = []; // 숲 보스와 같음: 멀리서도 외곽선을 끄지 않게 비워 둔다
+  const shadow = new THREE.Mesh(blobGeometry, SHADOW_MAT);
+  shadow.renderOrder = 1;
+  shadow.position.y = 0.004;
+  shadow.scale.set(3.1, 1, 1.5); // 필통은 옆으로 길다 (2.5 × 1.1m)
+  root.add(shadow);
   const ring = arenaRing(HX, HZ, ARENA);
   scene.add(ring);
   const slamWarn = warning('disc'); // 쾅 내려찍기 예고: 닿는 순간까지 바닥에 빨간 원이 차오름 (숲 보스와 같음)
@@ -971,7 +978,7 @@ export function createChulBoss(scene, { id = null, onSpill, x: HX, z: HZ, r: ARE
 
       // 자세
       // 사라진 동안은 몸(P.g)을 숨긴다. root 는 main.js 가 매 장면 다시 켜고 멀면 update 를 건너뛰어, root 로 숨기면 쓰러진 몸이 하늘에 떠서 깜빡였다
-      P.g.visible = state !== 'gone';
+      P.g.visible = shadow.visible = state !== 'gone';
       if (state !== 'gone') {
         P.reset();
         motion.fn(P, motion.loop ? clock : motionT);

@@ -85,7 +85,7 @@ export function createGroundShadow(renderer, scene) {
   const leanOld = new THREE.Vector2(), leanNow = new THREE.Vector2(); // 앞 그림·지금 그림의 그림자 방향과 길이 (높이 1m 마다)
   const seen = new WeakMap(); // 메시 → { sig, rest } 방금 본 자리 번호와 멎었을 때의 번호 (0 이면 아직 안 멎음)
   let list = [], queue = null, at = 0, warm = false;
-  let cx = 0, cz = 0, sum = NaN, bakedSum = NaN, scanT = 0, has = false;
+  let cx = 0, cz = 0, sum = NaN, bakedSum = NaN, scanT = 0, has = false, rise = 0; // rise: 처음 구운 그림이 스르르 나타난 정도
   const stats = { bakes: 0, calls: 0, scanMs: 0, drawMs: 0, casters: 0 };
 
   // 그림자를 만들 것인가: 빛을 받는 불투명한 것 가운데 키가 있는 것 (외곽선·효과·물·땅은 빠진다)
@@ -183,6 +183,7 @@ export function createGroundShadow(renderer, scene) {
       for (const t of [raw, front, back]) t?.dispose();
       raw = front = back = queue = null;
       has = false;
+      rise = 0;
       SUN_SHADE.k.value = 0;
       SUN_SHADE.lean.value.set(0, 0);
       SUN_SHADE.map.value = SUN_SHADE.old.value = SUN_SHADE.none;
@@ -192,11 +193,12 @@ export function createGroundShadow(renderer, scene) {
       dir.copy(sun.position).normalize();
       if (dir.y < LOW_SUN) { dir.y = LOW_SUN; dir.normalize(); }
       if (!warm) { warm = true; scan(0, 0, false); }
-      if (k <= 0.01) { SUN_SHADE.k.value = 0; SUN_SHADE.lean.value.set(0, 0); queue = null; has = false; return; }
+      if (k <= 0.01) { SUN_SHADE.k.value = 0; SUN_SHADE.lean.value.set(0, 0); queue = null; has = false; rise = 0; return; }
       if (!raw) { raw = target(false); front = target(true); back = target(true); front.texture.anisotropy = back.texture.anisotropy = 4; quad.material.uniforms.uSrc.value = raw.texture; }
       const S = SUN_SHADE;
       if (S.mix.value < 1) S.mix.value = Math.min(1, S.mix.value + dt / FADE);
-      S.k.value = has ? k : 0;
+      if (has && rise < 1) rise = Math.min(1, rise + dt / FADE);
+      S.k.value = k * rise;
       // 발밑 그림자도 지금 보이는 구운 그림과 같은 쪽·같은 길이로 (해를 바로 따르게 하면 다시 굽기까지 나무 그림자와 방향이 어긋난다)
       S.lean.value.lerpVectors(leanOld, leanNow, S.mix.value);
       if (!queue) {
