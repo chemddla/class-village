@@ -165,6 +165,7 @@ import { fossilIconHtml } from './fossil-art.js';
 import { updateShown, setTerrain, setCurveCenter, setCurveStrength, CURVE_STRENGTH, curveDrop, terrainH, HOLE, VIEW, viewReach, setLines, setObjSnow, LAMPS, litToon, vertexColorToon, skinToon, addOutline } from './materials.js';
 import { FX } from './fx.js';
 import * as HealerFx from './healer-fx.js';
+import * as WindWrap from './wind-wrap.js'; // 속도 버프: 몸을 감싸고 도는 바람
 import { canvasTexture, setMaxAnisotropy } from './villager/textures.js';
 import { createPlazaMonsters } from './monsters/plaza-monsters.js';
 import { createCatNpcs, plazaBodies, CAT_RADIUS } from './cat-npcs.js';
@@ -300,6 +301,7 @@ const snowBalls = new Map(); // 땅에 놓인 눈덩이: 번호 → 서버 Snowb
 const snowBallNear = (x, z) => [...snowBalls.values()].some((b) => Math.hypot(b.x / 100 - x, b.z / 100 - z) - b.d / 200 < SNOW.grab); // 서버는 0.3m 더 봐준다
 FX.init(scene);
 HealerFx.init(scene);
+WindWrap.init(scene);
 
 const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 150);
 const camTarget = new THREE.Vector3(0, 0, 3);
@@ -1617,7 +1619,7 @@ function onSong([from, list, id, atk]) {
   for (const sid of list) {
     const c = charOf(sid);
     HealerFx.received(c, look);
-    if (c && swift) { const t = performance.now(); c.swiftAtk = Math.max(atk, c.swiftUntil > t ? c.swiftAtk : 0); c.swiftUntil = t + S.dur * 1000; } // 친구가 휘두르는 빠르기 · 발밑 바람 (rogueStep)
+    if (c && swift) { const t = performance.now(); c.swiftAtk = Math.max(atk, c.swiftUntil > t ? c.swiftAtk : 0); c.swiftUntil = t + S.dur * 1000; } // 친구가 휘두르는 빠르기 · 몸을 감싸는 바람 (rogueStep)
     if (sid !== room.sessionId || !isDown()) HealerFx.floatOn(c, look, S.dur); // 듣는 동안 몸 둘레에 작은 음표
     if (sid !== room.sessionId || isDown()) continue;
     const kind = swift ? 'swift' : 'song';
@@ -3286,7 +3288,7 @@ const dualSpeed = (char, j2, tool, now) => (j2 === 'dual' && TOOLS[tool] === 'tw
 function startSwiftness(char) {
   char.swiftnessUntil = performance.now() + SKILLS.swiftness.dur * 1000;
   if (!char.root.visible) return;
-  FX.burst('warp_grass', 18, char.x, char.groundY + 0.05, char.z, { floor: char.groundY, ring: true, power: 1 });
+  WindWrap.gust(char);
   FX.burst('sparkle', 10, char.x, char.groundY + 1.1, char.z, { floor: char.groundY, spread: Math.PI, power: 0.8 }); // 두 칼이 긁히며 튀는 불똥
 }
 // 쾌속: 걷는 빠르기 (질풍 +15% 는 JOB2_TOOL.move). 신속의 노래와는 큰 쪽 하나만 듣는다: 노래 몫은 이미 ab.move 에 들었으니 모자란 만큼만 더 곱한다
@@ -3301,10 +3303,7 @@ const ROGUE_COMBO = { daggerStab6: JOB2.rogue.combo[0], daggerStab7: JOB2.rogue.
 function startHaste(char) {
   char.hasteUntil = performance.now() + SKILLS.haste.dur * 1000;
   if (char === me) { rogue.stack = Math.round(JOB2.rogue.haste.max / JOB2.rogue.haste.step); rogue.lastHit = performance.now(); }
-  if (char.root.visible) {
-    FX.burst('warp_grass', 22, char.x, char.groundY + 0.05, char.z, { floor: char.groundY, ring: true, power: 1.1 });
-    FX.burst('warp_grass', 10, char.x, char.groundY + 0.9, char.z, { floor: char.groundY, power: 0.8 });
-  }
+  if (char.root.visible) WindWrap.gust(char);
 }
 // ── 성령 축복 (성전사 Lv 40, SKILLS.holyBless) ──
 // char.holyUntil 까지 메이스가 커지고 (holyLook) 메이스 공격이 멀리 닿는다 (hitFx 의 far). 친구 화면에서도 커 보이게 동작(hitFx)에서 붙인다. 스탯은 내 것만 (myHoly)
@@ -3435,7 +3434,7 @@ function stealthFade(char, dt) {
     for (const m of [].concat(o.material)) m.opacity = m.userData.stOp * a;
   });
 }
-// 매 장면: 캐릭터마다 베는 빠르기를 정하고, 쾌속·가속 가득일 때 발밑에 바람 자국
+// 매 장면: 캐릭터마다 베는 빠르기를 정하고, 속도 버프(쾌속·신속·가속 가득·신속의 노래)가 켜져 있으면 몸을 감싸는 바람 (wind-wrap.js)
 let rogueTrail = 0;
 function rogueStep(now, dt) {
   rogueTrail -= dt;
@@ -3452,15 +3451,13 @@ function rogueStep(now, dt) {
     char.aspd = rogueSpeed(char, p ? p.j2 : myJ2, tool, now) * dualSpeed(char, p ? p.j2 : myJ2, tool, now);
     char.drawK = TOOLS[tool] === 'longBow' && !onArena ? drawRate(quickDrawOn(char, p)) : 1; // 빠른 준비 (궁사 Lv 40)
     char.wide = onArena ? 1 : burstWide(knowsOn('heatUp', char, p)); // 열기 (화염술사 Lv 40): 폭발 반지름 배수 (boltBurst · fireNova · flareBurst · arrows.js)
-    const haste = (hasteOn(char) && TOOLS[tool] === 'windDagger') || (swiftnessOn(char) && TOOLS[tool] === 'twinSword'); // 그 무기를 들고 있을 때만 바람 자국
+    const haste = (hasteOn(char) && TOOLS[tool] === 'windDagger') || (swiftnessOn(char) && TOOLS[tool] === 'twinSword'); // 그 무기를 들고 있을 때만 바람이 분다
     stealthFade(char, dt);
     insightLook(char, tool, puff);
     holyLook(char, tool, dt, puff);
     char.lightAura = char === me ? lightOn() : p?.j2 === 'exorcist' && auraOn(p.dg) && knowsOn('lightAura', char, p); // 빛의 기운: 메이스가 빛 속성 색 (character.js)
     const full = char === me && rogueOn() && rogueHasteK(now) >= JOB2.rogue.haste.max - 1e-6;
-    if (puff && char.root.visible && (haste || full || swift) && (char.speed ?? 0) > 0.5) {
-      FX.burst('warp_grass', haste ? 3 : 1, char.x, char.groundY + 0.06, char.z, { floor: char.groundY, power: 0.35 });
-    }
+    WindWrap.wind(char, haste ? 1 : full || swift ? 0.6 : 0); // 가속·노래는 조금 옅게
   }
 }
 // ── 체인 라이트닝 (전격술사 2차 액티브, SKILLS.chainLightning) ──
@@ -9396,6 +9393,7 @@ const warmJobs = [
   () => {
     const g = HealerFx.samples();
     createShieldGlow(g).update(true, 0, 0.1);
+    g.add(WindWrap.sample()); // 속도 버프 바람
     warmChars.push({ root: g }); // 붙잡아 둔다
     warmCompile(g);
   },
@@ -12231,6 +12229,7 @@ function frame() {
   FX.cam = camera; // 빛무리가 카메라를 보게
   FX.update(dt);
   HealerFx.update(dt);
+  WindWrap.update(dt);
   updateShows(dt);
 
   for (const list of onDungeon ? [dungeon.labels] : onForest ? [forest.labels] : onSwamp ? [swamp.labels] : onRaid ? [raidMap.labels] : onAbyss ? [abyss.labels] : onRush ? [monRush.labels] : onDesert ? [desert.labels] : onMount ? [mount.labels] : onField ? [field.labels] : [village.labels, homes.labels, race.labels, duel.labels]) {

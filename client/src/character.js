@@ -564,7 +564,8 @@ export class Character {
         if (this.pelvisY0 == null) this.pelvisY0 = y - lift; // 서 있을 때 골반 높이를 한 번 재 둔다
       } else if (this.pelvisY0 != null) lift = y - this.pelvisY0 - TUCK_DROP * spin;
     }
-    this.shieldGlow.update(this.shieldUntil > performance.now() && this.anim !== ANIM.FAINT, this.time, dt, Math.max(0, lift));
+    this.lift = Math.max(0, lift); // 감싸는 바람도 함께 올라간다 (wind-wrap.js)
+    this.shieldGlow.update(this.shieldUntil > performance.now() && this.anim !== ANIM.FAINT, this.time, dt, this.lift);
     lift = Math.max(0, lift) + (this.villager.rig?.umbrella?.visible ? 0.3 : 0); // 우산을 펴면 이름표·말풍선을 덮개 위로
     this.labelLow = (this.labelLow ?? 0) + ((LOW_LABEL[this.current] ?? 0) - (this.labelLow ?? 0)) * Math.min(1, dt * 12);
     lift -= this.labelLow;
