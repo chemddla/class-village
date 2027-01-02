@@ -54,6 +54,9 @@ export const dgClearBit = (dungeon, diff) => 1 << (dungeon * DG_DIFFS.length + d
 export const dgCleared = (dc, dungeon, diff) => ((dc ?? 0) & dgClearBit(dungeon, diff)) !== 0;
 // 깊은 숲은 애기곰의 숲길 '매우 어려움'을 깬 학생만 들어간다
 export const forestOpen = (dc) => dgCleared(dc, 0, DG_DIFFS.length - 1);
+// 안개 늪은 깊은 숲의 엄마곰의 굴 '매우 어려움'을 깬 학생만 들어간다 (2027-01-02: 숲 Lv20~30 → 늪 Lv30~40 으로 레벨대를 나누며, 그 앞까지는 숲과 함께 열렸다)
+// 예전에 늪을 드나들며 왕악어의 연꽃 늪을 한 번이라도 깬 학생은 그대로 들어간다 (다시 잠그지 않게)
+export const swampOpen = (dc) => dgCleared(dc, 1, DG_DIFFS.length - 1) || DG_DIFFS.some((_, d) => dgCleared(dc, 2, d));
 // 사막은 깊은 숲의 엄마곰의 굴과 안개 늪의 왕악어의 연꽃 늪을 둘 다 '매우 어려움'으로 깬 학생만 들어간다 (2026-12-31 사용자가 정함). DESERT_READY: 사막 전체를 여닫는 스위치 (2026-12-31 테스트판에 열려고 켬)
 // ⚠️ 수업 서버에 올리기 전에: 비트 4~7 에 없앤 도토리 굴의 옛 기록이 남은 학생이 있는지 확인한다 (docs/사막_사냥터_설계.md 3장)
 export const DESERT_READY = true;
@@ -146,7 +149,7 @@ export const DUNGEONS = [
   // 엄마곰의 굴: 반딧불 숲속 고목 밑 포탈. 반딧불 숲속·이끼 골짜기 몬스터(부엉이·반딧불이·사슴벌레·늑대) · 보스 엄마곰
   // (몸·싸움은 client/src/monsters/eomgom.js · forestboss.js: 앞발 내려찍기 · 포효 · 도토리 비 · 체력 30% 아래면 애기곰을 부름)
   makeDungeon(1, {
-    key: 'eomgom', name: '엄마곰의 굴', icon: '🐻', bossName: '엄마곰', out: '깊은 숲', lv: [25, 30, 35, 40],
+    key: 'eomgom', name: '엄마곰의 굴', icon: '🐻', bossName: '엄마곰', out: '깊은 숲', lv: [20, 23, 26, 30],
     gate: { map: 'forest', ...FOREST_DG.eomgom },
     zones: [
       { name: '입구', dx: 0, dz: 64, r: 7, mobs: [] },
@@ -178,9 +181,9 @@ export const DUNGEONS = [
   }),
   // 왕악어의 연꽃 늪: 안개 늪 버들 웅덩이의 던전 공터(SWAMP_DG) 포탈. 늪 몬스터(소금쟁이·물풀이·우렁이·가물치·왜가리·먹물 벼루) · 보스 왕악어
   // (몸·싸움은 client/src/monsters/akeo.js · forestboss.js: 물기 · 데굴데굴 돌진 · 꼬리 휘두르기 · 체력 30% 아래면 화나서 빨라짐)
-  // 입장 Lv20~35 → 보스 Lv25~40: 엄마곰의 굴(25~40 → 30~45)보다 한 단계 낮아 늪 던전 → 숲 던전 순으로 오른다
+  // 입장 Lv30~40 → 보스 Lv35~45: 깊은 숲의 엄마곰의 굴(입장 20~30 → 보스 25~35)을 다 오른 뒤에 온다
   makeDungeon(2, {
-    key: 'akeo', name: '왕악어의 연꽃 늪', icon: '🐊', bossName: '왕악어', out: '안개 늪', lv: [20, 25, 30, 35],
+    key: 'akeo', name: '왕악어의 연꽃 늪', icon: '🐊', bossName: '왕악어', out: '안개 늪', lv: [30, 33, 36, 40],
     gate: { map: 'swamp', ...SWAMP_DG },
     water: true,
     zones: [
@@ -364,8 +367,8 @@ export const dgXpRate = (kind, d) => (dgEntryLv(kind, d) >= DG_XP.lv ? DG_XP.mul
 // 처음 가는 애기곰의 숲길 쉬움은 공짜 · 상점이 Lv1 이 되기 전(팔아서 돈을 벌 수 없을 때)은 모두 공짜 · 출발 전에 나가면 돌려준다 (server/dungeon.js)
 export const DG_FEE = [
   [0, 150, 250, 400], // 애기곰의 숲길
-  [450, 700, 1000, 1500], // 엄마곰의 굴
-  [300, 500, 800, 1200], // 왕악어의 연꽃 늪
+  [300, 500, 800, 1200], // 엄마곰의 굴
+  [450, 700, 1000, 1500], // 왕악어의 연꽃 늪
   [650, 950, 1400, 2000], // 모래시계 굴
   [900, 1300, 1900, 2750], // 모래 피라미드
   [1200, 1700, 2500, 3600], // 김 서린 온천 굴

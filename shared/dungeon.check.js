@@ -278,7 +278,7 @@ import { DG_CREEK, creekPoint, creekHalf, DG_OPEN as OPEN2 } from './dungeon.js'
 console.log('dungeon.check (개울·돌다리): ok');
 
 // ── 클리어 기록 (dc): 던전마다 4비트, 애기곰의 숲길 매우 어려움을 깨야 깊은 숲이 열림 ──
-import { dgClearBit, dgCleared, forestOpen, DC_MAX } from './dungeon.js';
+import { dgClearBit, dgCleared, forestOpen, swampOpen, DC_MAX } from './dungeon.js';
 {
   const all = [0, 1, 2, 3, 4].flatMap((g) => DG_DIFFS.map((_, d) => dgClearBit(g, d)));
   assert.equal(new Set(all).size, all.length, '던전·난이도마다 비트가 다름');
@@ -291,6 +291,10 @@ import { dgClearBit, dgCleared, forestOpen, DC_MAX } from './dungeon.js';
   dc |= dgClearBit(0, DG_DIFFS.length - 1);
   assert.ok(forestOpen(dc) && dgCleared(dc, 0, 0) && !dgCleared(dc, 2, 0), '애기곰의 숲길 매우 어려움을 깨면 열림');
   assert.ok(!forestOpen(0) && !forestOpen(undefined), '기록이 없으면 닫힘');
+  // 안개 늪 (2027-01-02): 엄마곰의 굴 매우 어려움 · 늪이 숲과 함께 열리던 때 왕악어를 이미 깬 학생은 그대로 들어간다
+  let bear = dgClearBit(0, DG_DIFFS.length - 1);
+  for (let d = 0; d < DG_DIFFS.length - 1; d++) { bear |= dgClearBit(1, d); assert.ok(!swampOpen(bear), '엄마곰의 굴 매우 어려움 전에는 늪이 닫힘'); }
+  assert.ok(swampOpen(bear | dgClearBit(1, DG_DIFFS.length - 1)) && swampOpen(dgClearBit(2, 0)) && !swampOpen(dgClearBit(3, 0)) && !swampOpen(0) && !swampOpen(undefined));
 }
 console.log('dungeon.check (클리어 기록): ok');
 

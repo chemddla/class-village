@@ -86,7 +86,7 @@ for (const q of [...PORTALS, PLAY_PORTAL, DONATE]) assert.ok(Math.hypot(q.x - RU
 assert.strictEqual(RUSH_TIERS.at(-1).to, RUSH.rounds, '구간 표가 마지막 라운드까지 닿지 않음');
 assert.ok(RUSH.open >= 1 && RUSH.open <= RUSH.rounds);
 for (const p of RUSH_POOLS) for (const kind of p.kinds) assert.ok(MONSTERS[kind] && !BOSS_KINDS.has(kind), `떼에 없는 종류·보스가 섞임: ${kind}`);
-assert.deepStrictEqual(RUSH_POOLS.map((p) => p.kinds.every((kind) => MONSTERS[kind].lv <= 19)), [true, false, false], '들판 구간에 높은 레벨 종류가 섞임');
+assert.deepStrictEqual(RUSH_POOLS.map((p) => p.kinds.every((kind) => MONSTERS[kind].lv <= 19)), [true, false, false, false], '들판 구간에 높은 레벨 종류가 섞임');
 let prev = null;
 for (let r = 1; r <= RUSH.rounds; r++) {
   for (const base of [1, 10, 25, 45, 60]) for (const n of [1, 2, 3, 4]) {

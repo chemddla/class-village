@@ -11,7 +11,7 @@ import { MONEY, GOODS, RECIPES, sellPrice, sellAllSkip, itemName, cannotMake, ma
 import { MATS, countMat } from '../../shared/ages.js';
 import { CAFE_EAT_TIME } from '../../shared/cafe.js';
 import { LOOT } from '../../shared/loot.js';
-import { DG_DIFFS, dgEntryLv, dgCleared, DUNGEONS, forestOpen, desertOpen, desertNeeds, DESERT_READY, MOUNT_READY, mountNeeds } from '../../shared/dungeon.js';
+import { DG_DIFFS, dgEntryLv, dgCleared, DUNGEONS, forestOpen, swampOpen, desertOpen, desertNeeds, DESERT_READY, MOUNT_READY, mountNeeds } from '../../shared/dungeon.js';
 import { FOREST_BOSSES } from '../../shared/forest.js';
 import { SWAMP_BOSS, SWAMP_TOAD } from '../../shared/swamp.js';
 import { DESERT_BOSSES } from '../../shared/desert.js';
@@ -291,8 +291,8 @@ export function renderPharmPanel(el, { bag, lv = 0, shop = 0, money = 0, send })
 // go: 길 안내가 가리킬 곳 (글자 또는 c 를 받아 글자를 돌려주는 함수, null 이면 가리키지 않음 · 글자의 뜻은 main.js guidePlace)
 // ── 튜토리얼: 마을 생활의 기초 조작을 하나씩 (모두 Lv1). done(c): 이 단계를 했는지 (c = { bag, money, own, dex, lv, job, j2, dc: 던전 클리어 기록, skills: 배운 스킬 id, flags, shopLv, smithLv, hallLv: 상점·작업장·마을회관 건물 레벨, workLv: 가구 공방 레벨, storeLv: 마을 창고 레벨, hasDoor: 내 집(텐트)을 쳤다, hasKit: 텐트 키트를 들고 있다, houseLv: 내 집 단계 (0 텐트), debt: 집 빚, furnN: 집 안(1층)에 놓은 가구 수, yardN: 마당 꾸밈 수 }) ──
 const hasItem = (bag, test) => [...bag].some(([id, n]) => n > 0 && test(id));
-// 사냥할 곳: 들판은 포탈에서 멀어질수록 몬스터 레벨이 높다 (shared/world.js FIELD_MONSTERS) · Lv20 부터는 깊은 숲·안개 늪 (Lv20~40)
-export const huntAt = (lv, far = true, sand = false) => (sand && lv >= 40 ? '<b>모래바람 사막</b>(안쪽일수록 세요)' : lv > 21 && !far ? '들판 던전 <b>애기곰의 숲길 매우 어려움</b>(깨면 깊은 숲·안개 늪이 열려요)이나 들판 <b>북쪽 끝</b>' : lv <= 3 ? '들판 포탈 가까운 <b>입구 풀밭</b>' : lv <= 7 ? '들판 <b>안쪽</b>(입구 풀밭 너머)' : lv <= 12 ? '들판 <b>가운데</b>' : lv <= 16 ? '들판 <b>북쪽</b>' : lv <= 21 ? '들판 <b>북쪽 끝</b>' : '<b>깊은 숲</b>이나 <b>안개 늪</b>(안쪽일수록 세요)');
+// 사냥할 곳: 들판은 포탈에서 멀어질수록 몬스터 레벨이 높다 (shared/world.js FIELD_MONSTERS) · Lv20~30 은 깊은 숲 · Lv30~40 은 안개 늪 (marsh: 늪이 열렸는지)
+export const huntAt = (lv, far = true, marsh = false, sand = false) => (sand && lv >= 40 ? '<b>모래바람 사막</b>(안쪽일수록 세요)' : lv > 21 && !far ? '들판 던전 <b>애기곰의 숲길 매우 어려움</b>(깨면 깊은 숲이 열려요)이나 들판 <b>북쪽 끝</b>' : lv <= 3 ? '들판 포탈 가까운 <b>입구 풀밭</b>' : lv <= 7 ? '들판 <b>안쪽</b>(입구 풀밭 너머)' : lv <= 12 ? '들판 <b>가운데</b>' : lv <= 16 ? '들판 <b>북쪽</b>' : lv <= 21 ? '들판 <b>북쪽 끝</b>' : lv < 30 ? '<b>깊은 숲</b>(안쪽일수록 세요)' : marsh ? '<b>안개 늪</b>(안쪽일수록 세요)' : '<b>깊은 숲</b> 안쪽이나 숲 던전 <b>엄마곰의 굴 매우 어려움</b>(깨면 안개 늪이 열려요)');
 // blocked(c): 건물이 덜 지어져 지금은 할 수 없는 까닭 ('' = 할 수 있음). 저절로 넘기지 않고 카드에 까닭을 보여 주며 '나중에 할래요'로 넘길 수 있게 한다 (cardOf · mainAdvance)
 // 예전에는 done 이 바로 참이 되어, 건물이 늦은 반은 장이 통째로 경험치만 받고 지나갔다 (2장 텐트 치기 등)
 const needSmith = (id) => (c) => (smithOk(c, id) ? '' : `<b>작업장</b>이 <b>${lvGa(RECIPES.find((r) => r.id === id)?.lv)}</b> 되어야 만들 수 있어요.<br>${c.smithLv ? '작업장 작업대의 <b>건물 업그레이드</b> 탭에서' : '작업장 표지판에'} 재료를 내 함께 올려요.`);
@@ -531,10 +531,10 @@ const MAIN_CHAPTERS = [ // 14장부터는 사막이 열려야 나온다 (아래 
     crewStep('들판 용병에게 대장 소식 듣기', '들판을 도는 고양이 용병 <b>콩이</b>나 <b>번개</b>를 찾아 <b>H</b>로 말을 걸어요.<br>용병은 지도에 <b>발바닥</b>으로 보여요.'),
     { ...bossStep({ id: 'b0', kind: FIELD_BOSS.kind, lv: FIELD_BOSS.lv }, '들판 <b>북서쪽 맨 끝 구석</b>', '필통을 와르르 쏟아 졸개를 불러내니 조심해요!'), go: 'boss' },
     talkStep('러블에게 알려 주기', '제련소의 <b>러블</b>에게 돌아가 들판 끝이 어땠는지 알려 줘요.'),
-    // 넘기지 못한다: 깨야 깊은 숲·안개 늪이 열려 9장부터 할 수 있다
-    dgStep(0, 3, '깨면 <b>깊은 숲</b>과 <b>안개 늪</b>으로 가는 포탈이 열려요! 혼자는 아주 힘드니 꼭 파티 친구와 함께 가요.'),
+    // 넘기지 못한다: 깨야 깊은 숲이 열려 9장부터 할 수 있다
+    dgStep(0, 3, '깨면 <b>깊은 숲</b>으로 가는 길이 열려요! 혼자는 아주 힘드니 꼭 파티 친구와 함께 가요.'),
   ] },
-  { icon: '🌲', title: '노르가 살던 숲', intro: '깊은 숲과 안개 늪을 보고 와서 노르에게 말해 줘요.', steps: [
+  { icon: '🌲', title: '노르가 살던 숲', intro: '깊은 숲 어귀와 이끼 골짜기를 보고 와서 노르에게 말해 줘요.', steps: [
     { icon: '🌲', title: '깊은 숲 들어가기', go: 'forestGate',
       text: '마을 광장의 <b>사냥터 포탈</b>에서 <b>깊은 숲</b>을 골라요.<br>입구에서 멀어질수록 몬스터가 세지니 조심해요.',
       done: (c) => c.flags.forest },
@@ -547,56 +547,60 @@ const MAIN_CHAPTERS = [ // 14장부터는 사막이 열려야 나온다 (아래 
       done: (c) => dexHas(c, FOREST_BUG_IDS), blocked: (c) => (c.own.includes('net') ? '' : needSmith('net')(c)), make: makeTool('net') },
     huntStep('노르의 옛 친구 만나기', '깊은 숲 <b>어귀</b>에 살아요. <b>고슴도치</b>는 몸을 말면 단단해지니 펼 때를 기다려요.'),
     talkStep('노르에게 알려 주기', '마을회관의 <b>노르</b>에게 돌아가 숲에서 만난 몬스터 이야기를 해 줘요.'),
-    talkStep('늪을 아는 고양이 찾기', '안개 늪에 가 본 고양이가 마을에 하나 있대요.<br><b>물을 하나도 안 무서워하고</b> 잠시도 <b>가만히 못 있는</b> 고양이래요.'),
-    { icon: '🌫️', title: '안개 늪 들어가기', go: 'swampGate',
-      text: '마을 광장의 <b>사냥터 포탈</b>에서 <b>안개 늪</b>을 골라요.<br>진흙물에 들어가면 느려지니 <b>길과 다리</b>로 다녀요.',
-      done: (c) => c.flags.swamp },
-    crewStep('늪 용병에게 두건 고양이 묻기', '안개 늪을 도는 고양이 용병 <b>물결</b>이나 <b>먹구름</b>을 찾아 <b>H</b>로 말을 걸어요.<br>용병은 지도에 <b>발바닥</b>으로 보여요.'),
-    { icon: '🪷', title: '늪 풀 따기', go: 'reed',
-      text: '안개 늪 물가의 <b>부들</b>·<b>연꽃</b>·<b>연근</b> 앞에서 맨손으로 <b>G</b>를 눌러 따요.<br>연꽃과 연근은 귀해서 상점에서 비싸게 팔려요.',
-      done: (c) => c.flags.reed || hasItem(c.bag, (id) => MUSH_BY_ID[id]?.swamp) },
-    huntStep('갈대 어귀 몬스터 조사하기', '안개 늪 <b>갈대 어귀</b>에 살아요. <b>소금쟁이</b>는 물 위를 쭉 미끄러져요.'),
+    talkStep('골짜기를 아는 고양이 찾기', '이끼 골짜기에 가 본 고양이가 마을에 하나 있대요.<br><b>덩치가 크고</b> 만나면 <b>밥은 먹었냐</b>고 묻는 고양이래요.'),
+    huntStep('이끼 골짜기 길 뚫기', '깊은 숲 <b>이끼 골짜기</b>에 살아요. <b>이끼 나무자</b>가 몸째 내리치기 전에 옆으로 피해요.'),
+    crewStep('달래에게 두건 고양이 묻기', '이끼 골짜기를 도는 고양이 용병 <b>달래</b>를 찾아 <b>H</b>로 말을 걸어요.<br>용병은 지도에 <b>발바닥</b>으로 보여요.'),
+    huntStep('잠 깬 부엉이 재우기', '<b>부엉이</b>도 이끼 골짜기에 살아요. 날아오르면 내리꽂기 전에 비켜요.'),
   ] },
-  { icon: '🍯', title: '막내를 찾는 엄마곰', intro: '엄마곰에게 애기곰 소식을 전해요.', steps: [
+  { icon: '🍯', title: '막내를 찾는 엄마곰', intro: '엄마곰에게 애기곰 소식을 전하고 잠 오는 차를 달여 줘요.', steps: [
     talkStep('아비에게 숲 버섯 가져다주기', '<b>아비</b>가 요즘도 애기곰을 들여다본대요. 간식으로 줄 버섯을 가져다줘요.<br><b>표고버섯</b>은 깊은 숲 땅에서 맨손으로 <b>G</b>를 눌러 따요.', 'mush:mush_shiitake'),
-    huntStep('고목 가는 길 뚫기', '<b>이끼 나무자</b>는 깊은 숲 <b>이끼 골짜기</b>에 살아요. 몸째 내리치기 전에 옆으로 피해요.'),
+    huntStep('고목 가는 길 뚫기', '깊은 숲 안쪽 <b>반딧불 숲속</b>에 살아요. <b>큰 사슴벌레</b>는 아주 단단하니 등 뒤를 노려요.'),
     dgStep(1, 0, '<b>깊은 숲</b> 반딧불 숲속 서쪽, 커다란 고목 밑에 포탈이 있어요.'),
     talkStep('스핑에게 알려 주기', '약국의 <b>스핑</b>에게 돌아가 엄마곰 이야기를 전해요.'),
-    armorStep('forest', '🌿', true, '재료는 숲·늪 <b>어귀</b> 몬스터(다람쥐·버섯 지우개·고슴도치·소금쟁이·물풀이)와 이끼 나무자·가물치에게서 나와요.'),
-    talkStep('벵갈에게 늪 물길 묻기', '등대의 <b>벵갈</b>은 안개 늪에 가 본 고양이예요.<br>연꽃 늪으로 가는 길을 물어봐요.'),
-    huntStep('가물치 물길 지나기', '<b>가물치</b>는 안개 늪 <b>버들 웅덩이</b>에 살아요. 진흙 속에 숨었다가 튀어 올라요.'),
-    dgStep(2, 1, '<b>안개 늪</b> 버들 웅덩이에 포탈이 있어요.'),
-    talkStep('스핑에게 연꽃 가져다주기', '약국의 <b>스핑</b>에게 돌아가 왕악어네 연꽃을 전해요.'),
-    { title: '약국에서 물약 만들기', go: 'pharm',
-      text: '<b>약국</b> 안 <b>약제대</b> 앞에서 <b>X</b>를 누르고 아무 <b>물약</b>이나 하나 만들어요.<br><b>작은 체력 물약</b>은 과일과 꽃만 있으면 돼요.',
-      done: (c) => c.flags.potion, blocked: needBuilt('pharmLv', '약국', '작업장 맞은편') },
-  ] },
-  { icon: '✨', title: '흐려진 물빛', intro: '이끼 골짜기 물이 왜 흐린지 알아봐요.', steps: [
-    huntStep('이끼 골짜기 길 뚫기', '깊은 숲 <b>이끼 골짜기</b>에 살아요. <b>부엉이</b>가 날아오르면 내리꽂기 전에 비켜요.'),
+    armorStep('forest', '🌿', true, '재료는 깊은 숲 <b>어귀</b>와 <b>이끼 골짜기</b> 몬스터에게서 나와요.'),
+    talkStep('고등어에게 맑은 물 묻기', '부두의 <b>고등어</b>는 하루 종일 물만 들여다봐요.<br>차를 달일 맑은 샘물이 어디 있는지 물어봐요.'),
     bossStep(FOREST_BOSSES[0], '<b>깊은 숲</b> 이끼 골짜기 끝 웅덩이', '물감을 뿌려 느리게 만드니 조심해요!'),
-    talkStep('나비에게 알려 주기', '박물관의 <b>나비</b>에게 돌아가 웅덩이 이야기를 전해요.'),
-    talkStep('고등어에게 물 보는 법 묻기', '부두의 <b>고등어</b>는 하루 종일 물만 들여다봐요.<br>물이 맑아졌는지 어떻게 아는지 물어봐요.'),
     { title: '숲 샘에서 물고기 낚기', go: toolGo('rod', 'spring'),
       text: '<b>깊은 숲</b> 이끼 골짜기의 <b>이끼 샘</b>에 가요.<br>낚싯대를 들고 샘가에서 <b>G</b>로 줄을 던져요. 찌가 쑥 들어가면 다시 <b>G</b>로 낚아채요.<br>반딧불 숲속의 샘에서 낚아도 돼요.',
       done: (c) => c.flags.creekFish, blocked: (c) => (c.own.includes('rod') ? '' : needSmith('rod')(c)), make: makeTool('rod') },
-    huntStep('늪에 번진 물감 쫓기', '안개 늪 <b>버들 웅덩이</b>에 살아요. <b>왜가리</b>는 긴 부리로 멀리서도 쪼아요.'),
-    talkStep('스코에게 수건 받기', '옷가게의 <b>스코</b>에게 엄마곰을 닦아 줄 폭신한 수건을 부탁해요.'),
+    talkStep('스핑에게 샘물 가져다주기', '약국의 <b>스핑</b>에게 돌아가 맑은 샘물을 전해요.'),
+    { title: '약국에서 물약 만들기', go: 'pharm',
+      text: '<b>약국</b> 안 <b>약제대</b> 앞에서 <b>X</b>를 누르고 아무 <b>물약</b>이나 하나 만들어요.<br><b>작은 체력 물약</b>은 과일과 꽃만 있으면 돼요.',
+      done: (c) => c.flags.potion, blocked: needBuilt('pharmLv', '약국', '작업장 맞은편') },
     dgStep(1, 1, '엄마곰은 막내의 형을 불러내요. 파티로 가요!'),
   ] },
-  { icon: '🌙', title: '사바가 흘린 조각', intro: '숲과 늪 깊은 곳에서 지도 조각을 찾아요.', steps: [
+  { icon: '✨', title: '안개 너머의 물빛', intro: '숲 가장 깊은 곳을 지나 안개 늪으로 가는 길을 찾아요.', steps: [
+    huntStep('공터 가는 길 뚫기', '<b>숲 늑대</b>는 <b>반딧불 숲속</b>에 살아요. 늘 둘이 함께 다니니 하나씩 떼어 놓고 싸워요.<br><b>큰 사슴벌레</b>는 아주 단단해요.'),
+    bossStep(FOREST_BOSSES[1], '<b>깊은 숲</b> 가장 깊은 북서쪽 공터', '숲에서 가장 센 필드보스예요. 화나면 여러 번 이어 달려드니 옆으로 피해요!'),
+    talkStep('나비에게 알려 주기', '박물관의 <b>나비</b>에게 돌아가 공터에서 본 것을 알려 줘요.'),
+    talkStep('스코에게 수건 받기', '옷가게의 <b>스코</b>에게 엄마곰에게 선물할 폭신한 수건을 부탁해요.'),
+    // 넘기지 못한다: 깨야 안개 늪이 열려 그다음 단계를 할 수 있다 (8장 숲과 같다)
+    dgStep(1, 3, '깨면 <b>안개 늪</b>으로 가는 길이 열려요! 엄마곰의 굴에서 가장 어려운 단계이니 꼭 파티 친구와 함께 가요.'),
+    talkStep('늪을 아는 고양이 찾기', '안개 늪에 가 본 고양이가 마을에 하나 있대요.<br><b>물을 하나도 안 무서워하고</b> 잠시도 <b>가만히 못 있는</b> 고양이래요.'),
+    { icon: '🌫️', title: '안개 늪 들어가기', go: (c) => (swampOpen(c.dc) ? 'swampGate' : 'dgGate:1'),
+      text: '마을 광장의 <b>사냥터 포탈</b>에서 <b>안개 늪</b>을 골라요.<br>진흙물에 들어가면 느려지니 <b>길과 다리</b>로 다녀요.',
+      done: (c) => c.flags.swamp },
+    crewStep('늪 용병에게 두건 고양이 묻기', '안개 늪을 도는 고양이 용병 <b>물결</b>이나 <b>먹구름</b>을 찾아 <b>H</b>로 말을 걸어요.<br>용병은 지도에 <b>발바닥</b>으로 보여요.'),
+    huntStep('갈대 어귀 몬스터 조사하기', '안개 늪 <b>갈대 어귀</b>에 살아요. <b>소금쟁이</b>는 물 위를 쭉 미끄러져요.'),
+    { icon: '🪷', title: '늪 풀 따기', go: 'reed',
+      text: '안개 늪 물가의 <b>부들</b>·<b>연꽃</b>·<b>연근</b> 앞에서 맨손으로 <b>G</b>를 눌러 따요.<br>연꽃과 연근은 귀해서 상점에서 비싸게 팔려요.',
+      done: (c) => c.flags.reed || hasItem(c.bag, (id) => MUSH_BY_ID[id]?.swamp) },
+    dgStep(2, 0, '<b>안개 늪</b> 버들 웅덩이 북쪽에 포탈이 있어요. 왕악어가 굴러오면 옆으로 피해요!'),
+  ] },
+  { icon: '🌙', title: '사바가 흘린 조각', intro: '안개 늪 깊은 곳에서 지도 조각을 찾아요.', steps: [
     talkStep('랙돌에게 대신 사과하기', '꽃집의 <b>랙돌</b>에게 가서 밟힌 꽃 이야기를 전해요.'),
     { title: '꽃씨 심기', go: (c) => (c.own.includes('shovel') && ![...c.bag].some(([id, n]) => n > 0 && SEED_BY_ID[id]) ? 'flowerShop' : c.own.includes('shovel') ? null : 'workbench'),
       text: '<b>꽃집</b> 계산대에서 <b>꽃씨</b>를 하나 사요.<br>삽을 들고 <b>G</b>로 빈 땅에 구덩이를 파요. 그 옆에서 <b>I</b> 가방을 열고 꽃씨를 누르면 심어요.<br>날마다 물을 주면 꽃이 펴요.',
       done: (c) => c.flags.seeded, blocked: (c) => (c.own.includes('shovel') ? '' : needSmith('shovel')(c)) || needBuilt('seedLv', '꽃집', '남쪽 큰길')(c), make: makeTool('shovel') },
     talkStep('지도 조각을 본 고양이 찾기', '사바가 뛰어가는 걸 본 고양이가 있대요.<br><b>새침하고</b>, 제 <b>털이 제일 곱다</b>고 믿는 고양이래요.'),
-    huntStep('반딧불 숲속 뒤지기', '깊은 숲 가장 안쪽 <b>반딧불 숲속</b>에 살아요. <b>큰 사슴벌레</b>는 아주 단단해요.'),
-    dgStep(1, 2, '엄마곰이 훨씬 세졌어요. 파티 친구와 함께 가요!', 'dgMomHardAck'),
-    talkStep('사바에게 알려 주기', '과수원의 <b>사바</b>에게 돌아가 굴에서 본 것을 알려 줘요.'),
+    huntStep('버들 웅덩이 뒤지기', '안개 늪 <b>버들 웅덩이</b>에 살아요. <b>가물치</b>는 진흙 속에 숨었다가 튀어 오르고, <b>왜가리</b>는 긴 부리로 멀리서도 쪼아요.'),
     bossStep(SWAMP_TOAD, '<b>안개 늪</b> 버들 웅덩이의 연잎 못', '긴 혀로 낚아채요. 몸을 부풀리면 뛰어와 내려찍으니 얼른 비켜요!'),
-    dgStep(2, 3, '왕악어의 가장 어려운 늪이에요. 용 속성에는 전기와 얼음 공격이 잘 들어요!' + (DESERT_READY ? '<br>나중에 <b>모래바람 사막</b>에 가려면 꼭 깨야 해요.' : ''), 'dgAkeoVeryAck'),
+    talkStep('사바에게 알려 주기', '과수원의 <b>사바</b>에게 돌아가 연잎 못에서 본 것을 알려 줘요.'),
+    dgStep(2, 1, '<b>안개 늪</b> 버들 웅덩이 북쪽에 포탈이 있어요. 파티 친구와 함께 가요!'),
     talkStep('사바에게 다시 알려 주기', '<b>사바</b>에게 돌아가 연꽃 늪에서 본 것을 알려 줘요.'),
     huntStep('안개 수렁 뒤지기', '안개 늪 가장 깊은 <b>안개 수렁</b>에 살아요. <b>바위 거북</b>은 바위인 척하고 있어요.'),
-    armorStep('swamp', '🐢', true, '재료는 늪 가장 깊은 <b>안개 수렁</b>의 바위 거북·찌릿 장어·테이프 거미에게서 나와요. 물·전기 내성이 올라요!'),
+    armorStep('swamp', '🐢', true, '재료는 늪 가장 깊은 <b>안개 수렁</b>의 바위 거북·찌릿 장어, <b>버들 웅덩이</b>의 왜가리에게서 나와요. 물·전기 내성이 올라요!'),
+    dgStep(2, 2, '왕악어가 훨씬 세졌어요. 용 속성에는 전기와 얼음 공격이 잘 들어요!', 'dgAkeoHardAck'),
   ] },
   { icon: '🏆', title: '지도 끄트머리', intro: '지도를 그린 먹물이 어디서 났는지 알아봐요.', steps: [
     { title: '마을 공사에 재료 내기', go: (c) => (c.site ? `sign:${c.site}` : null),
@@ -604,14 +608,11 @@ const MAIN_CHAPTERS = [ // 14장부터는 사막이 열려야 나온다 (아래 
       done: (c) => c.flags.gaveAny, blocked: (c) => (c.site ? '' : '지금은 재료를 낼 수 있는 공사가 없어요.') },
     talkStep('페르에게 금실 보여 주기', '옷가게의 <b>페르</b>는 실이라면 모르는 게 없어요.<br>어디에 쓰는 실인지 물어봐요.'),
     talkStep('먼치킨에게 두건 손님 묻기', '마을회관 집 창구의 <b>먼치킨</b>에게 두건 쓴 손님이 마을에 묵었는지 물어봐요.'),
-    huntStep('공터 가는 길 뚫기', '<b>숲 늑대</b>는 <b>반딧불 숲속</b>에 살아요. 늘 둘이 함께 다니니 하나씩 떼어 놓고 싸워요.<br><b>큰 사슴벌레</b>는 아주 단단해요.'),
-    bossStep(FOREST_BOSSES[1], '<b>깊은 숲</b> 가장 깊은 북서쪽 공터', '숲에서 가장 센 필드보스예요. 화나면 여러 번 이어 달려드니 옆으로 피해요!'),
-    talkStep('코숏에게 알려 주기', '마을 게시판 옆의 <b>코숏</b>에게 돌아가 공터에서 본 것을 알려 줘요.'),
     crewStep('부단장 은비에게 발자국 묻기', '용병단 부단장 <b>은비</b>는 들판·깊은 숲·안개 늪을 차례로 돌며 순찰해요.<br>찾아가서 <b>H</b>로 말을 걸어요. 용병 사무소에 들러 있을 때도 있어요.'),
     huntStep('먹물 길 따라가기', '<b>먹물 벼루</b>는 안개 늪 <b>버들 웅덩이</b>에, <b>테이프 거미</b>는 가장 깊은 <b>안개 수렁</b>에 살아요.<br>둘 다 서쪽 끝 잉크 웅덩이로 가는 길목이에요.'),
     bossStep(SWAMP_BOSS, '<b>안개 늪</b> 서쪽 끝 잉크 웅덩이', '늪에서 가장 센 필드보스예요. 돌진한 길에 먹물이 남으니 밟지 말아요!'),
-    talkStep('코숏에게 다시 알려 주기', '<b>코숏</b>에게 돌아가 잉크 웅덩이에서 본 것을 알려 줘요.'),
-    dgStep(1, 3, '엄마곰의 굴 가장 어려운 단계예요. 해내면 숲과 늪을 모두 넘어선 거예요!', DESERT_READY ? undefined : 'dgMomVeryAck'), // 사막이 열리면 넘기지 못한다: 깨야 사막에 들어간다 (8장 숲과 같다)
+    talkStep('코숏에게 알려 주기', '마을 게시판 옆의 <b>코숏</b>에게 돌아가 잉크 웅덩이에서 본 것을 알려 줘요.'),
+    dgStep(2, 3, '왕악어의 가장 어려운 늪이에요. 해내면 안개 늪을 모두 넘어선 거예요!', DESERT_READY ? undefined : 'dgAkeoVeryAck'), // 사막이 열리면 넘기지 못한다: 깨야 사막에 들어간다 (8장 숲과 같다)
   ] },
   { title: '모래 위의 돛대', intro: '사바가 과수원에서 봤다는 배를 찾아가요.', steps: [
     talkStep('아숏에게 물통 받기', '가구 공방의 <b>아숏</b>에게 사막에 갈 채비를 물어봐요.'),
@@ -750,10 +751,12 @@ function stepText(mq, c) {
   if (talk.give) return `${st.text}<br>${giveRows(talk.give, c.bag).map(([nm, h, n]) => `${nm} <b>${h} / ${n}</b>`).join(' · ')}${holdsAll(talk.give, c.bag) ? `<br>다 모았어요! ${name}에게 가서 <b>H</b>로 말을 걸어요.` : ''}`;
   return `${st.text}<br>머리 위에 <b>${talk.tell ? '?' : '!'}</b> 표시가 있어요. 가까이 가서 <b>H</b>를 눌러요.`;
 }
+// 12·13장은 안개 늪에서 한다. 늪이 숲과 함께 열리던 때(판 13) 왕악어를 넘기고 온 학생은 늪이 닫혀 있으므로 여는 법을 카드에 함께 보여 준다 (넘기지는 못한다)
+const swampShut = (st, c) => (st.ch === 11 || st.ch === 12) && !swampOpen(c.dc) && (!!st.hunt || /^(boss:|dgGate:2)/.test(st.go)) ? '안개 늪이 아직 닫혀 있어요. 깊은 숲에서 <b>엄마곰의 굴 매우 어려움</b>을 깨면 열려요.' : '';
 // 하는 중에 '어떻게 하더라?' 하고 물으면: 지금 단계 안내 글을 한 줄씩 (꾸밈 태그와 줄 앞 번호는 빼고)
 export function mainHint(mq, c) {
   const st = MAIN_FLAT[mq];
-  const blk = st.done(c) ? '' : st.blocked?.(c) ?? '';
+  const blk = st.done(c) ? '' : swampShut(st, c) || (st.blocked?.(c) ?? '');
   return [`지금 할 일은 「${st.title}」이다냥`, ...`${blk || stepText(mq, c)}`.split('<br>').map((t) => t.replace(/<[^>]+>/g, '').replace(/^\s*[①-⑳]/, '').trim()).filter(Boolean)];
 }
 // 메인 퀘스트 길 안내: 열린 단계면 그 단계의 곳 · 레벨이 모자라면 사냥터 · 1차 전직이 먼저면 작업대 · 2차 전직은 퀘스트 창에서 (가리키지 않음) · 전직 퀘스트를 아직 안 받았거나 직업을 안 골랐으면(c.toTrain) 훈련소
@@ -764,6 +767,7 @@ export function mainGo(step, c) {
   if (lock === 'job') return 'workbench';
   if (lock) return null;
   const { go: g, hunt } = MAIN_FLAT[step];
+  if (swampShut(MAIN_FLAT[step], c)) return 'dgGate:1';
   if (hunt) { const got = huntGot(c.mk, hunt), k = Object.keys(hunt).find((x) => got[x] < hunt[x]); return k ? `mob:${k}` : null; }
   return typeof g === 'function' ? g(c) : g ?? null;
 }
@@ -780,7 +784,7 @@ function mainLockText(step, c) {
   if (lock === 'j2') return [`Lv ${JOB2_LEVEL} 2차 전직을 먼저!`, `메인 퀘스트 <b>${name}</b>${un} <b>2차 전직</b>을 마쳐야 열려요.<br><b>J</b> 퀘스트 창 <b>서브 퀘스트</b> 탭의 <b>2차 전직 퀘스트</b>에서 ${c.training ? '' : '갈 길을 골라 '}단계를 하나씩 마쳐요.`];
   return [`${name}${un} Lv ${s.lv}에 열려요`, `<b>서브 퀘스트</b>를 하며 <b>Lv ${s.lv}</b>까지 올라가요.<br>오른쪽 <b>일일 퀘스트</b>, ${s.ch >= TALES[0].ch ? '고양이의 부탁, ' : ''}용병단 의뢰, 집 꾸미기, 스킬 퀘스트가 있어요. <b>J</b> 퀘스트 창 <b>서브 퀘스트</b> 탭에서 지금 할 수 있는 것을 봐요.<br>`
     + `${s.need === 'job' ? `이 장은 <b>Lv ${JOB_LEVEL} 전직</b>도 마쳐야 열려요.<br>` : s.need === 'j2' ? `이 장은 <b>Lv ${JOB2_LEVEL} 2차 전직</b>도 마쳐야 열려요.<br>` : ''}`
-    + `사냥은 ${huntAt(c.lv, forestOpen(c.dc), desertOpen(c.dc))}에서 해요.`];
+    + `사냥은 ${huntAt(c.lv, forestOpen(c.dc), swampOpen(c.dc), desertOpen(c.dc))}에서 해요.`];
 }
 // 지금 보여 줄 카드 내용 (튜토리얼이 끝났으면 메인 퀘스트) · 같은 key 면 다시 그리지 않는다
 function cardOf(tutStep, mq, c) {
@@ -813,11 +817,12 @@ function cardOf(tutStep, mq, c) {
   }
   const st = MAIN_FLAT[mq];
   const blk = st.done(c) ? '' : st.blocked?.(c) ?? ''; // 건물이 덜 지어져 지금은 못 하는 까닭: 카드에 보여 주고 '나중에 할래요'로 넘길 수 있다
+  const shut = st.done(c) ? '' : swampShut(st, c);
   const text = stepText(mq, c);
-  return { key: `m${mq}${blk ? 'b' : ''}${st.talk ? text.length + giveRows(st.talk.give, c.bag).map((r) => r[1]).join() : st.hunt ? c.mk : ''}`, rank: 103 + mq * 4, noGuide: T.hide, // 찾는 중에는 길 안내가 없다: '힌트 보기'를 누르면 이름과 함께 켤 수 있다
+  return { key: `m${mq}${blk ? 'b' : ''}${shut ? 's' : ''}${st.talk ? text.length + giveRows(st.talk.give, c.bag).map((r) => r[1]).join() : st.hunt ? c.mk : ''}`, rank: 103 + mq * 4, noGuide: T.hide, // 찾는 중에는 길 안내가 없다: '힌트 보기'를 누르면 이름과 함께 켤 수 있다
     ack: T.hide ? { ack: `hint_${mq}`, ackText: '힌트 보기' } : st.ack ? st : blk ? { ack: `blk_${mq}`, ackText: '나중에 할래요' } : null,
     top: `${dots}<div class="tut-label">메인 퀘스트 ${s.ch + 1}장 · ${ch.title} <span>${st.i + 1} / ${ch.steps.length}</span><em>${st.i + 1 === ch.steps.length && T.ch === s.ch ? '알리면' : '끝내면'} 경험치 +${s.xp}</em></div>`,
-    head: st.title, n: `${st.i + 1} / ${ch.steps.length}`, text: (st.tale ? `<span class="tut-tale">${st.tale}</span>` : '') + text + (blk ? `<span class="tut-blk">${blk}</span>` : '') };
+    head: st.title, n: `${st.i + 1} / ${ch.steps.length}`, text: (st.tale ? `<span class="tut-tale">${st.tale}</span>` : '') + text + (blk || shut ? `<span class="tut-blk">${blk || shut}</span>` : '') };
 }
 // 화면 위 가운데 '지금 할 일' 카드: 튜토리얼 → 다 마치면 메인 퀘스트 (잠긴 장이면 무엇을 하며 기다릴지)
 // 평소에는 한 줄(할 일 · 몇 번째)로 접혀 있고 누르면 펼쳐진다. 다음 단계로 넘어가면 잠깐(TUT_OPEN) 펼쳐 보여 주고, 읽고 '알았어요'를 눌러야 하는 카드는 펼친 채로 둔다

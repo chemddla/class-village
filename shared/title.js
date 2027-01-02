@@ -52,7 +52,7 @@ add('grow', [
   ['lv40', '노련한 영웅', 'Lv 40 되기', { hp: 45, def: 3 }, (p) => lvOf(p) >= 40],
   ['lv60', '마을의 전설', 'Lv 60 되기', { hp: 70, def: 5, crit: 0.02 }, (p) => lvOf(p) >= 60],
   ['skill12', '기술의 달인', '스킬 12개 배우기', { mp: 40, crit: 0.01 }, (p) => list(p.sk).length >= 12],
-  ['mq9', '숲과 늪의 기록자', '메인 퀘스트 9장 끝내기', { hp: 30, resist: { grass: 0.03, water: 0.03 } }, (p) => mainChDone(p.mq) >= 9],
+  ['mq9', '깊은 숲의 기록자', '메인 퀘스트 9장 끝내기', { hp: 30, resist: { grass: 0.03, water: 0.03 } }, (p) => mainChDone(p.mq) >= 9],
   // id 는 예전 그대로 mqAll (저장된 칭호 유지) · 메인 퀘스트는 늪 다음 지역과 함께 장이 더 늘어나므로 '모두'가 아니라 13장으로 묶는다 (2026-12-21)
   ['mqAll', '숲과 늪의 영웅', '메인 퀘스트 13장 끝내기', { hp: 50, def: 3, crit: 0.02 }, (p) => mainChDone(p.mq) >= 13],
   ...(DESERT_READY ? [['mq16', '지도를 뒤집은 탐험가', '메인 퀘스트 16장 끝내기', { hp: 60, def: 4, resist: { fire: 0.03, ground: 0.03 } }, (p) => mainChDone(p.mq) >= 16]] : []), // 사막이 열리면 저절로 생김

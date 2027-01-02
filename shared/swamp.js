@@ -1,4 +1,4 @@
-// 안개 늪 (Lv20~40 사냥터, 가명): 깊은 숲 서쪽 너머. 걸어서는 못 가고 포탈로만 오간다 (docs/늪_사냥터_설계.md)
+// 안개 늪 (Lv30~40 사냥터, 가명. 그 앞은 깊은 숲 Lv20~30 shared/forest.js): 깊은 숲 서쪽 너머. 걸어서는 못 가고 포탈로만 오간다 (docs/늪_사냥터_설계.md)
 // 깊은 숲처럼 들판과 z 가 같아(inField 참) 들판 쪽으로 친다. 늪인지는 inSwamp 로 따로 본다 (숲과는 x SWAMP_SPLIT 로 나뉜다)
 // 이 파일은 world.js 를 불러오지 않는다 (world.js 가 이 파일을 불러 막힌 곳 판정에 쓴다)
 //
@@ -35,9 +35,9 @@ export function swampEdge(x, z) {
 // 입구 포탈 (늪 → 들판): 동쪽 가운데, 늪 안쪽(서쪽)을 바라봄
 export const SWAMP_ENTRY = { x: SWAMP.x1 - 10, z: Math.round(SWAMP_MID.z) };
 export const SWAMP_ZONES = [
-  { id: 'reed', name: '갈대 어귀', to: 65, lv: [20, 26] },
-  { id: 'willow', name: '버들 웅덩이', to: 130, lv: [26, 33] },
-  { id: 'fog', name: '안개 수렁', to: Infinity, lv: [33, 43] }, // 끝은 MON_TOP 에서 자른다 (깊은 숲 반딧불 숲속과 같다: Lv38~40 사냥감을 늘림)
+  { id: 'reed', name: '갈대 어귀', to: 65, lv: [30, 33] },
+  { id: 'willow', name: '버들 웅덩이', to: 130, lv: [33, 37] },
+  { id: 'fog', name: '안개 수렁', to: Infinity, lv: [37, 41] }, // 끝은 MON_TOP 에서 자른다 (깊은 숲 반딧불 숲속과 같다: 맨 위 레벨 사냥감을 늘림)
 ];
 const MON_TOP = 40; // 늪 몬스터의 가장 높은 레벨 (world.js MON_MAX_LV 는 설산까지 60)
 export const swampDepth = (x, z) => Math.hypot(x - SWAMP_ENTRY.x, z - SWAMP_ENTRY.z);
@@ -60,7 +60,7 @@ export function inSwampRing(x, z, radius = 0) {
 // 가장 깊은 곳: 서쪽 끝 잉크 웅덩이 (필드보스 늪지기 만년필 자리). 가운데 NEST_WATER m 는 깊은 물 (못 들어감)
 export const SWAMP_NEST = { x: SWAMP.x0 + 26, z: SWAMP_ENTRY.z, r: 15 };
 export const NEST_WATER = 4.5;
-// 버들 웅덩이 남쪽 연잎 못 (필드보스 왕두꺼비 자리, Lv30): 가운데 POND_WATER m 는 깊은 물. 북쪽 연꽃 정자(던전 입구)와 입구를 사이에 두고 마주 봄
+// 버들 웅덩이 남쪽 연잎 못 (필드보스 왕두꺼비 자리, Lv35): 가운데 POND_WATER m 는 깊은 물. 북쪽 연꽃 정자(던전 입구)와 입구를 사이에 두고 마주 봄
 export const SWAMP_POND = { ...at(100, 0.62), r: 12 };
 SWAMP_POND.x = Math.round(SWAMP_POND.x); SWAMP_POND.z = Math.round(SWAMP_POND.z);
 export const POND_WATER = 3.5;
@@ -68,7 +68,7 @@ export const POND_WATER = 3.5;
 export const SWAMP_BOSS = { id: 'b3', kind: 'manyeon', lv: 40, x: SWAMP_NEST.x + NEST_WATER + 3, z: SWAMP_NEST.z, r: SWAMP_NEST.r, arena: 22, rot: Math.PI / 2 };
 const faceEntry = (p) => Math.atan2(SWAMP_ENTRY.x - p.x, SWAMP_ENTRY.z - p.z);
 const toadAt = { x: SWAMP_POND.x + (SWAMP_ENTRY.x - SWAMP_POND.x) / swampDepth(SWAMP_POND.x, SWAMP_POND.z) * (POND_WATER + 3), z: SWAMP_POND.z + (SWAMP_ENTRY.z - SWAMP_POND.z) / swampDepth(SWAMP_POND.x, SWAMP_POND.z) * (POND_WATER + 3) }; // 못의 입구 쪽 물가
-export const SWAMP_TOAD = { id: 'b4', kind: 'dukkeobi', lv: 30, x: Math.round(toadAt.x * 10) / 10, z: Math.round(toadAt.z * 10) / 10, r: SWAMP_POND.r, arena: 20, rot: faceEntry(toadAt) };
+export const SWAMP_TOAD = { id: 'b4', kind: 'dukkeobi', lv: 35, x: Math.round(toadAt.x * 10) / 10, z: Math.round(toadAt.z * 10) / 10, r: SWAMP_POND.r, arena: 20, rot: faceEntry(toadAt) };
 export const SWAMP_BOSSES = [SWAMP_BOSS, SWAMP_TOAD];
 // 보스 자리(둥지·연잎 못) 둘레 m 안인지: 나무·몬스터·채집 자리가 비켜 간다
 export const nearSwampBoss = (x, z, m = 0) => Math.hypot(x - SWAMP_NEST.x, z - SWAMP_NEST.z) < SWAMP_NEST.r + m || Math.hypot(x - SWAMP_POND.x, z - SWAMP_POND.z) < SWAMP_POND.r + m;
@@ -163,14 +163,15 @@ export function swampBlocked(x, z, radius) {
 // ── 늪 몬스터 자리 ── 깊은 숲 FOREST_MONSTERS 와 같은 모양: 자리마다 첫째는 반지름 r, 둘째는 안쪽 r/2 로 빙 돈다
 // 구역마다 입구에서 멀수록 높은 레벨. 구역을 차례로 뽑아 뒤에 붙이므로 앞 구역 번호(n0 …)는 그대로다
 // 기본 레벨은 world.js MONSTERS 와 같게 (swamp.check.js 가 맞춰 봄)
+// kinds: [종류, 기본 레벨, 나오기 시작하는 곳]. 셋째 값은 구역 들머리 0 ~ 끝 1 (forest.js ZONE_KINDS 와 같다)
 export const SWAMP_ZONE_KINDS = [
-  { seed: 20261212, n: 22, kinds: [['somgeum', 20], ['ureong', 21], ['mulpul', 22]] }, // 갈대 어귀
-  { seed: 20261213, n: 24, kinds: [['gamul', 26], ['waegari', 27], ['meok', 28]] }, // 버들 웅덩이
-  { seed: 20261214, n: 22, kinds: [['jangeo', 33], ['geobuk', 34], ['geomi', 35]], pairs: ['geomi'] }, // 안개 수렁 (거미는 늘 둘이 함께)
+  { seed: 20261212, n: 22, kinds: [['somgeum', 30, 0], ['ureong', 31, 0.083], ['mulpul', 32, 0.25]] }, // 갈대 어귀
+  { seed: 20261213, n: 24, kinds: [['gamul', 33, 0], ['waegari', 34, 0.071], ['meok', 35, 0.214]] }, // 버들 웅덩이
+  { seed: 20261214, n: 22, kinds: [['jangeo', 37, 0], ['geobuk', 38, 0.05], ['geomi', 39, 0.15]], pairs: ['geomi'] }, // 안개 수렁 (거미는 늘 둘이 함께)
 ];
 function placeSwampMonsters() {
   const spots = [];
-  const base = Object.fromEntries(SWAMP_ZONE_KINDS.flatMap((z) => z.kinds));
+  const base = Object.fromEntries(SWAMP_ZONE_KINDS.flatMap((z) => z.kinds.map(([k, b]) => [k, b])));
   SWAMP_ZONE_KINDS.forEach((ZK, zi) => {
     const rand = seeded(ZK.seed);
     const swarm = seeded(ZK.seed + 1000); // 무리 여부는 따로 뽑아 자리·종류는 전과 같다
@@ -195,9 +196,10 @@ function placeSwampMonsters() {
       const { x, z } = at(d, (rand() - 0.5) * 0.95 * Math.PI);
       const r = 2 + rand() * 0.6;
       if (!ok(x, z, r)) continue;
-      const lv = Math.min(MON_TOP, Math.round(zone.lv[0] + Math.min(1, (d - from) / (to - from)) * (zone.lv[1] - zone.lv[0])));
-      const kinds = ZK.kinds.filter(([, b]) => b <= lv).map(([k]) => k);
+      const t = Math.min(1, (d - from) / (to - from));
+      const kinds = ZK.kinds.filter(([, , start]) => t >= start).map(([k]) => k);
       const kind = kinds[Math.floor(rand() * kinds.length)];
+      const lv = Math.max(base[kind], Math.min(MON_TOP, Math.round(zone.lv[0] + t * (zone.lv[1] - zone.lv[0]))));
       const mobs = [{ kind, lv }];
       const pair = ZK.pairs?.includes(kind);
       if (pair || rand() < 0.6) {

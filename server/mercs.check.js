@@ -300,7 +300,7 @@ const tour = (i, k) => {
   assert.ok(!mercNext(q3) && !mercSees(q3, stops[2].x, stops[2].z));
   assert.deepEqual(cleanMerc(structuredClone(who.mc)), who.mc);
 };
-for (const [i, m] of MERCS.entries()) for (const [k, d] of m.q.list.entries()) if (d.act === 'see' && !m.at.desert && !m.at.mount) { who.mc = null; go(i); on.mercTake(client, i); assert.equal(who.mc.q?.m, m.id); tour(i, k); }
+for (const [i, m] of MERCS.entries()) for (const [k, d] of m.q.list.entries()) if (d.act === 'see' && !m.at.desert && !m.at.mount) { who.mc = null; p.xp = Math.max(p.xp, xpAt(m.q.lv)); go(i); on.mercTake(client, i); assert.equal(who.mc.q?.m, m.id); tour(i, k); }
 for (const g of Object.keys(GROUNDS)) { // 부단장은 사냥터마다 다른 곳
   for (let t = 0; mercAt(1, clock).g !== g && t < 200; t++) clock += 60000;
   who.mc = null; p.xp = xpAt(52); go(1); on.mercTake(client, 1); assert.equal(who.mc.q.g, g); tour(1, 4);

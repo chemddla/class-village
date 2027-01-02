@@ -22,7 +22,7 @@ for (const [id, q] of Object.entries(LV40_QUESTS)) {
   assert.equal(CATS.find((c) => c.coat === q.cat)?.name, q.who, `${name}: 이끄는 고양이`);
   assert.equal(q.steps.length, 5, `${name}: 5단계`);
   assert.deepEqual([q.steps[0].by, q.steps[3].by, q.steps[4].by], ['talk', 'boss', 'show'], `${name}: 찾아가기 · 보스 · 보여 주기`);
-  assert.ok(['udu', 'manyeon'].includes(q.steps[3].mon) && MONSTERS[q.steps[3].mon].lv === 40, `${name}: Lv 40 필드보스`);
+  assert.ok(['dukkeobi', 'manyeon'].includes(q.steps[3].mon) && MONSTERS[q.steps[3].mon].lv >= 35, `${name}: 늪 필드보스`);
   assert.ok(q.steps[3].tip.includes('용병'), `${name}: 용병과 함께 잡아도 된다고 알림`);
   assert.equal(lv40Xp(id), xpNeed(40), `${name}: 경험치를 모두 더하면 Lv 40 레벨업 경험치`);
   assert.equal(skillQuestXp(id), lv40Xp(id));
@@ -40,9 +40,9 @@ for (const [id, q] of Object.entries(LV40_QUESTS)) {
   assert.equal(knowsSkill(id, [id], JOB2[s.j2].base, 40, s.j2), true);
 }
 for (const k of LV40_KINDS) assert.ok(MONSTERS[k] && MONSTERS[k].lv >= 33, `깊은 곳 몬스터 ${k}`);
-// 사막이 안 열려도 끝낼 수 있게: 세는 종류마다 숲·늪에 사는 것이 있다
-const wild = new Set([...FOREST_MOBS, ...SWAMP_MOBS].map((m) => m.kind));
-for (const q of Object.values(LV40_QUESTS)) for (const st of q.steps) if (st.kinds) assert.ok(st.kinds.filter((k) => wild.has(k)).length >= (st.by === 'variety' ? st.n / st.per : 1), `숲·늪만으로 할 수 있음: ${st.what}`);
+// 사막이 안 열려도 끝낼 수 있게: 세는 종류마다 늪에 사는 것이 있다 (숲은 Lv30 까지라 Lv40 학생이 되돌아가지 않는다)
+const wild = new Set(SWAMP_MOBS.map((m) => m.kind));
+for (const q of Object.values(LV40_QUESTS)) for (const st of q.steps) if (st.kinds) assert.ok(st.kinds.filter((k) => wild.has(k)).length >= (st.by === 'variety' ? st.n / st.per : 1), `늪만으로 할 수 있음: ${st.what}`);
 // 세는 법마다 서버에 세는 곳이 있다
 {
   const src = fs.readFileSync(new URL('./job2.js', import.meta.url), 'utf8');
@@ -63,7 +63,7 @@ assert.deepEqual(doneList('taunt,steelArmor,nope'), ['taunt'], '끝낸 목록은
 
 // ── 한 갈래씩 처음부터 끝까지 ──
 const idOf = (list, ch, kind) => `${ch}${list.findIndex((m) => m.kind === kind)}`;
-const DEEP = idOf(FOREST_MOBS, 's', 'saseum'), SHALLOW = idOf(FOREST_MOBS, 's', 'dotori'), SAND = idOf(DESERT_MOBS, 'e', 'yeou');
+const DEEP = idOf(SWAMP_MOBS, 'n', 'geobuk'), SHALLOW = idOf(FOREST_MOBS, 's', 'dotori'), SAND = idOf(DESERT_MOBS, 'e', 'yeou');
 const bossId = (kind) => [...FOREST_BOSSES, ...SWAMP_BOSSES].find((b) => b.kind === kind).id;
 const fresh = (id, more = {}) => { const s = SKILLS[id]; return { xp: xpAt(40), job: JOB2[s.j2].base, j2: s.j2, sk: job2Active(s.j2), tq: id, qd: '', js: 0, jn: 0, jv: '', t: TOOLS.indexOf(JOB2[s.j2].tool), own: JOB2[s.j2].tool, ...more }; };
 const kill = (p, id, more = {}) => job2Kill(p, { id, dealt: 100, taken: 0, top: 0, topDealt: 100, killer: true, dist: 3, t0: 1000, now: 2000, mine: true, crowd: 0, ail: 0, buff: false, back: false, crit: 0, dodge: 0, ...more });
@@ -74,7 +74,7 @@ const once = (p, st, t) => {
     case 'taken': return kill(p, DEEP, { taken: 500, top: 500 });
     case 'crowd': return kill(p, DEEP, { crowd: st.min });
     case 'hit': return job2Hit(p, DEEP, 10);
-    case 'heavy': return job2Hit(p, DEEP, monsterStats(FOREST_MOBS[Number(DEEP.slice(1))].kind, FOREST_MOBS[Number(DEEP.slice(1))].lv).hp * st.rate);
+    case 'heavy': return job2Hit(p, DEEP, monsterStats(SWAMP_MOBS[Number(DEEP.slice(1))].kind, SWAMP_MOBS[Number(DEEP.slice(1))].lv).hp * st.rate);
     case 'quiet': return kill(p, DEEP, { t0: 1000, now: 1000 + st.sec * 1000 });
     case 'brawl': return kill(p, DEEP, { taken: 10, top: 10 });
     case 'chain': return kill(p, DEEP, { now: 1000 + t * 1000 });
@@ -87,10 +87,10 @@ const once = (p, st, t) => {
     case 'buffed': return kill(p, DEEP, { buff: true });
     case 'back': return kill(p, DEEP, { back: true });
     case 'multi': return job2Multi(p, st.min);
-    case 'mp': return job2Mana(p, 120, FOREST_MOBS[Number(DEEP.slice(1))].x, FOREST_MOBS[Number(DEEP.slice(1))].z);
+    case 'mp': return job2Mana(p, 120, SWAMP_MOBS[Number(DEEP.slice(1))].x, SWAMP_MOBS[Number(DEEP.slice(1))].z);
     case 'cheer': return job2Cheer(p, DEEP);
     case 'sung': return job2Sung(p, DEEP);
-    case 'heal': return job2Heal(p, 400, FOREST_MOBS[Number(DEEP.slice(1))].x, FOREST_MOBS[Number(DEEP.slice(1))].z, true);
+    case 'heal': return job2Heal(p, 400, SWAMP_MOBS[Number(DEEP.slice(1))].x, SWAMP_MOBS[Number(DEEP.slice(1))].z, true);
     case 'kinds': return kill(p, idFor(st.kinds[0]));
     default: throw new Error(`모르는 세는 법 ${st.by}`);
   }
@@ -118,7 +118,7 @@ for (const [id, q] of Object.entries(LV40_QUESTS)) {
   // 3 액티브의 씨앗
   assert.equal(fill(p, q.steps[2]), 3);
   // 4 필드보스: 다른 보스는 안 세고, 싸우다 쓰러졌으면 안 세고, 용병이 끝내도(killer 아님) 함께 싸웠으면 센다
-  const other = q.steps[3].mon === 'udu' ? 'manyeon' : 'udu';
+  const other = q.steps[3].mon === 'dukkeobi' ? 'manyeon' : 'dukkeobi';
   assert.equal(kill(p, bossId(other)), 0, `${name}: 다른 보스`);
   job2Died(p, 1500);
   assert.equal(kill(p, bossId(q.steps[3].mon), { t0: 1000, now: 2000 }), 0, `${name}: 싸우다 쓰러짐`);
@@ -158,8 +158,8 @@ for (const [id, q] of Object.entries(LV40_QUESTS)) {
 }
 // 한 대로 크게: 모자라면 안 세고, 필드보스는 안 센다 · 쌍검이 아닌 무기로 맞힌 것은 안 센다
 {
-  const g = fresh('greatCrash', { js: 3 }), m = FOREST_MOBS[Number(DEEP.slice(1))], hp = monsterStats(m.kind, m.lv).hp;
-  job2Hit(g, DEEP, hp * 0.39); job2Hit(g, bossId('udu'), 99999);
+  const g = fresh('greatCrash', { js: 3 }), m = SWAMP_MOBS[Number(DEEP.slice(1))], hp = monsterStats(m.kind, m.lv).hp;
+  job2Hit(g, DEEP, hp * 0.39); job2Hit(g, bossId('dukkeobi'), 99999);
   assert.equal(g.jn, 0);
   job2Hit(g, DEEP, hp * 0.4);
   assert.equal(g.jn, 1);

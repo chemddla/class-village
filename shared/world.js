@@ -5,9 +5,9 @@ import { RUSH_PORTAL, inRush, rushBlocked } from './rush.js';
 import { inAbyss, abyssBlocked } from './abyss.js';
 import { PLAN_ROADS, PLAN_SQUARES, PLAN_PLOTS, PLAZA_PLAN, roadPath } from './town-plan.js';
 import { inArena, arenaBlocked } from './duel.js';
-import { inDungeon, dungeonBlocked, DG_GATE, DUNGEONS, DESERT_READY, MOUNT_READY, forestOpen, desertOpen, mountOpen } from './dungeon.js';
+import { inDungeon, dungeonBlocked, DG_GATE, DUNGEONS, DESERT_READY, MOUNT_READY, forestOpen, swampOpen, desertOpen, mountOpen } from './dungeon.js';
 import { inRaid, raidBlocked, RAID_EXIT, RAID_PILLARS } from './raid.js';
-import { inSwamp, swampBlocked, SWAMP_ENTRY, addSwampCollider, SWAMP, SWAMP_MAP, SWAMP_DG, SWAMP_MONSTERS, nearSwampBoss, swampEdge, swampPathDist, SWAMP_PATH_HALF, swampDepth, swampZone } from './swamp.js';
+import { inSwamp, swampBlocked, SWAMP_ENTRY, addSwampCollider, SWAMP, SWAMP_MAP, SWAMP_DG, SWAMP_MONSTERS, SWAMP_MOBS, SWAMP_RINGS, SWAMP_ZONES, nearSwampBoss, swampEdge, swampPathDist, SWAMP_PATH_HALF, swampDepth, swampZone } from './swamp.js';
 import { inDesert, desertBlocked, desertHeight, desertEdge, desertZone, desertPathDist, openDist, DESERT_PATH_HALF, DESERT_MAP, DESERT_MONSTERS, DESERT_BOSSES, STOPS, OASES, DESERT, DESERT_ENTRY, addDesertCollider } from './desert.js';
 import { inMount, mountBlocked, mountHeight, MOUNT, MOUNT_ENTRY, addMountCollider, mountZone, mountPathDist, MOUNT_PATH_HALF, mountEdge, openDist as mountOpenDist, lakeIn, driftIn, MOUNT_MONSTERS, MOUNT_BOSSES, FISH_HOLES, FISH_HOLE_R } from './mountain.js';
 import { inForest, forestBlocked, FOREST_ENTRY, addForestCollider, FOREST_SPRINGS, forestSpringAt, FOREST, forestEdge, forestDepth, forestZone, forestPathDist, FOREST_PATH_HALF, FOREST_DEEP, FOREST_POND, FOREST_DG, FOREST_BOSSES, FOREST_MONSTERS, FOREST_WALLS, FOREST_MOBS, FOREST_ZONES } from './forest.js';
@@ -205,7 +205,7 @@ export const BAG_MAX = 99; // 가방에 넣을 수 있는 과일 한 종류의 �
 // 꽃은 꺾어도 그대로 남아 0.5초마다 되풀이할 수 있어 경험치가 없다 (과일 줍기처럼)
 export const XP = { grab: 2, bug: 8, fish: 5, monster: 8, fossil: 10, gift: 5, give: 2 };
 // 생활 경험치 (곤충·물고기·화석·줍기): 채집 대상마다 레벨이 있어 몬스터처럼 그 레벨만큼 준다 (2026-12-13)
-//   대상 레벨 GATHER_LV: 마을 것 1 · 화석 5 · 들판 것 10 · 깊은 숲·안개 늪 것 30 · 모래바람 사막 것 40 (생활도 높은 레벨 사냥터에서 해야 많이 오른다)
+//   대상 레벨 GATHER_LV: 마을 것 1 · 화석 5 · 들판 것 10 · 깊은 숲 것 25 · 안개 늪 것 35 · 모래바람 사막 것 40 (생활도 높은 레벨 사냥터에서 해야 많이 오른다)
 //   희귀도 배수 GATHER_RARITY_XP (흔함 1 · 보통 2 · 희귀 4 · 전설 8)
 //   내 레벨이 대상보다 5 넘게 높으면 한 레벨마다 10% 씩 덜 준다 (가장 적게 10%): Lv40 이 광장 나무를 캐서 레벨업하지 못하게
 // lifeXp(kind, lv): 그 레벨 대상의 흔한 것 하나 몫. XP 의 값이 Lv1 몫이고, 기본 레벨업 경험치(xpBase = 레벨 × 100)를 따라 k 배 커진다
@@ -214,14 +214,15 @@ export const XP = { grab: 2, bug: 8, fish: 5, monster: 8, fossil: 10, gift: 5, g
 // 마을 공사·꾸미기에 재료를 내는 것(give)·선물 풍선(gift)은 늘 같은 값
 export const LIFE_XP_K = { grab: 0.25, bug: 0.5, fish: 0.5, fossil: 0.5 };
 export const lifeXp = (kind, lv) => Math.round(XP[kind] * Math.max(1, (xpBase(lv) / 100) * (LIFE_XP_K[kind] ?? 0)));
-export const GATHER_LV = { village: 1, fossil: 5, field: 10, deep: 30, desert: 40, mount: 50 };
+export const GATHER_LV = { village: 1, fossil: 5, field: 10, forest: 25, swamp: 35, desert: 40, mount: 50 };
 export const GATHER_RARITY_XP = { common: 1, uncommon: 2, rare: 4, legend: 8 };
 // 채집 대상 레벨 (곤충·물고기·화석·목재·돌 데이터의 desert·forest·swamp·where·field 로. 그 밖의 것은 마을 것)
 export function gatherLv(id) {
   const it = GATHER_ITEMS[id];
   if (it?.mount || it?.where === 'ice') return GATHER_LV.mount;
   if (it?.desert || it?.where === 'oasis') return GATHER_LV.desert;
-  if (it?.forest || it?.swamp || it?.where === 'creek') return GATHER_LV.deep;
+  if (it?.swamp) return GATHER_LV.swamp; // 늪 나무·돌은 forest 도 참이라 먼저 본다
+  if (it?.forest || it?.where === 'creek') return GATHER_LV.forest;
   if (it?.field) return GATHER_LV.field;
   if (FOSSIL_BY_ID[id]) return GATHER_LV.fossil;
   return GATHER_LV.village;
@@ -271,12 +272,12 @@ export const MAIN_ALL = [
   { lv: 15, cat: 'mainecoon', xp: [260, 30, 50, 80, 90, 30, 360], talk: { 1: { cat: 'cheese' }, 2: { cat: 'american' }, 5: { cat: 'mainecoon', tell: 1 } }, hunt: { 4: { kkakkak: 4, mongdang: 3 } } }, // 6장 고슴도치를 밟은 날: 곰 방어구 하나 · 치즈에게 밑창 · 아숏에게 도시락 통 · 카페에서 먹기 · 깍깍이·몽당연필 사냥 · 메인쿤에게 보고 · 어려움 던전 (2026-12-15 돌 무기가 Lv20 으로 → 8장)
   { lv: 18, cat: 'american', xp: [400, 180, 40, 60, 40, 100, 280], talk: { 2: { cat: 'black' }, 3: { cat: 'sphynx', give: { loot_whisker: 5 } }, 4: { cat: 'british' } }, hunt: { 5: { jjaek: 4, gugu: 4 } } }, // 7장 아숏의 준비물 목록: 준비물 넣을 가방 Lv4 · 용병단 의뢰 · 턱시도에게 등불 · 스핑에게 털뭉치 · 브숏에게 도시락 · 도시락을 물어 간 새 사냥 · 곰 방어구 세트
   { lv: 20, cat: 'russian', xp: [180, 90, 50, 100, 40, 280, 30, 430], talk: { 2: { cat: 'savannah' }, 6: { cat: 'russian', tell: 1 } }, hunt: { 3: { mongdang: 4, ttok: 4, kkreyong: 3, banjjok: 3 } }, crew: { 4: ['field1', 'field2'] } }, // 8장 들판 끝 철필통대장: 돌 무기 · 제련소 공사에 재료 내기 · 사바에게 대장 버릇 묻기 · 대장의 졸개 사냥 · 들판 용병에게 대장 소식 듣기 · 필드보스 · 러블에게 보고 · 매우 어려움(깊은 숲 열기)
-  // 9~13장 (2026-12-20 1.5배): Lv20~ 레벨업 경험치를 2배로 늘리며 장 몫이 반으로 줄어, 숲·늪을 함께 다니는 이 장들을 1.5배로 (다음 장까지의 9~23%)
-  { lv: 22, cat: 'norwegian', xp: [1000, 100, 450, 450, 700, 100, 200, 800, 100, 400, 500], talk: { 5: { cat: 'norwegian', tell: 1 }, 6: { cat: 'bengal', find: 1 } }, hunt: { 4: { dotori: 5, gosum: 3, beoseot: 5 }, 10: { somgeum: 4, ureong: 4, mulpul: 3 } }, crew: { 1: ['forest1', 'forest2'], 8: ['swamp1', 'swamp2'] } }, // 9장 노르가 살던 숲: 깊은 숲 · 숲 용병에게 인사 · 숲 버섯 따기 · 숲 곤충 잡기 · 숲 어귀 사냥 · 노르에게 보고 · 늪을 아는 고양이 찾기 · 안개 늪 · 늪 용병에게 두건 고양이 묻기 · 늪 풀 따기 · 갈대 어귀 사냥
-  { lv: 25, cat: 'sphynx', xp: [300, 400, 1500, 100, 900, 100, 400, 1400, 100, 400], talk: { 0: { cat: 'abyssinian', give: { mush_shiitake: 2 } }, 3: { cat: 'sphynx', tell: 1 }, 5: { cat: 'bengal' }, 8: { cat: 'sphynx', tell: 1 } }, hunt: { 1: { ikki: 5 }, 6: { gamul: 5 } } }, // 10장 막내를 찾는 엄마곰: 아비에게 숲 버섯 · 이끼 나무자 사냥 · 엄마곰의 굴 쉬움 · 스핑에게 보고 · 숲 방어구 세트 · 벵갈에게 물길 묻기 · 가물치 사냥 · 왕악어의 연꽃 늪 보통 · 스핑에게 보고 · 물약 만들기
-  { lv: 30, need: 'j2', cat: 'blackcat', xp: [900, 3600, 200, 200, 1300, 700, 200, 3900], talk: { 2: { cat: 'blackcat', tell: 1 }, 3: { cat: 'gray' }, 6: { cat: 'scottish' } }, hunt: { 0: { gaeguri: 5, bueong: 5 }, 5: { waegari: 3, meok: 3 } } }, // 11장 흐려진 물빛: 이끼 골짜기 사냥 · 숲 필드보스(Lv30) · 나비에게 보고 · 고등어에게 묻기 · 숲 샘 낚시 · 버들 웅덩이 사냥 · 스코에게 수건 · 엄마곰의 굴 보통
-  { lv: 35, cat: 'savannah', xp: [100, 800, 200, 800, 2200, 200, 900, 2300, 200, 900, 1400], talk: { 0: { cat: 'ragdoll' }, 2: { cat: 'siamese', find: 1 }, 5: { cat: 'savannah', tell: 1 }, 8: { cat: 'savannah', tell: 1 } }, hunt: { 3: { bandi: 5, saseum: 5 }, 9: { jangeo: 5, geobuk: 3, geomi: 4 } } }, // 12장 사바가 흘린 조각: 랙돌에게 사과 · 꽃씨 심기 · 조각을 본 고양이 찾기 · 반딧불 숲속 사냥 · 엄마곰의 굴 어려움 · 사바에게 보고 · 필드보스 왕두꺼비 · 왕악어의 연꽃 늪 매우 어려움 · 사바에게 보고 · 안개 수렁 사냥 · 늪 방어구 세트
-  { lv: 40, cat: 'korean', xp: [800, 200, 200, 1000, 2600, 200, 200, 800, 1800, 200, 4000], talk: { 1: { cat: 'persian' }, 2: { cat: 'munchkin' }, 5: { cat: 'korean', tell: 1 }, 9: { cat: 'korean', tell: 1 } }, hunt: { 3: { neukdae: 5, saseum: 3 }, 7: { meok: 4, geomi: 3 } }, crew: { 6: ['vice'] } }, // 13장 지도 끄트머리: 마을 공사에 재료 내기 · 페르에게 금실 보이기 · 먼치킨에게 두건 손님 묻기 · 숲 늑대·사슴벌레 사냥 · 숲 우두머리 · 코숏에게 보고 · 부단장 은비에게 발자국 묻기 · 먹물 길 사냥 · 늪 필드보스 · 코숏에게 보고 · 엄마곰의 굴 매우 어려움
+  // 9~13장 (2027-01-02 다시 짬): 깊은 숲(Lv20~30)과 안개 늪(Lv30~40)의 레벨대를 나누며 9·10장은 숲, 11장은 숲을 마무리하고 늪으로, 12·13장은 늪만 다니게 했다. 장마다 경험치 합은 그대로 (다음 장까지의 9~23%)
+  { lv: 22, cat: 'norwegian', xp: [1000, 100, 450, 450, 700, 100, 200, 900, 100, 800], talk: { 5: { cat: 'norwegian', tell: 1 }, 6: { cat: 'mainecoon', find: 1 } }, hunt: { 4: { dotori: 5, gosum: 3, beoseot: 5 }, 7: { ikki: 5, gaeguri: 5 }, 9: { bueong: 5 } }, crew: { 1: ['forest1', 'forest2'], 8: ['forest2'] } }, // 9장 노르가 살던 숲: 깊은 숲 · 숲 용병에게 인사 · 숲 버섯 따기 · 숲 곤충 잡기 · 숲 어귀 사냥 · 노르에게 보고 · 골짜기를 아는 고양이 찾기 · 이끼 골짜기 사냥 · 달래에게 두건 고양이 묻기 · 부엉이 사냥
+  { lv: 25, cat: 'sphynx', xp: [300, 700, 900, 100, 900, 100, 1000, 400, 100, 400, 700], talk: { 0: { cat: 'abyssinian', give: { mush_shiitake: 2 } }, 3: { cat: 'sphynx', tell: 1 }, 5: { cat: 'gray' }, 8: { cat: 'sphynx', tell: 1 } }, hunt: { 1: { bandi: 5, saseum: 3 } } }, // 10장 막내를 찾는 엄마곰: 아비에게 숲 버섯 · 반딧불 숲속 사냥 · 엄마곰의 굴 쉬움 · 스핑에게 보고 · 숲 방어구 세트 · 고등어에게 맑은 물 묻기 · 숲 필드보스(물감통 대장) · 이끼 샘 낚시 · 스핑에게 샘물 · 물약 만들기 · 엄마곰의 굴 보통
+  { lv: 30, need: 'j2', cat: 'blackcat', xp: [800, 2000, 200, 200, 3100, 200, 600, 100, 1000, 400, 2400], talk: { 2: { cat: 'blackcat', tell: 1 }, 3: { cat: 'scottish' }, 5: { cat: 'bengal', find: 1 } }, hunt: { 0: { neukdae: 5, saseum: 3 }, 8: { somgeum: 4, ureong: 4, mulpul: 3 } }, crew: { 7: ['swamp1', 'swamp2'] } }, // 11장 안개 너머의 물빛: 숲 늑대 사냥 · 늑대 우두머리 · 나비에게 보고 · 스코에게 수건 · 엄마곰의 굴 매우 어려움(안개 늪 열기) · 늪을 아는 고양이 찾기 · 안개 늪 · 늪 용병에게 두건 고양이 묻기 · 갈대 어귀 사냥 · 늪 풀 따기 · 왕악어의 연꽃 늪 쉬움
+  { lv: 35, cat: 'savannah', xp: [100, 800, 200, 900, 1400, 200, 1400, 200, 1000, 1300, 2500], talk: { 0: { cat: 'ragdoll' }, 2: { cat: 'siamese', find: 1 }, 5: { cat: 'savannah', tell: 1 }, 7: { cat: 'savannah', tell: 1 } }, hunt: { 3: { gamul: 5, waegari: 4 }, 8: { jangeo: 5, geobuk: 4 } } }, // 12장 사바가 흘린 조각: 랙돌에게 사과 · 꽃씨 심기 · 조각을 본 고양이 찾기 · 버들 웅덩이 사냥 · 왕두꺼비 · 사바에게 보고 · 왕악어의 연꽃 늪 보통 · 사바에게 보고 · 안개 수렁 사냥 · 늪 방어구 세트 · 왕악어의 연꽃 늪 어려움
+  { lv: 40, cat: 'korean', xp: [800, 200, 200, 200, 1600, 3300, 200, 5500], talk: { 1: { cat: 'persian' }, 2: { cat: 'munchkin' }, 6: { cat: 'korean', tell: 1 } }, hunt: { 4: { meok: 4, geomi: 4 } }, crew: { 3: ['vice'] } }, // 13장 지도 끄트머리: 마을 공사에 재료 내기 · 페르에게 금실 보이기 · 먼치킨에게 두건 손님 묻기 · 부단장 은비에게 발자국 묻기 · 먹물 길 사냥 · 늪 필드보스 · 코숏에게 보고 · 왕악어의 연꽃 늪 매우 어려움(사막 열기)
   // 14~16장 (2026-12-27): 모래바람 사막 (docs/사막_몬스터_설계.md). 장 몫은 다음 장까지의 35% 쯤 · 사냥 경험치가 이미 40% 로 줄어(grindRate) 레벨업 경험치 표는 올리지 않았다
   { lv: 42, cat: 'savannah', xp: [200, 900, 100, 900, 1300, 3400, 200, 200, 900, 4100], talk: { 0: { cat: 'american' }, 6: { cat: 'savannah', tell: 1 }, 7: { cat: 'black' } }, hunt: { 3: { yeou: 5, jeongal: 5 }, 8: { seonin: 5, ttat: 4 } }, crew: { 2: ['desert1', 'desert2'] } }, // 14장 모래 위의 돛대: 아숏에게 물통 받기 · 사막 들어가기 · 사막 용병에게 돛대 묻기 · 모래 언덕 어귀 사냥 · 묻힌 배 찾기 · 나침반 소라게 · 사바에게 보고 · 턱시도에게 발 그림 보이기 · 어귀 끝 사냥 · 모래시계 굴 쉬움
   { lv: 46, cat: 'american', xp: [100, 200, 1000, 1400, 100, 4200, 200, 1000, 5300], talk: { 0: { cat: 'cheese' }, 1: { cat: 'mainecoon' }, 6: { cat: 'american', tell: 1 } }, hunt: { 2: { domabaem: 5, sapo: 5 }, 7: { doksuri: 5, sanyang: 5 } }, crew: { 4: ['desert1', 'desert2'] } }, // 15장 아숏의 짧은 줄자: 치즈에게 긴 줄자 부탁하기 · 메인쿤에게 걸음 재기 배우기 · 골짜기 사냥 · 유적 오아시스 가기 · 사막 용병에게 걸리는 시간 묻기 · 줄자 모래지렁이 · 아숏에게 보고 · 골짜기 끝 사냥 · 모래시계 굴 매우 어려움
@@ -314,6 +315,8 @@ export const MAIN_QUEST = !DESERT_READY ? MAIN_ALL.slice(0, DESERT_CH) : MOUNT_R
 //   용병단: 8장 필드보스 앞(53)에 들판 용병 · 9장 숲 버섯 앞(57)에 숲 용병, 늪 풀 앞(63)에 늪 용병
 //   사막: 14장 어귀 사냥 앞(102)에 사막 용병, 골짜기 사냥 앞(106)에 턱시도 · 15장 맨 앞(108)에 치즈, 줄자 지렁이 앞(111)에 사막 용병 · 16장 숨은 것 찾기 앞(117)에 랙돌, 피라미드 앞 사냥 앞(121)에 용병단
 //   한 종류만 잡던 사냥(4·5·6·13장)과 8장 졸개는 종류를 늘렸다 (단계 수는 그대로라 옮길 것이 없다). 장마다 경험치 합은 그대로
+// 판 14 (2027-01-02): 깊은 숲 Lv20~30 · 안개 늪 Lv30~40 으로 레벨대를 나누며 9~13장을 다시 짬. 다섯 장의 단계 수 합(51)은 그대로라 14장부터는 안 움직인다
+//   MQ_14: 9~13장마다 [예전에 해 둔 단계 수] → 새 판에서 해 둔 단계 수. 장의 첫 자리는 첫 자리로, 하던 장 안에서만 옮긴다 (이미 한 일과 같은 단계는 지나간 것으로 · 새 보스·던전은 아직 안 한 것으로)
 const MQ_12_OLD = [7, 8, 2, 5, 3, 3, 3, 4, 5, 4, 3, 4, 4, 4, 3, 4];
 const MQ_12 = [[-1, 0, 1, -1, 2, 3, 4, 5, 6, -1], [0, 1, 2, 3, -1, -1, 4, 5, 6, -1, -1], [-1, -1, 0, -1, -1, 1], [0, 1, -1, 2, -1, -1, -1, 4], [0, -1, -1, -1], [0, -1, 1, -1, -1, 2], [0, 1, -1, 2], [0, 1, -1, -1, 2, -1, 3],
   [0, 1, 2, -1, -1, -1, 3, 4, -1], [-1, -1, 0, -1, 3, -1, 1, -1, 2], [-1, 0, -1, -1, 1, -1, 2], [-1, 0, -1, -1, 1, -1, -1, 2, -1, -1, 3], [0, -1, -1, 1, -1, 2, -1, 3],
@@ -330,8 +333,27 @@ function mqTo12(mq) {
   }
   return now;
 }
-export const MQ_VER = 13;
-export const MQ_INSERTS = [[2, 9, 14, 20, 24], [17], [9], [1, 1, 1, 1, 3, 22, 22], [8], [11, 20], (mq) => (mq >= 12 && mq <= 14 ? mq - 1 : mq), [11, 11, 11], [26, 30, 38, 40, 44], [45], [29, 36], mqTo12, [36, 40, 47, 48, 48, 53, 57, 63, 70, 80, 94, 97, 97, 102, 106, 108, 111, 117, 121]];
+const MQ_14 = [
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9], // 9장: 벵갈을 만났으면 메인쿤은 지나간 것으로
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], // 10장
+  [0, 1, 1, 3, 3, 3, 3, 4], // 11장: 새 필드보스(늑대 우두머리)부터 · 나비에게 보고했으면 스코부터
+  [0, 1, 2, 3, 4, 4, 4, 5, 7, 8, 9], // 12장: 왕두꺼비 앞이면 왕두꺼비부터
+  [0, 1, 2, 3, 3, 3, 3, 4, 5, 6, 7], // 13장: 부단장 은비부터
+];
+const MQ_14_NEW = [10, 11, 11, 11, 8];
+function mqTo14(mq) {
+  let old = 62, now = 62; // 9장의 첫 자리 (1~8장은 그대로)
+  for (const [k, list] of MQ_14.entries()) {
+    const did = mq - old;
+    if (did < 0) return mq;
+    if (did < list.length) return now + list[did];
+    old += list.length;
+    now += MQ_14_NEW[k];
+  }
+  return mq;
+}
+export const MQ_VER = 14;
+export const MQ_INSERTS = [[2, 9, 14, 20, 24], [17], [9], [1, 1, 1, 1, 3, 22, 22], [8], [11, 20], (mq) => (mq >= 12 && mq <= 14 ? mq - 1 : mq), [11, 11, 11], [26, 30, 38, 40, 44], [45], [29, 36], mqTo12, [36, 40, 47, 48, 48, 53, 57, 63, 70, 80, 94, 97, 97, 102, 106, 108, 111, 117, 121], mqTo14];
 // 예전 판(ver)의 mq → 지금 판의 mq: 끼워 넣은 자리가 이미 지나간 단계 앞이면 다 한 것으로 센다 (막 끝낸 장 끝에 들어간 단계는 이제 할 차례). 함수면 옮긴 판 (그 함수로 바꾼다)
 export const mqMigrate = (mq, ver = 0, to = MQ_VER) => { for (let v = ver; v < to; v++) { const t = MQ_INSERTS[v]; mq = typeof t === 'function' ? t(mq) : mq + t.filter((at) => at < mq).length; } return mq; };
 export const MAIN_STEPS = MAIN_QUEST.flatMap((c, ch) => c.xp.map((xp, i) => ({ ch, xp, lv: c.lv, need: c.need ?? '', talk: c.talk?.[i] ?? null, hunt: c.hunt?.[i] ?? null, crew: c.crew?.[i] ?? null })));
@@ -400,9 +422,8 @@ export const mainEndXp = (ch) => MAIN_QUEST[ch].xp.at(-1);
 export const mainTalked = (mq) => { const ch = mainChDone(mq); return 2 * ch + (ch < MAIN_QUEST.length && mq > mainFirst(ch) ? 1 : 0); };
 // 레벨업 경험치: 기본은 레벨 × 100 (xpBase, 2026-12-05 200 → 100: 학생들이 두 수업에 Lv2~4 에 머물러 전직(Lv10)이 너무 멀었다)
 // 깊은 숲·안개 늪 구간 (2026-12-20): Lv20 부터 조금씩 늘어 Lv24 부터는 2배 (XP_DEEP)
-//   숲과 늪은 같은 레벨 구역이 셋씩 나란히 있는데 (어귀 Lv20~26 · 골짜기/웅덩이 26~33 · 숲속/수렁 33~40), 예전에는 한 레벨이 같은 레벨 몬스터 7~15마리라
-//   숲 한 구역만 돌아도 다음 구역 레벨이 되어 늪(또는 숲)을 건너뛰었다. 이제 레벨당 14~29마리 · Lv20→40 사냥 약 206 → 380마리:
-//   한 구역 레벨대 안에 숲과 늪 같은 단계 구역을 한 번씩 다 돌 만큼. 몬스터·던전·생활 경험치는 그대로 (일일 퀘스트는 레벨업 경험치의 몫이라 함께 커짐)
+//   예전에는 한 레벨이 같은 레벨 몬스터 7~15마리라 한 구역을 다 보기 전에 다음 구역 레벨이 되었다.
+//   2027-01-02 숲(Lv20~30)과 늪(Lv30~40)의 레벨대를 나누고 몬스터 경험치를 다시 맞춰, 레벨당 16~21마리 · Lv20→40 사냥 약 380마리 (구역마다 3~4레벨). 몬스터·던전·생활 경험치는 그대로 (일일 퀘스트는 레벨업 경험치의 몫이라 함께 커짐)
 export const xpBase = (lv) => lv * 100;
 export const XP_DEEP = { from: 20, to: 24, mul: 2 };
 const xpMul = (lv) => 1 + (XP_DEEP.mul - 1) * Math.min(1, Math.max(0, (lv - XP_DEEP.from) / (XP_DEEP.to - XP_DEEP.from)));
@@ -601,9 +622,14 @@ export function elemMult(atk = 'neutral', def = 'neutral', def2 = null) {
   return one(def) * (def2 ? one(def2) : 1);
 }
 // el: 몬스터 속성 (생김새에 맞춰) · el2: 둘째 속성 (없으면 이중 속성이 아님). 마법사 2차 직업은 속성을 못 바꾸므로 불·얼음·전기가 반의 반이 되는 짝은 쓰지 않는다 (world.check.js)
-// DEEP_GROW: 숲·늪 가장 깊은 구역(반딧불 숲속·안개 수렁) 몬스터의 성장 비율 (MONSTERS 의 grow). 기본 체력이 커서 MON_GROW 그대로면 기본 레벨(33~35)보다
-//   다섯 레벨만 올라도 체력이 학생 공격력보다 훨씬 빨리 붙어, Lv37~40 은 한 마리에 15~18대가 들었다 (다른 곳은 9~13대). 체력(+16% → +4%)·방어력·경험치를 덜 붙여 Lv33~40 모두 11~12대 · 레벨당 8~10마리로 (2026-12-13)
-export const DEEP_GROW = { hp: 0.04, def: 0.3, xp: 0.1 };
+// FOREST_GROW · SWAMP_GROW: 깊은 숲(Lv20~30)·안개 늪(Lv30~40) 몬스터의 성장 비율 (MONSTERS 의 grow). 기본 레벨 값이 이미 커서 MON_GROW 그대로면 몇 레벨만 올라도 학생 공격력보다 훨씬 빨리 단단해진다
+//   두 곳을 레벨로 이어 붙이면서(2027-01-02) Lv20 → Lv40 이 한 줄로 이어지게 맞췄다: 체력 430 → 790 · 공격 95 → 270 · 경험치 165 → 480 쯤 (종류마다 조금씩 다름). 레벨당 17~18마리
+//   던전처럼 기본 레벨보다 낮게 나올 때도 이 비율로 약해진다
+export const FOREST_GROW = { hp: 0.035, atk: 0.055, def: 0.35, xp: 0.07 };
+export const SWAMP_GROW = { hp: 0.028, atk: 0.055, def: 0.35, xp: 0.045 };
+// 던전 보스: 난이도마다 레벨이 3~4씩 오른다 (엄마곰 Lv25 → 35 · 왕악어 Lv35 → 45)
+export const BEAR_GROW = { hp: 0.11, atk: 0.085, def: 0.4, xp: 0.16 };
+export const CROC_GROW = { hp: 0.063, atk: 0.052, def: 0.4, xp: 0.07 };
 // DESERT_GROW: 사막(Lv40~50) 몬스터. 학생 공격력·체력은 이 구간에 레벨마다 2~3%만 오르므로 공격력도 13% 대신 3%씩 (docs/사막_몬스터_설계.md 1장)
 export const DESERT_GROW = { hp: 0.04, atk: 0.03, def: 0.3, xp: 0.05 };
 // MOUNT_GROW: 설산(Lv50~60) 몬스터. 학생 공격력·체력이 이 구간에 레벨마다 1.6%쯤만 오르므로 공격력은 2.3%씩 (docs/설산_사냥터_설계.md 3장)
@@ -621,30 +647,30 @@ export const MONSTERS = {
   chul: { name: '철필통대장', lv: 15, hp: 990, atk: 64, def: 10, eva: 0, crit: 0.1, xp: 540, el: 'ground', el2: 'neutral' }, // 2026-12-31 체력 900 → 990 · 공격 60 → 64 · 경험치 450 → 540 (필드보스 모두: 같은 레벨 일반 몬스터보다 아프게 · 체력을 늘린 만큼 경험치는 더 후하게) // 2026-12-13 체력 520 → 900 · 경험치 300 → 450: 메인 퀘스트 8장 '들판의 왕'인데 Lv20 학생 혼자 21대면 쓰러져, 숲 필드보스(같은 레벨 학생 혼자 45~57대)에 가깝게 (같은 레벨 던전 보스 애기곰보다는 무르게) // 필드보스 (들판 북서쪽 끝 FIELD_BOSS 자리에 Lv20 으로): 크고 단단, 피하지는 못함
   aegom: { name: '애기곰', lv: 10, hp: 900, atk: 52, def: 6, eva: 0.03, crit: 0.1, xp: 220, el: 'neutral', elecRes: 0.6 }, // 들판 던전 '애기곰의 숲길' 보스 (난이도마다 Lv10·15·20·25): 철필통대장보다 체력이 훨씬 많음
   haak: { name: '하악냥', lv: 4, hp: 125, atk: 36, def: 3, eva: 0.15, crit: 0.15, xp: 40, el: 'fire' }, // 고양이: 가장 날쌔고 할퀴기가 매서움
-  // 깊은 숲 (Lv20~40, shared/forest.js FOREST_MOBS): 기본 레벨이 높아 들판 몬스터를 같은 레벨로 올린 것과 비슷한 세기
-  dotori: { name: '도토리 다람쥐', lv: 20, hp: 360, atk: 95, def: 10, eva: 0.15, crit: 0.1, xp: 150, el: 'grass' }, // 숲 어귀: 작고 날쌤, 도토리를 던짐
-  gosum: { name: '가시 고슴도치', lv: 21, hp: 480, atk: 90, def: 18, eva: 0.02, crit: 0.05, xp: 170, el: 'ground' }, // 숲 어귀: 단단하고 몸을 말면 더 단단
-  beoseot: { name: '버섯 지우개', lv: 22, hp: 440, atk: 100, def: 12, eva: 0.05, crit: 0.08, xp: 175, el: 'grass' }, // 숲 어귀: 통통 튀며 포자를 뿌림
-  ikki: { name: '이끼 나무자', lv: 26, hp: 560, atk: 120, def: 16, eva: 0.03, crit: 0.1, xp: 220, el: 'grass' }, // 이끼 골짜기: 이끼 낀 나무 자, 몸째 휘둘러 내리침
-  gaeguri: { name: '개굴이', lv: 27, hp: 500, atk: 125, def: 12, eva: 0.12, crit: 0.08, xp: 225, el: 'water' }, // 이끼 골짜기: 개구리, 폴짝 뛰어 덮침
-  bueong: { name: '부엉이', lv: 28, hp: 480, atk: 135, def: 10, eva: 0.15, crit: 0.15, xp: 230, el: 'neutral', el2: 'dark' }, // 이끼 골짜기: 퍼덕 날아올라 내리꽂기, 치명타가 잦음
-  bandi: { name: '반딧불이', lv: 33, hp: 560, atk: 150, def: 14, eva: 0.18, crit: 0.1, xp: 290, el: 'electric', el2: 'light', grow: DEEP_GROW }, // 반딧불 숲속: 가장 잘 피함, 찌릿
-  saseum: { name: '큰 사슴벌레', lv: 34, hp: 820, atk: 150, def: 26, eva: 0, crit: 0.08, xp: 320, el: 'neutral', el2: 'dark', elecRes: 0.6, grow: DEEP_GROW }, // 반딧불 숲속: 가장 단단함, 집게로 집어 던짐
-  neukdae: { name: '숲 늑대', lv: 35, hp: 700, atk: 170, def: 18, eva: 0.1, crit: 0.15, xp: 320, el: 'neutral', grow: DEEP_GROW }, // 반딧불 숲속: 둘이 함께 다님, 가장 아프게 물음
+  // 깊은 숲 (Lv20~30, shared/forest.js FOREST_MOBS): 기본 레벨이 높아 들판 몬스터를 같은 레벨로 올린 것과 비슷한 세기
+  dotori: { name: '도토리 다람쥐', lv: 20, hp: 360, atk: 95, def: 9, eva: 0.15, crit: 0.1, xp: 150, el: 'grass', grow: FOREST_GROW }, // 숲 어귀: 작고 날쌤, 도토리를 던짐
+  gosum: { name: '가시 고슴도치', lv: 21, hp: 500, atk: 95, def: 17, eva: 0.02, crit: 0.05, xp: 185, el: 'ground', grow: FOREST_GROW }, // 숲 어귀: 단단하고 몸을 말면 더 단단
+  beoseot: { name: '버섯 지우개', lv: 22, hp: 480, atk: 110, def: 12, eva: 0.05, crit: 0.08, xp: 210, el: 'grass', grow: FOREST_GROW }, // 숲 어귀: 통통 튀며 포자를 뿌림
+  ikki: { name: '이끼 나무자', lv: 23, hp: 550, atk: 115, def: 17, eva: 0.03, crit: 0.1, xp: 210, el: 'grass', grow: FOREST_GROW }, // 이끼 골짜기: 이끼 낀 나무 자, 몸째 휘둘러 내리침
+  gaeguri: { name: '개굴이', lv: 24, hp: 500, atk: 120, def: 13, eva: 0.12, crit: 0.08, xp: 230, el: 'water', grow: FOREST_GROW }, // 이끼 골짜기: 개구리, 폴짝 뛰어 덮침
+  bueong: { name: '부엉이', lv: 25, hp: 490, atk: 130, def: 11, eva: 0.15, crit: 0.15, xp: 250, el: 'neutral', el2: 'dark', grow: FOREST_GROW }, // 이끼 골짜기: 퍼덕 날아올라 내리꽂기, 치명타가 잦음
+  bandi: { name: '반딧불이', lv: 27, hp: 500, atk: 140, def: 12, eva: 0.18, crit: 0.1, xp: 270, el: 'electric', el2: 'light', grow: FOREST_GROW }, // 반딧불 숲속: 가장 잘 피함, 찌릿
+  saseum: { name: '큰 사슴벌레', lv: 28, hp: 740, atk: 145, def: 22, eva: 0, crit: 0.08, xp: 315, el: 'neutral', el2: 'dark', elecRes: 0.6, grow: FOREST_GROW }, // 반딧불 숲속: 가장 단단함, 집게로 집어 던짐
+  neukdae: { name: '숲 늑대', lv: 29, hp: 640, atk: 165, def: 16, eva: 0.1, crit: 0.15, xp: 320, el: 'neutral', grow: FOREST_GROW }, // 반딧불 숲속: 둘이 함께 다님, 가장 아프게 물음
   // 필드보스 (숲 FOREST_BOSSES · 늪 SWAMP_BOSSES · 사막 DESERT_BOSSES): 여럿이 함께 잡는 세기. 같은 레벨 일반 몬스터보다 체력 4.6~6.6배 · 보통 공격 1.1배 · 경험치 7.5~9배 (2026-12-31: 체력 약 1.3배 · 공격 약 1.3배 · 경험치 약 2배로 올림. 체력 한 칸에 일반 몬스터의 1.4~1.6배 경험치)
-  // 안개 늪 (Lv20~40, shared/swamp.js SWAMP_MOBS): 깊은 숲의 같은 자리 몬스터와 같은 세기, 물이 많아 전기 공격이 유리
-  somgeum: { name: '소금쟁이', lv: 20, hp: 360, atk: 95, def: 10, eva: 0.15, crit: 0.1, xp: 150, el: 'water', el2: 'light' }, // 갈대 어귀: 물 위를 쭉 미끄러짐, 가장 날쌤
-  ureong: { name: '우렁이', lv: 21, hp: 480, atk: 90, def: 18, eva: 0.02, crit: 0.05, xp: 170, el: 'ground' }, // 갈대 어귀: 단단하고 껍데기에 쏙 숨음
-  akeo: { name: '왕악어', lv: 25, hp: 2400, atk: 135, def: 18, eva: 0.03, crit: 0.12, xp: 950, el: 'dragon' }, // 안개 늪 던전 '왕악어의 연꽃 늪' 보스 (난이도마다 Lv25·30·35·40): 연꽃 왕관을 쓴 악어, 데굴데굴 굴러 돌진. 2026-12-13 체력 3300 → 2400: 기본 레벨이 엄마곰보다 5 낮아 같은 Lv30 에서 엄마곰(4300)보다 40% 단단했다 (메인 퀘스트 10장에 둘이 함께 나옴)
-  dukkeobi: { name: '왕두꺼비', lv: 30, hp: 3500, atk: 190, def: 22, eva: 0, crit: 0.1, xp: 2700, el: 'ground' }, // 버들 웅덩이 남쪽 연잎 못의 필드보스 (shared/swamp.js SWAMP_TOAD): 물감통 대장과 같은 세기, 혀로 끌어당기고 귀샘 독으로 중독 (풀에 약함)
-  manyeon: { name: '늪지기 만년필', lv: 40, hp: 5000, atk: 300, def: 24, eva: 0.05, crit: 0.15, xp: 4000, el: 'water', el2: 'dark' }, // 안개 늪 서쪽 끝 잉크 웅덩이의 필드보스 (shared/swamp.js SWAMP_BOSS): 늑대 우두머리와 같은 세기, 전기에 약함
-  gamul: { name: '가물치', lv: 26, hp: 560, atk: 120, def: 16, eva: 0.03, crit: 0.1, xp: 220, el: 'water', el2: 'dark' }, // 버들 웅덩이: 진흙 속에 숨었다가 튀어 올라 덮침
-  waegari: { name: '왜가리', lv: 27, hp: 500, atk: 125, def: 12, eva: 0.12, crit: 0.15, xp: 225, el: 'neutral' }, // 버들 웅덩이: 긴 부리로 멀리 콕, 치명타가 잦음
-  meok: { name: '먹물 벼루', lv: 28, hp: 480, atk: 135, def: 10, eva: 0.08, crit: 0.08, xp: 230, el: 'water', el2: 'dark' }, // 버들 웅덩이: 벼루(학용품)에서 먹물을 쏨
-  jangeo: { name: '찌릿 장어', lv: 33, hp: 560, atk: 150, def: 14, eva: 0.18, crit: 0.1, xp: 290, el: 'electric', grow: DEEP_GROW }, // 안개 수렁: 가장 잘 피함, 찌릿
-  geobuk: { name: '바위 거북', lv: 34, hp: 820, atk: 150, def: 26, eva: 0, crit: 0.08, xp: 320, el: 'ground', grow: DEEP_GROW }, // 안개 수렁: 가장 단단함, 바위인 척하다 기습
-  geomi: { name: '테이프 거미', lv: 35, hp: 700, atk: 170, def: 18, eva: 0.1, crit: 0.15, xp: 320, el: 'neutral', grow: DEEP_GROW }, // 안개 수렁: 투명 테이프(학용품) 거미, 둘이 함께 다님
-  mulpul: { name: '물풀이', lv: 22, hp: 440, atk: 100, def: 12, eva: 0.05, crit: 0.08, xp: 175, el: 'grass' }, // 갈대 어귀: 물풀 통이자 물풀, 끈적 풀을 찍 쏨
+  // 안개 늪 (Lv30~40, shared/swamp.js SWAMP_MOBS): 깊은 숲에 이어지는 세기, 물이 많아 전기 공격이 유리
+  somgeum: { name: '소금쟁이', lv: 30, hp: 540, atk: 165, def: 13, eva: 0.15, crit: 0.1, xp: 310, el: 'water', el2: 'light', grow: SWAMP_GROW }, // 갈대 어귀: 물 위를 쭉 미끄러짐, 가장 날쌤
+  ureong: { name: '우렁이', lv: 31, hp: 720, atk: 165, def: 22, eva: 0.02, crit: 0.05, xp: 355, el: 'ground', grow: SWAMP_GROW }, // 갈대 어귀: 단단하고 껍데기에 쏙 숨음
+  akeo: { name: '왕악어', lv: 35, hp: 6000, atk: 260, def: 24, eva: 0.03, crit: 0.12, xp: 2300, el: 'dragon', grow: CROC_GROW }, // 안개 늪 던전 '왕악어의 연꽃 늪' 보스 (난이도마다 Lv35·38·41·45): 연꽃 왕관을 쓴 악어, 데굴데굴 굴러 돌진. 매우 어려움은 모래시계 굴 쉬움(개미귀신 Lv45)과 비슷한 세기
+  dukkeobi: { name: '왕두꺼비', lv: 35, hp: 4300, atk: 240, def: 23, eva: 0, crit: 0.1, xp: 3400, el: 'ground' }, // 버들 웅덩이 남쪽 연잎 못의 필드보스 (shared/swamp.js SWAMP_TOAD): 숲 늑대 우두머리보다 조금 세다, 혀로 끌어당기고 귀샘 독으로 중독 (풀에 약함)
+  manyeon: { name: '늪지기 만년필', lv: 40, hp: 5000, atk: 300, def: 24, eva: 0.05, crit: 0.15, xp: 4000, el: 'water', el2: 'dark' }, // 안개 늪 서쪽 끝 잉크 웅덩이의 필드보스 (shared/swamp.js SWAMP_BOSS): 늪에서 가장 센 필드보스, 전기에 약함
+  gamul: { name: '가물치', lv: 33, hp: 720, atk: 185, def: 20, eva: 0.03, crit: 0.1, xp: 365, el: 'water', el2: 'dark', grow: SWAMP_GROW }, // 버들 웅덩이: 진흙 속에 숨었다가 튀어 올라 덮침
+  waegari: { name: '왜가리', lv: 34, hp: 670, atk: 200, def: 16, eva: 0.12, crit: 0.15, xp: 385, el: 'neutral', grow: SWAMP_GROW }, // 버들 웅덩이: 긴 부리로 멀리 콕, 치명타가 잦음
+  meok: { name: '먹물 벼루', lv: 35, hp: 650, atk: 215, def: 13, eva: 0.08, crit: 0.08, xp: 405, el: 'water', el2: 'dark', grow: SWAMP_GROW }, // 버들 웅덩이: 벼루(학용품)에서 먹물을 쏨
+  jangeo: { name: '찌릿 장어', lv: 37, hp: 640, atk: 230, def: 14, eva: 0.18, crit: 0.1, xp: 420, el: 'electric', grow: SWAMP_GROW }, // 안개 수렁: 가장 잘 피함, 찌릿
+  geobuk: { name: '바위 거북', lv: 38, hp: 930, atk: 240, def: 26, eva: 0, crit: 0.08, xp: 465, el: 'ground', grow: SWAMP_GROW }, // 안개 수렁: 가장 단단함, 바위인 척하다 기습
+  geomi: { name: '테이프 거미', lv: 39, hp: 800, atk: 275, def: 19, eva: 0.1, crit: 0.15, xp: 480, el: 'neutral', grow: SWAMP_GROW }, // 안개 수렁: 투명 테이프(학용품) 거미, 둘이 함께 다님
+  mulpul: { name: '물풀이', lv: 32, hp: 670, atk: 185, def: 15, eva: 0.05, crit: 0.08, xp: 370, el: 'grass', grow: SWAMP_GROW }, // 갈대 어귀: 물풀 통이자 물풀, 끈적 풀을 찍 쏨
   // 모래바람 사막 (Lv40~50, shared/desert.js DESERT_MOBS · docs/사막_몬스터_설계.md 1장)
   yeou: { name: '사막여우', lv: 40, hp: 720, atk: 275, def: 16, eva: 0.15, crit: 0.1, xp: 480, el: 'neutral', grow: DESERT_GROW }, // 모래 언덕 어귀: 귀가 몸만 함, 모래를 뿌려 눈을 가림
   jeongal: { name: '컴퍼스 전갈', lv: 41, hp: 1020, atk: 265, def: 28, eva: 0.02, crit: 0.1, xp: 520, el: 'ground', el2: 'dark', grow: DESERT_GROW }, // 어귀: 가장 단단함, 꼬리 컴퍼스(학용품)로 동그라미를 그음
@@ -682,10 +708,10 @@ export const MONSTERS = {
   yeonyong: { name: '연 꼬리 용', lv: 59, hp: 14000, atk: 560, def: 30, eva: 0.03, crit: 0.12, xp: 5800, el: 'dragon', grow: DESERT_BOSS_GROW }, // 바람 끝 둥지 보스 (shared/dungeon.js DUNGEONS[6]): 방패연 얼굴에 긴 종이 꼬리, 줄이 끊어져 꼭대기까지 떠밀려 온 연
   oncheon: { name: '온천지기 원숭이', lv: 55, hp: 12500, atk: 500, def: 28, eva: 0, crit: 0.1, xp: 4800, el: 'fire', grow: DESERT_BOSS_GROW }, // 김 서린 온천 굴 보스 (shared/dungeon.js DUNGEONS[5]): 탕 한가운데 앉아 온도를 지키는 원숭이
   parao: { name: '파라오 고양이', lv: 49, hp: 11000, atk: 460, def: 26, eva: 0.03, crit: 0.12, xp: 4600, el: 'fire', grow: DESERT_BOSS_GROW }, // 모래 피라미드 보스 (shared/dungeon.js DUNGEONS[4]): 손님을 시험하는 고양이 왕. 한낮의 해를 부름
-  mulgam: { name: '물감통 대장', lv: 30, hp: 3500, atk: 190, def: 20, eva: 0, crit: 0.1, xp: 2700, el: 'water' }, // 이끼 골짜기 끝 웅덩이: 물감을 뿌려 느리게 하고 웅덩이를 남김 (전기에 약함)
-  udu: { name: '늑대 우두머리', lv: 40, hp: 5000, atk: 300, def: 24, eva: 0.05, crit: 0.15, xp: 4000, el: 'neutral', el2: 'dark' }, // 가장 깊은 공터: 숲에서 가장 센 필드보스, 일직선으로 달려들어 물고 늑대를 부름
+  mulgam: { name: '물감통 대장', lv: 25, hp: 2700, atk: 150, def: 18, eva: 0, crit: 0.1, xp: 1900, el: 'water' }, // 이끼 골짜기 끝 웅덩이: 물감을 뿌려 느리게 하고 웅덩이를 남김 (전기에 약함)
+  udu: { name: '늑대 우두머리', lv: 30, hp: 3600, atk: 190, def: 22, eva: 0.05, crit: 0.15, xp: 2800, el: 'neutral', el2: 'dark' }, // 가장 깊은 공터: 숲에서 가장 센 필드보스, 일직선으로 달려들어 물고 늑대를 부름
   daram: { name: '대왕 다람쥐', lv: 25, hp: 3300, atk: 135, def: 16, eva: 0.05, crit: 0.12, xp: 950, el: 'grass', el2: 'neutral' }, // 옛 깊은 숲 던전 '도토리 굴' 보스 (던전은 없앰 · 몸·싸움 코드와 황금 도토리 부산물 이름표로 남김): 볼이 빵빵한 큰 다람쥐, 도토리 더미에 숨는다
-  eomgom: { name: '엄마곰', lv: 30, hp: 4300, atk: 175, def: 20, eva: 0.02, crit: 0.1, xp: 1300, el: 'neutral', elecRes: 0.6 }, // 깊은 숲 던전 '엄마곰의 굴' 보스 (난이도마다 Lv30·35·40·45): 애기곰보다 크고 느리지만 한 대가 아픔
+  eomgom: { name: '엄마곰', lv: 25, hp: 3300, atk: 145, def: 18, eva: 0.02, crit: 0.1, xp: 1100, el: 'neutral', elecRes: 0.6, grow: BEAR_GROW }, // 깊은 숲 던전 '엄마곰의 굴' 보스 (난이도마다 Lv25·28·31·35): 애기곰보다 크고 느리지만 한 대가 아픔
 };
 // 레벨이 다른 몬스터: 위 값은 그 종류의 기본 레벨(lv) 값이고, 레벨이 그보다 1 높을 때마다
 //   체력 +16% · 공격력 +13% · 방어력 +0.6 · 경험치 +20% (기본 값에 더해 감, 회피·치명타는 그대로)
@@ -1184,88 +1210,88 @@ export const ACTIVE_QUEST = { lv: 20, steps: [
 export const activeStep = (aq) => (aq >= ACTIVE_QUEST.steps[0].n ? 2 : 1);
 // Lv 35 2차 직업 액티브 스킬 퀘스트: 2차 전직한 뒤 Lv 35 가 되면 열리고 두 단계를 차례로 깨면 배운다
 //   단계 꼴과 세는 법은 2차 전직 단계(JOB2.steps)와 같다: 숲·늪 몬스터만, Player.js(단계)·jn(쌓은 양)을 이어 쓴다 (server/job2.js job2Step)
-//   1단계: 그 스킬다운 솜씨 (2차 전직 1단계보다 많이) · 2단계: 숲·늪 가장 깊은 곳 몬스터(Lv 33~40). 이야기는 client/src/skill-tales.js
-const DEEP = '숲 반딧불 숲속과 늪 안개 수렁에 있어요';
+//   1단계: 그 스킬다운 솜씨 (2차 전직 1단계보다 많이) · 2단계: 안개 늪 안쪽 몬스터(Lv 33~40. 사냥개 부르기만 숲 늑대도 함께). 이야기는 client/src/skill-tales.js
+const DEEP = '안개 늪 안쪽(버들 웅덩이·안개 수렁)에 있어요';
 export const JOB2_QUESTS = {
   knightStance: { steps: [
     { by: 'tank', n: 40, what: '맨 앞 지키기: 숲·늪 몬스터에게 가장 많이 맞으며 버티기 40번', tip: '친구보다 앞에 서서 공격을 받아 내요. 혼자 잡아도 한 대는 맞아야 쌓여요' },
-    { by: 'kinds', kinds: ['neukdae', 'geobuk'], n: 30, what: '길 막아서기: 숲 늑대(숲)·바위 거북(늪) 30마리', tip: DEEP }] },
+    { by: 'kinds', kinds: ['geomi', 'geobuk'], n: 30, what: '길 막아서기: 테이프 거미·바위 거북 30마리', tip: DEEP }] },
   twinFlurry: { steps: [
-    { by: 'chain', n: 20, gap: 8, what: '끊기지 않는 두 칼: 숲·늪 몬스터를 8초 안에 이어서 20마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요. 몬스터가 많은 숲 어귀·갈대 어귀가 좋아요' },
-    { by: 'kinds', kinds: ['neukdae', 'geomi'], n: 30, what: '둘에게는 둘로: 숲 늑대(숲)·테이프 거미(늪) 30마리', tip: DEEP }] },
+    { by: 'chain', n: 20, gap: 8, what: '끊기지 않는 두 칼: 숲·늪 몬스터를 8초 안에 이어서 20마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요. 몬스터가 많은 늪 버들 웅덩이가 좋아요' },
+    { by: 'kinds', kinds: ['jangeo', 'geomi'], n: 30, what: '둘에게는 둘로: 찌릿 장어·테이프 거미 30마리', tip: DEEP }] },
   greatSpin: { steps: [
     { by: 'multi', n: 25, min: 3, what: '크게 휘젓기: 한 번 휘둘러 숲·늪 몬스터 셋 이상 맞히기 25번', tip: '몬스터가 모인 곳에서 휘둘러요' },
-    { by: 'kinds', kinds: ['saseum', 'geomi'], n: 30, what: '멈추지 않기: 큰 사슴벌레(숲)·테이프 거미(늪) 30마리', tip: DEEP }] },
+    { by: 'kinds', kinds: ['geobuk', 'geomi'], n: 30, what: '멈추지 않기: 바위 거북·테이프 거미 30마리', tip: DEEP }] },
   sureShot: { steps: [
     { by: 'far', n: 35, min: 15, what: '화살 믿기: 15m보다 멀리서 숲·늪 몬스터 마무리하기 35번', tip: '마지막 한 대를 멀리서 쏴요' },
-    { by: 'kinds', kinds: ['bandi', 'jangeo'], n: 30, what: '피하는 놈 맞히기: 반딧불이(숲)·찌릿 장어(늪) 30마리', tip: DEEP }] },
+    { by: 'kinds', kinds: ['waegari', 'jangeo'], n: 30, what: '피하는 놈 맞히기: 왜가리·찌릿 장어 30마리', tip: DEEP }] },
   buckshot: { steps: [
     { by: 'near', n: 35, max: 5, what: '한 발 더 가까이: 5m 안에서 숲·늪 몬스터 마무리하기 35번', tip: '마지막 한 대를 가까이 붙어서 쏴요' },
-    { by: 'kinds', kinds: ['saseum', 'geobuk'], n: 30, what: '단단한 등 뚫기: 큰 사슴벌레(숲)·바위 거북(늪) 30마리', tip: DEEP }] },
+    { by: 'kinds', kinds: ['gamul', 'geobuk'], n: 30, what: '단단한 등 뚫기: 가물치·바위 거북 30마리', tip: DEEP }] },
   dogCall: { steps: [
     { by: 'chain', n: 12, gap: 10, what: '발맞춰 달리기: 숲·늪 몬스터를 10초 안에 이어서 12마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요. 사냥개와 함께 몬스터가 많은 어귀에서 해 봐요' },
-    { by: 'kinds', kinds: ['neukdae', 'geomi'], n: 30, what: '늑대 소리 듣기: 숲 늑대(숲)·테이프 거미(늪) 30마리', tip: DEEP }] },
+    { by: 'kinds', kinds: ['neukdae', 'geomi'], n: 30, what: '늑대 소리 듣기: 숲 늑대·테이프 거미 30마리', tip: '숲 늑대는 깊은 숲 반딧불 숲속에, 테이프 거미는 안개 늪 안개 수렁에 있어요' }] },
   fireNova: { steps: [
     { by: 'near', n: 30, max: 5, what: '불 품기: 5m 안에서 숲·늪 몬스터 마무리하기 30번', tip: '가까이 올 때까지 기다렸다가 쏴요' },
-    { by: 'kinds', kinds: ['saseum', 'geomi'], n: 30, what: '불씨 지키기: 큰 사슴벌레(숲)·테이프 거미(늪) 30마리', tip: DEEP }] },
+    { by: 'kinds', kinds: ['geobuk', 'geomi'], n: 30, what: '불씨 지키기: 바위 거북·테이프 거미 30마리', tip: DEEP }] },
   iceStorm: { steps: [
     { by: 'clean', n: 35, what: '아무도 못 들어오게: 한 대도 안 맞고 숲·늪 몬스터 잡기 35번', tip: '얼리고 물러나며 싸워요' },
-    { by: 'kinds', kinds: ['neukdae', 'jangeo'], n: 30, what: '빠른 놈 얼리기: 숲 늑대(숲)·찌릿 장어(늪) 30마리', tip: DEEP }] },
+    { by: 'kinds', kinds: ['waegari', 'jangeo'], n: 30, what: '빠른 놈 얼리기: 왜가리·찌릿 장어 30마리', tip: DEEP }] },
   discharge: { steps: [
-    { by: 'chain', n: 20, gap: 8, what: '전기 쌓기: 숲·늪 몬스터를 8초 안에 이어서 20마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요. 몬스터가 많은 숲 어귀·갈대 어귀가 좋아요' },
-    { by: 'kinds', kinds: ['bandi', 'jangeo'], n: 30, what: '전기 나눠 받기: 반딧불이(숲)·찌릿 장어(늪) 30마리', tip: DEEP }] },
+    { by: 'chain', n: 20, gap: 8, what: '전기 쌓기: 숲·늪 몬스터를 8초 안에 이어서 20마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요. 몬스터가 많은 늪 버들 웅덩이가 좋아요' },
+    { by: 'kinds', kinds: ['meok', 'jangeo'], n: 30, what: '전기 나눠 받기: 먹물 벼루·찌릿 장어 30마리', tip: DEEP }] },
   haste: { steps: [
-    { by: 'chain', n: 25, gap: 6, what: '멈추지 않는 발: 숲·늪 몬스터를 6초 안에 이어서 25마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요. 몬스터가 많은 숲 어귀·갈대 어귀가 좋아요' },
-    { by: 'kinds', kinds: ['neukdae', 'jangeo'], n: 30, what: '누가 더 빠른가: 숲 늑대(숲)·찌릿 장어(늪) 30마리', tip: DEEP }] },
+    { by: 'chain', n: 25, gap: 6, what: '멈추지 않는 발: 숲·늪 몬스터를 6초 안에 이어서 25마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요. 몬스터가 많은 늪 버들 웅덩이가 좋아요' },
+    { by: 'kinds', kinds: ['waegari', 'jangeo'], n: 30, what: '누가 더 빠른가: 왜가리·찌릿 장어 30마리', tip: DEEP }] },
   starStorm: { steps: [
     { by: 'nohit', n: 20, what: '쏟지 않기: 한 대도 안 맞고 숲·늪 몬스터 20마리 연달아 잡기', tip: '맞으면 처음부터예요. 구르기로 피하면 괜찮아요' },
-    { by: 'kinds', kinds: ['bandi', 'jangeo'], n: 30, what: '반짝이는 놈 잡기: 반딧불이(숲)·찌릿 장어(늪) 30마리', tip: DEEP }] },
+    { by: 'kinds', kinds: ['meok', 'jangeo'], n: 30, what: '반짝이는 놈 잡기: 먹물 벼루·찌릿 장어 30마리', tip: DEEP }] },
   execute: { steps: [
     { by: 'quiet', n: 30, sec: 5, what: '말없이 끝내기: 안 맞고 5초 안에 숲·늪 몬스터 잡기 30번', tip: '첫 대를 맞힌 뒤 5초 안에 끝내요' },
-    { by: 'kinds', kinds: ['bandi', 'geomi'], n: 30, what: '눈빛 읽기: 반딧불이(숲)·테이프 거미(늪) 30마리', tip: DEEP }] },
+    { by: 'kinds', kinds: ['meok', 'geomi'], n: 30, what: '눈빛 읽기: 먹물 벼루·테이프 거미 30마리', tip: DEEP }] },
   protect: { steps: [
     { by: 'heal', n: 8000, friend: 2, what: '아픈 곳 알기: 숲·늪에서 회복 스킬로 체력 8000 회복시키기', tip: '친구를 낫게 하면 두 배로 쌓여요. 다쳤을 때 써야 세요' },
-    { by: 'kinds', kinds: ['neukdae', 'geomi'], n: 25, what: '앞길 치워 주기: 숲 늑대(숲)·테이프 거미(늪) 25마리', tip: DEEP }] },
+    { by: 'kinds', kinds: ['waegari', 'geomi'], n: 25, what: '앞길 치워 주기: 왜가리·테이프 거미 25마리', tip: DEEP }] },
   swiftSong: { steps: [
     { by: 'cheer', n: 60, what: '발소리 듣기: 내 축복을 받고 숲·늪 몬스터 60마리 잡기', tip: '나도 친구도 세요. 축복을 받은 여럿이 함께 잡으면 사람 수만큼 쌓여요' },
-    { by: 'kinds', kinds: ['neukdae', 'jangeo'], n: 25, what: '빠른 박자 찾기: 숲 늑대(숲)·찌릿 장어(늪) 25마리', tip: DEEP }] },
+    { by: 'kinds', kinds: ['waegari', 'jangeo'], n: 25, what: '빠른 박자 찾기: 왜가리·찌릿 장어 25마리', tip: DEEP }] },
   maceRush: { steps: [
     { by: 'brawl', n: 40, what: '한 걸음 더: 숲·늪 몬스터에게 맞으면서 내가 가장 많이 때려 쓰러뜨리기 40번', tip: '한 대는 맞아야 세요. 때리면 체력이 차니 물러서지 말아요' },
-    { by: 'kinds', kinds: ['saseum', 'geobuk'], n: 30, what: '문 두드리기: 큰 사슴벌레(숲)·바위 거북(늪) 30마리', tip: DEEP }] },
+    { by: 'kinds', kinds: ['gamul', 'geobuk'], n: 30, what: '문 두드리기: 가물치·바위 거북 30마리', tip: DEEP }] },
 };
 // 그 2차 직업이 스킬 퀘스트로 배우는 액티브 스킬 id (Lv 35 · 2차가 아니면 null)
 export const job2Active = (j2) => (j2 && Object.keys(JOB2_QUESTS).find((k) => SKILLS[k].j2 === j2)) || null;
 // ── Lv 40 스킬 퀘스트 (2차 직업마다 하나 · 5단계 이야기 · 설계는 docs/Lv40_스킬_설계.md 16장) ──
 // 퀘스트 하나로 Lv 40 스킬 둘을 배운다: 2단계를 마치면 패시브, 5단계에서 이끄는 고양이에게 말을 걸면 액티브 (열쇠는 그 액티브 스킬 id)
-//   1 찾아가기(talk: 그 고양이에게 말 걸기) → 2 패시브다운 솜씨 → 3 액티브의 씨앗이 되는 솜씨 → 4 Lv 40 필드보스(boss) → 5 보여 주기(show: 말 걸기 1 → 그 스킬 쓰기 2)
+//   1 찾아가기(talk: 그 고양이에게 말 걸기) → 2 패시브다운 솜씨 → 3 액티브의 씨앗이 되는 솜씨 → 4 늪 필드보스(boss) → 5 보여 주기(show: 말 걸기 1 → 그 스킬 쓰기 2)
 //   Lv 35 스킬 퀘스트를 마친 뒤 Lv 40 에 열린다. Player.js(단계)·jn(쌓은 양)·jv 를 이어 쓰고, 끝내면 Player.qd 에 id 를 적는다 (server/job2.js)
-//   세는 몬스터는 깊은 곳 몬스터만 (LV40_KINDS: 숲 반딧불 숲속 · 늪 안개 수렁 · 사막 어귀). 사막이 안 열린 학생도 숲·늪만으로 끝낼 수 있다
+//   세는 몬스터는 깊은 곳 몬스터만 (LV40_KINDS: 늪 안쪽 · 사막 어귀). 사막이 안 열린 학생도 늪만으로 끝낼 수 있다
 //   세는 법(by): Lv 35 것에 더해 taken 맞으며 버틴 피해 · hit 그 2차 무기로 맞힌 횟수 · crit 치명타 횟수 · dodge 피한 횟수 · mp 쓴 마나 · crowd 둘레 r m 안에 몬스터가 min 마리 넘게 있을 때 잡기
 //     · heavy 한 대로 체력의 rate 넘게 깎기 · ailing 그 상태 이상(ail)에 걸린 몬스터 잡기 · buffed 그 버프(buff)를 켠 채 잡기 · back 백어택으로 마무리 · sung 내 노래를 듣는 사람이 잡기
 //   보상: 단계마다 xp (모두 더해 Lv 40 레벨업 경험치 8000 = 스킬 하나에 절반씩). 이야기는 client/src/skill-tales.js LV40_TALES
 // 처치를 알릴 때 화면이 함께 보내는 것 (kill 의 q: [둘레 몬스터 수, 걸려 있던 상태 이상 비트, 그 단계의 버프가 켜져 있나, 백어택으로 끝냈나])
 export const AIL_BIT = { freeze: 1, shock: 2, bleed: 4, bind: 8 };
 export const needsMob = (id) => id === 'iceNeedle'; // 겨눌 몬스터가 있어야 써지는 Lv 40 스킬: 5단계 '써 보기'를 고양이 곁(마을)에서 못 하니 안내를 달리 한다
-export const LV40_KINDS = ['saseum', 'bandi', 'neukdae', 'geobuk', 'geomi', 'jangeo', 'udu', 'manyeon', 'yeou', 'jeongal', 'seonin', 'ttat', 'sorage'];
-const DEEP40 = '깊은 곳 몬스터만 세요 (숲 반딧불 숲속 · 늪 안개 수렁 · 사막 어귀)';
-const BOSS40 = { udu: ['늑대 우두머리', '숲 반딧불 숲속'], manyeon: ['늪지기 만년필', '늪 안개 수렁'] };
+export const LV40_KINDS = ['gamul', 'waegari', 'meok', 'geobuk', 'geomi', 'jangeo', 'dukkeobi', 'manyeon', 'yeou', 'jeongal', 'seonin', 'ttat', 'sorage'];
+const DEEP40 = '깊은 곳 몬스터만 세요 (늪 버들 웅덩이·안개 수렁 · 사막 어귀)';
+const BOSS40 = { dukkeobi: ['왕두꺼비', '늪 버들 웅덩이 남쪽 연잎 못'], manyeon: ['늪지기 만년필', '늪 안개 수렁 서쪽 끝 잉크 웅덩이'] };
 // [액티브 id, 패시브 id, 고양이 털(shared/cats.js coat), 고양이 이름, 2단계, 3단계, 보스, 4단계 이름, 5단계 이름]
 const LV40_ROWS = [
   ['taunt', 'steelArmor', 'russian', '러블',
     { by: 'taken', n: 6000, what: '무게 견디기: 깊은 곳 몬스터에게 맞으며 버틴 피해 6000', tip: '맞으면서 싸운 몬스터를 쓰러뜨리면 쌓여요' },
     { by: 'crowd', n: 25, min: 3, r: 6, what: '시선 모으기: 6m 안에 깊은 곳 몬스터 셋 이상이 있을 때 쓰러뜨리기 25번', tip: '몬스터를 여럿 모아 놓고 싸워요' },
-    'udu', '뒤를 지키기', '방패 소리'],
+    'dukkeobi', '뒤를 지키기', '방패 소리'],
   ['swiftness', 'flow', 'american', '아숏',
     { by: 'hit', n: 600, what: '손 데우기: 쌍검으로 깊은 곳 몬스터 맞히기 600번', tip: '쌍검을 들고 맞힌 것만 세요' },
     { by: 'quiet', n: 30, sec: 5, what: '발도 함께: 안 맞고 5초 안에 깊은 곳 몬스터 잡기 30번', tip: '첫 대를 맞힌 뒤 5초 안에 끝내요' },
-    'udu', '숲에서 제일 빠른 것', '얼마나 빨라졌나'],
+    'dukkeobi', '늪에서 제일 빠른 것', '얼마나 빨라졌나'],
   ['greatCrash', 'tenacity', 'british', '브숏',
     { by: 'brawl', n: 35, what: '끝까지 젓기: 깊은 곳 몬스터에게 맞으면서 내가 가장 많이 때려 쓰러뜨리기 35번', tip: '한 대는 맞아야 세요' },
     { by: 'heavy', n: 30, rate: 0.4, what: '크게 한 번: 한 대로 깊은 곳 몬스터 체력의 40% 넘게 깎기 30번', tip: '강타나 대회전처럼 센 한 대를 노려요. 필드보스는 안 세요' },
     'manyeon', '먹물 솥 가르기', '호박 쪼개기'],
   ['multiShot', 'quickDraw', 'scottish', '스코',
     { by: 'chain', n: 20, gap: 8, what: '하품하기 전에: 깊은 곳 몬스터를 8초 안에 이어서 20마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요' },
-    { by: 'variety', kinds: ['saseum', 'bandi', 'neukdae', 'geobuk', 'geomi', 'jangeo', 'yeou', 'jeongal', 'seonin', 'ttat'], n: 30, per: 10, what: '셋에게 인사: 깊은 곳 몬스터 세 종류를 10마리씩', tip: '한 종류는 10마리까지만 세요' },
+    { by: 'variety', kinds: ['gamul', 'waegari', 'meok', 'geobuk', 'geomi', 'jangeo', 'yeou', 'jeongal', 'seonin', 'ttat'], n: 30, per: 10, what: '셋에게 인사: 깊은 곳 몬스터 세 종류를 10마리씩', tip: '한 종류는 10마리까지만 세요' },
     'manyeon', '웅덩이 건너편', '세 번 안아 주기'],
   ['quickLoad', 'luckyShot', 'gray', '고등어',
     { by: 'crit', n: 80, what: '덤 기다리기: 깊은 곳 몬스터를 치명타로 맞히기 80번', tip: '치명타로 맞힌 몬스터를 쓰러뜨리면 쌓여요' },
@@ -1274,11 +1300,11 @@ const LV40_ROWS = [
   ['arrowBoom', 'hawk', 'abyssinian', '아비',
     { by: 'far', n: 30, min: 15, what: '매의 눈높이: 15m보다 멀리서 깊은 곳 몬스터 마무리하기 30번', tip: '마지막 한 대를 멀리서 쏴요' },
     { by: 'ailing', ail: 'bind', n: 25, what: '붙잡아 두기: 덫에 걸린 깊은 곳 몬스터 잡기 25번', tip: '덫에 묶여 있는 동안 쓰러뜨려요' },
-    'udu', '땅과 하늘과 한가운데', '귀 막기'],
+    'dukkeobi', '땅과 하늘과 한가운데', '귀 막기'],
   ['flare', 'heatUp', 'blackcat', '나비',
     { by: 'multi', n: 25, min: 3, what: '크게 숨 쉬기: 한 번 터뜨려 깊은 곳 몬스터 셋 이상 맞히기 25번', tip: '몬스터가 모인 곳에 터뜨려요' },
     { by: 'far', n: 30, min: 10, what: '멀리 보내기: 10m보다 멀리서 깊은 곳 몬스터 마무리하기 30번', tip: '마지막 한 대를 멀리서 쏴요' },
-    'udu', '길 잃지 않는 불씨', '다 컸다'],
+    'dukkeobi', '길 잃지 않는 불씨', '다 컸다'],
   ['iceNeedle', 'chill', 'persian', '페르',
     { by: 'ailing', ail: 'freeze', n: 30, what: '녹기 전에: 얼어 있는 깊은 곳 몬스터 잡기 30번', tip: '얼어붙어 있는 동안 쓰러뜨려요' },
     { by: 'quiet', n: 30, sec: 6, what: '한 코에 모으기: 안 맞고 6초 안에 깊은 곳 몬스터 잡기 30번', tip: '첫 대를 맞힌 뒤 6초 안에 끝내요' },
@@ -1290,7 +1316,7 @@ const LV40_ROWS = [
   ['hack', 'inertia', 'bengal', '벵갈',
     { by: 'buffed', buff: 'haste', n: 40, what: '남은 힘: 쾌속을 켠 채 깊은 곳 몬스터 잡기 40번', tip: '쾌속이 켜져 있는 동안 쓰러뜨려요' },
     { by: 'brawl', n: 30, what: '한자리에서: 깊은 곳 몬스터에게 맞으면서 내가 가장 많이 때려 쓰러뜨리기 30번', tip: '한 대는 맞아야 세요' },
-    'udu', '스무 걸음 갚기', '세어 주기'],
+    'dukkeobi', '스무 걸음 갚기', '세어 주기'],
   ['clone', 'starMastery', 'korean', '코숏',
     { by: 'far', n: 30, min: 12, what: '모퉁이 도는 표창: 12m보다 멀리서 깊은 곳 몬스터 마무리하기 30번', tip: '마지막 한 대를 멀리서 던져요' },
     { by: 'dodge', n: 60, what: '남은 그림자: 깊은 곳 몬스터의 공격 피하기 60번', tip: '공격을 피한 몬스터를 쓰러뜨리면 쌓여요. 구르기로 피해도 돼요' },
@@ -1298,7 +1324,7 @@ const LV40_ROWS = [
   ['insight', 'temper', 'norwegian', '노르',
     { by: 'ailing', ail: 'bleed', n: 40, what: '작은 상처 다섯: 출혈이 걸린 깊은 곳 몬스터 잡기 40번', tip: '치명타로 찌르면 출혈이 걸려요. 피를 흘리는 동안 쓰러뜨려요' },
     { by: 'back', n: 30, what: '감춘 데 찾기: 백어택으로 깊은 곳 몬스터 마무리하기 30번', tip: '등 뒤에서 찔러 끝내요' },
-    'udu', '목덜미', '조용한 노르'],
+    'dukkeobi', '혹 사이 빈틈', '조용한 노르'],
   ['wish', 'plenty', 'ragdoll', '랙돌',
     { by: 'mp', n: 3000, what: '목마름 알기: 사냥터에서 마나 3000 쓰기', tip: '숲·늪·사막에서 스킬을 쓰면 쌓여요' },
     { by: 'cheer', n: 60, what: '빌어 주고 싶은 마음: 내 축복을 받고 깊은 곳 몬스터 60마리 잡기', tip: '나도 친구도 세요. 축복을 받은 여럿이 함께 잡으면 사람 수만큼 쌓여요' },
@@ -1306,17 +1332,17 @@ const LV40_ROWS = [
   ['healSong', 'songMastery', 'cheese', '치즈',
     { by: 'sung', n: 60, what: '박자 맞추기: 내 노래를 들으며 깊은 곳 몬스터 60마리 잡기', tip: '용기의 노래·신속의 노래를 들려줘요. 나도 친구도 세요' },
     { by: 'heal', n: 8000, friend: 2, what: '아픈 데로 가는 노래: 숲·늪·사막에서 회복 스킬로 체력 8000 회복시키기', tip: '친구를 낫게 하면 두 배로 쌓여요. 다쳤을 때 써야 세요' },
-    'udu', '울음보다 오래 남는 가락', '오늘은 내가 듣는다'],
+    'dukkeobi', '울음보다 오래 남는 가락', '오늘은 내가 듣는다'],
   ['holyBless', 'lightAura', 'munchkin', '먼치킨',
-    { by: 'kinds', kinds: ['saseum', 'jeongal', 'udu', 'manyeon'], n: 30, what: '까만 것 찾기: 어둠 속성 몬스터 30마리 (큰 사슴벌레 · 컴퍼스 전갈)', tip: '큰 사슴벌레는 숲 반딧불 숲속에, 컴퍼스 전갈은 사막 어귀에 있어요' },
+    { by: 'kinds', kinds: ['gamul', 'meok', 'jeongal', 'manyeon'], n: 30, what: '까만 것 찾기: 어둠 속성 몬스터 30마리 (가물치 · 먹물 벼루 · 컴퍼스 전갈)', tip: '가물치와 먹물 벼루는 늪 버들 웅덩이에, 컴퍼스 전갈은 사막 어귀에 있어요' },
     { by: 'multi', n: 25, min: 3, what: '한 번에 환하게: 한 번 휘둘러 깊은 곳 몬스터 셋 이상 맞히기 25번', tip: '몬스터가 모인 곳에서 휘둘러요' },
-    'udu', '숲에서 제일 까만 것', '커지는 것 보기'],
+    'manyeon', '늪에서 제일 까만 것', '커지는 것 보기'],
 ];
 export const LV40_QUESTS = Object.fromEntries(LV40_ROWS.map(([id, passive, cat, who, s2, s3, boss, t4, t5]) => [id, { passive, cat, who, boss, steps: [
   { by: 'talk', n: 1, what: `찾아가기: ${who}에게 말 걸기`, tip: `${who}${/[가-힣]$/.test(who) && (who.charCodeAt(who.length - 1) - 0xac00) % 28 ? '은' : '는'} 마을 광장 둘레를 돌아다녀요. 가까이 가서 말을 걸어요` },
   { ...s2, xp: 1500, tip: `${s2.tip}. 마치면 ${SKILLS[passive].name} 패시브를 배워요${s2.by === 'mp' ? '' : `. ${DEEP40}`}` },
   { ...s3, xp: 1500, tip: `${s3.tip}${s3.by === 'heal' ? '' : `. ${DEEP40}`}` },
-  { by: 'boss', mon: boss, n: 1, xp: 3000, what: `${t4}: 쓰러지지 않고 ${BOSS40[boss][0]} 잡기`, tip: `${BOSS40[boss][1]} 가장 깊은 곳에 있어요. 친구나 용병과 함께 잡아도 돼요. 싸우다 쓰러지면 다시 해야 해요` },
+  { by: 'boss', mon: boss, n: 1, xp: 3000, what: `${t4}: 쓰러지지 않고 ${BOSS40[boss][0]} 잡기`, tip: `${BOSS40[boss][1]}에 있어요. 친구나 용병과 함께 잡아도 돼요. 싸우다 쓰러지면 다시 해야 해요` },
   { by: 'show', n: 2, xp: 2000, what: `${t5}: ${who}에게 말 걸고 ${SKILLS[id].name} 쓰기`, tip: `${who}에게 말을 걸면 ${SKILLS[id].name} 스킬을 배워요. ${needsMob(id) ? '몬스터를 겨누고' : '그 자리에서'} 한 번 써 봐요` },
 ] }]));
 // 그 2차 직업의 Lv 40 스킬 퀘스트 id (= 그 액티브 스킬 id · 2차가 아니면 null)
@@ -1361,7 +1387,8 @@ export function skillOf(id, job, j2 = '') {
 //   도중에는 몇 번이든 포기하고 다른 갈래로 바꿀 수 있다 (쌓은 것은 사라진다). Player.job 은 1차 직업 그대로 둔다
 // steps[i]: by 무엇을 세는지 · n 얼마나 · what 할 일 · tip 도움말 · xp 그 단계를 마치면 받는 경험치
 //   1·2단계는 아직 2차 무기·특성이 없으니 1차 직업 무기로 할 수 있는 일만. 깊은 숲·안개 늪 몬스터(필드보스 포함, 던전 몬스터는 안 셈)만 센다 (server/job2.js job2Kill)
-//   1단계는 숲·늪 어디서든 그 직업다운 솜씨 · 2단계는 숲 몬스터 하나 + 늪 몬스터 하나처럼 두 곳을 다 다니게 · 3단계 무기 재료도 숲·늪 것을 섞는다 (shared/shop.js JOB2_RECIPES)
+//   2027-01-02: 안개 늪은 11장에서야 열리므로(Lv30~40) 2차 전직은 글도 몬스터도 무기 재료도 깊은 숲 것만으로 할 수 있게 했다 (늪에서 잡아도 1단계는 센다)
+//   1단계는 어디서든 그 직업다운 솜씨 · 2단계는 그 직업다운 숲 몬스터 둘 · 3단계 무기 재료는 2단계에서 잡은 두 몬스터의 부산물 (shared/shop.js)
 //   tank 함께 싸운 사람 가운데 내가 가장 많이 맞고 쓰러뜨림(혼자도 한 대는 맞아야) · boss 그 보스(mon)를 잡을 때 싸움 내내 쓰러지지 않음
 //   chain gap 초 안에 이어서 쓰러뜨린 수(끊기거나 쓰러지면 처음부터) · kinds 정한 몬스터 · multi 공격 한 번에 min 마리 넘게 맞힘
 //   far 마지막 한 대를 min m 보다 멀리서 · near 마지막 한 대를 max m 안에서 · nohit 한 대도 안 맞고 연달아(맞거나 쓰러지면 처음부터)
@@ -1383,7 +1410,7 @@ export const JOB2 = {
     whirlHurt: 0.7, // 기사 회전베기: 방패를 몸에 붙이고 도는 동안 받는 피해 배수 (−30%)
     shove: 3, // 기사 강베기: 방패로 밀칠 때 앞쪽 몬스터가 밀려나는 세기 (보통 맞을 때 밀려나는 것의 배수)
     steps: [
-      { by: 'tank', n: 30, xp: 1500, what: '앞장서기: 숲·늪 몬스터에게 가장 많이 맞으며 버티기 30번', tip: '친구보다 앞에 서서 공격을 받아 내요. 혼자 잡아도 한 대는 맞아야 쌓여요' },
+      { by: 'tank', n: 30, xp: 1500, what: '앞장서기: 숲 몬스터에게 가장 많이 맞으며 버티기 30번', tip: '친구보다 앞에 서서 공격을 받아 내요. 혼자 잡아도 한 대는 맞아야 쌓여요' },
       { by: 'boss', mon: 'mulgam', n: 1, xp: 2500, what: '끝까지 지키기: 한 번도 쓰러지지 않고 물감통 대장 잡기', tip: '깊은 숲 이끼 골짜기 끝 웅덩이에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 나무 검방패 만들기' },
     ] },
@@ -1395,8 +1422,8 @@ export const JOB2 = {
     // 몰아치기: 맞힐 때마다 나에게 한 스택(최대 max), 스택마다 피해 +step. gap 초 안에 또 맞히면 이어지고(몬스터가 바뀌어도) 끊기면 모두 사라진다 (client/src/dual.js)
     rush: { step: 0.03, max: 10, gap: 5 },
     steps: [
-      { by: 'chain', n: 15, gap: 8, xp: 1500, what: '쉬지 않는 칼날: 숲·늪 몬스터를 8초 안에 이어서 15마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요. 몬스터가 많은 숲 어귀·갈대 어귀가 좋아요' },
-      { by: 'kinds', kinds: ['dotori', 'somgeum'], n: 40, xp: 2500, what: '날쌘 놈 잡기: 도토리 다람쥐(숲)·소금쟁이(늪) 40마리', tip: '숲 어귀와 늪 갈대 어귀에 있어요' },
+      { by: 'chain', n: 15, gap: 8, xp: 1500, what: '쉬지 않는 칼날: 숲 몬스터를 8초 안에 이어서 15마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요. 몬스터가 많은 숲 어귀가 좋아요' },
+      { by: 'kinds', kinds: ['dotori', 'bandi'], n: 40, xp: 2500, what: '날쌘 놈 잡기: 도토리 다람쥐·반딧불이 40마리', tip: '깊은 숲 어귀와 반딧불 숲속에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 나무 쌍검 만들기' },
     ] },
   // 대검사: tool 손에 드는 2차 무기 · mult 한 대 배수 · atk 더해 주는 공격력 · dura 내구도 (TOOL_DURABILITY 아래에서 WEAPON_MULT·TOOL_DURABILITY 에 넣는다)
@@ -1408,8 +1435,8 @@ export const JOB2 = {
     tool: 'greatSword', mult: 2.8, atk: 18, dura: 10000, pierce: 0.3, flinch: 0.3, move: 0.95, ready: true,
     trait: '묵직한 날', traitDesc: '방어력을 30% 뚫고, 맞은 몬스터가 움찔해요 · 대신 조금 느리게 걸어요',
     steps: [
-      { by: 'multi', n: 20, min: 3, xp: 1500, what: '한 번에 여럿: 한 번 휘둘러 숲·늪 몬스터 셋 이상 맞히기 20번', tip: '몬스터가 모인 곳에서 휘둘러요' },
-      { by: 'kinds', kinds: ['gosum', 'ureong', 'geobuk'], n: 35, xp: 2500, what: '단단한 껍질 부수기: 가시 고슴도치(숲)·우렁이·바위 거북(늪) 35마리', tip: '숲 어귀·늪 갈대 어귀·안개 수렁에 있어요. 바위 거북은 세니 친구와 함께 가요' },
+      { by: 'multi', n: 20, min: 3, xp: 1500, what: '한 번에 여럿: 한 번 휘둘러 숲 몬스터 셋 이상 맞히기 20번', tip: '몬스터가 모인 곳에서 휘둘러요' },
+      { by: 'kinds', kinds: ['gosum', 'saseum'], n: 35, xp: 2500, what: '단단한 껍질 부수기: 가시 고슴도치·큰 사슴벌레 35마리', tip: '고슴도치는 깊은 숲 어귀에, 큰 사슴벌레는 반딧불 숲속에 있어요. 사슴벌레는 아주 단단해요' },
       { by: 'make', n: 1, what: '작업대에서 나무 대검 만들기' },
     ] },
   // 궁사 (docs/2차_전직_궁수_설계.md 2-1): 장궁은 활 동작·화살을 그대로 쓰고(WEAPON_BASE) 아래 숫자만 다르다 (bowSpec)
@@ -1421,8 +1448,8 @@ export const JOB2 = {
     range: 30, speed: 32, draw: 1.3, far: { from: 10, per: 0.02, max: 0.2 },
     trait: '먼 과녁', traitDesc: '멀리서 맞힐수록 세져요 (10m부터, 최대 +20%)',
     steps: [
-      { by: 'far', n: 30, min: 15, xp: 1500, what: '먼 과녁: 15m보다 멀리서 숲·늪 몬스터 마무리하기 30번', tip: '마지막 한 대를 멀리서 쏴요' },
-      { by: 'kinds', kinds: ['bueong', 'waegari'], n: 35, xp: 2500, what: '날개 떨어뜨리기: 부엉이(숲)·왜가리(늪) 35마리', tip: '숲 이끼 골짜기와 늪 버들 웅덩이에 있어요' },
+      { by: 'far', n: 30, min: 15, xp: 1500, what: '먼 과녁: 15m보다 멀리서 숲 몬스터 마무리하기 30번', tip: '마지막 한 대를 멀리서 쏴요' },
+      { by: 'kinds', kinds: ['bueong', 'bandi'], n: 35, xp: 2500, what: '날개 떨어뜨리기: 부엉이·반딧불이 35마리', tip: '깊은 숲 이끼 골짜기와 반딧불 숲속에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 나무 장궁 만들기' },
     ] },
   // 석궁수 (docs/2차_전직_궁수_설계.md 2-2): 당기기 없이 누르고 있으면 rate 초마다 한 발 · 탄창 mag 발을 다 쓰면 reload 초 장전
@@ -1432,8 +1459,8 @@ export const JOB2 = {
     range: 13, speed: 34, fall: 1, rate: 0.35, mag: 6, reload: 1, defIgnore: 0.25, push: 1.5,
     trait: '단단한 볼트', traitDesc: '볼트가 방어력을 25% 뚫고, 몬스터를 더 멀리 밀어내요',
     steps: [
-      { by: 'near', n: 30, max: 5, xp: 1500, what: '물러서지 않기: 5m 안에서 숲·늪 몬스터 마무리하기 30번', tip: '마지막 한 대를 가까이 붙어서 쏴요' },
-      { by: 'kinds', kinds: ['ureong', 'saseum'], n: 35, xp: 2500, what: '단단한 껍질 뚫기: 우렁이(늪)·큰 사슴벌레(숲) 35마리', tip: '늪 갈대 어귀와 숲 반딧불 숲속에 있어요. 큰 사슴벌레는 세니 친구와 함께 가요' },
+      { by: 'near', n: 30, max: 5, xp: 1500, what: '물러서지 않기: 5m 안에서 숲 몬스터 마무리하기 30번', tip: '마지막 한 대를 가까이 붙어서 쏴요' },
+      { by: 'kinds', kinds: ['gosum', 'saseum'], n: 35, xp: 2500, what: '단단한 껍질 뚫기: 가시 고슴도치·큰 사슴벌레 35마리', tip: '고슴도치는 깊은 숲 어귀에, 큰 사슴벌레는 반딧불 숲속에 있어요. 사슴벌레는 아주 단단해요' },
       { by: 'make', n: 1, what: '작업대에서 나무 석궁 만들기' },
     ] },
   // 화염술사 (docs/2차_전직_마법사_설계.md 2-1): 2차 무기는 나무 스태프 (숯 가지 끝의 소용돌이 불꽃, 시안: flamestaff-samples.js 다)
@@ -1445,8 +1472,8 @@ export const JOB2 = {
     el: 'fire', elemAtk: { fire: 0.3 }, burn: true, anyWeapon: true, ready: true, traitReady: true,
     trait: '불꽃 마력', traitDesc: '기본 공격이 불이 되고 불 공격 +30% · 맞히면 가끔 화상을 걸어요',
     steps: [
-      { by: 'multi', n: 20, min: 3, xp: 1500, what: '한꺼번에 태우기: 한 방에 숲·늪 몬스터 셋 이상 맞히기 20번', tip: '몬스터가 모인 곳에 쏴요' },
-      { by: 'kinds', kinds: ['dotori', 'beoseot', 'ikki', 'mulpul'], n: 40, xp: 2500, what: '풀 태우기: 도토리 다람쥐·버섯 지우개·이끼 나무자(숲)·물풀이(늪) 40마리', tip: '숲과 늪의 풀 몬스터예요. 불에 약해요' },
+      { by: 'multi', n: 20, min: 3, xp: 1500, what: '한꺼번에 태우기: 한 방에 숲 몬스터 셋 이상 맞히기 20번', tip: '몬스터가 모인 곳에 쏴요' },
+      { by: 'kinds', kinds: ['dotori', 'beoseot', 'ikki'], n: 40, xp: 2500, what: '풀 태우기: 도토리 다람쥐·버섯 지우개·이끼 나무자 40마리', tip: '깊은 숲 어귀와 이끼 골짜기의 풀 몬스터예요. 불에 약해요' },
       { by: 'make', n: 1, what: '작업대에서 나무 스태프 만들기' },
     ] },
   // 빙결술사 (docs/2차_전직_마법사_설계.md 2-2): 2차 무기는 나무 마법책 (왼손에 펼쳐 든 참나무 책, 시안: frostbook-samples.js 바)
@@ -1458,8 +1485,8 @@ export const JOB2 = {
     el: 'ice', elemAtk: { ice: 0.3 }, freeze: true, anyWeapon: true, ready: true, traitReady: true,
     trait: '서리 마력', traitDesc: '기본 공격이 얼음 조각이 되고 얼음 공격 +30% · 맞히면 가끔 몬스터를 얼려요',
     steps: [
-      { by: 'clean', n: 30, xp: 1500, what: '다가오지 못하게: 한 대도 안 맞고 숲·늪 몬스터 잡기 30번', tip: '멀리서 쏘고 물러나며 싸워요' },
-      { by: 'kinds', kinds: ['gaeguri', 'gamul'], n: 40, xp: 2500, what: '달려드는 놈 막기: 개굴이(숲)·가물치(늪) 40마리', tip: '숲 이끼 골짜기와 늪 버들 웅덩이에 있어요' },
+      { by: 'clean', n: 30, xp: 1500, what: '다가오지 못하게: 한 대도 안 맞고 숲 몬스터 잡기 30번', tip: '멀리서 쏘고 물러나며 싸워요' },
+      { by: 'kinds', kinds: ['gaeguri', 'neukdae'], n: 40, xp: 2500, what: '달려드는 놈 막기: 개굴이·숲 늑대 40마리', tip: '깊은 숲 이끼 골짜기와 반딧불 숲속에 있어요. 늑대는 늘 둘이 함께 다녀요' },
       { by: 'make', n: 1, what: '작업대에서 나무 마법책 만들기' },
     ] },
   // 전격술사 (docs/2차_전직_마법사_설계.md 2-3): 2차 무기는 나무 팔찌 (두 손목에 찬 나무 고리 두 겹 한 쌍, 시안: thunderband-samples.js 라)
@@ -1477,8 +1504,8 @@ export const JOB2 = {
     combo: [{ power: 1.0, hits: 1, wide: true }, { power: 1.1, hits: 1, wide: true }, { power: 0.3, hits: 5 }, { power: 2.0, hits: 1, dash: 2.5, width: 0.8 }],
     trait: '질풍', traitDesc: '걷기·베기 +15% · 쉬지 않고 맞힐수록 베기가 더 빨라져요 (최대 +20%)',
     steps: [
-      { by: 'chain', n: 20, gap: 6, xp: 1500, what: '쉬지 않는 손: 숲·늪 몬스터를 6초 안에 이어서 20마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요' },
-      { by: 'kinds', kinds: ['dotori', 'somgeum'], n: 35, xp: 2500, what: '날쌘 놈 잡기: 도토리 다람쥐(숲)·소금쟁이(늪) 35마리', tip: '숲 어귀와 늪 갈대 어귀에 있어요' },
+      { by: 'chain', n: 20, gap: 6, xp: 1500, what: '쉬지 않는 손: 숲 몬스터를 6초 안에 이어서 20마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요' },
+      { by: 'kinds', kinds: ['dotori', 'bandi'], n: 35, xp: 2500, what: '날쌘 놈 잡기: 도토리 다람쥐·반딧불이 35마리', tip: '깊은 숲 어귀와 반딧불 숲속에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 나무 단도 만들기' },
     ] },
   // 닌자 (도적 2차, docs/2차_전직_도적_설계.md): 표창을 들고 다니며 던진다. 표창은 허리의 단도와 한 세트 무기: 따로 세거나 채우지 않고 맞힐 때 무기 내구도만 닳는다
@@ -1495,8 +1522,8 @@ export const JOB2 = {
     throws: [{ n: 1, power: 1, roll: 0 }, { n: 1, power: 1.1, roll: -0.8 }, { n: 1, power: 1.6, speed: 1.6, roll: Math.PI / 2 }], // 3타: 머리 위에서 더 빠르고 세게
     trait: '그림자', traitDesc: '회피치 +20% · 이동 속도 +15%',
     steps: [
-      { by: 'nohit', n: 15, xp: 1500, what: '맞지 않기: 한 대도 안 맞고 숲·늪 몬스터 15마리 연달아 잡기', tip: '맞으면 처음부터예요. 구르기로 피하면 괜찮아요' },
-      { by: 'kinds', kinds: ['gaeguri', 'waegari'], n: 35, xp: 2500, what: '높이 뛰는 놈 잡기: 개굴이(숲)·왜가리(늪) 35마리', tip: '숲 이끼 골짜기와 늪 버들 웅덩이에 있어요' },
+      { by: 'nohit', n: 15, xp: 1500, what: '맞지 않기: 한 대도 안 맞고 숲 몬스터 15마리 연달아 잡기', tip: '맞으면 처음부터예요. 구르기로 피하면 괜찮아요' },
+      { by: 'kinds', kinds: ['beoseot', 'gaeguri'], n: 35, xp: 2500, what: '높이 뛰는 놈 잡기: 버섯 지우개·개굴이 35마리', tip: '깊은 숲 어귀와 이끼 골짜기에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 나무 표창 만들기' },
     ] },
   // 어쌔신 (도적 2차, docs/2차_전직_도적_설계.md · 설계 중): 나무 나이프를 사시미칼처럼 바로 쥐고 쑤시듯 찌른다
@@ -1512,8 +1539,8 @@ export const JOB2 = {
     slip: { range: 6, cone: 50, time: 0.28, mp: 8 }, // mp: 미끄러질 때 드는 마나 (모자라면 미끄러지지 않고 평소대로)
     trait: '급소', traitDesc: '치명타 +15%, 치명타 피해 +30% · 등 뒤에서 찌르면 피해 +30% (백어택) · 치명타가 나면 출혈',
     steps: [
-      { by: 'quiet', n: 25, sec: 5, xp: 1500, what: '소리 없이: 안 맞고 5초 안에 숲·늪 몬스터 잡기 25번', tip: '첫 대를 맞힌 뒤 5초 안에 끝내요' },
-      { by: 'kinds', kinds: ['bueong', 'gamul'], n: 35, xp: 2500, what: '숨은 사냥꾼 잡기: 부엉이(숲)·가물치(늪) 35마리', tip: '숲 이끼 골짜기와 늪 진흙 속에 있어요' },
+      { by: 'quiet', n: 25, sec: 5, xp: 1500, what: '소리 없이: 안 맞고 5초 안에 숲 몬스터 잡기 25번', tip: '첫 대를 맞힌 뒤 5초 안에 끝내요' },
+      { by: 'kinds', kinds: ['bueong', 'neukdae'], n: 35, xp: 2500, what: '숨은 사냥꾼 잡기: 부엉이·숲 늑대 35마리', tip: '깊은 숲 이끼 골짜기와 반딧불 숲속에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 나무 나이프 만들기' },
     ] },
   storm: { base: 'mage', name: '전격술사', icon: '⚡', weapon: '나무 팔찌', kind: '팔찌', hold: '두 손목에 찬 팔찌', look: '쉴 새 없이 지지는 사람. 여러 번 맞히고 저리게',
@@ -1521,8 +1548,8 @@ export const JOB2 = {
     el: 'electric', elemAtk: { electric: 0.3 }, shock: true, anyWeapon: true, ready: true, traitReady: true,
     trait: '전류', traitDesc: '기본 공격이 번개가 되어 여러 번 맞혀요 · 전기 공격 +30% · 맞히면 가끔 감전 (감전되면 전기에 더 아파요)',
     steps: [
-      { by: 'chain', n: 15, gap: 8, xp: 1500, what: '쉬지 않는 번개: 숲·늪 몬스터를 8초 안에 이어서 15마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요' },
-      { by: 'kinds', kinds: ['somgeum', 'meok', 'gaeguri'], n: 40, xp: 2500, what: '물 몬스터 지지기: 소금쟁이·먹물 벼루(늪)·개굴이(숲) 40마리', tip: '늪 갈대 어귀·버들 웅덩이와 숲 이끼 골짜기에 있어요. 전기에 약해요' },
+      { by: 'chain', n: 15, gap: 8, xp: 1500, what: '쉬지 않는 번개: 숲 몬스터를 8초 안에 이어서 15마리 잡기', tip: '끊기거나 쓰러지면 처음부터예요' },
+      { by: 'kinds', kinds: ['gaeguri', 'bueong'], n: 40, xp: 2500, what: '젖은 놈 지지기: 개굴이·부엉이 40마리', tip: '축축한 깊은 숲 이끼 골짜기에 있어요. 개굴이는 전기에 약해요' },
       { by: 'make', n: 1, what: '작업대에서 나무 팔찌 만들기' },
     ] },
   // 사냥꾼 (docs/2차_전직_사냥꾼_설계.md): 사냥 활은 나무 활 그대로(사거리·빠르기) · 한 대 0.95배 · 사냥개가 내 화살이 마지막으로 맞힌 몬스터(표적)를 따로 문다
@@ -1533,7 +1560,7 @@ export const JOB2 = {
     trait: '사냥개', traitDesc: '켜 두고 사냥활을 들면 사냥개가 따라다녀요 · 내 화살이 마지막으로 맞힌 몬스터를 물어요',
     steps: [
       { by: 'variety', kinds: ['dotori', 'gosum', 'beoseot', 'gaeguri', 'bueong', 'ikki', 'saseum', 'bandi', 'neukdae'], n: 25, per: 5, xp: 1500, what: '흔적 쫓기: 숲 몬스터 다섯 종류를 5마리씩', tip: '여러 몬스터를 골고루 잡아요. 한 종류는 5마리까지만 세요' },
-      { by: 'kinds', kinds: ['neukdae', 'waegari'], n: 30, xp: 2500, what: '늑대·왜가리 사냥: 늑대(숲)·왜가리(늪) 30마리', tip: '늑대는 반딧불 숲속에서 늘 둘이 다니고, 왜가리는 안개 늪 버들 웅덩이에 있어요' },
+      { by: 'kinds', kinds: ['neukdae', 'bueong'], n: 30, xp: 2500, what: '늑대·부엉이 사냥: 숲 늑대·부엉이 30마리', tip: '늑대는 반딧불 숲속에서 늘 둘이 다니고, 부엉이는 이끼 골짜기에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 나무 사냥활 만들기' },
     ] },
   // 힐러 2차 셋 (docs/2차_전직_힐러_설계.md). 1단계는 1차 힐러의 힐·축복·십자가로 그 갈래의 특성을 미리 해 보는 일
@@ -1542,8 +1569,8 @@ export const JOB2 = {
     trait: '치유의 오라', traitDesc: '5초마다 나와 10m 안의 파티 친구들의 체력이 조금씩 회복돼요 · 십장 공격력이 셀수록 많이 회복해요',
     aura: { every: 5, range: 10, heal: 0.3 }, // 치유의 오라: every 초마다 십장 공격력 × heal (Lv 30 약 19). 사제가 여럿이어도 가장 센 것 하나만 (server/healer.js)
     steps: [
-      { by: 'heal', n: 5000, friend: 2, xp: 1500, what: '보살피는 손: 숲·늪에서 힐로 체력 5000 회복시키기', tip: '친구를 낫게 하면 두 배로 쌓여요. 다쳤을 때 써야 세요' },
-      { by: 'kinds', kinds: ['beoseot', 'mulpul'], n: 35, xp: 2500, what: '괴롭히는 놈 쫓기: 버섯 지우개(숲)·물풀이(늪) 35마리', tip: '친구를 중독시키고 느리게 만드는 몬스터예요' },
+      { by: 'heal', n: 5000, friend: 2, xp: 1500, what: '보살피는 손: 깊은 숲에서 힐로 체력 5000 회복시키기', tip: '친구를 낫게 하면 두 배로 쌓여요. 다쳤을 때 써야 세요' },
+      { by: 'kinds', kinds: ['beoseot', 'bandi'], n: 35, xp: 2500, what: '괴롭히는 놈 쫓기: 버섯 지우개·반딧불이 35마리', tip: '친구를 중독시키고 찌릿하게 만드는 몬스터예요. 깊은 숲 어귀와 반딧불 숲속에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 나무 십장 만들기' },
     ] },
   bard: { base: 'healer', name: '음유시인', icon: '🎵', weapon: '나무 하프', kind: '하프', hold: '두 손으로 안은 하프', look: '노래로 친구를 세게 하는 사람. 함께 싸울수록 빛나요',
@@ -1552,8 +1579,8 @@ export const JOB2 = {
     trait: '신나는 가락', traitDesc: '나와 10m 안의 파티 친구들의 공격력·공격 속도·이동 속도가 올라요 · 하프 공격력이 셀수록 많이 올라요',
     aura: { every: 2, hold: 3.5, range: 10, atk: 0.09, aspd: 0.00125, move: 0.00125, max: { aspd: 0.12, move: 0.12 } }, // 신나는 가락: 하프 공격력 × 이만큼 (Lv 30 공격력 +5.8 · 속도 +8%, max 까지). 서버가 every 초마다 듣는 학생에게 알리고, 화면은 hold 초 동안 켜 둔다. 여럿이어도 가장 센 것 하나만 (server/healer.js)
     steps: [
-      { by: 'cheer', n: 40, xp: 1500, what: '힘을 북돋우기: 내 축복을 받고 숲·늪 몬스터 40마리 잡기', tip: '나도 친구도 세요. 축복을 받은 여럿이 함께 잡으면 사람 수만큼 쌓여요' },
-      { by: 'kinds', kinds: ['gaeguri', 'waegari'], n: 35, xp: 2500, what: '시끄러운 놈 잡기: 개굴이(숲)·왜가리(늪) 35마리', tip: '숲 이끼 골짜기와 늪 버들 웅덩이에 있어요' },
+      { by: 'cheer', n: 40, xp: 1500, what: '힘을 북돋우기: 내 축복을 받고 숲 몬스터 40마리 잡기', tip: '나도 친구도 세요. 축복을 받은 여럿이 함께 잡으면 사람 수만큼 쌓여요' },
+      { by: 'kinds', kinds: ['gaeguri', 'bueong'], n: 35, xp: 2500, what: '시끄러운 놈 잡기: 개굴이·부엉이 35마리', tip: '둘 다 깊은 숲 이끼 골짜기에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 나무 하프 만들기' },
     ] },
   exorcist: { base: 'healer', name: '성전사', icon: '🔨', weapon: '나무 메이스', kind: '메이스', hold: '한 손 메이스', look: '메이스 하나로 패고 다니는 싸움꾼. 때릴수록 체력이 차요',
@@ -1562,8 +1589,8 @@ export const JOB2 = {
     hp: 1.5, def: 1.4, // 딜탱: 최대 체력 · 레벨 방어력 배수 (방어구 몫은 빼고). 패시브 없는 전사만큼 버틴다
     drain: { rate: 0.12, cap: 0.15 }, // 성령 회복: 준 피해 × rate 만큼 회복. 한 번 휘둘러 여럿을 쳐도 최대 체력의 cap 까지
     steps: [
-      { by: 'brawl', n: 30, xp: 1500, what: '맞아도 멈추지 않기: 숲·늪 몬스터에게 맞으면서 내가 가장 많이 때려 쓰러뜨리기 30번', tip: '한 대는 맞아야 세요. 힐로 버티며 끝까지 때려요' },
-      { by: 'kinds', kinds: ['bueong', 'meok'], n: 35, xp: 2500, what: '어둠 몰아내기: 부엉이(숲)·먹물 벼루(늪) 35마리', tip: '숲 이끼 골짜기와 늪 버들 웅덩이에 있어요' },
+      { by: 'brawl', n: 30, xp: 1500, what: '맞아도 멈추지 않기: 숲 몬스터에게 맞으면서 내가 가장 많이 때려 쓰러뜨리기 30번', tip: '한 대는 맞아야 세요. 힐로 버티며 끝까지 때려요' },
+      { by: 'kinds', kinds: ['bueong', 'saseum'], n: 35, xp: 2500, what: '어둠 몰아내기: 부엉이·큰 사슴벌레 35마리', tip: '깊은 숲 이끼 골짜기와 반딧불 숲속에 있어요' },
       { by: 'make', n: 1, what: '작업대에서 나무 메이스 만들기' },
     ] },
 };
@@ -2423,8 +2450,8 @@ export const PORTALS = [
   // home: 사냥터 입구의 포탈은 마을 사냥터 포탈 앞으로 나간다 (to 는 짝 번호일 뿐 가는 곳이 아니다)
   { name: '깊은 숲', x: FIELD.x + 52, z: FIELD.z - 48, rot: Math.atan2(-52, 48), to: 3, lock: 'forest', gone: true },
   { name: '마을', x: FOREST_ENTRY.x, z: FOREST_ENTRY.z, rot: Math.atan2(-1, -1), to: 2, home: true }, // 깊은 숲 남동쪽 끝 입구, 숲 안쪽(북서)을 바라봄
-  // 안개 늪 (shared/swamp.js): 들판 서쪽 가장자리. 잠금은 깊은 숲과 같다
-  { name: '안개 늪', x: FIELD.x - SWAMP_GATE_AT.x, z: FIELD.z + SWAMP_GATE_AT.z, rot: Math.atan2(SWAMP_GATE_AT.x, -SWAMP_GATE_AT.z), to: 5, lock: 'forest', gone: true },
+  // 안개 늪 (shared/swamp.js): 들판 서쪽 가장자리. 잠금은 엄마곰의 굴 매우 어려움 (shared/dungeon.js swampOpen)
+  { name: '안개 늪', x: FIELD.x - SWAMP_GATE_AT.x, z: FIELD.z + SWAMP_GATE_AT.z, rot: Math.atan2(SWAMP_GATE_AT.x, -SWAMP_GATE_AT.z), to: 5, lock: 'swamp', gone: true },
   { name: '마을', x: SWAMP_ENTRY.x, z: SWAMP_ENTRY.z, rot: -Math.PI / 2, to: 4, home: true }, // 안개 늪 동쪽 가운데 입구, 늪 안쪽(서쪽)을 바라봄
   // 레이드 (shared/raid.js): 들어가는 포탈은 없다 (오른쪽 ⚔️ 레이드 단추 → 서버 'raidGo'). 싸움터 남쪽 끝의 나가는 포탈은 마을 광장으로 (ESC 메뉴로도 나간다)
   { name: '마을', ...RAID_EXIT, to: 0, raidOut: true },
@@ -2434,8 +2461,8 @@ export const portalDest = (p) => (!p || p.gone ? null : p.home ? PORTALS[0] : PO
 // 사냥터 포탈에서 고르는 곳: 열린 곳만 보인다 (open) · gate() 그 사냥터 입구의 포탈 (그 앞에 내린다)
 export const HUNT_AREAS = [
   { key: 'field', name: '들판', lv: 'Lv 1~20', open: () => true, gate: () => PORTALS[1] },
-  { key: 'forest', name: '깊은 숲', lv: 'Lv 20~40', open: forestOpen, gate: () => PORTALS[PORTALS.find((p) => p.name === '깊은 숲').to] },
-  { key: 'swamp', name: '안개 늪', lv: 'Lv 20~40', open: forestOpen, gate: () => PORTALS[PORTALS.find((p) => p.name === '안개 늪').to] },
+  { key: 'forest', name: '깊은 숲', lv: 'Lv 20~30', open: forestOpen, gate: () => PORTALS[PORTALS.find((p) => p.name === '깊은 숲').to] },
+  { key: 'swamp', name: '안개 늪', lv: 'Lv 30~40', open: swampOpen, gate: () => PORTALS[PORTALS.find((p) => p.name === '안개 늪').to] },
   { key: 'desert', name: '모래바람 사막', lv: 'Lv 40~50', open: desertOpen, gate: () => PORTALS[PORTALS.find((p) => p.name === '사막').to] },
   { key: 'mount', name: '눈꽃 설산', lv: 'Lv 50~60', open: mountOpen, gate: () => PORTALS.find((p) => p.mount) },
 ];
@@ -3996,6 +4023,19 @@ function addSpots(spots, want, seed, { x0, x1, z0, z1, gap, ok, lvRange, rMax = 
   });
   FOREST_MONSTERS.push(...extra); // forest.js 의 목록에 더한다: 숲 몬스터를 쓰는 곳(main.js)은 world.js 도 불러 그 뒤에 쓴다
   FOREST_MOBS.push(...mobsOf(extra));
+}
+// 안개 늪도 (2027-01-02): 숲과 레벨대를 나누어 Lv30~40 을 늪 혼자 맡게 되어 숲만큼 늘린다. 물길·다리·연잎 못·둥지 둘레는 비켜 간다
+{
+  const extra = addSpots(SWAMP_MONSTERS, 58, 20270102, {
+    x0: SWAMP.x0, x1: SWAMP.x1, z0: SWAMP.z0, z1: SWAMP.z1, gap: 8, rMax: 1.7,
+    ok: (x, z, r, near) => inSwamp(x, z) && swampZone(x, z) === swampZone(near.x, near.z)
+      && swampEdge(x, z) > r + 3 && swampPathDist(x, z) > SWAMP_PATH_HALF + r + 1.5 && swampDepth(x, z) > 20
+      && !nearSwampBoss(x, z, 12) && Math.hypot(x - SWAMP_DG.x, z - SWAMP_DG.z) > SWAMP_DG.r + 10
+      && SWAMP_RINGS.every((R) => Math.abs(swampDepth(x, z) - R.r) > R.half + r + 4),
+    lvRange: (x, z) => SWAMP_ZONES[swampZone(x, z)].lv,
+  });
+  SWAMP_MONSTERS.push(...extra);
+  SWAMP_MOBS.push(...mobsOf(extra));
 }
 
 // ── 사막 포탈 (shared/desert.js) ── 사막 서쪽 끝 입구 → 마을. 들판 남동쪽에 있던 '사막' 포탈은 없앴다 (gone, 사냥터 포탈에서 고른다)

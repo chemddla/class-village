@@ -1,7 +1,6 @@
 // 방어구 (서버·화면이 같이 쓴다): 머리·몸·신발 세 부위. 작업장 작업대에서 사냥터 재료로 만들고, 부위마다 하나씩 입는다
 // - 직업 구분 없이 누구나 입는다. 등급은 사냥터를 따라간다: 나무(마을) → 들판 → 곰(들판 던전) → 숲 → 늪 → 사막
-//   숲·늪은 같은 레벨대(Lv20~40)의 나란한 사냥터라, 재료를 주는 몬스터가 나오는 깊이로 나눈다:
-//   숲 등급 = 숲·늪 어귀(Lv20~26) 몬스터 재료 · 늪 등급 = 늪 깊은 곳(안개 수렁, Lv33~40) 몬스터 재료
+//   숲 등급 = 깊은 숲 어귀·이끼 골짜기(Lv20~27) 몬스터 재료 · 늪 등급 = 안개 늪 깊은 곳(안개 수렁, Lv37~40) 몬스터 재료 (2027-01-02: 숲 Lv20~30 · 늪 Lv30~40 으로 레벨대를 나눴다)
 //   (열리는 레벨 minLv 은 그 재료를 주는 몬스터가 나오는 레벨에 맞춘다: 재료가 훨씬 높은 레벨에서만 나오면 열려도 못 만든다)
 // - 부위마다 맡는 일: 몸 = 방어력 크게 + 최대 체력 · 머리 = 방어력 조금 + 속성 내성 · 신발 = 방어력 조금 + 걷는 빠르기(곰·늪은 회피도)
 // - 같은 등급 세 부위를 모두 입으면 세트 효과 (set)
@@ -24,7 +23,7 @@ export const ARMOR_TIERS = {
   field: { name: '들판', color: '#8cc265', minLv: 8, set: { def: 1, hp: 20 } },
   bear: { name: '곰', color: '#d99a5b', minLv: 15, set: { def: 2, hp: 30 } }, // Lv15: 장화의 발톱이 애기곰 던전 '어려움'(Lv15)부터 나온다
   forest: { name: '숲', color: '#3f8a4e', minLv: 24, set: { def: 2, hp: 30, resist: { grass: 0.05, ground: 0.05 } } },
-  swamp: { name: '늪', color: '#4f9a9a', minLv: 34, set: { def: 4, hp: 30, resist: { water: 0.05, electric: 0.05 } } }, // Lv34: 바위 거북·찌릿 장어(Lv33~40)
+  swamp: { name: '늪', color: '#4f9a9a', minLv: 36, set: { def: 4, hp: 30, resist: { water: 0.05, electric: 0.05 } } }, // Lv36: 찌릿 장어(Lv37~)·바위 거북(38~)
   desert: { name: '사막', color: '#d9824a', minLv: 46, set: { def: 5, hp: 35, resist: { fire: 0.05, ground: 0.05 } } }, // Lv46: 색종이 도마뱀(Lv44~)·각도기 산양(47)·지우개 쇠똥구리(48~)
   mount: { name: '설산', color: '#7fb6e8', minLv: 56, set: { def: 6, hp: 40, resist: { ice: 0.05, water: 0.05 } } }, // Lv56: 말굽자석 바다코끼리(Lv55~)·걸레 야크(57)·형광펜 눈표범(58)
 };
@@ -44,14 +43,14 @@ export const ARMORS = [
   { id: 'bearHelm', tier: 'bear', slot: 'head', name: '곰털 투구', def: 3, resist: { ground: 0.05 }, price: 400, cost: { bearfur: 3, hardwood: 3, whisker: 4 } },
   { id: 'bearMail', tier: 'bear', slot: 'body', name: '곰털 갑옷', def: 7, hp: 35, price: 600, cost: { bearfur: 6, hardwood: 4, spring: 6, flint: 6 } },
   { id: 'bearShoes', tier: 'bear', slot: 'feet', name: '곰발톱 장화', def: 3, move: 1.04, avoid: 5, price: 500, cost: { bearclaw: 2, bearfur: 2, peachwood: 6 } },
-  // ── 숲 (Lv24, 숲·늪 어귀 재료: 다람쥐·버섯 지우개·소금쟁이·물풀이 Lv20~26 · 이끼 나무자·가물치 26~. 숲에 몇 마리 없는 고슴도치 가시는 조금만) ──
+  // ── 숲 (Lv24, 깊은 숲 재료: 어귀의 다람쥐·버섯 지우개 Lv20~23 · 이끼 골짜기의 이끼 나무자·개굴이·부엉이 23~27. 숲에 몇 마리 없는 고슴도치 가시는 조금만) ──
   { id: 'forestHelm', tier: 'forest', slot: 'head', name: '고슴도치 가시 투구', def: 4, resist: { grass: 0.06 }, price: 900, cost: { foak: 6, squirrel: 5, spore: 3, quill: 2 } },
-  { id: 'forestMail', tier: 'forest', slot: 'body', name: '이끼 덩굴 갑옷', def: 9, hp: 55, price: 1300, cost: { foak: 10, mossstone: 6, moss: 4, glue: 4 } },
-  { id: 'forestShoes', tier: 'forest', slot: 'feet', name: '소금쟁이 장화', def: 4, move: 1.05, price: 1000, cost: { fir: 6, strider: 5, snakescale: 3 } },
-  // ── 늪 (Lv34, 늪 깊은 곳 안개 수렁 재료: 찌릿 장어 Lv33~40 · 바위 거북 34~40 · 테이프 거미 36~40(몇 마리 없어 조금만)) ──
-  { id: 'swampHelm', tier: 'swamp', slot: 'head', name: '거북 등딱지 투구', def: 6, resist: { water: 0.06, electric: 0.06 }, price: 1500, cost: { willow: 6, shellstone: 6, turtleshell: 3, tape: 2 } },
+  { id: 'forestMail', tier: 'forest', slot: 'body', name: '이끼 덩굴 갑옷', def: 9, hp: 55, price: 1300, cost: { foak: 10, mossstone: 6, moss: 4, frogegg: 4 } },
+  { id: 'forestShoes', tier: 'forest', slot: 'feet', name: '부엉이 깃털 장화', def: 4, move: 1.05, price: 1000, cost: { fir: 6, owl: 5, frogegg: 3 } },
+  // ── 늪 (Lv36, 늪 안쪽 재료: 찌릿 장어 Lv37~40 · 바위 거북 38~40 (안개 수렁) · 왜가리 34~36 (버들 웅덩이). 테이프 거미는 Lv39 부터라 안 쓴다) ──
+  { id: 'swampHelm', tier: 'swamp', slot: 'head', name: '거북 등딱지 투구', def: 6, resist: { water: 0.06, electric: 0.06 }, price: 1500, cost: { willow: 6, shellstone: 6, turtleshell: 3, eelskin: 2 } },
   { id: 'swampMail', tier: 'swamp', slot: 'body', name: '거북 등딱지 갑옷', def: 12, hp: 70, price: 2200, cost: { willow: 10, shellstone: 8, turtleshell: 5, eelskin: 4 } },
-  { id: 'swampShoes', tier: 'swamp', slot: 'feet', name: '장어 가죽 장화', def: 6, move: 1.05, avoid: 16, price: 1800, cost: { fir: 6, eelskin: 5, tape: 2 } },
+  { id: 'swampShoes', tier: 'swamp', slot: 'feet', name: '장어 가죽 장화', def: 6, move: 1.05, avoid: 16, price: 1800, cost: { fir: 6, eelskin: 5, heron: 2 } },
   // ── 사막 (Lv46, 골짜기·유적 재료: 색종이 도마뱀 Lv44~46 · 사포 가오리 45~47 · 각도기 산양 47 · 지우개 쇠똥구리 48~50. 선인장 가시·여우 귀털은 어귀) ──
   { id: 'desertHelm', tier: 'desert', slot: 'head', name: '산양 뿔 투구', def: 8, resist: { fire: 0.07, ground: 0.07 }, price: 2400, cost: { thornwood: 6, duskstone: 6, goathorn: 4, spine: 3 } },
   { id: 'desertMail', tier: 'desert', slot: 'body', name: '딱정벌레 껍질 갑옷', def: 16, hp: 85, price: 3500, cost: { palmwood: 10, sandstone: 8, scarab: 5, sandpaper: 4 } },

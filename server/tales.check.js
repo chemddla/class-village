@@ -93,8 +93,8 @@ talk('rod');
 cat('british'); talk('cake2');
 room.daily('s', 'fish'); assert.deepEqual(who.tl.q.cake2, [0, 0], '마을 물고기는 안 셈');
 const F = WORLD.trees.find((o) => inForest(o.x, o.z)), M = WORLD.trees.find((o) => inSwamp(o.x, o.z));
-go(M.x, M.z); room.daily('s', 'fish'); assert.deepEqual(who.tl.q.cake2, [0, 0]);
-go(F.x, F.z); room.daily('s', 'fish'); assert.deepEqual(who.tl.q.cake2, [0, 1]);
+go(F.x, F.z); room.daily('s', 'fish'); assert.deepEqual(who.tl.q.cake2, [0, 0]);
+go(M.x, M.z); room.daily('s', 'fish'); assert.deepEqual(who.tl.q.cake2, [0, 1]);
 // 가 보기 → 몬스터 (턱시도 둘째 이야기) · 여럿을 함께 센다
 cat('black'); talk('keys');
 room.daily('s', 'mon', 1, ['kkakkak', 4, 'v3']); room.daily('s', 'mon', 1, ['kkakkak', 4]);

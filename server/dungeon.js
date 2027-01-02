@@ -12,7 +12,7 @@
 import { stBump } from '../shared/title.js';
 import { fromCm, portalArrive, dgGateOf, PORTAL, levelOf } from '../shared/world.js';
 import {
-  DG_SLOTS, DG_OPEN, DG_KIND, DG_DIFFS, DG_MAX, DG_ASK_NEAR, DG_ASK_TIME, dgDiffOk, dgKindOk, dgSlot, dgMobOf, dgMobMul, dgXpRate, dgOpenMask, dgReach, dgExitPortal, dgClearPortal, dgArrive, DG_PORTAL, dgClearBit, forestOpen,
+  DG_SLOTS, DG_OPEN, DG_KIND, DG_DIFFS, DG_MAX, DG_ASK_NEAR, DG_ASK_TIME, dgDiffOk, dgKindOk, dgSlot, dgMobOf, dgMobMul, dgXpRate, dgOpenMask, dgReach, dgExitPortal, dgClearPortal, dgArrive, DG_PORTAL, dgClearBit, forestOpen, swampOpen,
   dgEntryLv, dgFee, DUNGEONS,
 } from '../shared/dungeon.js';
 import { buildLevel } from '../shared/ages.js';
@@ -72,7 +72,7 @@ export function setupDungeon(room) {
   // 돌려주는 것: 이번에 깊은 숲이 처음 열린 학생 sid
   function cleared(k, diff) {
     const bit = dgClearBit(runs[k].kind, diff);
-    const opened = new Set(), first = []; // first: 이 난이도를 처음 깬 학생 이름 (마을 게시판 소식)
+    const opened = new Map(), first = []; // first: 이 난이도를 처음 깬 학생 이름 (마을 게시판 소식)
     for (const sid of runs[k].members) {
       const p = players.get(sid);
       if (!p || slotOf(p) !== k) continue;
@@ -81,11 +81,12 @@ export function setupDungeon(room) {
       if (runs[k].members.size === 1 && diff === DG_DIFFS.length - 1) stBump(p, 'dgSolo');
       room.daily?.(sid, 'dg'); // 일일 퀘스트 '던전 클리어': 이미 깬 난이도를 다시 깨도 센다
       if (p.dc & bit) continue;
-      const before = forestOpen(p.dc);
+      const before = [forestOpen, swampOpen].map((f) => f(p.dc));
       p.dc |= bit;
       first.push(p.name);
       room.saveOf?.(sid);
-      if (!before && forestOpen(p.dc)) opened.add(sid);
+      if (!before[0] && forestOpen(p.dc)) opened.set(sid, '깊은 숲');
+      else if (!before[1] && swampOpen(p.dc)) opened.set(sid, '안개 늪');
     }
     if (first.length) room.news?.('dungeon', { w: first.join(', '), s: `${DUNGEONS[runs[k].kind].name} ${DG_DIFFS[diff].name}` });
     return opened;
@@ -341,9 +342,9 @@ export function setupDungeon(room) {
       if (m.mob.boss) {
         const opened = cleared(m.slot, r.diff);
         const text = `${eul(m.D.bossName)} 쓰러뜨렸어요! ${m.D.zones.at(-1).name}에 열린 포탈로 나갈 수 있어요`;
-        // 알림 글은 하나씩만 보이므로(뒤 글이 앞 글을 덮음) 숲이 막 열린 학생에게는 한 글로 합쳐 보낸다
+        // 알림 글은 하나씩만 보이므로(뒤 글이 앞 글을 덮음) 숲·늪이 막 열린 학생에게는 한 글로 합쳐 보낸다
         for (const c of room.clients) if (slotOf(players.get(c.sessionId)) === m.slot) c.send('dgMsg', opened.has(c.sessionId) ? `${text}
-깊은 숲으로 가는 길이 열렸어요!` : text);
+${opened.get(c.sessionId)}으로 가는 길이 열렸어요!` : text);
       }
       const open = openOf(r);
       if (open !== r.open) {

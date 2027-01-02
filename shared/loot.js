@@ -17,7 +17,7 @@ export const LOOT = [
   { id: 'loot_ironcase', mon: 'chul', name: '철필통 조각', mat: 'ironcase', icon: '🔩', color: 0x3d8fe0, boss: true, use: '박물관 첫 전시 · 등대' },
   { id: 'loot_bearfur', mon: 'aegom', name: '애기곰의 털', mat: 'bearfur', icon: '🧸', color: 0xd99a5b, boss: true, use: '곰털 배낭(Lv12) · 곰 인형' }, // 들판 던전 보스: 모든 난이도
   { id: 'loot_bearclaw', from: 'aegom', name: '애기곰의 발톱', mat: 'bearclaw', icon: '🐾', color: 0xf3ead8, boss: true, use: '곰발톱 탐험 배낭(Lv18) · 곰 무기(Lv20) · 곰털 깔개' }, // 어려움부터 (BEAR_CLAW)
-  // ── 깊은 숲 (Lv20~40) ── 마을 시설 Lv6부터 쓰는 재료는 여기서만 나온다
+  // ── 깊은 숲 (Lv20~30) ── 마을 시설 Lv6부터 쓰는 재료는 여기서만 나온다
   { id: 'loot_squirrel', mon: 'dotori', name: '다람쥐 꼬리털', mat: 'squirrel', icon: '🐿️', color: 0xc8743a, use: '깊은 숲 재료 · 마을 시설 Lv6부터' },
   { id: 'loot_quill', mon: 'gosum', name: '고슴도치 가시', mat: 'quill', icon: '🦔', color: 0x8a6248, use: '깊은 숲 재료 · 마을 시설 Lv6부터' },
   { id: 'loot_spore', mon: 'beoseot', name: '버섯 포자 가루', mat: 'spore', icon: '🍄', color: 0xe5544b, use: '깊은 숲 재료 · 마을 시설 Lv6부터' },
@@ -27,7 +27,7 @@ export const LOOT = [
   { id: 'loot_glow', mon: 'bandi', name: '반딧불 빛가루', mat: 'glow', icon: '✨', color: 0xd8f060, use: '깊은 숲 재료 · 마을 시설 Lv6부터' },
   { id: 'loot_pincer', mon: 'saseum', name: '사슴벌레 집게', mat: 'pincer', icon: '🪲', color: 0x4a2a1a, use: '깊은 숲 재료 · 마을 시설 Lv6부터' },
   { id: 'loot_wolf', mon: 'neukdae', name: '늑대 털', mat: 'wolf', icon: '🐺', color: 0x8f98a6, use: '깊은 숲 재료 · 마을 시설 Lv6부터' },
-  // ── 안개 늪 (Lv20~40) ──
+  // ── 안개 늪 (Lv30~40) ──
   { id: 'loot_strider', mon: 'somgeum', name: '소금쟁이 다리', mat: 'strider', icon: '🦟', color: 0x5a4636, use: '안개 늪 재료' },
   { id: 'loot_snailshell', mon: 'ureong', name: '우렁이 껍데기', mat: 'snailshell', icon: '🐌', color: 0x7a7a3e, use: '안개 늪 재료' },
   { id: 'loot_glue', mon: 'mulpul', name: '끈적 물풀', mat: 'glue', icon: '🧴', color: 0xbfe3ef, use: '안개 늪 재료' },
@@ -110,8 +110,8 @@ export function bossExtraLoot(kind, diff) {
 // DG_BOXES 차례 = DUNGEONS 차례 (0 애기곰의 숲길 · 1 엄마곰의 굴 · 2 왕악어의 연꽃 늪 · 3 모래시계 굴 · 4 모래 피라미드 · 5 김 서린 온천 굴 · 6 바람 끝 둥지)
 export const DG_BOXES = [
   { name: '애기곰의 보상 상자', icon: '🎁', tier: 0, xp: [150, 300, 500, 800], money: [[200, 400], [400, 700], [700, 1200], [1200, 2000]] },
-  { name: '엄마곰의 보상 상자', icon: '🎁', tier: 1, xp: [1000, 1500, 2200, 3200], money: [[1400, 2200], [2200, 3400], [3400, 5000], [5000, 7500]] },
-  { name: '왕악어의 보상 상자', icon: '🎁', tier: 1, xp: [700, 1000, 1500, 2200], money: [[1000, 1600], [1600, 2500], [2500, 3800], [3800, 5600]] }, // 엄마곰의 굴보다 한 단계 낮은 띠 (입장 Lv20~35)
+  { name: '엄마곰의 보상 상자', icon: '🎁', tier: 1, xp: [700, 1000, 1500, 2200], money: [[1000, 1600], [1600, 2500], [2500, 3800], [3800, 5600]] },
+  { name: '왕악어의 보상 상자', icon: '🎁', tier: 1, xp: [1000, 1500, 2200, 3200], money: [[1400, 2200], [2200, 3400], [3400, 5000], [5000, 7500]] }, // 엄마곰의 굴 다음 띠 (입장 Lv30~40)
   { name: '개미귀신의 보상 상자', icon: '🎁', tier: 1, xp: [1500, 2200, 3200, 4500], money: [[2000, 3200], [3100, 4700], [4600, 6800], [6500, 9500]] },
   { name: '파라오의 보상 상자', icon: '🎁', tier: 1, xp: [2200, 3200, 4500, 6500], money: [[2800, 4400], [4300, 6500], [6300, 9300], [9000, 13000]] },
   { name: '온천지기의 보상 상자', icon: '🎁', tier: 1, xp: [3000, 4400, 6200, 8800], money: [[3700, 5800], [5700, 8600], [8300, 12300], [11900, 17200]] }, // 파라오 상자에서 입장료와 같은 비율로

@@ -17,9 +17,9 @@ for (let x = FOREST.x0 - 3; x <= FOREST.x1 + 3; x += 3) for (let z = FOREST.z0 -
 assert.ok(Math.abs(SWAMP.x0 - 20) * 100 < 2 ** 31, '좌표가 int32 cm 안');
 console.log('swamp.check (자리): ok');
 
-// 포탈: 들판 → 늪(잠금, 숲과 같은 조건), 늪 → 들판. 도착 자리가 비어 있고 서로 이어짐
+// 포탈: 들판 → 늪(잠금, 엄마곰의 굴 매우 어려움을 깨야 열림), 늪 → 들판. 도착 자리가 비어 있고 서로 이어짐
 const toSwamp = PORTALS.find((p) => p.name === '안개 늪'), toField = PORTALS[toSwamp.to];
-assert.equal(toSwamp.lock, 'forest');
+assert.equal(toSwamp.lock, 'swamp');
 assert.equal(PORTALS[toField.to], toSwamp);
 assert.ok(inField(toSwamp.x, toSwamp.z) && !inForest(toSwamp.x, toSwamp.z) && !inSwamp(toSwamp.x, toSwamp.z), '들판 쪽 포탈은 들판에');
 assert.ok(inSwamp(toField.x, toField.z), '늪 쪽 포탈은 늪에');
@@ -83,7 +83,9 @@ console.log(`swamp.check (물길·진흙): ok — 구역 ${zoneArea.join(' · ')
   const { MONSTERS } = await import('./world.js');
   const { LOOT_OF } = await import('./loot.js');
   for (const ZK of SWAMP_ZONE_KINDS) for (const [k, lv] of ZK.kinds) { assert.equal(MONSTERS[k]?.lv, lv, `${k} 기본 레벨`); assert.ok(LOOT_OF[k], `${k} 부산물`); }
-  assert.ok(SWAMP_MONSTERS.length <= SWAMP_ZONE_KINDS.reduce((s, z) => s + z.n, 0), '자리 수 (무리만큼 자리를 뺀다)');
+  assert.ok(SWAMP_MONSTERS.length <= SWAMP_ZONE_KINDS.reduce((s, z) => s + z.n, 0) + 58, '자리 수 (무리만큼 자리를 뺀다 · 뒤에 더한 자리 58: world.js 안개 늪도)');
+  assert.ok(SWAMP_MOBS.length >= 150 && SWAMP_MOBS.length <= 230, `늪 몬스터 수 ${SWAMP_MOBS.length}`);
+  for (let lv = 30; lv <= 40; lv++) assert.ok(SWAMP_MOBS.some((m) => m.lv === lv), `늪에 Lv${lv} 몬스터 없음`);
   for (const m of SWAMP_MOBS) {
     const zi = SWAMP_ZONE_KINDS.findIndex((z) => z.kinds.some(([k]) => k === m.kind)), lv = SWAMP_ZONES[zi].lv;
     assert.ok(swampZone(m.x, m.z) === zi && m.lv >= lv[0] && m.lv <= lv[1] && m.lv >= MONSTERS[m.kind].lv, `${m.kind} Lv${m.lv} 자리`);

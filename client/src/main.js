@@ -76,7 +76,7 @@ import { MOUNT_STOPS, mstopNear, mstopMenu } from './sled.js';
 import { inDesert, DESERT_ZONES, zoneDepth, DESERT_MOBS, DESERT_BOSSES, DESERT_SPOTS, DESERT_MAP, FIND_NEAR, OASES } from '../../shared/desert.js';
 import { createRaidBoss } from './monsters/raidboss.js';
 import { inRaid, RAID_EXIT, RAID_CAM, RAID_PITCH, RAID_BOSSES, RAID_BOSS_NOW, RAID_PATTERN_KEYS, raidRage } from '../../shared/raid.js';
-import { inSwamp, swampMudAt, SWAMP_MUD_SLOW, SWAMP_MOBS, SWAMP_BOSSES } from '../../shared/swamp.js';
+import { inSwamp, swampMudAt, SWAMP_MUD_SLOW, SWAMP_MOBS, SWAMP_BOSSES, SWAMP_MAP } from '../../shared/swamp.js';
 import { inForest, FOREST_SPRINGS, FOREST_MOBS, FOREST_BOSSES, FOREST_MAP } from '../../shared/forest.js';
 import { Character, lookFor, actTime, LAND, BOW_SLAM_LAND, swingRate, isMaceSwing } from './character.js';
 import { STREAM_AT, BUCK_AT } from './villager/cross-actions.js';
@@ -139,7 +139,7 @@ import { createAbyss } from './abyss.js';
 import { inAbyss, ABYSS, ABYSS_RELICS } from '../../shared/abyss.js';
 import { inRush, RUSH_PORTAL, RUSH_EXIT, RUSH, RUSH_PHASE, rushSlot, rushRound, rushWave, rushMobId, rushSpawn, rushBossSpawn, rushDropAt } from '../../shared/rush.js';
 import { createDungeon } from './dungeon.js';
-import { dgBossHp, forestOpen, desertOpen, mountOpen, inDungeon, dgSlot, DG, DG_SLOTS, DG_CREEK, creekAt, creekHalf, dgMudAt, dgBridgeAt, DG_ELITE, dgMobId, dgMobLv, dgMobMul, dgWorld, dgExitPortal, DG_PORTAL, DUNGEONS, dgOf } from '../../shared/dungeon.js';
+import { dgBossHp, forestOpen, swampOpen, desertOpen, mountOpen, inDungeon, dgSlot, DG, DG_SLOTS, DG_CREEK, creekAt, creekHalf, dgMudAt, dgBridgeAt, DG_ELITE, dgMobId, dgMobLv, dgMobMul, dgWorld, dgExitPortal, DG_PORTAL, DUNGEONS, dgOf } from '../../shared/dungeon.js';
 import { createDuel, coverRay } from './duel.js';
 import { createBurger } from './burger.js';
 import { createFpsBow } from './fps-bow.js';
@@ -363,7 +363,7 @@ BUILT_HOOK.solid = (x, z, r) => (!!villageBuild && (inBuilt(x, z, villageStandin
 BUILT_HOOK.room = (x, z, r) => { const lot = roomAt(x, z); if (lot === CLOTHES_LOT && !local.fitting && x > FITTING.x0 - r && z < FITTING.z1 + r) return true; /* 피팅룸은 커튼이 막는다 (예 하면 안으로) */ const v = VISITS[visitOf(lot)]; if (v) return v.blocked(x, z, r); const e = homeList.get(lot); return !e || roomBlocked(lot, e.home, x, z, r); }; // 집 안: 그 집 바닥·벽
 const field = buildField(scene, { low: LOW }); // 들판: 마을과 멀리 떨어진 곳, 포탈로 오간다
 const forest = buildForest(scene, { low: LOW }); // 처음에는 포탈만, 나머지는 forestBuild 가 · 깊은 숲: 들판 옆 따로 있는 사냥터 (애기곰의 숲길 매우 어려움을 깨야 포탈이 열림)
-const swamp = buildSwamp(scene, { low: LOW }); // 안개 늪: 깊은 숲 서쪽 너머 같은 레벨대 사냥터 (잠금도 숲과 같다)
+const swamp = buildSwamp(scene, { low: LOW }); // 안개 늪: 깊은 숲 다음 사냥터 (엄마곰의 굴 매우 어려움을 깨야 들어간다)
 let desert = null; // 사막 (shared/desert.js): 아주 넓어 처음 들어갈 때 만든다 (landReady)
 const raidMap = buildRaid(scene, { low: LOW }); // 레이드 싸움터: 들판 동쪽 너머 (shared/raid.js)
 // 마을·들판을 돌아다니는 앞치마 고양이들 (마을 그룹에 붙고, 들판에 가면 들판 그룹으로 옮겨 붙는다). 하는 일은 서버를 거쳐 실제로 일어난다
@@ -7126,8 +7126,9 @@ function nearest(list, ok = () => true) {
   return best && { x: best.x, z: best.z };
 }
 const ALL_MOBS = [...VILLAGE_MOBS, ...FIELD_MOBS];
-const FAR_MOBS = [...FOREST_MOBS, ...SWAMP_MOBS]; // 깊은 숲·안개 늪 (애기곰의 숲길 매우 어려움을 깨야 들어간다)
-const nearMob = (lo = 1, hi = 99) => nearest([...ALL_MOBS, ...(forestOpen(myDc) ? FAR_MOBS : []), ...(desertOpen(myDc) ? DESERT_MOBS : []), ...(mountOpen(myDc) ? MOUNT_MOBS : [])], (m) => m.lv >= lo && m.lv <= hi);
+const FAR_MOBS = [...FOREST_MOBS, ...SWAMP_MOBS]; // 깊은 숲·안개 늪
+const farMobs = () => [...(forestOpen(myDc) ? FOREST_MOBS : []), ...(swampOpen(myDc) ? SWAMP_MOBS : [])]; // 그중 지금 들어갈 수 있는 곳 것만
+const nearMob = (lo = 1, hi = 99) => nearest([...ALL_MOBS, ...farMobs(), ...(desertOpen(myDc) ? DESERT_MOBS : []), ...(mountOpen(myDc) ? MOUNT_MOBS : [])], (m) => m.lv >= lo && m.lv <= hi);
 function lotDoor() {
   const d = myHome() && doors(myLot, myHome())[0];
   return d && { x: d.out[0], z: d.out[1] };
@@ -7172,7 +7173,7 @@ function guidePlace(key) {
   if (key === 'hunt') { const lv = levelOf(myXp).lv; return nearMob(Math.max(1, lv - 2), Math.max(3, lv + 2)); } // 'Lv N 되기': 내 레벨 둘레 몬스터
   if (key === 'boss') return { x: FIELD_BOSS.x, z: FIELD_BOSS.z };
   if (key.startsWith('boss:')) { const b = [...FOREST_BOSSES, ...SWAMP_BOSSES, ...DESERT_BOSSES, ...MOUNT_BOSSES].find((x) => x.id === key.slice(5)); return b && { x: b.x, z: b.z }; } // 숲·늪 필드보스
-  if (key.startsWith('dgGate:')) { const k = Number(key.slice(7)); return (k > 0 && !forestOpen(myDc)) || (DUNGEONS[k].gate.map === 'desert' && !desertOpen(myDc)) || (DUNGEONS[k].gate.map === 'mount' && !mountOpen(myDc)) ? null : { x: dgGateOf(k).x, z: dgGateOf(k).z }; } // 던전 포탈 (숲·늪 던전은 숲이 열려야)
+  if (key.startsWith('dgGate:')) { const k = Number(key.slice(7)); return (k > 0 && !forestOpen(myDc)) || (DUNGEONS[k].gate.map === 'swamp' && !swampOpen(myDc)) || (DUNGEONS[k].gate.map === 'desert' && !desertOpen(myDc)) || (DUNGEONS[k].gate.map === 'mount' && !mountOpen(myDc)) ? null : { x: dgGateOf(k).x, z: dgGateOf(k).z }; } // 던전 포탈 (그 사냥터가 열려야)
   if (key === 'forestGate' || key === 'swampGate' || key === 'desertGate' || key === 'mountGate') return { x: PORTALS[0].x, z: PORTALS[0].z }; // 마을 사냥터 포탈에서 고른다
   if (key.startsWith('snow:')) { const s = MOUNT_SPOTS[key.slice(5)]; return { x: s.x, z: s.z }; } // 설산에서 찾아가는 곳
   if (key.startsWith('sand:')) { const s = DESERT_SPOTS[key.slice(5)]; return { x: s.x, z: s.z }; } // 사막에서 찾아가는 곳
@@ -7196,19 +7197,20 @@ function talePlace(t) {
     const id = Object.keys(st.give).find((k) => (bag.get(k) ?? 0) < st.give[k]);
     return LOOT_BY_ID[id] ? mob([LOOT_BY_ID[id].mon]) : nearest(WORLD.fruitTrees.filter((i, k) => WORLD.fruitKinds[k] === id && !TREES_DOWN.has(i)).map((i) => WORLD.trees[i]));
   }
-  if (st.act === 'mine') return nearest(WORLD.rocks, (o, i) => !ROCKS_GONE.has(i) && (st.g !== 'swamp' || inSwamp(o.x, o.z)));
+  if (st.act === 'mine') return nearest(WORLD.rocks, (o, i) => !ROCKS_GONE.has(i) && (!st.g || GROUNDS[st.g].in(o.x, o.z)));
   if (st.act === 'flower') return st.g === 'field' ? null : guidePlace('mushroom'); // 들판 꽃은 어디에나 핀다
-  if (st.act === 'fish') return st.g ? guidePlace('spring') : null;
+  if (st.act === 'fish') return st.g === 'swamp' ? nearest(SWAMP_MAP.pools) : st.g ? guidePlace('spring') : null;
   return null;
 }
+const swampWay = () => (swampOpen(myDc) ? null : guidePlace('dgGate:1')); // 안개 늪에서 할 일인데 아직 닫혀 있으면 여는 곳(엄마곰의 굴)으로
 // Lv 40 스킬 퀘스트에서 지금 가야 할 곳: 말을 걸 차례면 그 고양이, 보스 단계면 그 필드보스, 아니면 가까운 깊은 곳 몬스터 (사막은 열렸을 때만)
 function lv40Place() {
   const id = lv40Now(), st = countStep(), q = LV40_QUESTS[id];
   if (!q || !st) return null;
   if (st.by === 'talk' || st.by === 'show') return myJn && st.by === 'show' ? (needsMob(id) ? nearMob() : null) : questCatAt(CATS.findIndex((c) => c.coat === q.cat));
-  if (st.by === 'boss') { const b = [...FOREST_BOSSES, ...SWAMP_BOSSES].find((x) => x.kind === st.mon); return b ? { x: b.x, z: b.z } : null; }
+  if (st.by === 'boss') { const b = [...FOREST_BOSSES, ...SWAMP_BOSSES].find((x) => x.kind === st.mon); return swampWay() ?? (b ? { x: b.x, z: b.z } : null); }
   const kinds = st.kinds ?? LV40_KINDS;
-  return nearest([...FAR_MOBS, ...(desertOpen(myDc) ? DESERT_MOBS : [])], (m) => kinds.includes(m.kind));
+  return swampWay() ?? nearest([...FAR_MOBS, ...(desertOpen(myDc) ? DESERT_MOBS : [])], (m) => kinds.includes(m.kind));
 }
 // 켜 둔 퀘스트에서 지금 가야 할 곳 (월드 자리, 포탈을 건너야 하면 포탈)
 function guideTarget() {
@@ -7231,7 +7233,7 @@ function guideTarget() {
   else if (guideQuest === 'job') at = guidePlace('workbench');
   else if (guideQuest === 'active') { const st = ACTIVE_QUEST.steps[activeStep(myActiveKills) - 1]; at = st.mon ? nearMob(st.mon[0], st.mon[1]) : guidePlace('boss'); }
   else if (guideQuest === 'skill3') at = lv40Place();
-  else if (guideQuest === 'skill2') { const st = countStep(), lv = levelOf(myXp).lv; at = nearest(FAR_MOBS, (m) => (st?.kinds ? st.kinds.includes(m.kind) : m.lv <= lv + 2)); } // 숲·늪 몬스터만 센다
+  else if (guideQuest === 'skill2') { const st = countStep(), lv = levelOf(myXp).lv; at = nearest(farMobs(), (m) => (st?.kinds ? st.kinds.includes(m.kind) : m.lv <= lv + 2)) ?? (st?.kinds ? swampWay() : null); } // 숲·늪 몬스터만 센다
   else if (guideQuest === 'passive') {
     const q = SKILL_QUESTS[myPassive()];
     at = !q ? null : q.mon ? nearMob(q.mon[0], q.mon[1]) : onField ? null : { x: FIELD.x, z: FIELD.z }; // 달리기·마나 퀘스트는 들판으로만
@@ -7240,6 +7242,7 @@ function guideTarget() {
   // 사냥터끼리는 포탈이 없다: 다른 곳으로 가려면 지금 있는 사냥터 입구의 '마을' 포탈로 나가고, 마을에서는 사냥터 포탈에서 고른다
   const areaOf = (x, z) => (inForest(x, z) ? 'forest' : inSwamp(x, z) ? 'swamp' : inDesert(x, z) ? 'desert' : inMount(x, z) ? 'mount' : inField(x, z) ? 'field' : 'village');
   const here = onForest ? 'forest' : onSwamp ? 'swamp' : onDesert ? 'desert' : onMount ? 'mount' : onField ? 'field' : 'village';
+  if (areaOf(at.x, at.z) === 'swamp') at = swampWay() ?? at; // 늪이 닫혀 있으면 여는 곳으로
   if (areaOf(at.x, at.z) !== here) { const p = { village: PORTALS[0], field: PORTALS[1], forest: FOREST_GATE, swamp: SWAMP_GATE, desert: DESERT_GATE, mount: MOUNT_GATE }[here]; return { x: p.x, z: p.z }; }
   return at;
 }

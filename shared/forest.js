@@ -1,4 +1,4 @@
-// 깊은 숲 (Lv20~40 사냥터, 가명): 마을 섬 서쪽 바다 너머 들판 옆. 걸어서는 못 가고 포탈로만 오간다 (docs/숲_사냥터_설계.md)
+// 깊은 숲 (Lv20~30 사냥터, 가명. 그 뒤는 안개 늪 Lv30~40 shared/swamp.js): 마을 섬 서쪽 바다 너머 들판 옆. 걸어서는 못 가고 포탈로만 오간다 (docs/숲_사냥터_설계.md)
 // 들판처럼 같은 방·같은 좌표계 안이라 순간이동만 한다. z 가 들판(HALF + 14 보다 남쪽)과 같아 inField 도 참이다:
 // 마을/들판 둘로 나누는 곳에서는 들판 쪽으로 친다 (던전과 같다). 숲인지는 inForest 로 따로 본다
 // 이 파일은 world.js 를 불러오지 않는다 (world.js 가 이 파일을 불러 막힌 곳 판정에 쓴다)
@@ -35,11 +35,11 @@ export function forestEdge(x, z) {
 export const FOREST_ENTRY = { x: FOREST.x1 - 10, z: FOREST.z1 - 10 };
 // 구역: 입구에서 잰 거리로 나눈다 (덤불 벽 반지름)
 export const FOREST_ZONES = [
-  { id: 'edge', name: '숲 어귀', to: 80, lv: [20, 26] },
-  { id: 'moss', name: '이끼 골짜기', to: 150, lv: [26, 33] },
-  { id: 'glow', name: '반딧불 숲속', to: Infinity, lv: [33, 43] }, // 끝은 MON_TOP 에서 자른다: 깊은 곳까지 몬스터가 드물어 [33, 39] 일 때는 Lv38~40 이 몇 마리 없어 메인 퀘스트 13장(Lv40)까지 사냥감이 모자랐다 (2026-12-13)
+  { id: 'edge', name: '숲 어귀', to: 80, lv: [20, 23] },
+  { id: 'moss', name: '이끼 골짜기', to: 150, lv: [23, 27] },
+  { id: 'glow', name: '반딧불 숲속', to: Infinity, lv: [27, 31] }, // 끝은 MON_TOP 에서 자른다: 깊은 곳까지 몬스터가 드물어 조금 넘치게 잡아야 맨 위 레벨(Lv29~30) 사냥감이 넉넉하다
 ];
-export const MON_TOP = 40; // 숲·늪 몬스터의 가장 높은 레벨 (world.js MON_MAX_LV 는 설산까지 60)
+export const MON_TOP = 30; // 숲 몬스터의 가장 높은 레벨 (world.js MON_MAX_LV 는 설산까지 60)
 export const forestDepth = (x, z) => Math.hypot(x - FOREST_ENTRY.x, z - FOREST_ENTRY.z);
 export const forestZone = (x, z) => { const d = forestDepth(x, z); return FOREST_ZONES.findIndex((zn) => d < zn.to); };
 // 입구에서 본 방향 (라디안, atan2(dz, dx)): 숲은 입구의 서쪽(π)~북쪽(-π/2) 사이에 펼쳐진다
@@ -59,8 +59,8 @@ export const POND_R = 5;
 // id 는 모두의 화면에서 같은 이름 (b0 은 들판 철필통대장)
 const faceEntry = (p) => Math.atan2(FOREST_ENTRY.x - p.x, FOREST_ENTRY.z - p.z);
 export const FOREST_BOSSES = [
-  { id: 'b1', kind: 'mulgam', lv: 30, x: FOREST_POND.x, z: FOREST_POND.z, r: FOREST_POND.r, arena: 22, rot: faceEntry(FOREST_POND) },
-  { id: 'b2', kind: 'udu', lv: 40, x: FOREST_DEEP.x, z: FOREST_DEEP.z, r: FOREST_DEEP.r, arena: 24, rot: faceEntry(FOREST_DEEP) },
+  { id: 'b1', kind: 'mulgam', lv: 25, x: FOREST_POND.x, z: FOREST_POND.z, r: FOREST_POND.r, arena: 22, rot: faceEntry(FOREST_POND) },
+  { id: 'b2', kind: 'udu', lv: 30, x: FOREST_DEEP.x, z: FOREST_DEEP.z, r: FOREST_DEEP.r, arena: 24, rot: faceEntry(FOREST_DEEP) },
 ];
 // 숲 던전 입구 공터 (shared/dungeon.js DUNGEONS 의 gate 가 쓴다): 포탈은 공터 가운데, 숲 입구 쪽을 바라봄 (나오면 그쪽으로 걸어 나감)
 export const FOREST_DG = {
@@ -172,16 +172,17 @@ export function forestBlocked(x, z, radius) {
 }
 
 // ── 숲 몬스터 자리 ── 들판 FIELD_MONSTERS 와 같은 모양: 자리마다 첫째는 반지름 r, 둘째는 안쪽 r/2 로 빙 돈다
-// 구역마다 입구에서 멀수록 높은 레벨 (구역 lv 범위). 종류는 기본 레벨부터 나온다
+// 구역마다 입구에서 멀수록 높은 레벨 (구역 lv 범위)
 // 자리는 정해진 씨앗으로 뽑아 늘 같다. 구역을 차례로 뽑아 뒤에 붙이므로 앞 구역 몬스터 번호(s0 …)는 그대로다
 // 도는 길이 덤불·나무·흙길·포탈에 걸리지 않는지는 forest.check.js 가 본다
 // 기본 레벨은 world.js MONSTERS 와 같게 (이 파일은 world.js 를 못 불러 따로 적음, forest.check.js 가 맞춰 봄)
+// kinds: [종류, 기본 레벨, 나오기 시작하는 곳]. 셋째 값은 구역 들머리 0 ~ 끝 1. 레벨대를 바꿔도(2027-01-02: Lv20~40 → Lv20~30) 자리마다 나오는 종류가 그대로라 나무 번호가 안 바뀐다
 const ZONE_KINDS = [
-  { seed: 20261209, n: 22, kinds: [['dotori', 20], ['gosum', 21], ['beoseot', 22]] }, // 숲 어귀
-  { seed: 20261210, n: 22, kinds: [['ikki', 26], ['gaeguri', 27], ['bueong', 28]] }, // 이끼 골짜기
-  { seed: 20261211, n: 24, kinds: [['bandi', 33], ['saseum', 34], ['neukdae', 35]], pairs: ['neukdae'] }, // 반딧불 숲속 (늑대는 늘 둘이 함께)
+  { seed: 20261209, n: 22, kinds: [['dotori', 20, 0], ['gosum', 21, 0.083], ['beoseot', 22, 0.25]] }, // 숲 어귀
+  { seed: 20261210, n: 22, kinds: [['ikki', 23, 0], ['gaeguri', 24, 0.071], ['bueong', 25, 0.214]] }, // 이끼 골짜기
+  { seed: 20261211, n: 24, kinds: [['bandi', 27, 0], ['saseum', 28, 0.05], ['neukdae', 29, 0.15]], pairs: ['neukdae'] }, // 반딧불 숲속 (늑대는 늘 둘이 함께)
 ];
-const MON_BASE = Object.fromEntries(ZONE_KINDS.flatMap((z) => z.kinds));
+const MON_BASE = Object.fromEntries(ZONE_KINDS.flatMap((z) => z.kinds.map(([k, b]) => [k, b])));
 const FOREST_FAR = 262; // 입구에서 가장 먼 몬스터 자리 (가장 깊은 공터 바로 앞)
 function placeForestMonsters() {
   const spots = [];
@@ -214,9 +215,9 @@ function placeForestMonsters() {
       const r = 2 + rand() * 0.6;
       if (!ok(x, z, r)) continue;
       const t = Math.min(1, (d - from) / (to - from));
-      const lv = Math.min(MON_TOP, Math.round(zone.lv[0] + t * (zone.lv[1] - zone.lv[0])));
-      const kinds = ZK.kinds.filter(([, base]) => base <= lv).map(([k]) => k);
+      const kinds = ZK.kinds.filter(([, , start]) => t >= start).map(([k]) => k);
       const kind = kinds[Math.floor(rand() * kinds.length)];
+      const lv = Math.max(MON_BASE[kind], Math.min(MON_TOP, Math.round(zone.lv[0] + t * (zone.lv[1] - zone.lv[0]))));
       const mobs = [{ kind, lv }];
       const pair = ZK.pairs?.includes(kind);
       if (pair || rand() < 0.6) {

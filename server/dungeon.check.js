@@ -142,5 +142,20 @@ const OUT = [-1, -1, -1];
     assert.ok(Math.hypot(x - to.x, z - to.z) < 3 && !inForest(x, z), `${DG_DIFFS[d].name}: 들판 던전 포탈 앞으로`);
   }
 }
+// 안개 늪은 엄마곰의 굴 매우 어려움을 깬 순간 열리고, 그 학생에게 알린다 (2027-01-02)
+{
+  const { DUNGEONS, DG_DIFFS, dgMobId, dgClearBit, swampOpen } = await import('../shared/dungeon.js');
+  for (let d = 0; d < DG_DIFFS.length; d++) {
+    const w = world(), p = w.players.get('d'), g = dgGateOf(1), hard = d === DG_DIFFS.length - 1;
+    p.xp = xpAt(dgEntryLv(1, d)); p.dc = dgClearBit(0, DG_DIFFS.length - 1); p.x = toCm(g.x); p.z = toCm(g.z);
+    w.say('d', 'dgEnter', [d, 1]); w.say('d', 'dgGo');
+    const k = dgSlot(fromCm(p.x), fromCm(p.z));
+    assert.ok(k >= 0, '엄마곰의 굴에 들어감');
+    for (let n = 0; n < DUNGEONS[1].zones.length; n++) DUNGEONS[1].mobs.forEach((_, i) => w.room.dungeon.kill(dgMobId(k, i), 'd')); // 문이 열리는 대로 다 쓰러뜨린다
+    assert.ok(p.dc & dgClearBit(1, d), '보스까지 쓰러뜨림');
+    assert.equal(swampOpen(p.dc), hard, '안개 늪은 매우 어려움을 깨야 열림');
+    assert.equal(/안개 늪으로 가는 길이 열렸어요/.test(w.last('d', 'dgMsg')), hard, '열린 순간에만 알린다');
+  }
+}
 console.log('파티 던전 입장 검사 통과');
 process.exit(0); // 저장 타이머가 남아 있다

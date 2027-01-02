@@ -51,7 +51,7 @@ import { setupCafe } from './cafe.js';
 import { setupGacha } from './gacha.js';
 import { setupSnow, Snowman, Snowball } from './snow.js';
 import { setupDungeon } from './dungeon.js';
-import { inDungeon, dgMobOf, dgSlot, forestOpen, desertOpen, desertNeeds, DESERT_READY, dgClearBit, DC_MAX, DG_DIFFS, dgArrive, DUNGEONS } from '../shared/dungeon.js';
+import { inDungeon, dgMobOf, dgSlot, forestOpen, swampOpen, desertOpen, desertNeeds, DESERT_READY, dgClearBit, DC_MAX, DG_DIFFS, dgArrive, DUNGEONS } from '../shared/dungeon.js';
 import { FOREST_DEEP, FOREST_POND } from '../shared/forest.js';
 import { SWAMP_NEST, SWAMP_POND, SWAMP_TOAD } from '../shared/swamp.js';
 import { RAID_ID } from '../shared/raid.js';
@@ -1759,7 +1759,8 @@ class VillageRoom extends Room {
       const p = this.state.players.get(client.sessionId);
       const from = PORTALS[Number(i)];
       if (!p || !from || from.gone || Math.hypot(fromCm(p.x) - from.x, fromCm(p.z) - from.z) > PORTAL.reach + 1) return; // gone: 사냥터끼리 잇던 포탈은 없앴다
-      if (from.lock === 'forest' && !forestOpen(p.dc)) { client.send('dgMsg', '애기곰의 숲길 매우 어려움을 클리어하면 열려요'); return; } // 깊은 숲 · 안개 늪
+      if (from.lock === 'forest' && !forestOpen(p.dc)) { client.send('dgMsg', '애기곰의 숲길 매우 어려움을 클리어하면 열려요'); return; } // 깊은 숲
+      if (from.lock === 'swamp' && !swampOpen(p.dc)) { client.send('dgMsg', '엄마곰의 굴 매우 어려움을 클리어하면 열려요'); return; } // 안개 늪
       if (from.lock === 'desert' && !desertOpen(p.dc)) { client.send('dgMsg', DESERT_READY ? `사막에 가려면 ${desertNeeds(p.dc).map((k) => DUNGEONS[k].name).join('과 ')} 매우 어려움을 깨야 해요` : '모래바람이 너무 세요! 사막은 아직 준비 중이에요'); return; }
       const to = portalArrive(portalDest(from)); // 사냥터 입구의 포탈은 마을로
       warpTo(this, client, p, to.x, to.z);

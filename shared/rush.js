@@ -28,18 +28,21 @@ export const RUSH_TIERS = [
 ];
 // 기준 레벨마다 나오는 종류 (to 레벨까지): 그 레벨대 사냥터 몬스터 가운데 던전에서 이미 쓰는 것 (평평한 싸움터에서 잘 움직이는 것이 확인된 종류)
 // 나는 종류: 구구 · 깍깍이 · 반딧불이 · 왜가리는 야영지에서 학생에게 다가와 때리는 것을 화면에서 봤다 (2027-01-02). 떼(horde)여도 안 덤비던 구구는 plaza-monsters.js 에서 고쳤다
-// 부엉이만 아직 못 봐서 뺐다. 첫 종류는 경험치 셈(rushXpKind)에 쓰니 바꾸지 않는다
+// 부엉이만 아직 못 봐서 뺐다. xp: 경험치 셈(rushXpKind)에 쓰는 종류 (보상이 달라지니 바꾸지 않는다)
+// 2027-01-02: 깊은 숲(Lv20~30)과 안개 늪(Lv30~40)의 레벨대를 나누며 구간도 둘로 나눴다. 숲 어귀·골짜기 종류(다람쥐~개굴이)는 평평한 지하 던전 방에서 쓰던 것이다
 export const RUSH_POOLS = [
-  { to: 19, kinds: ['nalgae', 'mongdang', 'ttok', 'kkreyong', 'banjjok', 'haak', 'gugu', 'kkakkak'] }, // 들판
-  { to: 39, kinds: ['saseum', 'neukdae', 'ureong', 'gamul', 'meok', 'mulpul', 'somgeum', 'bandi', 'waegari'] }, // 깊은 숲 · 안개 늪
-  { to: 999, kinds: ['jeongal', 'ttat', 'sapo', 'sanyang', 'domabaem', 'kobeura', 'soettong', 'jakal', 'mira'] }, // 사막
+  { to: 19, xp: 'nalgae', kinds: ['nalgae', 'mongdang', 'ttok', 'kkreyong', 'banjjok', 'haak', 'gugu', 'kkakkak'] }, // 들판
+  { to: 29, xp: 'saseum', kinds: ['dotori', 'gosum', 'beoseot', 'ikki', 'gaeguri', 'bandi', 'saseum', 'neukdae'] }, // 깊은 숲
+  { to: 39, xp: 'saseum', kinds: ['somgeum', 'ureong', 'mulpul', 'gamul', 'waegari', 'meok'] }, // 안개 늪
+  { to: 999, xp: 'jeongal', kinds: ['jeongal', 'ttat', 'sapo', 'sanyang', 'domabaem', 'kobeura', 'soettong', 'jakal', 'mira'] }, // 사막
 ];
 // 보스: 5라운드마다. 10·20은 대보스, 마지막 라운드는 최종 보스. hp: 사냥터 보스 체력에 곱하는 값 · 보스 라운드의 졸개는 평소의 minions 배
 export const RUSH_BOSS = { boss: { name: '보스', hp: 0.3 }, big: { name: '대보스', hp: 0.45 }, final: { name: '최종 보스', hp: 0.7 }, lv: 2, minions: 0.6 };
 // 기준 레벨마다 나오는 보스 (to 레벨까지): 그 레벨대 필드보스 가운데 싸움터 장치(굴·꿀단지·물·모래) 없이 싸울 수 있는 것
 export const RUSH_BOSSES = [
   { to: 19, kinds: ['chul'] }, // 철필통대장
-  { to: 39, kinds: ['daram', 'mulgam', 'dukkeobi', 'udu'] }, // 대왕 다람쥐 · 물감통 대장 · 왕두꺼비 · 늑대 우두머리
+  { to: 29, kinds: ['daram', 'mulgam', 'udu'] }, // 대왕 다람쥐 · 물감통 대장 · 늑대 우두머리
+  { to: 39, kinds: ['udu', 'dukkeobi', 'manyeon', 'mulgam'] }, // 늑대 우두머리 · 왕두꺼비 · 늪지기 만년필 · 물감통 대장
   { to: 999, kinds: ['udu', 'manyeon', 'dukkeobi', 'mulgam'] }, // 늑대 우두머리 · 늪지기 만년필 …
 ];
 // 라운드 → 보스 등급 ('boss' · 'big' · 'final'), 보스 라운드가 아니면 null
@@ -83,8 +86,8 @@ export function rushPay(from, to, base, n = 1) {
   }
   return g;
 }
-// 경험치 셈에 쓰는 몬스터 종류 (그 레벨대 떼의 첫 종류)
-export const rushXpKind = (base) => RUSH_POOLS.find((p) => base <= p.to).kinds[0];
+// 경험치 셈에 쓰는 몬스터 종류 (그 레벨대 떼의 xp)
+export const rushXpKind = (base) => RUSH_POOLS.find((p) => base <= p.to).xp;
 // 오늘 보상받은 최고 라운드 (계정 저장 ru: { d 날짜, r 라운드 }). 날이 바뀌었으면 0부터
 export function rushDay(ru, day) {
   const r = Math.floor(Number(ru?.r));

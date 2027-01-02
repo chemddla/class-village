@@ -15,12 +15,12 @@ import { MERC_ROUTES } from './merc-routes.js';
 
 // 사냥터: id 는 그 맵 몬스터 이름 (client/src/main.js: 들판 f · 숲 s · 늪 n · 사막 e · 설산 i) · top 의뢰 보상을 셈하는 가장 높은 레벨 (센 학생이 약한 사냥터에서 큰 보상을 받지 않게)
 //   in(x, z): 그 사냥터 안인가 (생활 의뢰는 학생이 서 있는 자리로 센다)
-//   lv: 이 사냥터 의뢰를 받을 수 있는 가장 낮은 레벨 (부단장이 사무소에 들렀을 때, 사막에 못 가는 학생이 사막 의뢰를 받지 않게)
+//   lv: 이 사냥터 의뢰를 받을 수 있는 가장 낮은 레벨 (부단장이 사무소에 들렀을 때, 늪·사막에 못 가는 학생이 늪·사막 의뢰를 받지 않게)
 // 사막은 열렸을 때만 (dungeon.js DESERT_READY): 닫혀 있으면 부단장도 가지 않고 아래 두 용병도 없다. 설산도 같다 (MOUNT_READY)
 export const GROUNDS = {
   field: { name: '들판', id: /^f\d+$/, top: 20, in: (x, z) => inField(x, z) && !inForest(x, z) && !inSwamp(x, z) && !inDesert(x, z) && !inMount(x, z) },
-  forest: { name: '깊은 숲', id: /^s\d+$/, top: 40, in: inForest },
-  swamp: { name: '안개 늪', id: /^n\d+$/, top: 40, in: inSwamp },
+  forest: { name: '깊은 숲', id: /^s\d+$/, top: 30, in: inForest },
+  swamp: { name: '안개 늪', id: /^n\d+$/, top: 40, lv: 30, in: inSwamp },
   ...(DESERT_READY ? { desert: { name: '모래바람 사막', id: /^e\d+$/, top: 50, lv: 40, in: inDesert } } : {}),
   ...(MOUNT_READY ? { mount: { name: '눈꽃 설산', id: /^i\d+$/, top: 60, lv: 50, in: inMount } } : {}),
 };
@@ -72,13 +72,13 @@ export const MERC_ALL = [ // 사막 용병, 그 뒤에 설산 용병을 맨 뒤�
   { id: 'field2', rank: '용병', name: '번개', job: 'storm', lv: 18, at: { field: POST.field2 }, q: { lv: 12, mul: 0.2, list: [
     { n: 8, kinds: ['haak', 'kkakkak'] }, { n: 25, act: 'mine' }, { n: 4, act: 'fish' }, { n: 8, kinds: ['mongdang', 'kkreyong', 'ttok'] },
     { n: 3, act: 'see', stops: [pond, den(0), gate('마을')] }] } },
-  { id: 'forest1', rank: '용병', name: '밤톨', job: 'hunt', lv: 24, size: 0.95, at: { forest: POST.forest1 }, q: { lv: 18, mul: 0.2, list: [
+  { id: 'forest1', rank: '용병', name: '밤톨', job: 'hunt', lv: 24, size: 0.95, at: { forest: POST.forest1 }, q: { lv: 20, mul: 0.2, list: [
     { n: 30, act: 'mine' }, { n: 25, act: 'chop' }, { n: 8, kinds: ['dotori', 'beoseot'] }, { n: 4, act: 'bug' }, { n: 20, act: 'grab' }] } },
-  { id: 'forest2', rank: '용병', name: '달래', job: 'priest', lv: 33, size: 0.92, at: { forest: POST.forest2 }, q: { lv: 25, mul: 0.2, list: [
+  { id: 'forest2', rank: '용병', name: '달래', job: 'priest', lv: 29, size: 0.92, at: { forest: POST.forest2 }, q: { lv: 24, mul: 0.2, list: [
     { n: 5, act: 'flower' }, { n: 4, act: 'fish' }, { n: 8, kinds: ['gaeguri', 'ikki'] }, { n: 4, act: 'bug' }, { n: 25, act: 'chop' }] } },
-  { id: 'swamp1', rank: '용병', name: '물결', job: 'frost', lv: 24, at: { swamp: POST.swamp1 }, q: { lv: 18, mul: 0.2, list: [
+  { id: 'swamp1', rank: '용병', name: '물결', job: 'frost', lv: 33, at: { swamp: POST.swamp1 }, q: { lv: 30, mul: 0.2, list: [
     { n: 4, act: 'fish' }, { n: 5, act: 'flower' }, { n: 8, kinds: ['somgeum', 'ureong'] }, { n: 25, act: 'mine' }, { n: 4, act: 'bug' }] } },
-  { id: 'swamp2', rank: '용병', name: '먹구름', job: 'knight', lv: 33, size: 1.12, at: { swamp: POST.swamp2 }, q: { lv: 25, mul: 0.2, list: [
+  { id: 'swamp2', rank: '용병', name: '먹구름', job: 'knight', lv: 38, size: 1.12, at: { swamp: POST.swamp2 }, q: { lv: 34, mul: 0.2, list: [
     { n: 8, kinds: ['gamul', 'waegari', 'meok'] }, { n: 25, act: 'chop' }, { n: 10 }, { n: 20, act: 'grab' },
     { n: 3, act: 'see', stops: [back(inSwamp), post('swamp1', '물결'), den(2)] }] } },
   { id: 'desert1', rank: '용병', name: '노을', job: 'bard', lv: 42, size: 0.97, at: { desert: POST.desert1 }, q: { lv: 40, mul: 0.2, list: [
@@ -122,7 +122,7 @@ export const MERC_LEASH = 7; // 순찰하다 선 자리에서 이만큼(m) 안�
 
 // ── 동료 (2026-12-27, server/mercteam.js) ── 용병 사무소 레벨마다 하나씩 열린 용병이, 사냥하는 학생에게 함께 싸우자고 한다. 숫자는 해 보며 고친다
 // 의뢰(퀘스트)와 순찰은 사무소 레벨과 상관없다 (튜토리얼이 콩이 의뢰를 쓴다)
-export const MERC_JOIN = { field1: 1, field2: 2, forest1: 3, swamp1: 4, forest2: 5, swamp2: 6, vice: 7, captain: 8, desert1: 9, desert2: 10, mount1: 10, mount2: 10 }; // 용병 id → 함께 싸울 수 있는 사무소 레벨
+export const MERC_JOIN = { field1: 1, field2: 2, forest1: 3, forest2: 4, swamp1: 5, swamp2: 6, vice: 7, captain: 8, desert1: 9, desert2: 10, mount1: 10, mount2: 10 }; // 용병 id → 함께 싸울 수 있는 사무소 레벨
 export const mercOpen = (i, lv) => lv >= MERC_JOIN[MERCS[i].id];
 export const TEAM = {
   ask: 30000, // 답을 기다리는 시간 (ms)

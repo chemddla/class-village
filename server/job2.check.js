@@ -570,6 +570,8 @@ console.log('전격술사 검사 통과');
   const { SWAMP_MOBS } = await import('../shared/swamp.js');
   const { RECIPES, cannotMake } = await import('../shared/shop.js');
   const { MATS } = await import('../shared/ages.js');
+  const { LOOT } = await import('../shared/loot.js');
+  const { WOODS, STONES } = await import('../shared/world.js');
   const fid = (k) => `s${FOREST_MOBS.findIndex((m) => m.kind === k)}`;
   const nid = (k) => `n${SWAMP_MOBS.findIndex((m) => m.kind === k)}`;
   assert.equal(wildKind(fid('dotori')), 'dotori');
@@ -579,17 +581,20 @@ console.log('전격술사 검사 통과');
   assert.equal(wildKind('b0'), null, '들판 철필통대장은 안 셈');
   assert.equal(wildKind('d3'), null, '던전 몬스터는 안 셈');
   assert.equal(wildKind('w1'), null);
-  // 2단계 몬스터는 숲 하나 이상 · 늪 하나 이상 (두 곳을 다 다니게), 모두 실제로 숲·늪에 사는 것
-  const forestKinds = new Set(FOREST_MOBS.map((m) => m.kind)), swampKinds = new Set(SWAMP_MOBS.map((m) => m.kind));
+  // 2단계 몬스터와 3단계 무기 재료는 모두 깊은 숲 것: 안개 늪은 2차 전직을 마쳐야 하는 11장에서 열린다 (2027-01-02)
+  const forestKinds = new Set(FOREST_MOBS.map((m) => m.kind)), swampMats = new Set(LOOT.filter((l) => l.use?.includes('안개 늪')).map((l) => l.mat));
+  for (const w of WOODS) if (['willow', 'deadwood'].includes(w.tree)) swampMats.add(w.id);
+  for (const s of STONES) if (s.swamp) swampMats.add(s.id);
+  assert.ok(swampMats.has('strider') && swampMats.has('willow') && swampMats.has('mudstone'), '늪 재료 목록');
   for (const [id, J] of Object.entries(JOB2)) {
     const ks = J.steps[1].kinds ?? [];
     if (J.steps[1].by === 'boss') assert.ok(forestKinds.size && J.steps[1].mon === 'mulgam', `${id} 2단계 보스`); // 기사는 숲 보스 · 1단계와 무기 재료가 늪
-    else assert.ok(ks.every((k) => forestKinds.has(k) || swampKinds.has(k)), `${id} 2단계 몬스터가 숲·늪에 있음`);
-    if (ks.length) assert.ok(ks.some((k) => forestKinds.has(k)) && ks.some((k) => swampKinds.has(k)), `${id} 2단계는 숲·늪 몬스터를 함께`);
+    else assert.ok(ks.length >= 2 && ks.every((k) => forestKinds.has(k)), `${id} 2단계는 깊은 숲 몬스터만`);
+    assert.ok(J.steps.every((s) => !/늪/.test(`${s.what}${s.tip ?? ''}`)), `${id} 글에 늪이 안 나옴`);
     const r = RECIPES.find((x) => x.j2 === id);
     assert.ok(r && r.tool === J.tool, `${id} 3단계 제작법`);
     assert.ok(Object.keys(r.cost).every((m) => MATS[m]), `${id} 재료 이름`);
-    assert.ok(Object.keys(r.cost).some((m) => MATS[m].age === 2), `${id} 숲·늪 재료`);
+    assert.ok(Object.keys(r.cost).some((m) => MATS[m].age === 2) && Object.keys(r.cost).every((m) => !swampMats.has(m)), `${id} 깊은 숲 재료만`);
   }
   const t = 1e6;
   const k = fresh(30); job2Pick(k, 'dual');
@@ -602,8 +607,8 @@ console.log('전격술사 검사 통과');
   job2Died(k);
   assert.equal(k.jn, 0, '쓰러지면 처음부터');
   job2Next(k);
-  job2Kill(k, { id: fid('dotori'), dealt: 1 }); job2Kill(k, { id: nid('somgeum'), dealt: 1 }); job2Kill(k, { id: fid('gosum'), dealt: 1 });
-  job2Kill(k, { id: nid('somgeum'), dealt: 0, taken: 5 });
+  job2Kill(k, { id: fid('dotori'), dealt: 1 }); job2Kill(k, { id: fid('bandi'), dealt: 1 }); job2Kill(k, { id: fid('gosum'), dealt: 1 });
+  job2Kill(k, { id: fid('bandi'), dealt: 0, taken: 5 });
   assert.equal(k.jn, 2, '정한 몬스터를 때려서 잡은 것만');
   // 기사: 가장 많이 맞기 · 보스를 잡는 동안 안 쓰러지기
   const kn = fresh(30); job2Pick(kn, 'knight');
@@ -721,7 +726,7 @@ console.log('job2 무기 이름: ok');
     const id = job2Active(j2), Q = JOB2_QUESTS[id];
     assert.ok(Q && SKILLS[id].lv === 35 && Q.steps.length === 2, `${j2}: Lv 35 퀘스트`);
     for (const st of Q.steps) assert.ok(st.n > 0 && st.what.includes(': ') && st.tip, `${id} ${st.by}`);
-    for (const k of Q.steps[1].kinds) assert.ok(MONSTERS[k].lv >= 33 && Q.steps[1].what.includes(MONSTERS[k].name) && [...FOREST_MOBS, ...SWAMP_MOBS].some((m) => m.kind === k), `${id} ${k}`);
+    for (const k of Q.steps[1].kinds) assert.ok((MONSTERS[k].lv >= 33 || k === 'neukdae') && Q.steps[1].what.includes(MONSTERS[k].name) && [...FOREST_MOBS, ...SWAMP_MOBS].some((m) => m.kind === k), `${id} ${k}`);
     const p = { ...fresh(34, J.base), j2, tq: '' };
     once[Q.steps[0].by](p);
     assert.equal(p.jn, 0, `${id}: Lv 34 에는 안 열림`);
