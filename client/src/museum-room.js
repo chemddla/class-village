@@ -13,6 +13,7 @@ import { DESERT_READY } from '../../shared/dungeon.js';
 import { WINGS, WING_KEYS, donatedCount, museumStage, MUSEUM_STAGES, toNextStage } from '../../shared/museum.js';
 import { paint, addOutline, basic } from './materials.js';
 import { floorToon } from './ground-tex.js';
+import { bushMesh } from './props.js';
 import { exhibitFish, exhibitBug, exhibitFossil } from './museum-models.js';
 import { fillTextEmoji } from './emoji-icons.js';
 
@@ -23,6 +24,16 @@ const cone = (r, h, x, y, z, color, seg = 6) => paint(new THREE.ConeGeometry(r, 
 const solid = (parts, line = 0.02) => { const m = addOutline(new THREE.Mesh(mergeParts(parts), floorToon('tile')), line); m.frustumCulled = false; return m; };
 const see = (color, opacity) => basic(color, { transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }); // basic: 땅이 휘는 만큼 같이 휜다 (그냥 MeshBasicMaterial 이면 위아래로 떠 보인다)
 const GLASS = see(0xcfefff, 0.16);
+// 풀숲 (마을·들판과 같은 잎, props.js): list = [[x, y, z, 크기, 색]]. 작게 심으니 중간 모양으로 넉넉하다
+function bushes(list) {
+  const mesh = bushMesh(list.length, 1), m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = V3(0, 1, 0), c = new THREE.Color();
+  list.forEach(([x, y, z, s, color], i) => { mesh.setMatrixAt(i, m.compose(V3(x, y, z), q.setFromAxisAngle(Y, i * 2.4), V3(s, s, s))); mesh.setColorAt(i, c.set(color)); });
+  for (const o of mesh.children) o.frustumCulled = false;
+  return mesh;
+}
+// 작은 꽃: 꽃잎 다섯 + 노란 속. 손톱만 하니 가장 성긴 알로 (한 송이 삼각형 48개)
+const bead = (r, x, y, z, color, sy, turn = 0) => paint(new THREE.SphereGeometry(r, 4, 2).scale(1, sy, 0.75).rotateY(-turn).translate(x, y, z), color); // turn: 꽃잎 끝이 바깥을 보게
+const blossom = (x, y, z, color) => [...[0, 1, 2, 3, 4].map((k) => bead(0.052, x + Math.cos(k * 1.257) * 0.048, y, z + Math.sin(k * 1.257) * 0.048, color, 0.4, k * 1.257)), bead(0.03, x, y + 0.016, z, 0xffd24a, 0.8)];
 let seed = 7;
 const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647); // 늘 같은 흩어짐
 const edges = (R) => ({ L: R.x - R.w / 2, Rt: R.x + R.w / 2, B: R.z - R.d / 2, F: R.z + R.d / 2 });
@@ -172,19 +183,28 @@ function bugParts(glass) {
   // 가운데 나비 정원: 나무 화단 · 흙 · 덤불·꽃·작은 나무 · 유리 집
   const gx = 20, gz = -181.9, gw = 4.2, gd = 3.2, gh = 2.4;
   p.push(box(gw, 0.35, gd, gx, 0.27, gz, 0x8a5a36), box(gw - 0.2, 0.04, gd - 0.2, gx, 0.45, gz, 0x5a3f2a));
-  for (let i = 0; i < 14; i++) { const x = gx - gw / 2 + 0.3 + rand() * (gw - 0.6), z = gz - gd / 2 + 0.3 + rand() * (gd - 0.6); p.push(ball(0.22 + rand() * 0.12, x, 0.6, z, rand() < 0.5 ? 0x5fa443 : 0x79b85a, 1, 0.7, 1, 6)); if (rand() < 0.6) p.push(ball(0.05, x + 0.1, 0.8, z, [0xff8fb1, 0xffd24a, 0xffffff, 0xc4a3f0][Math.floor(rand() * 4)], 1, 0.7, 1, 6)); }
-  p.push(cyl(0.07, 1.0, gx, 0.95, gz, 0x7a5a3a, 0.05), ball(0.45, gx, 1.6, gz, 0x4f9a43, 1, 0.8, 1, 8));
+  const garden = [[gx, 1.2, gz, 0.72, 0x5f9f48]]; // 첫째는 작은 나무의 잎
+  for (let i = 0; i < 13; i++) { // 네모난 화단 둘레를 따라 풀숲, 그 위에 꽃 두세 송이 (나비가 나는 y 0.95 보다 낮게)
+    const a = (i / 13) * Math.PI * 2 + rand() * 0.25, d = (0.8 + rand() * 0.2) * (0.35 + 0.65 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)))), s = 0.38 + rand() * 0.12;
+    const x = gx + Math.cos(a) * (gw / 2 - 0.35) * d, z = gz + Math.sin(a) * (gd / 2 - 0.35) * d, color = [0xff8fb1, 0xffe08a, 0xffffff, 0xc4a3f0][i % 4];
+    garden.push([x, 0.46, z, s, i % 2 ? 0x6fae4c : 0x7db85a]);
+    for (let k = 0; k < 2 + (i % 2); k++) { const b = rand() * 6.28, r = (0.1 + rand() * 0.3) * s; p.push(...blossom(x + Math.cos(b) * r, 0.46 + s * 0.94 - r * 0.35, z + Math.sin(b) * r, color)); }
+  }
+  glass.push(bushes(garden));
+  p.push(cyl(0.07, 1.0, gx, 0.95, gz, 0x7a5a3a, 0.05));
   for (const [x, z] of [[gx - gw / 2, gz - gd / 2], [gx + gw / 2, gz - gd / 2], [gx - gw / 2, gz + gd / 2], [gx + gw / 2, gz + gd / 2]]) p.push(box(0.06, gh - 0.45, 0.06, x, (gh + 0.45) / 2, z, 0xffffff));
   p.push(box(gw, 0.05, 0.06, gx, gh, gz - gd / 2, 0xffffff), box(gw, 0.05, 0.06, gx, gh, gz + gd / 2, 0xffffff), box(0.06, 0.05, gd, gx - gw / 2, gh, gz, 0xffffff), box(0.06, 0.05, gd, gx + gw / 2, gh, gz, 0xffffff));
   glass.push(new THREE.Mesh(new THREE.BoxGeometry(gw, gh - 0.45, gd).translate(gx, (gh + 0.45) / 2, gz), GLASS));
+  const moss = []; // 테라리움의 작은 풀 포기
   // 양쪽 벽 테라리움: 받침장 · 유리 상자 · 통나무·낙엽·풀
   for (const [tx, s] of [[14.75, 1], [25.25, -1]]) {
     const tz = -181.2, tw = 1.3, td = 6.2;
     p.push(box(tw, 0.5, td, tx, 0.3, tz, 0x6a4a2a), box(tw - 0.1, 0.03, td - 0.1, tx, 0.565, tz, 0x7a5a32));
     for (const k of [-1, 1]) p.push(box(tw + 0.04, 0.06, 0.06, tx, 2.05, tz + k * td / 2, 0x4a3420), box(0.06, 0.06, td + 0.04, tx + k * tw / 2, 2.05, tz, 0x4a3420)); // 윗 테두리 (뚫림)
-    for (let i = 0; i < 6; i++) { const z = tz - td / 2 + 0.5 + i; p.push(paint(new THREE.CylinderGeometry(0.07, 0.08, 0.7, 7).rotateZ(Math.PI / 2).rotateY(0.3 * (i % 2 ? 1 : -1)).translate(tx - s * 0.15, 0.65, z), 0x7a5a3a)); p.push(ball(0.08, tx + s * 0.2, 0.6, z + 0.4, 0xc8783a, 1.4, 0.2, 1, 5), ball(0.12, tx - s * 0.35, 0.65, z + 0.5, 0x5fa443, 1, 0.6, 1, 6)); }
+    for (let i = 0; i < 6; i++) { const z = tz - td / 2 + 0.5 + i; p.push(paint(new THREE.CylinderGeometry(0.07, 0.08, 0.7, 7).rotateZ(Math.PI / 2).rotateY(0.3 * (i % 2 ? 1 : -1)).translate(tx - s * 0.15, 0.65, z), 0x7a5a3a)); p.push(ball(0.08, tx + s * 0.2, 0.6, z + 0.4, 0xc8783a, 1.4, 0.2, 1, 5)); moss.push([tx - s * 0.35, 0.58, z + 0.5, 0.24, 0x6fae4c]); }
     glass.push(new THREE.Mesh(new THREE.BoxGeometry(tw, 1.5, td).translate(tx, 1.3, tz), GLASS));
   }
+  glass.push(bushes(moss));
   return p;
 }
 function fossilRoomParts(glass) {
@@ -254,7 +274,7 @@ export function createMuseumView(scene) {
       const see = [];
       const group = new THREE.Group();
       group.add(solid(parts[k](see)));
-      for (const m of see) { m.frustumCulled = false; m.renderOrder = 2; group.add(m); }
+      for (const m of see) { m.frustumCulled = false; if (!m.isInstancedMesh) m.renderOrder = 2; group.add(m); } // 유리는 맨 나중에 (여럿 그리기인 것은 곤충관의 풀숲)
       const live = new THREE.Group();
       group.add(live);
       group.visible = false;

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FIELD, FIELD_MAP, FIELD_POND, FIELD_MONSTERS, PORTALS, fieldEdge } from '../../shared/world.js';
-import { propParts } from './props.js';
+import { propParts, plantBushes } from './props.js';
 import { toon, windToon, swayToon, hangToon, reedToon, noSnow, paint, vertexColorToon, addOutline, curveDrop, CURVE, VIEW, TREE_TALL, instancedCells, tiled, swapLod, farLines, LOD_NEAR, LOD_FAR, LINES, cullMesh } from './materials.js';
 import { grained, treeStretch, BIRCH_BARK } from './trees.js';
 import { grassTuft, grassTint, bladed } from './grass.js';
@@ -233,7 +233,9 @@ export const nearFirst = (cells, { x, z }) => cells.sort((a, b) => (a[0].x - x) 
 const PROP_CELL = 20; // 40m 에서 절반으로 (위 FIELD_TREE_CELL 에서 잰 값)
 function buildProps(group) {
   const cells = new Map();
+  plantBushes(group, FIELD_MAP.props.filter((p) => p.kind === 'bush'), { cell: PROP_CELL });
   for (const p of FIELD_MAP.props) {
+    if (p.kind === 'bush') continue;
     const key = `${Math.floor(p.x / PROP_CELL)},${Math.floor(p.z / PROP_CELL)}`;
     if (!cells.has(key)) cells.set(key, []);
     cells.get(key).push(p);

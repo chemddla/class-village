@@ -337,6 +337,52 @@ export function roundCanopy(seed = 7, BLOBS = ROUND_BLOBS, top = 3.1, seg = [12,
 }
 export const ovalCanopy = (seg) => roundCanopy(19, OVAL_BLOBS, 3.6, seg);
 
+// ── 풀숲 (낮은 덤불) ──────────────────────────────────────
+// 나무와 같은 두 겹이지만 땅에서 바로 자란다: 밑동은 넓고 어둡게 땅에 붙고, 위로는 새순이 들쭉날쭉 솟는다 (윤곽이 둥글면 공 덩어리로 보인다)
+// 부딪힘 원(반지름 0.6 · 높이 0.85, shared/world.js)과 맞춘 크기 [x, y, z, 반지름]
+const BUSH_BLOBS = [[0.02, 0.4, -0.02, 0.35], [0.38, 0.22, 0.14, 0.27], [-0.36, 0.28, -0.08, 0.3], [0.02, 0.2, 0.37, 0.26], [0.08, 0.27, -0.36, 0.26]];
+// 거리별: 판 너비(m) · 판 사이(m) · 새순 수
+const BUSHY = [[0.4, 0.235, 8], [0.54, 0.34, 3], [0.74, 0.46, 0]];
+export const BUSH_GREEN = 0x6fae4c;
+export function bushCanopy(stage = 0, seed = 23) {
+  const [wide, gap, shoots] = BUSHY[stage], rand = seeded(seed), v = new THREE.Vector3(), c = new Float32Array(3), cards = [];
+  const sunny = (y) => clamp((y - 0.02) / 0.78, 0, 1);
+  const inside = (x, y, z, bi, k) => BUSH_BLOBS.some(([a, b, d, r], j) => j !== bi && Math.hypot(x - a, y - b, z - d) < r * k);
+  const core = (stage ? BUSH_BLOBS.slice(0, 3) : BUSH_BLOBS).map(([x, y, z, r]) => { // 심지: 잎 사이로 보이는 그늘. 밑면은 땅에 묻는다
+    const g = mergeVertices(new THREE.IcosahedronGeometry(r * [0.84, 0.72, 0.66][stage], 0).deleteAttribute('uv').deleteAttribute('normal')).rotateY(rand() * 6.28), p = g.attributes.position;
+    const nor = new Float32Array(p.count * 3), col = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      p.setXYZ(i, x + v.x, Math.max(-0.04, y + v.y), z + v.z);
+      light(col, i, sunny(y + v.y), 0.66, 0.5);
+      v.normalize().toArray(nor, i * 3);
+    }
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    return g;
+  });
+  const put = (x, y, z, n, size, lum) => {
+    light(c, 0, sunny(y), lum * (0.92 + rand() * 0.22), 0.5, 1.12);
+    const warm = (rand() - 0.5) * 0.18;
+    cards.push({ p: [x, y, z], n, c: [c[0] * (1 + warm), c[1], c[2] * (1 - warm)], size: size * (0.84 + rand() * 0.34), turn: Math.floor(rand() * 16) });
+  };
+  BUSH_BLOBS.forEach(([x, y, z, r], bi) => {
+    const N = Math.ceil((4 * Math.PI * r * r) / (gap * gap) * 1.9), turn = rand() * 6.28;
+    for (let k = 0; k < N; k++) {
+      const ny = 1 - (2 * k + 1) / N, rr = Math.sqrt(1 - ny * ny), a = turn + k * 2.39996;
+      const px = x + Math.cos(a) * rr * r * 0.92, py = y + ny * r * 0.92, pz = z + Math.sin(a) * rr * r * 0.92;
+      if (py < 0.07 || inside(px, py, pz, bi, 0.8) || cards.some(({ p: [a1, b1, c1] }) => Math.hypot(px - a1, py - b1, pz - c1) < gap * 0.84)) continue;
+      v.set(px, Math.max(0, py - 0.14) * 1.1, pz).normalize(); // 풀숲 가운데에서 바깥으로: 아래쪽 뒤편 판이 옆을 봐야 셰이더가 접는다 (위로 기울이면 안 접혀 가려진 잎까지 칠했다)
+      put(px, Math.max(py, 0.13), pz, v.toArray(), wide * (py < 0.2 ? 0.66 : 1), 1); // 땅에 닿는 잎은 작게: 크면 땅에 일자로 잘려 보인다
+    }
+  });
+  for (let k = 0; k < shoots; k++) { // 새순: 꼭대기와 어깨에서 삐죽
+    const a = k * 2.4 + rand(), d = 0.06 + 0.5 * Math.sqrt(k / shoots);
+    put(Math.cos(a) * d, 0.86 - d * d * 1.5 + rand() * 0.12, Math.sin(a) * d, [0, 1, 0], wide * (0.5 + rand() * 0.25), 1.06);
+  }
+  return leafy(wrapUv(mergeGeometries(core), 0.3, 1), cards, 'leaf');
+}
+
 // ── 바늘잎나무 (소나무·전나무) ──────────────────────────────
 // 가지 층: 가지 끝은 길고 처지고 사이는 안으로 깊이 들어간다. 가지마다 길이가 조금씩 달라 손으로 다듬은 듯하다
 // 층 위쪽은 윗층에 가려 안 보이므로 아예 만들지 않는다 (맨 위층만 뾰족한 끝까지)

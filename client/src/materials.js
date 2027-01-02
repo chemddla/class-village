@@ -449,7 +449,7 @@ function hullGeometry(geo) {
   if (!hullCache.has(geo)) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', geo.attributes.position);
-    if (geo.index) g.setIndex(geo.index);
+    if (geo.index) g.setIndex(geo.userData.hullIndex ?? geo.index); // hullIndex: 선을 두를 면만 (얇은 꽃잎은 hullKeep 으로 제자리에 두면 껍질이 꽃잎과 겹쳐 까맣게 그려진다, flowers.js)
     const h = weld(g); // mergeVertices 와 같은 결과, 6배 빠름 (소품 수백 개의 껍질을 만드느라 들어올 때 느렸다)
     indexedNormals(h);
     // geo.userData.hullKeep(x, y, z): false 인 꼭짓점은 부풀리지 않는다 (다른 몸에 박힌 밑동 둘레에 선이 생기지 않게. 셰이더가 법선 0 은 제자리에 둠)

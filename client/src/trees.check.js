@@ -1,7 +1,7 @@
 // 나무 모양 점검: node client/src/trees.check.js
 // 삼각형 수가 정한 몫을 넘지 않는지 · 거리별 모양을 바꿔 끼울 수 있게 꼭짓점 속성이 같은지 · 뒤집힌 면이나 깨진 수가 없는지
 import assert from 'node:assert/strict';
-import { roundCanopy, ovalCanopy, pineCanopy, willowCanopy, deadCanopy, trunkGeometry, swampTrunk, stumpGeometry, oldTrunk, bigStump, treeStretch, FAR_SEG, VERY_FAR_SEG } from './trees.js';
+import { roundCanopy, bushCanopy, ovalCanopy, pineCanopy, willowCanopy, deadCanopy, trunkGeometry, swampTrunk, stumpGeometry, oldTrunk, bigStump, treeStretch, FAR_SEG, VERY_FAR_SEG } from './trees.js';
 
 const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
 // [이름, 거리별 모양, 삼각형 몫] (몫은 다시 만들기 전 값보다 적게 잡았다: docs/나무_설계.md)
@@ -10,6 +10,7 @@ const KINDS = [
   ['달걀꼴 나무', [ovalCanopy(), ovalCanopy(FAR_SEG), ovalCanopy(VERY_FAR_SEG)], [350, 170, 130]],
   ['바늘잎나무', [pineCanopy(), pineCanopy(11, 21), pineCanopy(11, 12)], [400, 230, 110]],
   ['버드나무', [willowCanopy(), willowCanopy([7, 5]), willowCanopy([5, 4])], [360, 160, 160]],
+  ['풀숲', [bushCanopy(0), bushCanopy(1), bushCanopy(2)], [210, 105, 80]],
   ['고사목', [deadCanopy(), deadCanopy(4), deadCanopy(3)], [170, 130, 100]],
   ['줄기', [trunkGeometry(), trunkGeometry(true), trunkGeometry(2)], [175, 45, 10]],
   ['늪 나무 줄기', [swampTrunk(), swampTrunk(true)], [285, 45]],

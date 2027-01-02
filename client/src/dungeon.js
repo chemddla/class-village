@@ -9,6 +9,7 @@ import { toon, noSnow, swayToon, paint, vertexColorToon, addOutline, tiled, inst
 import { grained, treeStretch, bigStump, BIRCH_BARK } from './trees.js';
 import { roundCanopy, pineCanopy, ovalCanopy, trunkGeometry, seasonLeaves, snowGround, edgeLayer, FAR_SEG } from './village.js';
 import { buildDecor } from './dungeon-decor.js';
+import { bushMesh } from './props.js';
 import { buildPortal } from './portal.js';
 import { swampTrees, putReeds, putPads, MUD, DEEP, DEEP_IN } from './swamp.js';
 import { buildRocks, buildStoneGate, buildRockBlock, buildIcePillar, buildCaveDecor, chasmIn } from './dungeon-cave.js';
@@ -326,24 +327,28 @@ function poseGate(g) {
   g.m.rotation.z = g.rise ? 0 : Math.sin(u * 20) * 0.04 * (1 - u); // 처음엔 부르르 떨다가
 }
 
-// 가시덤불 문: 길목을 가로막은 동글동글한 덤불 + 뾰족한 가시. 열리면 땅속으로 스르르 꺼지며 작아진다
+// 가시덤불 문: 길목을 가로막은 짙은 풀숲(props.js 와 같은 잎) + 그 위로 휘어 넘어가는 가시덩굴. 열리면 땅속으로 스르르 꺼지며 작아진다
 function buildGate(L, sx) {
-  const parts = [];
-  const rand = seeded(31 + Math.round(L.gate * 10));
-  const span = DG_PATH + 0.9;
-  for (let x = -span; x <= span + 0.01; x += 0.75) {
-    const r = 0.55 + rand() * 0.25;
-    parts.push(paint(new THREE.IcosahedronGeometry(r, 1).scale(1, 0.95, 0.85).translate(x, r * 0.8, (rand() - 0.5) * 0.3), rand() < 0.5 ? 0x3f6e3a : 0x4b7d40));
-    for (let k = 0; k < 4; k++) {
-      const a = rand() * 6.28;
-      const up = 0.3 + rand() * 0.9;
-      parts.push(paint(new THREE.ConeGeometry(0.075, 0.48, 5).rotateX(Math.PI / 2).rotateY(a).translate(x + Math.sin(a) * r * 0.9, r * 0.8 * up + 0.15, Math.cos(a) * r * 0.8), 0xf3e6c4));
-    }
-    for (const [ox, oy, oz] of [[0.2, 1.4, -0.25], [-0.25, 1.1, 0.3], [0.1, 0.9, 0.42]]) if (rand() < 0.7) parts.push(paint(new THREE.SphereGeometry(0.09, 6, 4).translate(x + ox, r * oy, oz), 0xe0384f)); // 빨간 산딸기 (멀리서도 문인 줄 알게)
+  const parts = [], rand = seeded(31 + Math.round(L.gate * 10));
+  const span = DG_PATH + 0.9, n = Math.round((span * 2) / 0.85) + 1, bush = bushMesh(n), m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < n; i++) {
+    const x = -span + (i / (n - 1)) * span * 2, z = (rand() - 0.5) * 0.3, s = 1.25 + rand() * 0.3;
+    bush.setMatrixAt(i, m.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(Y, rand() * 6.28), new THREE.Vector3(s, s * 1.1, s)));
+    bush.setColorAt(i, new THREE.Color(rand() < 0.5 ? 0x4b7d40 : 0x558a45)); // 들판 풀숲보다 짙게: 막힌 문인 줄 알게
   }
-  const mesh = addOutline(new THREE.Mesh(mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))), vertexColorToon), 0.02);
+  for (let i = 0; i < 5; i++) { // 가시덩굴: 앞 땅에서 솟아 풀숲 위를 넘어 뒤로 떨어진다. 가시는 덩굴 바깥쪽으로
+    const x = -span + ((i + 0.3 + rand() * 0.4) / 5) * span * 2, dx = (i % 2 ? 1 : -1) * (0.7 + rand() * 0.5), top = 1.5 + rand() * 0.3;
+    const cane = new THREE.CatmullRomCurve3([[x - dx, -0.05, 0.85], [x - dx * 0.7, top * 0.68, 0.72], [x, top, 0], [x + dx * 0.7, top * 0.68, -0.72], [x + dx, -0.05, -0.85]].map((v) => new THREE.Vector3(...v)));
+    parts.push(paint(new THREE.TubeGeometry(cane, 10, 0.04, 4), 0x7a5638));
+    for (let k = 1; k < 9; k++) {
+      const at = cane.getPointAt(k / 9), side = (k % 2 ? 1 : -1) * 0.8, out = new THREE.Vector3(side, at.y * 0.7, at.z * 1.2).normalize();
+      parts.push(paint(new THREE.ConeGeometry(0.035, 0.17, 4, 1, true).translate(0, 0.1, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(Y, out)).translate(at.x, at.y, at.z), 0xd9b98a));
+    }
+  }
+  bush.computeBoundingSphere();
+  for (const o of bush.children) o.boundingSphere = bush.boundingSphere;
   const g = new THREE.Group();
-  g.add(mesh);
+  g.add(bush, addOutline(new THREE.Mesh(mergeGeometries(parts.map((p) => p.toNonIndexed())), vertexColorToon), 0.015));
   g.position.set(sx + L.gx, 0, DG.z + L.gz);
   g.rotation.y = L.rot;
   return g;

@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { roundCanopy, pineCanopy, ovalCanopy, willowCanopy, deadCanopy, thornCanopy, palmGeometry, fruitCanopy, trunkGeometry, swampTrunk, seasonLeaves, SEASON, FAR_SEG, VERY_FAR_SEG } from './village.js';
 import { cypressCanopy } from './swamp.js';
-import { grained, stumpGeometry, oldTrunk, bigStump, BIRCH_BARK } from './trees.js';
-import { propParts } from './props.js';
+import { grained, stumpGeometry, oldTrunk, bigStump, bushCanopy, BUSH_GREEN, BIRCH_BARK } from './trees.js';
+import { propParts, plantBushes } from './props.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createClouds } from './clouds.js';
 import { createWeather } from './weather.js';
@@ -38,6 +38,7 @@ const KINDS = [
   ['고사목', (l) => deadCanopy([undefined, 4, 3][l]), hsl(0.1, 0.14, 0.46), (l) => swampTrunk(l > 0), 0x8a8478],
   ['가시나무', (l) => thornCanopy(l), hsl(0, 0, 1), trunk, 0x7d7150],
   ['야자나무', (l) => palmGeometry(!l)[1], hsl(0, 0, 1), (l) => palmGeometry(!l)[0], 0xffffff],
+  ['풀숲', (l) => bushCanopy(l), new THREE.Color(BUSH_GREEN), null], // 줄기 없음
   // 베고 남은 밑동 (잎 없음)
   ['참나무 밑동', null, null, () => stumpGeometry(), 0xffffff],
   ['자작나무 밑동', null, null, () => stumpGeometry(BIRCH_BARK), 0xffffff],
@@ -60,14 +61,17 @@ function build() {
     }
     const lg = leafOf(S.lod);
     const plain = (o) => (sway === 'hang' ? hangToon : swayToon)(0xffffff, { vertexColors: true, ...o }), pic = lg.userData.leaf ?? 'leaf';
-    const lm = name === '야자나무' ? plain({ side: THREE.DoubleSide }) : name === '가시나무' ? grained(plain(), pic) : seasonLeaves(plain(), pic); lm.color.copy(color);
+    const lm = name === '야자나무' ? plain({ side: THREE.DoubleSide }) : name === '가시나무' || name === '풀숲' ? grained(plain(), pic) : seasonLeaves(plain(), pic); lm.color.copy(color);
     const L = new THREE.Mesh(lg, lm), R = tg && new THREE.Mesh(tg, name === '야자나무' ? toon(tc, { vertexColors: true }) : grained(toon(tc, { vertexColors: true }), 'bark'));
     if (!S.lod) { if (name !== '야자나무') addOutline(L, 0.025, { sway: sway ?? true }); if (R) addOutline(R, 0.03); }
     g.add(L); if (R) g.add(R); g.position.set(x, 0, z); g.rotation.y = yaw; g.scale.setScalar(s);
     stage.add(g);
     return `${name} <small>${tris(lg)}${tg ? ` + ${tris(tg)}` : ''}</small>`;
   };
-  if (S.view === 'kinds') KINDS.forEach((_, k) => { const x = (k % COLS - (COLS - 1) / 2) * 4.3, z = Math.floor(k / COLS) * 7 - 5; spots.push([put(k, x, z, 1, 0.6), x, z]); });
+  if (S.view === 'bush') { // 풀숲: 게임과 같이 심는다 (거리별 모양은 저절로)
+    const f = (v) => v - Math.floor(v);
+    plantBushes(stage, Array.from({ length: 70 }, (_, i) => ({ x: (i % 10 - 4.5) * 1.9 + f(i * 7.31), z: (Math.floor(i / 10) - 3) * 1.9 + f(i * 3.77), s: 0.8 + f(i * 0.37) * 0.5, rot: i * 2.4 })));
+  } else if (S.view === 'kinds') KINDS.forEach((_, k) => { const x = (k % COLS - (COLS - 1) / 2) * 4.3, z = Math.floor(k / COLS) * 7 - 5; spots.push([put(k, x, z, 1, 0.6), x, z]); });
   else for (let i = 0; i < 60; i++) { // 숲: 마을처럼 참나무·소나무·자작나무를 섞어
     const x = ((i * 7.31) % 1 + (i % 10) - 5) * 3.6, z = (((i * 3.77) % 1) + Math.floor(i / 10) - 3) * 4.2;
     put([0, 3, 0, 2, 0, 1, 3, 0, 2, 0][(i * 7) % 10], x, z, 0.9 + ((i * 0.37) % 1) * 0.5, i * 2.4);
@@ -90,7 +94,7 @@ function jump() { for (let i = 0; i < 40; i++) weather.update(5, (S.t += 0.3), S
 const WX = { clear: '맑음', snow: '눈', petals: '벚꽃', leaves: '단풍' }, TODS = [['새벽', 0.08], ['낮', 0.35], ['해질녘', 0.68], ['밤', 0.9]];
 function panel() {
   const b = (label, on, act) => `<button class="${on ? 'on' : ''}" data-act='${JSON.stringify(act)}'>${label}</button>`;
-  $('panel').innerHTML = `<h1>나무 시안</h1>${b('종류 나란히', S.view === 'kinds', { view: 'kinds', dist: 27 })}${b('숲', S.view === 'forest', { view: 'forest', dist: 27 })}
+  $('panel').innerHTML = `<h1>나무 시안</h1>${b('종류 나란히', S.view === 'kinds', { view: 'kinds', dist: 27 })}${b('숲', S.view === 'forest', { view: 'forest', dist: 27 })}${b('풀숲', S.view === 'bush', { view: 'bush', dist: 15 })}
     <h2>거리별 모양</h2>${['가까이', '멀리 (20m)', '아주 멀리 (55m)'].map((n, i) => b(n, S.lod === i, { lod: i })).join('')}
     <h2>날씨</h2>${Object.entries(WX).map(([k, v]) => b(v, S.wx === k, { wx: k })).join('')}
     <h2>시간</h2>${TODS.map(([n, t]) => b(n, S.tod === t, { tod: t })).join('')}`;

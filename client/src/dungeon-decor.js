@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { DG, DG_ZONES, DG_LINKS, DG_MOBS, DG_BOSS, DG_EXIT, DG_DEN, inDen, DG_CREEK, creekWave, creekHalf, dungeonBlocked } from '../../shared/dungeon.js';
 import { paint, vertexColorToon, addOutline, windToon, instancedCells } from './materials.js';
 import { grassTuft, grassTint, bladed } from './grass.js';
-import { propParts, stoneGeometry, shadeFacets } from './props.js';
+import { propParts, plantBushes, stoneGeometry, shadeFacets } from './props.js';
 
 const ni = (g) => (g.index ? g.toNonIndexed() : g);
 function seeded(seed) {
@@ -256,7 +256,9 @@ export function* buildDecor(group, sx, openness, floorAt) {
   }
   buildCave(parts, sx, small, tufts);
   yield;
-  if (props.length) group.add(addOutline(new THREE.Mesh(mergeGeometries(props.flatMap(propParts)), vertexColorToon), 0.02));
+  plantBushes(group, props.filter((o) => o.kind === 'bush'), { cell: 20 });
+  const hard = props.filter((o) => o.kind !== 'bush');
+  if (hard.length) group.add(addOutline(new THREE.Mesh(mergeGeometries(hard.flatMap(propParts)), vertexColorToon), 0.02));
   yield;
   group.add(addOutline(new THREE.Mesh(mergeGeometries(parts.map(ni)), vertexColorToon), 0.02));
   group.add(new THREE.Mesh(mergeGeometries(small.map(ni)), vertexColorToon));

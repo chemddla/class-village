@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { TERRAIN } from '../../shared/world.js';
 import { ARENA, CAVE, CAVE_ROOFS, COVERS, mapCovers, duelCovers, SLOT_MAP, DUEL_MAPS, duelYaw, DUEL_SLOT_X, DUEL_TEAM_MAX, DUEL_KINDS, DUEL_TDM, duelTeamOk, DUEL_WIN, DUEL_AMMO, DUEL_PRIZE, DUEL_HP, TEAM, duelSlot } from '../../shared/duel.js';
 import { paint, vertexColorToon, addOutline, windToon, basic } from './materials.js';
-import { stoneGeometry, shadeFacets } from './props.js';
+import { plantBushes, stoneGeometry, shadeFacets } from './props.js';
 import { grassTuft, grassTint, bladed } from './grass.js';
 import { turfToon, floorToon } from './ground-tex.js';
 import { ICO } from './icons.js';
@@ -403,7 +403,7 @@ function coverParts({ kind, w, d, h, x: lx = 0 }, x, z, seed, cave = false) { //
       shadeFacets(paint(stoneGeometry(0.5, seed + 3, 0.3).translate(x + (long ? w * 0.1 : d * 0.5 + 0.2), 0.2, z + (long ? d * 0.5 + 0.2 : w * 0.1)), cave ? 0x6f675d : 0xa7a59b), seed + 3),
     ];
   }
-  if (kind === 'bush') { // 덤불: 넓적하게 둥근 수풀 덩어리 하나 + 위에 작은 혹 몇 개 (공을 한 줄로 이으면 애벌레처럼 보여서)
+  if (kind === 'bush') { // 덤불의 화살 맞는 모양 (그리는 것은 buildField 의 plantBushes): 넓적하게 둥근 수풀 덩어리 하나 + 위에 작은 혹 몇 개 (공을 한 줄로 이으면 애벌레처럼 보여서)
     const long = w >= d;
     const L = long ? w : d; // 긴 쪽 길이
     const along = (t) => (long ? [x + t, z] : [x, z + t]);
@@ -532,7 +532,16 @@ export function buildArenas() {
       parts.push(...coverParts({ kind: 'tree', w: 0.7 + rnd(s + 2) * 0.3 }, tx, tz, s));
       yield;
     }
-    for (const [i, c] of COVERS.entries()) { parts.push(...coverParts(c, cx + c.x, z + c.z, k * 31 + i)); yield; }
+    const bushes = []; // 덤불: 들판과 같은 풀숲 여러 포기를 긴 쪽으로 나란히
+    for (const [i, c] of COVERS.entries()) {
+      if (c.kind !== 'bush') { parts.push(...coverParts(c, cx + c.x, z + c.z, k * 31 + i)); yield; continue; }
+      const long = c.w >= c.d, L = Math.max(c.w, c.d), n = Math.max(1, Math.round(L / 0.85));
+      for (let j = 0; j < n; j++) {
+        const t = (n > 1 ? j / (n - 1) - 0.5 : 0) * (L - 1.1);
+        bushes.push({ x: cx + c.x + (long ? t : 0), z: z + c.z + (long ? 0 : t), s: 0.84, rot: rnd(k * 31 + i * 7 + j) * 6.28 });
+      }
+    }
+    plantBushes(slot, bushes);
     yield* addMerged(slot, parts);
     slot.add(buildGrass(cx, k, COVERS));
   }

@@ -10,7 +10,7 @@ import { grassTuft, grassTint, bladed } from './grass.js';
 import { snowGround, edgeLayer, trailIn, seasonLeaves } from './village.js';
 import { roundCanopy, oldTrunk, grained } from './trees.js';
 import { treeSteps } from './field.js';
-import { propParts } from './props.js';
+import { propParts, plantBushes } from './props.js';
 import { buildPortal } from './portal.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -136,7 +136,7 @@ function* buildTrees(group, low, from, live) {
   return yield* treeSteps(group, list, { lineNear: LINE_NEAR, far: 32, from, live, cell: TREE_CELL });
 }
 
-// 덤불 밑동: 덩이마다 낮고 둥근 덤불을 둘러 (나무 사이가 비어 보이지 않게)
+// 덤불 밑동: 덩이마다 낮은 풀숲을 둘러 (나무 사이가 비어 보이지 않게)
 const PROP_CELL = 10; // 20m 에서 다시 절반으로 (위 TREE_CELL 에서 잰 값). 40m 였을 때 화면 구석에 조금만 걸친 칸도 통째로 그려, 숲 한가운데 장면 삼각형의 3분의 1이 덤불·버섯이었다
 function* buildUnder(group) {
   const rand = seeded(20261210);
@@ -157,16 +157,16 @@ function* buildUnder(group) {
   }
   // 한 모양을 여러 개로 그린다: 칸마다 한 덩어리로 구웠을 때는 먼 덤불·버섯도 고운 모양 그대로라 숲 한가운데 장면의 4분의 1이었다
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), sc = new THREE.Vector3();
-  for (const kind of ['bush', 'mushroom']) {
-    const list = props.filter((p) => p.kind === kind);
-    const shape = (far) => mergeGeometries(propParts({ kind, x: 0, z: 0, s: 1, rot: 0, far }));
-    const geo = shape(false);
-    instancedCells(group, list, (n) => addOutline(new THREE.InstancedMesh(geo, vertexColorToonMany, n), 0.02), (mesh, j, i) => {
-      const p = list[i];
-      mesh.setMatrixAt(j, m.compose(v.set(p.x, 0, p.z), q.setFromAxisAngle(Y, p.rot), sc.setScalar(p.s)));
-    }, { tall: 3, cell: PROP_CELL, lo: shape(true), near: kind === 'bush' ? 12 : LINE_NEAR, line: LINE_NEAR });
-    yield;
-  }
+  plantBushes(group, props.filter((p) => p.kind === 'bush'), { dark: 0.72, cell: PROP_CELL, near: 10, line: LINE_NEAR });
+  yield;
+  const list = props.filter((p) => p.kind === 'mushroom');
+  const shape = (far) => mergeGeometries(propParts({ kind: 'mushroom', x: 0, z: 0, s: 1, rot: 0, far }));
+  const geo = shape(false);
+  instancedCells(group, list, (n) => addOutline(new THREE.InstancedMesh(geo, vertexColorToonMany, n), 0.02), (mesh, j, i) => {
+    const p = list[i];
+    mesh.setMatrixAt(j, m.compose(v.set(p.x, 0, p.z), q.setFromAxisAngle(Y, p.rot), sc.setScalar(p.s)));
+  }, { tall: 3, cell: PROP_CELL, lo: shape(true), near: LINE_NEAR, line: LINE_NEAR });
+  yield;
 }
 
 // 풀숲 (어귀에 많고 깊을수록 드묾) · 반딧불 숲속의 빛나는 버섯과 떠 있는 반딧불
