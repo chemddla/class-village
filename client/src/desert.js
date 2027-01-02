@@ -7,7 +7,7 @@ import {
   BRAZIERS, bedDist, OBELISKS, SHIP, BONES, RIBS, SKULL, CAMP, TENTS, TEMPLE, BALANCED, zoneDepth, desertEdge, desertBlocked,
   desertPathDist, desertZone,
 } from '../../shared/desert.js';
-import { PORTALS, terrainH } from '../../shared/world.js';
+import { PORTALS, terrainH, desertTerrainSteps } from '../../shared/world.js';
 import { GLOWS, basic, toon, swayToon, windToon, vertexColorToon, vertexColorToonMany, skinToon, stoneToon, stoneToonMany, addOutline, instancedCells, tiled, paint, cullMesh } from './materials.js';
 import { mergeSkinned, surfaced, wear, hewn } from './surface.js';
 import { mergeStones, hasStone, shadeFacets, pebble, stoneGeometry } from './stones.js';
@@ -70,7 +70,11 @@ if (dPath > 1.2) diffuseColor.rgb *= 1.0 - 0.09 * smoothstep(0.34, 0.12, abs(dPa
   mat.customProgramCacheKey = () => 'curved-toon-desert-ground';
   return mat;
 }
-function buildGround() {
+// 로딩 막대: 만드는 시간 가운데 땅의 몫 · 그 가운데 높이 지도의 몫 · 땅 뒤의 조각 수 (2027-01-02 에 잰 것. 모양을 더 넣어 조금 달라져도 막대만 살짝 어긋난다)
+const GROUND_PART = 0.6, GRID_PART = 0.2, PARTS = 133;
+function* buildGround() {
+  const grid = desertTerrainSteps();
+  for (let r = grid.next(); !r.done; r = grid.next()) yield r.value * GRID_PART;
   const size = Math.max(DESERT.x1 - DESERT.x0, DESERT.z1 - DESERT.z0) + 2 * DESERT_EDGE;
   const seg = Math.round(size / 2); // 언덕 높이 지도와 같은 2m 칸
   const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2).translate(DESERT_MID.x, 0, DESERT_MID.z);
@@ -83,6 +87,7 @@ function buildGround() {
   geo.setAttribute('aBed', new THREE.BufferAttribute(mud, 1, true));
   const path = edgeLayer(geo, 'aPath'), water = edgeLayer(geo, 'aWater');
   for (let i = 0; i < pos.count; i++) {
+    if (i % 3000 === 2999) yield GRID_PART + (i / pos.count) * (GROUND_PART - GRID_PART);
     const x = pos.getX(i), z = pos.getZ(i);
     const t = zoneT(x, z);
     // 높이는 셰이더와 같은 높이 지도에서 읽는다 (desertHeight 를 점마다 세 번 부르면 들어올 때 멈칫한다). 비탈은 앞뒤 2m 의 차이로
@@ -565,8 +570,10 @@ function buildOasisLife(group, low) {
   };
 }
 
-export function buildDesert(scene, { low = false } = {}) {
+// 넓어서 조금씩 만든다: 끝낸 만큼(0~1)을 내놓고, 마지막에 맵을 돌려준다 (main.js landReady)
+export function* buildDesert(scene, { low = false } = {}) {
   const group = new THREE.Group();
+  group.visible = false;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
   const pose = (o, sx, sy = sx) => m.compose(p.set(o.x, 0, o.z), q.setFromAxisAngle(Y, o.rot), s.set(sx, sy, sx));
   // 같은 모양을 여럿 (칸마다 묶음: 멀면 거친 모양, 화면 밖이면 뺀다)
@@ -576,20 +583,25 @@ export function buildDesert(scene, { low = false } = {}) {
     return mesh;
   }, (mesh, j, i) => { mesh.setMatrixAt(j, pose(list[i], ...scale(list[i]))); if (tint) mesh.setColorAt(j, tint(list[i])); }, { tall, lo });
 
-  group.add(buildGround());
+  let done = 0;
+  const part = () => GROUND_PART + (1 - GROUND_PART) * Math.min(1, ++done / PARTS);
+  group.add(yield* buildGround());
+  yield GROUND_PART;
   const { rocks, border, pillars, walls, cacti, shrubs, reeds, flags, bits, finds } = DESERT_MAP;
   // 골짜기 밖의 바위는 모래빛으로 물들인다 (붉은 줄무늬에 푸른 쪽을 올려 곱함)
   const rockMat = stoneToonMany;
   const rockTint = (o) => (desertZone(o.x, o.z) === 1 ? col.setRGB(1, 1, 1) : col.setRGB(1.15, 1.75, 2.3)).multiplyScalar(0.94 + (o.rot % 1) * 0.1);
   const cliffs = [...rocks, ...border];
-  for (let k = 0; k < 3; k++) many(cliffs.filter((o) => o.look === k), rockGeometry(k * 2.1 + 1), rockMat, (o) => [o.r, o.h], { tall: 14, lo: rockGeometry(k * 2.1 + 1, { sides: 8 }), line: 0.011, // 크기를 곱해 늘리므로 선은 얇게
-    tint: rockTint });
+  for (let k = 0; k < 3; k++) { many(cliffs.filter((o) => o.look === k), rockGeometry(k * 2.1 + 1), rockMat, (o) => [o.r, o.h], { tall: 14, lo: rockGeometry(k * 2.1 + 1, { sides: 8 }), line: 0.011, // 크기를 곱해 늘리므로 선은 얇게
+    tint: rockTint }); yield part(); }
   many(cliffs.filter((o) => o.look === 3), rockGeometry(4.4, { sides: 22, bands: 9, taper: 0.2 }), rockMat, (o) => [o.r, o.h], { tall: 18, lo: rockGeometry(4.4, { sides: 12, bands: 9, taper: 0.2 }), line: 0.005, tint: rockTint });
-  for (const [look, near, far] of [[0, cactusGeometry(), cactusGeometry(6)], [1, barrelGeometry(), barrelGeometry(6)]]) many(cacti.filter((o) => o.look === look), near, natureToonMany, (o) => [o.s], { tall: 3, lo: far });
+  for (const [look, near, far] of [[0, cactusGeometry(), cactusGeometry(6)], [1, barrelGeometry(), barrelGeometry(6)]]) { many(cacti.filter((o) => o.look === look), near, natureToonMany, (o) => [o.s], { tall: 3, lo: far }); yield part(); }
+  yield part();
   const heights = [...new Set(pillars.map((o) => (o.h > 5 ? o.h : Math.round(o.h * 2) / 2)))];
-  for (const h of heights) many(pillars.filter((o) => (o.h > 5 ? o.h : Math.round(o.h * 2) / 2) === h), pillarGeometry(h, h > 5), skinMany, () => [1], { tall: 8 });
+  for (const h of heights) { many(pillars.filter((o) => (o.h > 5 ? o.h : Math.round(o.h * 2) / 2) === h), pillarGeometry(h, h > 5), skinMany, () => [1], { tall: 8 }); yield part(); }
   const thinned = [];
   many(shrubs, shrubGeometry(), windToon(0xffffff, { vertexColors: true }), (o) => [o.s * 1.2], { tall: 0, thin: (mesh) => thinned.push(mesh) });
+  yield part();
   // 무너진 벽: 벽마다 돌 덩이를 쌓아 끝으로 갈수록 낮게
   for (const w of walls) {
     const parts = [];
@@ -598,24 +610,30 @@ export function buildDesert(scene, { low = false } = {}) {
       for (let y = 0, r = 0; y < top; y += 0.7, r++) parts.push(hewn(1.12, 0.69, 1.02, [STONE, STONE_B, STONE_D][(i + r) % 3], i * 7 + r + w.seed, 0.1).translate(d + 0.55 + (r % 2 ? 0.12 : -0.05), y, 0));
     }
     putBuilt(group, parts.map((g) => g.rotateY(w.rot).translate(w.x, 0, w.z)), 3, 0.035);
+    yield part();
   }
-  for (const a of ARCHES) putOne(group, archParts(a), 18, 0.06);
-  for (const st of STATUES) putBuilt(group, statueParts(st), 8, 0.04);
+  for (const a of ARCHES) { putOne(group, archParts(a), 18, 0.06); yield part(); }
+  for (const st of STATUES) { putBuilt(group, statueParts(st), 8, 0.04); yield part(); }
   putBuilt(group, pyramidParts(PYRAMID, 10, true), 40, 0.06);
-  for (const o of SMALL_PYRAMIDS) putBuilt(group, pyramidParts(o, 6, false), 14, 0.05);
-  for (const o of OBELISKS) putBuilt(group, obeliskParts(o), 11, 0.035);
-  for (const o of BALANCED) putOne(group, balancedParts(o), 9, 0.05);
+  for (const o of SMALL_PYRAMIDS) { putBuilt(group, pyramidParts(o, 6, false), 14, 0.05); yield part(); }
+  for (const o of OBELISKS) { putBuilt(group, obeliskParts(o), 11, 0.035); yield part(); }
+  for (const o of BALANCED) { putOne(group, balancedParts(o), 9, 0.05); yield part(); }
   for (const o of OASES) { group.add(cullMesh(new THREE.Mesh(mergeGeometries(lilyParts(o)), natureToon), 1)); // 잎맥은 재질이 그린다 (nature.js)
-    putOne(group, rimParts(o), 1, 0.02); }
-  for (const [kind, make] of Object.entries(FIND_GEO)) many(finds.filter((o) => o.kind === kind), merge(make()), vertexColorToonMany, () => [1.15], { tall: 3, line: 0.025 });
+    putOne(group, rimParts(o), 1, 0.02); yield part(); }
+  for (const [kind, make] of Object.entries(FIND_GEO)) { many(finds.filter((o) => o.kind === kind), merge(make()), vertexColorToonMany, () => [1.15], { tall: 3, line: 0.025 }); yield part(); }
+  yield part();
   const [ship, hull] = shipParts();
   putBuilt(group, ship, 11, 0.04);
   putBuilt(group, hull, 11, 0);
+  yield part();
   putOne(group, bonesParts(), 9, 0.04);
+  yield part();
   putBuilt(group, campParts(), 6, 0.03);
   putBuilt(group, altarParts(), 6, 0.035);
+  yield part();
   many(reeds, reedGeometry(), swayToon(0xffffff, { vertexColors: true }), (o) => [o.s], { tall: 2, thin: () => {} });
   many(flags, flagGeometry(), swayToon(0xffffff, { vertexColors: true }), () => [1], { tall: 4, thin: () => {} });
+  yield part();
   const RED = C(0xf3b591), PLAIN = C(0xffffff);
   const bitMat = toon(0xffffff, { vertexColors: true }), bitWind = windToon(0xffffff, { vertexColors: true }), bitGrass = bladed(windToon(0xffffff, { vertexColors: true }));
   const kinds = Object.entries(BIT_GEO).flatMap(([kind, make]) => (kind === 'bloom' ? BLOOMS.map((c, i) => [kind, () => make(c), i]) : [[kind, make, -1]]));
@@ -626,8 +644,9 @@ export function buildDesert(scene, { low = false } = {}) {
       tall: 1.5, lo: kind === 'tuft' ? make(true) : undefined, line: 0.02, thin: hard ? undefined : (mesh) => { if (soft || kind === 'stones') thinned.push(mesh); }, // 가벼운 모드에서는 풀·꽃·잔돌을 반으로
       tint: kind === 'stones' || kind === 'cairn' ? (o) => (desertZone(o.x, o.z) === 1 ? RED : PLAIN) : undefined,
     });
+    yield part();
   }
-  for (const b of BRAZIERS) putBuilt(group, brazierParts(b), 3, 0.02);
+  for (const b of BRAZIERS) { putBuilt(group, brazierParts(b), 3, 0.02); yield part(); }
   // 불꽃: 모닥불(연기도)과 돌그릇. 멀면 끄고, 밤에는 둘레를 밝힌다 (GLOWS → decor.js 가 가까운 등을 골라 셰이더에 넘긴다)
   const fires = [{ x: CAMP.x, z: CAMP.z, y: 0.25, s: 1.5, r: 9, smoke: true }, ...BRAZIERS.map((b) => ({ ...b, y: 1.34, s: 0.95, r: 7 }))].map((f) => {
     const fx = makeFx([{ type: 'fire', x: f.x, y: f.y, z: f.z, s: f.s }, ...(f.smoke && !low ? [{ type: 'smoke', x: f.x, y: 1.6, z: f.z, s: 0.8 }] : [])]);
@@ -644,13 +663,14 @@ export function buildDesert(scene, { low = false } = {}) {
       if (f.glow.k > 0.02) { f.glow.at = now; GLOWS.add(f.glow); }
     }
   };
+  yield part();
   const tumble = buildTumble(group, low ? 3 : 7), lizards = buildLizards(group, low ? 3 : 6), wisps = buildWisps(group, low ? 5 : 12), steps = buildSteps(group, low ? 40 : 110, !low), oasisLife = buildOasisLife(group, low);
   let last = 0;
 
   const portal = buildPortal(GATE);
   group.add(portal.group, portal.label);
+  yield part();
   const stops = buildStops(group); // 오아시스 이정표 · 낙타
-  group.visible = false;
   scene.add(group);
   group.userData.map = true; // 자리 계산은 보이는 것만 (materials.js updateShown)
   const setLow = () => { for (const mesh of thinned) mesh.count = Math.ceil(mesh.count / 2); thinned.length = 0; };

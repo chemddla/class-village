@@ -3644,23 +3644,23 @@ let terrainGrid = null;
 // 사막 모래 언덕 (shared/desert.js desertHeight): 사막에 있는 동안 셰이더가 마을 것 대신 이 격자를 읽는다 (materials.js setTerrain). 칸 수 n 은 마을과 같아야 한다
 export const DESERT_TERRAIN = { x0: DESERT.x0 - 22, z0: DESERT.z0 - 42, step: 2, n: TERRAIN.n };
 let desertGrid = null;
-export function desertTerrainData() {
-  if (desertGrid) return desertGrid;
-  const { x0, z0, step, n } = DESERT_TERRAIN;
-  desertGrid = new Float32Array(n * n);
-  for (let iz = 0; iz < n; iz++) for (let ix = 0; ix < n; ix++) desertGrid[iz * n + ix] = desertHeight(x0 + ix * step, z0 + iz * step);
-  return desertGrid;
+// 높이 격자를 조금씩 만든다 (로딩 막대가 멈추지 않게): 끝낸 만큼(0~1)을 내놓고, 마지막에 격자를 돌려준다
+function* gridSteps({ x0, z0, step, n }, height) {
+  const grid = new Float32Array(n * n);
+  for (let iz = 0; iz < n; iz++) {
+    for (let ix = 0; ix < n; ix++) grid[iz * n + ix] = height(x0 + ix * step, z0 + iz * step);
+    if (iz % 8 === 7) yield (iz + 1) / n;
+  }
+  return grid;
 }
+const drain = (steps) => { let r; do r = steps.next(); while (!r.done); return r.value; };
+export function* desertTerrainSteps() { return desertGrid ??= yield* gridSteps(DESERT_TERRAIN, desertHeight); }
+export const desertTerrainData = () => desertGrid ?? drain(desertTerrainSteps());
 // 설산의 단과 절벽 (shared/mountain.js mountHeight): 설산에 있는 동안 셰이더가 이 격자를 읽는다
 export const MOUNT_TERRAIN = { x0: MOUNT.x0 - 72, z0: MOUNT.z0 - 42, step: 2, n: TERRAIN.n };
 let mountGrid = null;
-export function mountTerrainData() {
-  if (mountGrid) return mountGrid;
-  const { x0, z0, step, n } = MOUNT_TERRAIN;
-  mountGrid = new Float32Array(n * n);
-  for (let iz = 0; iz < n; iz++) for (let ix = 0; ix < n; ix++) mountGrid[iz * n + ix] = mountHeight(x0 + ix * step, z0 + iz * step);
-  return mountGrid;
-}
+export function* mountTerrainSteps() { return mountGrid ??= yield* gridSteps(MOUNT_TERRAIN, mountHeight); }
+export const mountTerrainData = () => mountGrid ?? drain(mountTerrainSteps());
 const smooth01 = (e0, e1, v) => { const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 const rectDist = (x, z, x0, x1, z0, z1) => Math.max(x0 - x, x - x1, z0 - z, z - z1);
 // 평평해야 하는 곳까지의 거리 (그 안은 음수)
@@ -3712,11 +3712,15 @@ export function terrainH(x, z) {
   const gx = (x - x0) / step;
   const gz = (z - z0) / step;
   if (!(gx >= 0 && gz >= 0 && gx < n - 1 && gz < n - 1)) return 0;
-  const g = sand ? desertGrid ?? desertTerrainData() : snow ? mountGrid ?? mountTerrainData() : terrainGrid ?? terrainData();
   const ix = Math.floor(gx);
   const iz = Math.floor(gz);
   const fx = gx - ix;
   const fz = gz - iz;
+  const g = sand ? desertGrid : snow ? mountGrid : terrainGrid ?? terrainData();
+  if (!g) { // 사막·설산 격자를 아직 안 만들었으면 둘레 네 점만 바로 구한다 (한 점 때문에 격자를 통째로 만들면 멈칫한다)
+    const h = (i, j) => (sand ? desertHeight : mountHeight)(x0 + (ix + i) * step, z0 + (iz + j) * step);
+    return (h(0, 0) * (1 - fx) + h(1, 0) * fx) * (1 - fz) + (h(0, 1) * (1 - fx) + h(1, 1) * fx) * fz;
+  }
   const i = iz * n + ix;
   return (g[i] * (1 - fx) + g[i + 1] * fx) * (1 - fz) + (g[i + n] * (1 - fx) + g[i + n + 1] * fx) * fz;
 }

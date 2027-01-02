@@ -363,7 +363,7 @@ BUILT_HOOK.room = (x, z, r) => { const lot = roomAt(x, z); if (lot === CLOTHES_L
 const field = buildField(scene, { low: LOW }); // 들판: 마을과 멀리 떨어진 곳, 포탈로 오간다
 const forest = buildForest(scene, { low: LOW }); // 처음에는 포탈만, 나머지는 forestBuild 가 · 깊은 숲: 들판 옆 따로 있는 사냥터 (애기곰의 숲길 매우 어려움을 깨야 포탈이 열림)
 const swamp = buildSwamp(scene, { low: LOW }); // 안개 늪: 깊은 숲 서쪽 너머 같은 레벨대 사냥터 (잠금도 숲과 같다)
-let desert = null; // 사막 (shared/desert.js): 아주 넓어 처음 들어갈 때 만든다 (showDesert)
+let desert = null; // 사막 (shared/desert.js): 아주 넓어 처음 들어갈 때 만든다 (landReady)
 const raidMap = buildRaid(scene, { low: LOW }); // 레이드 싸움터: 들판 동쪽 너머 (shared/raid.js)
 // 마을·들판을 돌아다니는 앞치마 고양이들 (마을 그룹에 붙고, 들판에 가면 들판 그룹으로 옮겨 붙는다). 하는 일은 서버를 거쳐 실제로 일어난다
 await built(0.4);
@@ -583,7 +583,7 @@ function openDuty(kind) {
 }
 // 들판 던전 · 애기곰의 숲길 (들판 가운데 공터 곁 포탈, 난이도 고르기 · 출발 · 파티원 함께 가기 · ESC 메뉴 나가기, client/src/dungeon.js)
 const dungeon = createDungeon({
-  scene, maps: { field, forest, swamp }, // (사막은 처음 들어갈 때 만들므로 showDesert 가 attach) · 던전마다 들어가는 포탈을 붙일 맵 (shared/dungeon.js DUNGEONS 의 gate.map)
+  scene, maps: { field, forest, swamp }, // (사막은 처음 들어갈 때 만들므로 landReady 가 attach) · 던전마다 들어가는 포탈을 붙일 맵 (shared/dungeon.js DUNGEONS 의 gate.map)
   onPick: (d, kind) => room?.send('dgEnter', [d, kind]),
   onBack: (kind) => room?.send('dgBack', kind),
   onGo: () => room?.send('dgGo'),
@@ -4632,7 +4632,7 @@ function rushMake(k, i, w, at) {
   rushMonsters.push(m);
 }
 let onDesert = false; // 지금 사막에 있는지 (사막도 들판으로 친다: onField 도 참)
-let mount = null; // 눈꽃 설산 (shared/mountain.js): 넓어서 처음 들어갈 때 만든다 (showMount)
+let mount = null; // 눈꽃 설산 (shared/mountain.js): 넓어서 처음 들어갈 때 만든다 (landReady)
 let onMount = false; // 지금 설산에 있는지 (설산도 들판으로 친다: onField 도 참)
 const MOUNT_GATE = PORTALS.find((p) => p.mount); // 설산 → 마을 포탈 (설산 입구)
 // 눈꽃 설산 몬스터 (shared/mountain.js MOUNT_MOBS): 사막처럼 가까운 무리만 만들고 멀어지면 치운다
@@ -4714,7 +4714,7 @@ const hurry = () => hurryUntil;
 const raidMonsters = []; // 레이드 보스 하나 (들어가면 만들고 나가면 치운다)
 const fieldShown = () => onField && !onDungeon && !onForest && !onSwamp && !onRaid && !onRush && !onAbyss && !onDesert && !onMount; // 들판 풍경·몬스터가 보이는지
 // 땅에 햇빛 그림자를 굽는 맵인지 (ground-shadow.js): 마을과 사냥터 모두. 숲은 다 만들어진 뒤부터: 나무가 늘 때마다 다시 굽지 않게
-const sunShadeHere = () => !onDungeon && !onRaid && !onRush && !onAbyss && (!onForest || forest.ready);
+const sunShadeHere = () => !onDungeon && !onRaid && !onRush && !onAbyss && (!onForest || forest.ready) && !landNow;
 // 지금 있는 맵의 날개콩만 (다른 맵 몬스터는 숨기고 움직이지 않는다)
 // 마을에서 광장 몬스터까지 함께 줄 때는 배열 하나를 다시 쓴다 (한 장면에 여러 번 불려 매번 새 배열을 만들면 메모리 정리 멈춤이 는다)
 const hereAll = [];
@@ -4807,15 +4807,35 @@ function showSwamp(on) {
   swampMonstersOn(on);
   showMap(onField);
 }
+// 사막·설산의 땅: 넓어서 처음 들어갈 때 가림막 뒤에서 장면마다 조금씩 만든다 (한꺼번에 만들면 느린 기기에서 로딩 막대가 몇 초 멈춰 있었다).
+// 다 만들면 true: 그때 그 맵으로 바꾼다 (frame). 만드는 동안은 앞 맵 그대로 두고 가림막을 걷지 않는다
+const LAND_MAKE = { desert: buildDesert, mount: buildMount };
+const landJobs = {}; // 맵 이름 → { steps, made: 끝낸 만큼 0~1 }
+let landNow = null; // 이번 장면에 만들고 있는 것
+function landReady(name) {
+  if (name === 'desert' ? desert : mount) return true;
+  const job = landJobs[name] ??= { steps: LAND_MAKE[name](scene, { low: LOW }), made: 0 };
+  const until = loading.isConnected ? performance.now() + 100 : Infinity; // 가림막이 없으면 발밑이 비지 않게 한 번에
+  let r;
+  do {
+    r = job.steps.next();
+    if (!r.done) job.made = r.value;
+  } while (!r.done && performance.now() < until);
+  landNow = job; // 다 만든 장면에도: 작은 지도 칠하기는 다음 장면으로 미룬다 (한 장면에 몰리면 막대가 오래 멈춘다)
+  if (!r.done) return false;
+  job.made = 1;
+  delete landJobs[name];
+  if (name === 'desert') desert = r.value; else mount = r.value;
+  dungeon.attach(name, r.value); // 모래시계 굴 포탈도 함께
+  return true;
+}
 // 사막에 들어가고 나옴: 사막만 보이고 들판은 숨긴다. 땅 높이 지도도 모래 언덕으로 갈아 끼운다
 function showDesert(on) {
   onDesert = on;
   if (on) setTimeout(renderTut); // 메인 퀘스트 '모래바람 사막 들어가기'
   desertAt = 0; // 들어올 때는 어귀에서 시작 (다른 구역에서 다시 켜면 그 구역 이름이 뜬다)
-  if (on) {
-    if (!desert) { desert = buildDesert(scene, { low: LOW }); dungeon.attach('desert', desert); } // 모래시계 굴 포탈도 함께
-    weather.trees.snow = weather.trees.ground = 0; // 사막은 늘 맑음: 밖에서 쌓인 눈이 따라오지 않게
-  } else desertClear();
+  if (on) weather.trees.snow = weather.trees.ground = 0; // 사막은 늘 맑음: 밖에서 쌓인 눈이 따라오지 않게
+  else desertClear();
   inkBlind.classList.toggle('sand', on || dungeon.cave); // 사막에서 걸리는 시야 가림은 먹물이 아니라 모래
   setTerrain(on);
   showMap(onField);
@@ -4826,7 +4846,7 @@ function showMount(on) {
   onMount = on;
   if (on) setTimeout(renderTut); // 메인 퀘스트 '눈꽃 설산 들어가기'
   mountAt = 0; // 들어올 때는 눈밭에서 시작
-  if (on) { if (!mount) { mount = buildMount(scene, { low: LOW }); dungeon.attach('mount', mount); } weather.trees.snow = weather.trees.ground = 1; } // 눈은 처음부터 다 쌓여 있다
+  if (on) weather.trees.snow = weather.trees.ground = 1; // 눈은 처음부터 다 쌓여 있다
   else if (room?.state.wx !== 'snow') weather.trees.snow = weather.trees.ground = 0; // 산에서 쌓인 눈이 마을까지 따라오지 않게
   if (!on) mountClear();
   setTerrain(on ? 'mount' : onDesert);
@@ -11659,6 +11679,7 @@ function coverZone(name) {
   coverReady = false;
   loadPlan('zone');
   loadMost.clear();
+  landShare = 0;
   loading.classList.add('zone');
   loading.style.setProperty('--zone', ZONE_ART[name]?.sky ?? '');
   loadingArt.innerHTML = ZONE_ART[name]?.art ?? VILLAGE_ART;
@@ -11680,6 +11701,8 @@ const loadShare = (name, left) => { // 남은 수 → 끝난 몫 0~1
   return most ? 1 - left / most : 1;
 };
 const nearCount = (queue) => queue.filter((m) => Math.hypot(m.x - me.x, m.z - me.z) < VIEW.reach + 5).length;
+const LAND_PART = 0.8; // 사막·설산에 처음 들어갈 때 막대에서 땅 만들기의 몫 (나머지는 몬스터)
+let landShare = 0; // 이번 가림막에서 땅을 만들었으면 LAND_PART
 function showLoad() {
   loadDone('first');
   loadDone('field', 1 - fieldJobs.length / LOAD_JOBS.field);
@@ -11688,11 +11711,13 @@ function showLoad() {
   else if (warm.finalQueued) { const ps = renderer.info.programs ?? []; loadDone('shader', 0.3 + 0.6 * ps.filter((p) => warm.used.has(p)).length / (ps.length || 1)); }
   if (zoneCover) {
     if (!me || zoneHeld) return; // 아직 지역을 바꾸기 전
+    if (landNow) { landShare = LAND_PART; loadDone('zone', landNow.made * LAND_PART); return; }
     const left = (onForest ? forestBossQueue.length + nearCount(forestQueue) : 0) + (onSwamp ? swampBossQueue.length + nearCount(swampQueue) : 0) + (onDesert ? desertQueue.length : 0)
       + (onMount ? mountQueue.length : 0) + (onDungeon ? dgQueue.length : 0) + (fieldShown() ? nearCount(fieldQueue.map((i) => FIELD_MOBS[i])) : 0) + decorView.left();
     const mobs = loadShare('mobs', left);
-    loadDone('zone', onForest && !forest.ready ? forest.made * 0.7 : onForest ? 0.7 + 0.3 * mobs : mobs);
-  } else if (me) {
+    loadDone('zone', onForest && !forest.ready ? forest.made * 0.7 : onForest ? 0.7 + 0.3 * mobs : landShare + (1 - landShare) * mobs);
+  } else if (me && landNow) loadDone('join', 0.15 + 0.15 * landNow.made); // 사막·설산에서 새로 고쳐 돌아옴
+  else if (me) {
     loadDone('join', 0.3 + (villageBuild ? 0.1 + 0.3 * loadShare('decor', decorView.left()) : 0) + 0.3 * loadShare('chars', pendingChars.size));
   } else if (room) loadDone('join', 0.15);
 }
@@ -11870,7 +11895,9 @@ function frame() {
   const zone = me ? zoneAt(me.x, me.z) : zoneNow;
   zoneHeld = zone !== zoneNow && zoneNow !== null && !loading.isConnected;
   if (zoneHeld) coverZone(zone); else zoneNow = zone;
-  if (!zoneHeld) {
+  landNow = null;
+  const land = zoneHeld || !me ? null : inDesert(me.x, me.z) ? 'desert' : inMount(me.x, me.z) ? 'mount' : null;
+  if (!zoneHeld && (!land || landReady(land))) {
   if (me && inField(me.x, me.z) !== onField) showMap(!onField);
   if (me && inDungeon(me.x, me.z) !== onDungeon) showDungeon(!onDungeon);
   if (me && inForest(me.x, me.z) !== onForest) showForest(!onForest);
@@ -11881,6 +11908,7 @@ function frame() {
   if (me && inDesert(me.x, me.z) !== onDesert) showDesert(!onDesert);
   if (me && inMount(me.x, me.z) !== onMount) showMount(!onMount);
   }
+  if (landNow && waitMeUntil) waitMeUntil = Math.max(waitMeUntil, now + ZONE_WAIT); // 기다리는 제한 시간은 땅을 다 만든 때부터 잰다
   forestBuild();
   forest.update(now / 1000);
   swamp.update(now / 1000);
@@ -12240,7 +12268,7 @@ function frame() {
   // 지역 이동 가림막(zoneCover)은 둘레 친구들을 기다리지 않는다: 친구가 많은 마을로 돌아올 때마다 몇 초씩 덮였다. 친구는 걷힌 뒤 장면마다 조금씩 만들어져 나타난다
   const waitMe = autoResume || waitMeUntil > 0;
   // villageBuild: 마을 건물·꾸밈을 처음 세우는 것(태블릿 0.4~0.6초)도 로딩 화면 뒤에서 (2026-12-16 테스트 서버 기록 [멈춤] '통신 village' 1위)
-  if (loading.isConnected && ((warm.done && !(onForest && !forest.ready) && !fieldBusy && !(zoneCover && (zoneHeld || zoneBusy())) && (!waitMe ||(me && (zoneCover || !pendingChars.size) && villageBuild && !decorView.busy()))) || (waitMeUntil ? now > waitMeUntil : now > firstDrawnAt + 40000)
+  if (loading.isConnected && !landNow && ((warm.done && !(onForest && !forest.ready) && !fieldBusy && !(zoneCover && (zoneHeld || zoneBusy())) && (!waitMe ||(me && (zoneCover || !pendingChars.size) && villageBuild && !decorView.busy()))) || (waitMeUntil ? now > waitMeUntil : now > firstDrawnAt + 40000)
     || (autoResume && !room && now > firstDrawnAt + 8000))) {
     if (coverReady) uncover(); else coverReady = true;
   }
@@ -12257,7 +12285,7 @@ function frame() {
   if (me) {
     const dots = onArena ? NO_DOTS : party.dots(); // 미니맵이 숨어 있어도 부른다: 파티원 이름표 색도 여기서 맞춘다
     party.tick(stats.hp / ab.hpMax, myShield.left() / ab.hpMax, onArena, mercs.healerNear(me.x, me.z), myBuffs.filter((b) => b[2] == null)); // 파티원 미니 체력바: 내 체력·보호막·버프 알리기 (맞힐 때마다 바뀌는 쌓이는 버프는 빼고) · 대결장에서는 숨기기
-    if (!$id('minimap').classList.contains('hidden')) { // 숨긴 미니맵(던전·집 안)은 그리지 않는다
+    if (!zoneHeld && !landNow && !$id('minimap').classList.contains('hidden')) { // 숨긴 미니맵(던전·집 안)은 그리지 않는다. 사막·설산 지도는 높이 지도로 칠하므로 땅을 다 만든 뒤에
       mapChars.length = 0;
       for (const [sid, o] of others) if (!onArena || duel.ally(sid)) mapChars.push(o.char); // 대결장: 상대 팀은 미니맵에 안 보인다
       minimap.draw(me, mapChars, cam.yaw, dots, myHome()?.at ?? null, questMarkOn && { ...questCatAt(), mark: questNow.mark }, mercs.marks(onDesert ? 'desert' : onMount ? 'mount' : onForest ? 'forest' : onSwamp ? 'swamp' : onField ? 'field' : ''));

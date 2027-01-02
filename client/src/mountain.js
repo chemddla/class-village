@@ -6,7 +6,7 @@ import {
   MOUNT, MOUNT_EDGE, MOUNT_MID, MOUNT_MAP, MOUNT_PATH_HALF, RESTS, LODGE, SPRING, SHELTER, LAKE, MILL, TOWERS, FISH_HUT, FISH_HOLES, FISH_HOLE_R, FALLS, BIG_BONES, ICE_GATE, CREVASSE, BRIDGE, SUMMIT_FLAG, CAMPFIRES,
   mountEdge, mountPathDist, mountZone, cliffZ, lakeIn, crevasseIn, driftIn,
 } from '../../shared/mountain.js';
-import { PORTALS, terrainH } from '../../shared/world.js';
+import { PORTALS, terrainH, mountTerrainSteps } from '../../shared/world.js';
 import { GLOWS, basic, toon, noSnow, swayToon, windToon, vertexColorToon, vertexColorToonMany, litToon, skinToon, stoneToon, stoneToonMany, addOutline, TREE_LINE, instancedCells, tiled, paint, cullMesh } from './materials.js';
 import { mergeStones, hasStone, shadeFacets, pebble, snowRock, stony } from './stones.js';
 import { mergeSkinned, wear, logGeometry, hewn, roofSlope } from './surface.js';
@@ -30,7 +30,11 @@ const mix3 = (list, t, out) => (t < 1 ? out.copy(list[0]).lerp(list[1], t) : out
 const springIn = (x, z) => SPRING.water - Math.hypot(x - SPRING.x, z - SPRING.z);
 
 // 땅: 눈은 꼭짓점 색으로 이미 하얗다. 날씨 눈(snowGround)은 그 위에 얇게만 덮여 길이 지워지지 않는다 ('mud' 틀)
-function buildGround() {
+// 로딩 막대: 만드는 시간 가운데 땅의 몫 · 그 가운데 높이 지도의 몫 · 땅 뒤의 조각 수 (2027-01-02 에 잰 것. 모양을 더 넣어 조금 달라져도 막대만 살짝 어긋난다)
+const GROUND_PART = 0.8, GRID_PART = 0.35, PARTS = 34;
+function* buildGround() {
+  const grid = mountTerrainSteps();
+  for (let r = grid.next(); !r.done; r = grid.next()) yield r.value * GRID_PART;
   const size = Math.max(MOUNT.x1 - MOUNT.x0, MOUNT.z1 - MOUNT.z0) + 2 * MOUNT_EDGE;
   const seg = Math.round(size / 2); // 높이 지도와 같은 2m 칸
   const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2).translate(MOUNT_MID.x, 0, MOUNT_MID.z);
@@ -39,6 +43,7 @@ function buildGround() {
   const c = new THREE.Color(), a = new THREE.Color(), n = new THREE.Vector3();
   const path = edgeLayer(geo, 'aPath'), water = edgeLayer(geo, 'aWater');
   for (let i = 0; i < pos.count; i++) {
+    if (i % 3000 === 2999) yield GRID_PART + (i / pos.count) * (GROUND_PART - GRID_PART);
     const x = pos.getX(i), z = pos.getZ(i), t = zoneT(x, z);
     // 높이는 셰이더가 올리므로 땅 그림은 평평하다: 볕(법선)과 색으로 비탈을 드러낸다. 높이 지도에서 읽는다 (mountHeight 를 점마다 다섯 번 부르면 들어올 때 멈칫한다)
     const sx = (terrainH(x + 2, z) - terrainH(x - 2, z)) / 4, sz = (terrainH(x, z + 2) - terrainH(x, z - 2)) / 4, steep = Math.hypot(sx, sz);
@@ -329,8 +334,10 @@ function buildSteps(group, count) {
 const STORM = { every: 240, len: 30 };
 export const blizzard = (now = Date.now()) => { const t = (now / 1000) % STORM.every - (STORM.every - STORM.len); return t < 0 ? 0 : Math.min(1, t / 4, (STORM.len - t) / 4); };
 
-export function buildMount(scene, { low = false } = {}) {
+// 넓어서 조금씩 만든다: 끝낸 만큼(0~1)을 내놓고, 마지막에 맵을 돌려준다 (main.js landReady)
+export function* buildMount(scene, { low = false } = {}) {
   const group = new THREE.Group();
+  group.visible = false;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
   const pose = (o, sx, sy = sx) => m.compose(p.set(o.x, 0, o.z), q.setFromAxisAngle(Y, o.rot), s.set(sx, sy, sx));
   // 같은 모양을 여럿 (칸마다 묶음: 멀면 거친 모양, 화면 밖이면 뺀다)
@@ -340,35 +347,53 @@ export function buildMount(scene, { low = false } = {}) {
     return mesh;
   }, (mesh, j, i) => { mesh.setMatrixAt(j, pose(list[i], ...scale(list[i]))); if (tint) mesh.setColorAt(j, tint(list[i])); }, { tall, lo });
 
-  group.add(buildGround());
+  let done = 0;
+  const part = () => GROUND_PART + (1 - GROUND_PART) * Math.min(1, ++done / PARTS);
+  group.add(yield* buildGround());
+  yield GROUND_PART;
   const { cliffs, rocks, birches, firs, spikes, flags, bits } = MOUNT_MAP;
   const rockMat = stony(toon(0x8d98ab, { vertexColors: true }), { snow: true });
   const shade = (o) => col.setScalar(0.92 + (o.rot % 1) * 0.12);
   for (let k = 0; k < 3; k++) {
     const near = snowRock([2, 5, 9][k]), far = snowRock([2, 5, 9][k], true);
     many(rocks.filter((o) => o.look === k), near, rockMat, (o) => [o.r, o.h], { tall: 10, lo: far, line: 0.012, tint: shade });
+    yield part();
     many(cliffs.filter((o) => o.look === k), near, rockMat, (o) => [o.r, o.h * 1.8], { tall: 16, lo: far, line: 0.012, tint: shade }); // 절벽 줄: 땅이 이미 솟아 있어 바위는 턱만 덮는다
+    yield part();
   }
   many(birches, birchGeometry(), vertexColorToonMany, (o) => [o.s], { tall: 6, lo: birchGeometry(4), line: TREE_LINE.trunk });
+  yield part();
   many(firs, firGeometry(), vertexColorToonMany, (o) => [o.s * 0.8], { tall: 6, lo: firGeometry(6), line: TREE_LINE.trunk });
+  yield part();
   many(spikes, spikeGeometry(), vertexColorToonMany, (o) => [o.s], { tall: 4 });
   many(flags, flagGeometry(), swayToon(0xffffff, { vertexColors: true }), () => [1], { tall: 4, thin: () => {} });
+  yield part();
   const thinned = [], bitMat = toon(0xffffff, { vertexColors: true }), dry = () => windToon(0xffffff, { vertexColors: true, bury: false }), bitWind = dry(), bitGrass = bladed(noSnow(dry())); // 눈 위로 나온 잔가지·마른 풀 (풀잎은 면이 하늘을 봐서 눈을 칠하면 새하얘진다)
-  for (const [kind, make] of Object.entries(BIT_GEO)) many(bits.filter((o) => o.kind === kind), make(), kind === 'tuft' ? bitGrass : kind === 'twig' ? bitWind : kind === 'stones' ? stoneToonMany : bitMat, (o) => [o.s * (kind === 'mound' ? 1.3 : 1.15)], { tall: 1.5, lo: kind === 'tuft' ? make(true) : undefined, thin: (mesh) => thinned.push(mesh) });
+  for (const [kind, make] of Object.entries(BIT_GEO)) { many(bits.filter((o) => o.kind === kind), make(), kind === 'tuft' ? bitGrass : kind === 'twig' ? bitWind : kind === 'stones' ? stoneToonMany : bitMat, (o) => [o.s * (kind === 'mound' ? 1.3 : 1.15)], { tall: 1.5, lo: kind === 'tuft' ? make(true) : undefined, thin: (mesh) => thinned.push(mesh) }); yield part(); }
   const warm = litToon(); // 산장 창과 대피소 등불: 밤이 되면 켜진다 (lights)
   putBuilt(group, lodgeParts(), 8, 0.03, warm);
+  yield part();
   putBuilt(group, millParts(), 8, 0.03);
+  yield part();
   putOne(group, towerParts(), 5, 0.03);
+  yield part();
   putOne(group, springParts(), 2, 0.025);
+  yield part();
   putBuilt(group, shelterParts(), 6, 0.03, warm);
+  yield part();
   putBuilt(group, fishParts(), 5, 0.03);
   group.add(cullMesh(new THREE.Mesh(holeWater(), noSnow(toon(0xffffff, { vertexColors: true })))));
+  yield part();
   putOne(group, fallsParts(), 26, 0.05);
+  yield part();
   putOne(group, bonesParts(), 9);
+  yield part();
   putBuilt(group, bridgeParts(), 6, 0.025);
+  yield part();
   putOne(group, gateParts(), 12, 0.05);
+  yield part();
   putOne(group, summitParts(), 10, 0.03);
-  for (const f of CAMPFIRES) putBuilt(group, fireParts(f), 2, 0.02);
+  for (const f of CAMPFIRES) { putBuilt(group, fireParts(f), 2, 0.02); yield part(); }
   // 불꽃: 모닥불(쉼터는 연기도) · 온천 김. 멀면 끄고, 밤에는 둘레를 밝힌다 (GLOWS → decor.js 가 가까운 등을 골라 셰이더에 넘긴다)
   const fires = CAMPFIRES.map((f) => {
     const fx = makeFx([{ type: 'fire', x: f.x, y: 0.25, z: f.z, s: f.rest ? 1.5 : 1.15 }, ...(f.rest && !low ? [{ type: 'smoke', x: f.x, y: 1.6, z: f.z, s: 0.8 }] : [])]);
@@ -389,12 +414,13 @@ export function buildMount(scene, { low = false } = {}) {
     }
     steam.visible = Math.hypot(SPRING.x - me.x, SPRING.z - me.z) < 48;
   };
+  yield part();
   const steps = buildSteps(group, low ? 50 : 140);
 
   const portal = buildPortal(GATE);
   group.add(portal.group, portal.label);
+  yield part();
   const stops = buildMountStops(group); // 쉼터 이정표 · 썰매
-  group.visible = false;
   scene.add(group);
   group.userData.map = true; // 자리 계산은 보이는 것만 (materials.js updateShown)
   const setLow = () => { for (const mesh of thinned) mesh.count = Math.ceil(mesh.count / 2); thinned.length = 0; };
