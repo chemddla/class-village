@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 // Node 에는 화면이 없다: 아이콘·빛무리를 그리는 문서만 빈 것으로
 const any = new Proxy(function () {}, { get: (o, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'then' ? undefined : k === Symbol.iterator ? [][Symbol.iterator].bind([]) : any), set: () => true, apply: () => any });
-globalThis.document = any;
+globalThis.document = new Proxy(any, { get: (o, k) => (k === 'fonts' ? undefined : o[k]) }); // 글꼴은 불러오지 않는다 (label.js)
 const { buildArenas } = await import('./duel.js');
 const { SLOT_MAP } = await import('../../shared/duel.js');
 
@@ -13,6 +13,7 @@ const shape = (slot) => {
   let halos = 0;
   slot.traverse((o) => {
     if (o.isSprite) halos++;
+    if (o.isInstancedMesh) pos.push(o.instanceMatrix.array); // 나무·덤불·풀이 선 자리
     if (o.isMesh && o.geometry.attributes.color) { pos.push(o.geometry.attributes.position.array); col.push(o.geometry.attributes.color.array); }
   });
   return { pos, col, halos };

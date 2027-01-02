@@ -130,6 +130,7 @@ export function instancedTrees(group, list, kit = {}) {
   for (;;) { const r = steps.next(); if (r.done) return r.value; }
 }
 // 같은 일을 칸마다 나눠 한다 (yield 마다 한 조각): 깊은 숲은 처음 들어갈 때 장면마다 조금씩 만든다 (forest.js)
+// kit.at { x, z }: 묶음(group)을 통째로 옮겨 쓰는 곳은 지금 옮긴 자리를 적어 둔다 (몬스터 러시 야영지: list 는 묶음 안 자리)
 // kit.from { x, z }: 이 자리에서 가까운 칸부터 · kit.live(함수): 다 만들기 전에도 부를 '먼 칸 빼기' 함수를 먼저 알려 준다
 export function* treeSteps(group, list, kit = {}) {
   const lineNear = kit.lineNear ?? LOD_NEAR;
@@ -184,7 +185,7 @@ export function* treeSteps(group, list, kit = {}) {
   const view = () => {
     const { x: cx, y: cz } = CURVE.center;
     for (const { mesh, s, y, r, lods } of spheres) {
-      const { x, z } = s.center;
+      const x = s.center.x + (kit.at?.x ?? 0), z = s.center.z + (kit.at?.z ?? 0);
       const drop = Math.max(curveDrop(x, z), curveDrop(x + r, z), curveDrop(x - r, z), curveDrop(x, z + r), curveDrop(x, z - r)) * 1.5; // 칸 안 가장 많이 내려가는 곳 (어림 + 여유)
       s.center.y = y - drop / 2;
       s.radius = r + drop / 2;

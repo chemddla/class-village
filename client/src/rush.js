@@ -14,6 +14,7 @@ import { paint, skinToon, toon, addOutline } from './materials.js';
 import { mergeSkinned, wear, logGeometry } from './surface.js';
 import { snowGround } from './village.js';
 import { buildPortal } from './portal.js';
+import { instancedTrees } from './field.js';
 import { makeBox } from './dungeon.js';
 
 const DIRT = new THREE.Color(0xdcc391), DIRT_B = new THREE.Color(0xcdb07c), GRASS = new THREE.Color(0xa3d273), WOODS = new THREE.Color(0x6f9e5a);
@@ -68,10 +69,11 @@ function caveParts(cave, plug, rand) {
   return parts;
 }
 
-// 둘레 숲: 걸을 곳 밖 3m 부터 빽빽하게 (굴 앞·굴 바위 자리는 비운다. 가장자리에 서도 뒤따르는 카메라를 나무가 덜 가리게 조금 물렸다). 한 덩어리로 합쳐 그린다
-function buildWoods() {
+// 둘레 숲: 걸을 곳 밖 3m 부터 빽빽하게 (굴 앞·굴 바위 자리는 비운다. 가장자리에 서도 뒤따르는 카메라를 나무가 덜 가리게 조금 물렸다)
+// 들판·레이드와 같은 나무 (field.js). at: 야영지를 옮긴 자리. 돌려주는 함수는 매 장면 부른다 (먼 칸은 거친 모양으로)
+function buildWoods(group, at) {
   const rand = seeded(20261231);
-  const parts = [];
+  const list = [];
   const H = RUSH_CAMP.half + 8;
   const nearCave = (x, z) => RUSH_CAVES.some((c) => Math.hypot(x - c.dx, z - c.dz) < 6.5 || Math.hypot(x - c.dx * 1.25, z - c.dz * 1.25) < 5.5);
   const placed = [];
@@ -83,15 +85,9 @@ function buildWoods() {
     if (placed.some((p) => Math.hypot(p[0] - x, p[1] - z) < 2.1)) continue;
     placed.push([x, z]);
     const s = 0.9 + rand() * 0.7, pine = rand() < 0.45;
-    parts.push(paint(new THREE.CylinderGeometry(0.2 * s, 0.3 * s, 1.5 * s, 6).translate(x, 0.75 * s, z), 0xb98a58));
-    if (pine) {
-      parts.push(paint(new THREE.ConeGeometry(1.5 * s, 2.6 * s, 7).translate(x, 2.5 * s, z), 0x4f9a63));
-      parts.push(paint(new THREE.ConeGeometry(1.1 * s, 2.2 * s, 7).translate(x, 4.1 * s, z), 0x5aa86c));
-    } else {
-      parts.push(paint(new THREE.IcosahedronGeometry(1.7 * s, 0).scale(1, 0.9, 1).translate(x, 2.9 * s, z), rand() < 0.5 ? 0x7cc35a : 0x6bb552));
-    }
+    list.push({ x, z, s: s * 1.3, look: pine ? 1 : rand() < 0.3 ? 2 : 0 });
   }
-  return solid(parts, 0.03);
+  return instancedTrees(group, list, { at }); // 칸은 들판과 같은 20m: 10m 로 나누면 그리기가 두 배로 는다
 }
 
 // 야영지 물건: 굴 둘 · 천막 둘 · 깃발 · 모닥불 · 나무 상자 · 바리케이드
@@ -189,7 +185,9 @@ export function createRush({ scene, villageGroup, villageLabels, send, toast, on
   // ── 야영지 (한 벌) ──
   const group = new THREE.Group();
   const plugs = buildPlugs();
-  group.add(buildGround(), buildWoods(), buildCamp(), ...plugs);
+  group.add(buildGround(), buildCamp(), ...plugs);
+  const woodsAt = { x: 0, z: RUSH_CAMP.z };
+  let woods = null; // 둘레 숲은 야영지에 처음 들어갈 때 만든다 (마을에 들어올 때는 안 쓰므로)
   const drops = []; // 떨어지는 예고들: { root, blob, t }
   const exit = buildPortal({ name: RUSH_EXIT.name, x: RUSH_EXIT.dx, z: RUSH_EXIT.dz, rot: RUSH_EXIT.rot });
   group.add(exit.group);
@@ -206,7 +204,7 @@ export function createRush({ scene, villageGroup, villageLabels, send, toast, on
   const setSlot = (k) => {
     if (k === slot || k < 0) return;
     slot = k;
-    group.position.x = RUSH_SLOTS[k];
+    group.position.x = woodsAt.x = RUSH_SLOTS[k];
     exit.label.userData.base.x = RUSH_SLOTS[k] + RUSH_EXIT.dx;
   };
 
@@ -302,11 +300,12 @@ export function createRush({ scene, villageGroup, villageLabels, send, toast, on
     },
     toggleMenu: () => menu.classList.toggle('hidden'),
     // 야영지를 보이거나 숨긴다 (main.js showMap 이 부른다)
-    show(on) { group.visible = labelGroup.visible = on; },
+    show(on) { group.visible = labelGroup.visible = on; if (on) woods ??= buildWoods(group, woodsAt); },
     update(t) {
       gate.update(t);
       if (!group.visible) return;
       exit.update(t);
+      woods?.();
       if (here && state.round > 0) drawHud(); // 남은 시간
       for (const p of plugs) p.visible = state.round < p.userData.from; // 그 굴이 열리는 라운드부터 바위가 치워진다
       const dt = Math.min(0.1, t - (lastT || t));

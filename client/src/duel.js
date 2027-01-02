@@ -8,6 +8,7 @@ import { ARENA, CAVE, CAVE_ROOFS, COVERS, mapCovers, duelCovers, SLOT_MAP, DUEL_
 import { paint, stoneToon, skinToon, addOutline, windToon, basic } from './materials.js';
 import { mergeSkinned, wear, skinOf, logGeometry, hewn } from './surface.js';
 import { plantBushes } from './props.js';
+import { treeSteps } from './field.js';
 import { stoneGeometry, shadeFacets, mergeStones, rockBox } from './stones.js';
 import { grassTuft, grassTint, bladed } from './grass.js';
 import { turfToon, floorToon } from './ground-tex.js';
@@ -424,7 +425,7 @@ function coverShapes({ kind, w, d, h, x: lx = 0 }, x, z, seed, cave = false) { /
     }
     return p;
   }
-  if (kind === 'tree') { // 몸통 + 둥근 잎 뭉치 셋 (잎은 높이 있어 막지 않는다)
+  if (kind === 'tree') { // 나무의 화살 맞는 모양 (그리는 것은 buildField 의 treeSteps): 몸통 + 둥근 잎 뭉치 셋 (잎은 높이 있어 막지 않는다)
     const leaf = (rr, lx, ly, lz, i) => blob(rr, x + lx, ly, z + lz, rnd(seed + i) < 0.5 ? 0x4f9a3f : 0x5fae4a);
     return [
       paint(new THREE.CylinderGeometry(w * 0.32, w * 0.45, 3.2, 10).translate(x, 1.6, z), 0x8a5f3b),
@@ -531,7 +532,9 @@ export function buildArenas() {
       }
     };
     for (const s of [-1, 1]) { fence(cx, z + s * (hz + 0.35), hx * 2 + 0.7, true); yield; fence(cx + s * (hx + 0.35), z, hz * 2 + 0.7, false); yield; }
-    // 울타리 밖: 나무 몇 그루 (들어갈 수는 없고 보기만)
+    // 나무: 들판과 같은 나무 (field.js). 줄기 굵기는 막는 자리(coverParts)와 비슷하게, 잎은 눈높이를 가리지 않게 2m 위부터 · 울타리 밖 나무는 들어갈 수는 없고 보기만
+    const trees = [];
+    const tree = (x, zz, w, s) => trees.push({ x, z: zz, s: w * 1.85, h: 1.05, look: rnd(s + 3) < 0.25 ? 2 : 0 });
     for (let i = 0; i < 40; i++) {
       const s = k * 500 + i;
       const side = i % 4;
@@ -539,11 +542,11 @@ export function buildArenas() {
       const along = (rnd(s + 1) - 0.5) * 2;
       const tx = side < 2 ? cx + along * (hx + 8) : cx + (side === 2 ? -1 : 1) * (hx + out);
       const tz = side < 2 ? z + (side ? 1 : -1) * (hz + out) : z + along * (hz + 8);
-      parts.push(...coverParts({ kind: 'tree', w: 0.7 + rnd(s + 2) * 0.3 }, tx, tz, s));
-      yield;
+      tree(tx, tz, 0.7 + rnd(s + 2) * 0.3, s);
     }
     const bushes = []; // 덤불: 들판과 같은 풀숲 여러 포기를 긴 쪽으로 나란히
     for (const [i, c] of COVERS.entries()) {
+      if (c.kind === 'tree') { tree(cx + c.x, z + c.z, c.w, k * 31 + i); continue; }
       if (c.kind !== 'bush') { parts.push(...coverParts(c, cx + c.x, z + c.z, k * 31 + i)); yield; continue; }
       const long = c.w >= c.d, L = Math.max(c.w, c.d), n = Math.max(1, Math.round(L / 0.85));
       for (let j = 0; j < n; j++) {
@@ -552,6 +555,7 @@ export function buildArenas() {
       }
     }
     plantBushes(slot, bushes);
+    slot.userData.trees = yield* treeSteps(slot, trees); // 매 장면 부른다 (step): 먼 나무는 거친 모양으로
     yield* addMerged(slot, parts);
     slot.add(buildGrass(cx, k, COVERS));
   }
@@ -938,6 +942,7 @@ export function createDuel({ scene, camera, toast, getRoom, setYaw, onHurt, ammo
       const ready = !here || arenas.ensure(k);
       const roof = here && arenas.slots[k].children[0]?.userData.ceiling;
       if (roof) roof.visible = camera.position.y < CAVE.ceil - 0.3; // 3인칭 카메라가 천장 위로 올라가면 천장을 숨긴다 (굴 안이 보이게)
+      if (here) arenas.slots[k].children[0]?.userData.trees?.();
       arenas.slots.forEach((g, i) => { g.visible = i === k; }); // 내가 있는 대결장만 그린다 (다른 대결장은 100m 넘게 떨어져 안 보인다)
       if (here && !sent.here) send('duelHi');
       sent.here = here;

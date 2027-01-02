@@ -3,7 +3,9 @@
 // (부딪힘은 없다: 큰 것은 빈터 바깥 숲 쪽에만, 다니는 길목 입구 앞은 비운다). 칸마다 한 덩어리로 합쳐 그린다 (dungeon.js buildSlot)
 import * as THREE from 'three';
 import { DG, DG_ZONES, DG_LINKS, DG_MOBS, DG_BOSS, DG_EXIT, DG_DEN, inDen, DG_CREEK, creekWave, creekHalf, dungeonBlocked } from '../../shared/dungeon.js';
-import { paint, stoneToon, skinToon, addOutline, windToon, instancedCells } from './materials.js';
+import { paint, stoneToon, skinToon, toon, swayToon, addOutline, windToon, instancedCells } from './materials.js';
+import { roundCanopy, oldTrunk, grained } from './trees.js';
+import { seasonLeaves } from './village.js';
 import { grassTuft, grassTint, bladed } from './grass.js';
 import { propMesh, plantBushes } from './props.js';
 import { stoneGeometry, shadeFacets, mergeStones } from './stones.js';
@@ -235,14 +237,25 @@ export function* buildDecor(group, sx, openness, floorAt) {
     const [tx, tz] = rim(4, Math.PI * 0.62, 0.9); // 빈터 동쪽 (위에서 내려다봐도 줄기·벌집이 보이게)
     const face = Math.atan2(zn.dx - tx, zn.dz - tz); // 빈터 가운데 쪽
     const fx = Math.sin(face), fz = Math.cos(face);
-    put(new THREE.CylinderGeometry(0.65, 1.0, 4.6, 12), tx, 2.3, tz, 0x9b6c42);
-    for (let k = 0; k < 5; k++) { const a = k * 1.26 + 0.3; put(new THREE.CapsuleGeometry(0.16, 0.9, 2, 6).rotateZ(Math.PI / 2 - 0.35).translate(0.95, 0.12, 0).rotateY(a), tx, 0, tz, 0x8a5f36); } // 뿌리
+    // 줄기는 깊은 숲 고목, 잎은 들판의 둥근 잎과 같은 모양 (trees.js). 잎가지 판이 크기를 읽는 InstancedMesh 로 한 그루만
+    const trunk = new THREE.Mesh(oldTrunk(0.85, 4.8).translate(sx + tx, 0, DG.z + tz), grained(toon(0x9b6c42, { vertexColors: true }), 'bark'));
+    const bark = (y) => { // 구멍 쪽 줄기 겉면이 가운데에서 얼마나 떨어졌나 (뿌리 쪽은 울퉁불퉁해서 재어 본다)
+      const hit = new THREE.Raycaster(new THREE.Vector3(sx + tx + fx * 5, y, DG.z + tz + fz * 5), new THREE.Vector3(-fx, 0, -fz)).intersectObject(trunk, false)[0];
+      return hit ? 5 - hit.distance : 0.8;
+    };
+    const drip = [2.15, 1.7, 1.2, 0.7, 0.3, 0.06].map((y) => new THREE.Vector3(fx * (bark(y) + 0.03), y, fz * (bark(y) + 0.03)));
+    const foot = bark(0.06) + 0.35;
+    group.add(addOutline(trunk, 0.03));
+    const crown = new THREE.InstancedMesh(roundCanopy(31), seasonLeaves(swayToon(0xffffff, { vertexColors: true })), 1);
+    crown.setMatrixAt(0, new THREE.Matrix4().makeScale(2.3, 2.2, 2.3).setPosition(sx + tx, 0.9, DG.z + tz));
+    crown.setColorAt(0, new THREE.Color().setHSL(0.25, 0.52, 0.48));
+    crown.frustumCulled = false; // 한 그루뿐이라 둥근 지평선만큼 내려간 자리를 따로 재지 않는다
+    group.add(addOutline(crown, 0.025, { sway: true }));
     put(new THREE.SphereGeometry(0.32, 10, 8).scale(1, 1.3, 0.5).rotateY(face), tx + fx * 0.72, 2.3, tz + fz * 0.72, 0x4a2e18); // 줄기 구멍
-    put(new THREE.CylinderGeometry(0.1, 0.16, 1.4, 8), tx + fx * 0.8, 1.55, tz + fz * 0.8, 0xd99a34); // 흘러내린 꿀
-    put(new THREE.CircleGeometry(0.42, 14).rotateX(-Math.PI / 2).scale(1.3, 1, 0.8), tx + fx * 1.15, 0.03, tz + fz * 1.15, 0xcf9a3e); // 뿌리 사이에 고인 꿀
-    for (const [ox, oy, oz, r] of [[0, 5.4, 0, 2.7], [1.6, 4.8, 0.6, 1.9], [-1.5, 4.9, -0.4, 2.0], [0.3, 6.6, -0.2, 1.7]]) put(new THREE.IcosahedronGeometry(r, 1).scale(1, 0.8, 1), tx + ox, oy, tz + oz, 0x6fae4c);
+    put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(drip), 10, 0.12, 6), tx, 0, tz, 0xd99a34); // 줄기 겉면을 타고 흘러내린 꿀
+    put(new THREE.CircleGeometry(0.42, 14).rotateX(-Math.PI / 2).scale(1.3, 1, 0.8), tx + fx * foot, 0.03, tz + fz * foot, 0xcf9a3e); // 뿌리 앞에 고인 꿀
     // 가지에 매달린 벌집 둘 + 벌
-    for (const [side, h] of [[1, 3.6], [-1, 3.9]]) {
+    for (const [side, h] of [[1, 2.9], [-1, 3.1]]) { // 잎 밑으로 내려오게
       const bx = tx + fz * 1.6 * side + fx * 0.6, bz = tz - fx * 1.6 * side + fz * 0.6;
       put(new THREE.CylinderGeometry(0.06, 0.06, 1.7, 5).rotateZ(Math.PI / 2).rotateY(face + Math.PI / 2), (tx + bx) / 2, h + 0.75, (tz + bz) / 2, 0x8a5f36);
       put(new THREE.CylinderGeometry(0.025, 0.025, 0.3, 4), bx, h + 0.6, bz, 0x8a5f36);

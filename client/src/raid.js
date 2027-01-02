@@ -56,7 +56,9 @@ function buildTrees(group, low) {
       const d = RAID.r + row + rand() * 1.6;
       const x = RAID.x + ux * d, z = RAID.z + uz * d;
       if (inNotch(x, z, 2.5)) continue;
-      list.push({ x, z, s: 0.95 + rand() * 0.7 + row * 0.06, look: rand() < 0.45 ? 1 : rand() < 0.5 ? 2 : 0 });
+      // 들어설 때 카메라가 서는 곳(포탈 뒤)에 나무가 있으면 잎이 화면을 가린다: 그 나무는 카메라 뒤로 물려 심는다
+      const back = z > RAID.z && Math.abs(x - RAID.x) < 6 ? 9 : 0;
+      list.push({ x, z: z + back, s: 0.95 + rand() * 0.7 + row * 0.06, look: rand() < 0.45 ? 1 : rand() < 0.5 ? 2 : 0 });
     }
   }
   return instancedTrees(group, list);
