@@ -16,6 +16,7 @@ import {
 import { abyssHero, abyssState } from '../../shared/abyss-hero.js';
 import { ei } from './emoji-icons.js';
 import { paint, vertexColorToon, toon, addOutline } from './materials.js';
+import { groundToon } from './ground-tex.js';
 import { makeBox } from './dungeon.js';
 import { openAbyssJobPick } from './job-pick.js';
 import { ICO } from './icons.js';
@@ -76,7 +77,7 @@ function buildGround(D, look) {
     colors.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  return new THREE.Mesh(geo, toon(0xffffff, { vertexColors: true }));
+  return new THREE.Mesh(geo, groundToon());
 }
 // 굴 벽: 걸을 곳 가장자리 바로 밖에 바위를 두 겹으로 (안쪽은 낮고 바깥은 높게). 한 덩어리로 합쳐 그린다
 function buildWalls(D, look, seed) {

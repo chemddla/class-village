@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 import { mergeParts } from './weld.js';
 import { FLOWER_ROOM, FLOWER_COUNTER } from '../../shared/house.js';
-import { paint, vertexColorToon, addOutline } from './materials.js';
+import { paint, addOutline } from './materials.js';
+import { floorToon } from './ground-tex.js';
 
 const box = (w, h, d, x, y, z, color) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
 const cyl = (rBot, h, x, y, z, color, rTop = rBot, seg = 12) => paint(new THREE.CylinderGeometry(rTop, rBot, h, seg).translate(x, y, z), color);
@@ -206,7 +207,7 @@ export function createFlowerView(scene) {
   return {
     show(v) {
       if (v && !mesh) {
-        mesh = addOutline(new THREE.Mesh(flowerGeometry(), vertexColorToon), 0.02);
+        mesh = addOutline(new THREE.Mesh(flowerGeometry(), floorToon('tile')), 0.02);
         mesh.frustumCulled = false;
         scene.add(mesh);
       }

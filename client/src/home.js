@@ -9,7 +9,8 @@ import { makeLabel } from './label.js';
 import { houseSvg } from './item-icons.js';
 import { itemName, LACK } from '../../shared/shop.js';
 import { fmtC } from './shop.js';
-import { paint, vertexColorToon, litToon, addOutline, basic } from './materials.js';
+import { paint, litToon, addOutline, basic } from './materials.js';
+import { floorToon, parquet } from './ground-tex.js';
 import { HOME_HOURS, openAt } from '../../shared/weather.js';
 import { makeFx } from './build.js';
 import { askBox } from './ask.js';
@@ -1215,6 +1216,13 @@ function tentInside(parts, ox, oz, W, D, frontDoor) {
   parts.push(line([rx0, ry, rz], [mid, ry - 0.12, rz], 0.008, 0xf2ead6), line([mid, ry - 0.12, rz], [rx1, ry, rz], 0.008, 0xf2ead6));
   for (const [t, c] of [[0.3, 0x7fb0d8], [0.65, 0xf0a0a8]]) { const x = rx0 + (rx1 - rx0) * t, y = ry - 0.12 * (1 - Math.abs(t - 0.5) * 2) - 0.2; parts.push(box(0.32, 0.38, 0.02, x, y, rz + 0.02, c), box(0.32, 0.04, 0.025, x, y - 0.12, rz + 0.025, 0xffffff)); }
 }
+// 방 바닥재에 맞는 결 (ground-tex.js): 텐트는 흙, 바닥재를 바르면 그 바닥재, 아니면 마루
+function roomMat(lot, h) {
+  const fl = h.floor ?? 0, skin = h.lv ? skinOf(h, fl).floor : null;
+  if (!h.lv) return floorToon('stone');
+  if (skin === 'tile_parquet') return parquet(...floorOrigin(lot, fl), ...roomSize(h).map((n) => n * FC));
+  return floorToon(!skin ? 'woodX' : skin === 'tile_stone' ? 'stone' : 'tile');
+}
 export function roomGeometry(lot, h) {
   const [ox, oz] = floorOrigin(lot, h.floor ?? 0);
   const well = (h.floor ?? 0) === 1 && stairCells(h).length > 0; // 2층: 계단 구멍 (마루를 비우고 아래로 계단이 보인다)
@@ -1404,7 +1412,7 @@ export function createRoomView(scene) {
       if (fire) { group.remove(fire); fire.userData.dispose(); fire = null; }
       if (!lot || !home) return;
       const v = floorHome(home, hasFloor(home, floor) ? floor : 0);
-      mesh = new THREE.Mesh(roomGeometry(lot, v), vertexColorToon);
+      mesh = new THREE.Mesh(roomGeometry(lot, v), roomMat(lot, v));
       mesh.frustumCulled = false;
       group.add(addOutline(mesh, 0.02));
       group.add((fire = roomFx(lot, v)));

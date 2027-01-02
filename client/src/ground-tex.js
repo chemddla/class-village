@@ -94,14 +94,17 @@ export function groundTex() {
   if (tex) return tex;
   const rand = seeded(20270102), px = new Uint8Array(N * N * 4);
   [grassLayer, soilLayer, snowLayer, patchLayer].forEach((make, k) => { const a = make(rand); for (let i = 0; i < a.length; i++) px[i * 4 + k] = Math.min(255, Math.max(0, a[i] * 255)); });
-  tex = new THREE.DataTexture(px, N, N, THREE.RGBAFormat);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.magFilter = THREE.LinearFilter;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.generateMipmaps = true;
-  tex.anisotropy = 2; // 비스듬히 본 땅이 너무 일찍 뭉개지지 않을 만큼만
-  tex.needsUpdate = true;
-  return tex;
+  return (tex = tiled(px));
+}
+function tiled(px) { // 이어 붙는 그림
+  const t = new THREE.DataTexture(px, N, N, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 2; // 비스듬히 본 땅이 너무 일찍 뭉개지지 않을 만큼만
+  t.needsUpdate = true;
+  return t;
 }
 
 const GRASS_TINT = 'vec3(1.15, 0.95, 0.7)'; // 잎 끝은 노르스름, 뿌리는 푸르게
@@ -136,3 +139,83 @@ export function turfToon() {
   turf.customProgramCacheKey = () => 'curved-toon-turf';
   return turf;
 }
+
+// 땅 재질에 결만 입힌 것 (지하 던전 굴 바닥처럼 꼭짓점 색으로 칠한 땅): 풀·흙·눈은 색으로 고른다. 그림은 한 번만 읽는다
+let ground = null;
+export function groundToon() {
+  if (ground) return ground;
+  ground = toon(0xffffff, { vertexColors: true });
+  const base = ground.onBeforeCompile;
+  ground.onBeforeCompile = (shader, r) => {
+    base(shader, r);
+    shader.uniforms.uGroundTex = { value: groundTex() };
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${GROUND_GLSL}`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = groundDetail(diffuseColor.rgb, groundTexel(vCvWorld), vCvWorld, 0.0);');
+  };
+  ground.customProgramCacheKey = () => 'curved-toon-ground';
+  return ground;
+}
+
+// ── 사람이 만든 바닥 (방 안 · 포장길 · 장애물 경주) ─────────────────
+// 그림 한 장: R 나뭇결 (가로로 길다) · G 돌 (알갱이·잔금) · B 타일·천 (옅은 얼룩과 점). 평균은 0.5
+const woodLayer = (rand) => layer(0.5, (g, put) => {
+  for (let i = 0; i < 420; i++) { // 길게 흐르는 결: 살짝 굽는다
+    const len = 90 + rand() * 260, bend = (rand() - 0.5) * 9, v = rand() < 0.62 ? 0.2 + rand() * 0.2 : 0.62 + rand() * 0.18, w = 0.8 + rand() * 2.2;
+    put(rand() * N, rand() * N, 180, () => { g.globalAlpha = 0.5; g.strokeStyle = grey(v); g.lineWidth = w; g.beginPath(); g.moveTo(-len / 2, 0); g.quadraticCurveTo(0, bend, len / 2, 0); g.stroke(); });
+  }
+  for (let i = 0; i < 5; i++) put(rand() * N, rand() * N, 60, () => { // 옹이
+    for (let k = 5; k > 0; k--) { g.globalAlpha = 0.55; g.strokeStyle = grey(0.18 + k * 0.05); g.lineWidth = 1.8; g.beginPath(); g.ellipse(0, 0, k * 7, k * 2.6, 0, 0, 7); g.stroke(); }
+    g.fillStyle = grey(0.15); g.beginPath(); g.ellipse(0, 0, 6, 3, 0, 0, 7); g.fill();
+  });
+});
+const slabLayer = (rand) => layer(0.5, (g, put) => {
+  for (let i = 0; i < 70; i++) { const r = 20 + rand() * 45, v = rand() < 0.5 ? 0.38 : 0.62; put(rand() * N, rand() * N, r, () => { const c = g.createRadialGradient(0, 0, 0, 0, 0, r); c.addColorStop(0, grey(v)); c.addColorStop(1, `rgba(${Math.round(v * 255)},${Math.round(v * 255)},${Math.round(v * 255)},0)`); g.globalAlpha = 0.5; g.fillStyle = c; g.fillRect(-r, -r, r * 2, r * 2); }); }
+  for (let i = 0; i < 2600; i++) { const r = 0.8 + rand() * 1.9; put(rand() * N, rand() * N, 4, () => { g.globalAlpha = 0.7; g.fillStyle = grey(rand() < 0.55 ? 0.26 : 0.76); g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); }); }
+  for (let i = 0; i < 12; i++) put(rand() * N, rand() * N, 110, () => { let x = 0, y = 0, a = rand() * 6.28; g.globalAlpha = 0.75; g.strokeStyle = grey(0.14); g.lineWidth = 1.2 + rand(); g.beginPath(); g.moveTo(0, 0); for (let k = 0; k < 6; k++) { a += (rand() - 0.5) * 1.2; x += Math.cos(a) * 15; y += Math.sin(a) * 15; g.lineTo(x, y); } g.stroke(); });
+});
+const tileLayer = (rand) => layer(0.5, (g, put) => {
+  for (let i = 0; i < 90; i++) { const r = 24 + rand() * 50, v = Math.round((rand() < 0.5 ? 0.3 : 0.7) * 255); put(rand() * N, rand() * N, r, () => { const c = g.createRadialGradient(0, 0, 0, 0, 0, r); c.addColorStop(0, `rgba(${v},${v},${v},0.55)`); c.addColorStop(1, `rgba(${v},${v},${v},0)`); g.fillStyle = c; g.fillRect(-r, -r, r * 2, r * 2); }); }
+  for (let i = 0; i < 900; i++) put(rand() * N, rand() * N, 3, () => { g.globalAlpha = 0.5; g.fillStyle = grey(rand() < 0.6 ? 0.28 : 0.74); g.beginPath(); g.arc(0, 0, 0.8 + rand() * 1.1, 0, 7); g.fill(); });
+});
+let floorTex = null;
+function madeFloorTex() {
+  if (floorTex) return floorTex;
+  const rand = seeded(20270103), px = new Uint8Array(N * N * 4);
+  [woodLayer, slabLayer, tileLayer].forEach((make, k) => { const a = make(rand); for (let i = 0; i < a.length; i++) px[i * 4 + k] = Math.min(255, Math.max(0, a[i] * 255)); });
+  return (floorTex = tiled(px));
+}
+// 방은 벽·가구까지 한 덩어리라, 위를 보는 면 가운데 바닥 높이(y)인 것에만 결을 입힌다 → 도형도 그리기 횟수도 그대로
+const ROOM_Y = [0.05, 0.1125]; // 방 바닥 윗면은 0.08~0.11 (깔개는 그 위)
+// 판·돌마다 색이 조금씩 다른 것을 써서 결 자리를 옮긴다: 옆 판과 결이 이어지지 않는다
+const SHIFT = ' + fract(dot(diffuseColor.rgb, vec3(37.3, 71.9, 53.1))) * vec2(3.7, 5.3)';
+const WOOD = (along, across) => `vec2(${along} * 0.5, ${across})${SHIFT}`;
+const wood = (uv) => ({ uv, pick: 'r', k: 0.75 });
+const MIX = (odd) => wood(`mod(floor(vCvWorld.x * 2.0) + floor(vCvWorld.y * 2.0), 2.0) == ${odd}.0 ? ${WOOD('vCvWorld.x', 'vCvWorld.y')} : ${WOOD('vCvWorld.y', 'vCvWorld.x')}`);
+const FLOORS = {
+  woodX: wood(WOOD('vCvWorld.x', 'vCvWorld.y')), woodZ: wood(WOOD('vCvWorld.y', 'vCvWorld.x')), // 판이 x · z 로 긴 마루
+  mix0: MIX(1), mix1: MIX(0), // 반 미터마다 방향이 바뀌는 쪽모이 (parquet 이 고른다)
+  stone: { uv: `vCvWorld * 0.5${SHIFT}`, pick: 'g', k: 0.6 },
+  tile: { uv: 'vCvWorld * 0.5', pick: 'b', k: 0.3 }, // 타일·카펫: 매끈한 것이라 옅게
+  pave: { uv: `vCvWorld * 0.5${SHIFT}`, pick: 'g', k: 0.5, y: [-1, 1] }, // 마을 포장길·마당
+  cave: { uv: 'vCvWorld * 0.4', pick: 'g', k: 1.1, y: [-0.3, 0.12] }, // 석굴 대결장: 어두워서 짙게 (꼭짓점 색에 빛을 구워 넣어 색으로는 자리를 못 옮긴다)
+  mat: { uv: 'vCvWorld * 0.5', pick: 'b', k: 0.18, y: [-0.03, 0.03] }, // 장애물 경주 발판
+};
+const floors = new Map();
+export function floorToon(kind) {
+  if (floors.has(kind)) return floors.get(kind);
+  const { uv, pick, k, y: [y0, y1] = ROOM_Y } = FLOORS[kind], m = toon(0xffffff, { vertexColors: true }), base = m.onBeforeCompile;
+  m.onBeforeCompile = (shader, r) => {
+    base(shader, r);
+    shader.uniforms.uFloorTex = { value: madeFloorTex() };
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uFloorTex;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+diffuseColor.rgb *= 1.0 + (texture2D(uFloorTex, ${uv}).${pick} - 0.5) * ${k.toFixed(2)} * step(${y0.toFixed(4)}, vHoleY) * step(vHoleY, ${y1.toFixed(4)}) * smoothstep(0.9, 0.98, vObjSnowUp);`);
+  };
+  m.customProgramCacheKey = () => `curved-toon-floor-${kind}`;
+  floors.set(kind, m);
+  return m;
+}
+// 쪽모이 마루 (home.js tileParts 'tile_parquet'): 방 왼쪽 뒤 모서리가 어느 칸에 놓였는지로 방향을 맞춘다
+export const parquet = (ox, oz, W, D) => floorToon(Math.round((ox - W / 2 + oz - D / 2) * 2) % 2 ? 'mix1' : 'mix0');

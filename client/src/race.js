@@ -12,6 +12,7 @@ import {
   spinAngle, spinSpeed, topAt, cloudX, padDown, bridgeFront, moleU, moleUp, squirtAt, bubbleAt, respawnZ,
 } from '../../shared/race.js';
 import { paint, vertexColorToon, vertexColorToonMany, toon, basic, addOutline } from './materials.js';
+import { floorToon } from './ground-tex.js';
 import { makeLabel } from './label.js';
 import { buildPortal } from './portal.js';
 import { FX } from './fx.js';
@@ -224,7 +225,9 @@ function buildCourse(group, C) {
     floor.push(paint(new THREE.CylinderGeometry(0.05, 0.05, BRIDGE.n, 6).rotateX(Math.PI / 2).translate(x, 0.9, b.z0 + BRIDGE.n / 2), 0xe8d2a8));
     for (const zz of [b.z0, b.z0 + BRIDGE.n]) floor.push(paint(new THREE.CylinderGeometry(0.08, 0.08, 4.9, 6).translate(x, -1.55, zz), 0x8c6a4f));
   }
-  root.add(solid(floor));
+  const ground = solid(floor);
+  ground.material = floorToon('mat'); // 발판 윗면에만 옅은 결
+  root.add(ground);
   // 아래 멀리 물 (꽝 발판·물 구간 틈으로 보인다)
   const water = new THREE.Mesh(new THREE.PlaneGeometry(240, 420).rotateX(-Math.PI / 2), WATER_MAT);
   water.position.set(R.x, -4, (R.z0 + R.z1) / 2);

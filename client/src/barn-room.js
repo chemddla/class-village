@@ -7,7 +7,8 @@
 import * as THREE from 'three';
 import { mergeParts } from './weld.js';
 import { RANCH_ROOM, RANCH_COUNTER, ORCHARD_ROOM, ORCHARD_COUNTER } from '../../shared/house.js';
-import { paint, vertexColorToon, addOutline } from './materials.js';
+import { paint, addOutline } from './materials.js';
+import { floorToon } from './ground-tex.js';
 
 const box = (w, h, d, x, y, z, color, ry = 0) => paint(new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y, z), color);
 const cyl = (rBot, h, x, y, z, color, rTop = rBot, seg = 10) => paint(new THREE.CylinderGeometry(rTop, rBot, h, seg).translate(x, y, z), color);
@@ -182,7 +183,7 @@ function lazyRoom(scene, make) {
   let mesh = null;
   return (v) => {
     if (v && !mesh) {
-      mesh = addOutline(new THREE.Mesh(make(), vertexColorToon), 0.02);
+      mesh = addOutline(new THREE.Mesh(make(), floorToon('woodZ')), 0.02);
       mesh.frustumCulled = false;
       scene.add(mesh);
     }

@@ -7,7 +7,8 @@ import { MERC_ROOM, MERC_COUNTER } from '../../shared/house.js';
 import { MERCS, GROUNDS } from '../../shared/mercs.js';
 import { CAT_COATS } from './villager/animal-head.js';
 import { MERC_COATS } from './villager/merc-wear.js';
-import { paint, vertexColorToon, addOutline } from './materials.js';
+import { paint, addOutline } from './materials.js';
+import { floorToon } from './ground-tex.js';
 
 const box = (w, h, d, x, y, z, color, rz = 0, ry = 0) => paint(new THREE.BoxGeometry(w, h, d).rotateZ(rz).rotateY(ry).translate(x, y, z), color);
 const cyl = (r, h, x, y, z, color, rTop = r, seg = 14) => paint(new THREE.CylinderGeometry(rTop, r, h, seg).translate(x, y, z), color);
@@ -169,7 +170,7 @@ export function createMercRoomView(scene) {
   return {
     show(v) {
       if (v && !mesh) {
-        mesh = addOutline(new THREE.Mesh(roomGeometry(), vertexColorToon), 0.02);
+        mesh = addOutline(new THREE.Mesh(roomGeometry(), floorToon('woodX')), 0.02);
         mesh.frustumCulled = false;
         scene.add(mesh);
       }

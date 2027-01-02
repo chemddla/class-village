@@ -8,7 +8,7 @@ import { ARENA, CAVE, CAVE_ROOFS, COVERS, mapCovers, duelCovers, SLOT_MAP, DUEL_
 import { paint, vertexColorToon, addOutline, windToon, basic } from './materials.js';
 import { stoneGeometry, shadeFacets } from './props.js';
 import { grassTuft, grassTint, bladed } from './grass.js';
-import { turfToon } from './ground-tex.js';
+import { turfToon, floorToon } from './ground-tex.js';
 import { ICO } from './icons.js';
 
 // 게임 방식 설명 (방 목록 · 대기 창)
@@ -549,6 +549,7 @@ export function buildArenas() {
     parts.push(box(H * 2 + 24, 0.6, H * 2 + 24, cx, -0.32, z, 0x4f4941)); // 굴 벽 밑까지 (벽 바위 사이 틈으로 밖 풀밭이 보이지 않게)
     const T = 2.2; // 바위 판 간격 (m)
     const SLAB = [0x6f675d, 0x766d62, 0x686157, 0x7b7266];
+    const floor = [parts.pop()]; // 바닥은 결 재질이 달라 따로 모은다 (ground-tex.js)
     for (let j = 0; j < (H * 2) / T; j++) {
       for (let i = 0; i < (H * 2) / T; i++) {
         const s = 7000 + k * 2000 + j * 50 + i;
@@ -557,7 +558,7 @@ export function buildArenas() {
         const team = mx < -H + 3 && mz > I ? 0x7f6c58 : mz < -H + 3 && mx > I ? 0x5f6a6e : null; // 빨강 끝 · 파랑 끝
         const r = T * (0.6 + rnd(s + 2) * 0.12);
         const g = stoneGeometry(1, s, 0.5).scale(r, 0.07, r * (0.85 + rnd(s + 3) * 0.3)).rotateY(rnd(s + 4) * 3).translate(cx + mx, -0.03, z + mz);
-        parts.push(shadeFacets(paint(g, team ?? SLAB[Math.floor(rnd(s + 5) * SLAB.length)]), s));
+        floor.push(shadeFacets(paint(g, team ?? SLAB[Math.floor(rnd(s + 5) * SLAB.length)]), s));
       }
       yield;
     }
@@ -661,10 +662,13 @@ export function buildArenas() {
       lights.push({ x: cx + x, y: C - 1, z: z + zz, r: 13, i: 0.95, c: CRYSTAL_LIGHT[i % 2], halo: 3.2, ceil: true });
     }
     // 굴 전체를 어둡게 하고 수정 둘레만 밝게 (빛 받는 것만. 수정은 스스로 빛난다)
-    yield* bakeCaveLight([...parts, ...ceil].filter((g) => !g.userData.glow), lights, 0.62);
+    yield* bakeCaveLight([...floor, ...parts, ...ceil].filter((g) => !g.userData.glow), lights, 0.62);
     const roof = new THREE.Group();
     group.add(roof);
     group.userData.ceiling = roof;
+    const ground = merged(floor);
+    ground.material = floorToon('cave');
+    group.add(ground);
     for (const [g, geos] of [[group, parts], [roof, ceil]]) {
       yield* addMerged(g, geos.filter((x) => !x.userData.glow));
       const glow = geos.filter((x) => x.userData.glow);

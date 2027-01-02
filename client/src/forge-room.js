@@ -7,7 +7,8 @@
 import * as THREE from 'three';
 import { mergeParts } from './weld.js';
 import { FORGE_ROOM, FORGE_COUNTER } from '../../shared/house.js';
-import { paint, vertexColorToon, addOutline } from './materials.js';
+import { paint, addOutline } from './materials.js';
+import { floorToon } from './ground-tex.js';
 import { makeFx } from './build.js';
 
 const box = (w, h, d, x, y, z, color) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
@@ -243,7 +244,7 @@ export function createForgeView(scene) {
   return {
     show(v) {
       if (v && !group) {
-        const mesh = addOutline(new THREE.Mesh(forgeGeometry(), vertexColorToon), 0.02);
+        const mesh = addOutline(new THREE.Mesh(forgeGeometry(), floorToon('stone')), 0.02);
         mesh.frustumCulled = false;
         group = new THREE.Group();
         group.add(mesh, makeFx([FURNACE_FIRE, QUENCH_STEAM]));

@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { mergeParts } from './weld.js';
 import { SALON_ROOM, SALON_CHAIRS, SALON_SHELF } from '../../shared/house.js';
-import { paint, vertexColorToon, addOutline } from './materials.js';
+import { paint, addOutline } from './materials.js';
+import { floorToon } from './ground-tex.js';
 import { SALON_QUIZ, SALON_PRICE, SALON_PICK_PRICE, SALON_COLORS, salonHairs, LOOK_EYES, LOOK_NOSES, LOOK_MOUTHS, LOOK_BLUSHES, LOOK_BEARDS } from '../../shared/world.js';
 import { HAIRSTYLES, NOSE_STYLES } from './villager/villager.js';
 import { EYE_STYLES, MOUTH_STYLES, BLUSH_STYLES, BEARD_STYLES } from './villager/textures.js';
@@ -130,7 +131,7 @@ export function createSalonView(scene) {
   return {
     show(v) {
       if (v && !mesh) {
-        mesh = addOutline(new THREE.Mesh(salonGeometry(), vertexColorToon), 0.02);
+        mesh = addOutline(new THREE.Mesh(salonGeometry(), floorToon('tile')), 0.02);
         mesh.frustumCulled = false;
         scene.add(mesh);
       }

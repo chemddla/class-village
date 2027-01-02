@@ -6,6 +6,7 @@ import { mergeParts } from './weld.js';
 import { CLOTHES_ROOM, MANNEQUINS, WALL_SHOWS, FITTING, ACC_SHOP } from '../../shared/house.js';
 import { CLOTHES, CLOTH_BY_ID, SLOTS, wearLook, wornId, wearingOrig, ORIG, ACC_ITEMS } from '../../shared/clothes.js';
 import { paint, vertexColorToon, addOutline } from './materials.js';
+import { floorToon } from './ground-tex.js';
 import { Character } from './character.js';
 import { makeLabel } from './label.js';
 import { GLASSES, glassesOutline } from './villager/villager.js';
@@ -406,7 +407,7 @@ export function createClothesView(scene) {
     // v: 옷가게 안인가 · ids: 오늘 진열된 옷 (바뀌면 마네킹을 새로 입힌다)
     show(v, ids) {
       if (v && !mesh) {
-        mesh = addOutline(new THREE.Mesh(roomGeometry(), vertexColorToon), 0.02);
+        mesh = addOutline(new THREE.Mesh(roomGeometry(), floorToon('woodX')), 0.02);
         mesh.frustumCulled = false;
         // 소품샵 간판: 진열대 위에 늘 떠 있는 이름표
         sign = makeLabel('소품샵', { bg: 'rgba(255,228,236,0.95)', size: 0.6 });

@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { mergeParts } from './weld.js';
 import { WORKSHOP_ROOM, WORKSHOP_BENCH, FURNITURE } from '../../shared/house.js';
-import { paint, vertexColorToon, addOutline } from './materials.js';
+import { paint, addOutline } from './materials.js';
+import { parquet } from './ground-tex.js';
 import { furnShape, paperParts, tileParts } from './home.js';
 
 const box = (w, h, d, x, y, z, color) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
@@ -113,7 +114,7 @@ export function createWorkshopView(scene) {
   return {
     show(v) {
       if (v && !mesh) {
-        mesh = addOutline(new THREE.Mesh(workshopGeometry(), vertexColorToon), 0.02);
+        mesh = addOutline(new THREE.Mesh(workshopGeometry(), parquet(WORKSHOP_ROOM.x, WORKSHOP_ROOM.z, WORKSHOP_ROOM.w, WORKSHOP_ROOM.d)), 0.02);
         mesh.frustumCulled = false;
         scene.add(mesh);
       }

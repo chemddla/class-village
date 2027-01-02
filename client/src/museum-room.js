@@ -11,7 +11,8 @@ import { MUSEUM_ROOMS, MUSEUM_DESK, OASIS_TANK } from '../../shared/house.js';
 import { FISH, BUGS, FOSSILS } from '../../shared/world.js';
 import { DESERT_READY } from '../../shared/dungeon.js';
 import { WINGS, WING_KEYS, donatedCount, museumStage, MUSEUM_STAGES, toNextStage } from '../../shared/museum.js';
-import { paint, vertexColorToon, addOutline, basic } from './materials.js';
+import { paint, addOutline, basic } from './materials.js';
+import { floorToon } from './ground-tex.js';
 import { exhibitFish, exhibitBug, exhibitFossil } from './museum-models.js';
 import { fillTextEmoji } from './emoji-icons.js';
 
@@ -19,7 +20,7 @@ const box = (w, h, d, x, y, z, color) => paint(new THREE.BoxGeometry(w, h, d).tr
 const cyl = (rBot, h, x, y, z, color, rTop = rBot, seg = 12) => paint(new THREE.CylinderGeometry(rTop, rBot, h, seg).translate(x, y, z), color);
 const ball = (r, x, y, z, color, sx = 1, sy = 1, sz = 1, seg = 8) => paint(new THREE.SphereGeometry(r, seg, Math.max(4, seg - 2)).scale(sx, sy, sz).translate(x, y, z), color);
 const cone = (r, h, x, y, z, color, seg = 6) => paint(new THREE.ConeGeometry(r, h, seg).translate(x, y, z), color);
-const solid = (parts, line = 0.02) => { const m = addOutline(new THREE.Mesh(mergeParts(parts), vertexColorToon), line); m.frustumCulled = false; return m; };
+const solid = (parts, line = 0.02) => { const m = addOutline(new THREE.Mesh(mergeParts(parts), floorToon('tile')), line); m.frustumCulled = false; return m; };
 const see = (color, opacity) => basic(color, { transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }); // basic: 땅이 휘는 만큼 같이 휜다 (그냥 MeshBasicMaterial 이면 위아래로 떠 보인다)
 const GLASS = see(0xcfefff, 0.16);
 let seed = 7;

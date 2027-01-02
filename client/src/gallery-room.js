@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import { mergeParts } from './weld.js';
 import { GALLERY_ROOM, GALLERY_EASEL, GALLERY_STAR, GALLERY_FRAMES } from '../../shared/house.js';
 import { hangOrder } from '../../shared/gallery.js';
-import { paint, vertexColorToon, addOutline, basic } from './materials.js';
+import { paint, addOutline, basic } from './materials.js';
+import { floorToon } from './ground-tex.js';
 import { fillTextEmoji } from './emoji-icons.js';
 
 const box = (w, h, d, x, y, z, color) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
@@ -147,7 +148,7 @@ export function createGalleryView(scene) {
   const loader = new THREE.TextureLoader();
   const blank = basic(0xf3eee2);
   function build() {
-    const mesh = addOutline(new THREE.Mesh(roomGeometry(), vertexColorToon), 0.02);
+    const mesh = addOutline(new THREE.Mesh(roomGeometry(), floorToon('woodX')), 0.02);
     mesh.frustumCulled = false;
     group = new THREE.Group();
     group.add(mesh);

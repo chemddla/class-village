@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import { mergeParts } from './weld.js';
 import { CAFE_ROOM, CAFE_COUNTER, CAFE_TABLES, CAFE_SEATS } from '../../shared/house.js';
 import { cafeChair, cafeTable } from './cafe-furniture.js';
-import { paint, vertexColorToon, addOutline } from './materials.js';
+import { paint, addOutline } from './materials.js';
+import { floorToon } from './ground-tex.js';
 
 const box = (w, h, d, x, y, z, color, ry = 0) => paint(new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y, z), color);
 const cyl = (rBot, h, x, y, z, color, rTop = rBot, seg = 12) => paint(new THREE.CylinderGeometry(rTop, rBot, h, seg).translate(x, y, z), color);
@@ -135,7 +136,7 @@ export function createCafeView(scene) {
   return {
     show(v) {
       if (v && !mesh) {
-        mesh = addOutline(new THREE.Mesh(cafeGeometry(), vertexColorToon), 0.02);
+        mesh = addOutline(new THREE.Mesh(cafeGeometry(), floorToon('woodZ')), 0.02);
         mesh.frustumCulled = false;
         scene.add(mesh);
       }

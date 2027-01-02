@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { MATS, countMat, buildLevel } from '../../shared/ages.js';
 import { DECOR, DECOR_BY_ID, DECOR_CATS, DECOR_TABS, DECOR_SPOTS, SPOT_BY_ID, cellKey, YARD_STEPS, yardStep, yardNext, yardStepName, decorCost, cannotDecor, decorPrice, paveJoin, decorFits, decorTodo, paveCovers, paveOutline, outranks, PAVE_NB, PAVE_TIER, isFloor, withFill, yardName, yardWhere, spotOpen, spotCount, spotPoint, SWING, SEESAW, swingAngle, swingOffset, seesawTilt, seesawRise } from '../../shared/decor.js';
 import { paint, vertexColorToon, addOutline, basic, terrainH, TIME, CURVE, VIEW, LAMPS, LAMP_N, LAMP_TINT, liveGlows, curveOnly } from './materials.js';
+import { floorToon } from './ground-tex.js';
 import { fireRing, flower, rock, leafCluster, FLOWERS, makeFx } from './build.js';
 import { fmtC } from './shop.js';
 import { LACK } from '../../shared/shop.js';
@@ -686,8 +687,8 @@ export function makeDecor(id, s) { // 시안 화면(client/decor.html)도 쓴다
   const y0 = terrainH(s.x, s.z); // 불빛 자리에만 더한다: 물체는 셰이더(materials.js)가 언덕 높이를 더하니, 여기서 또 올리면 언덕에서 붕 뜬다
   g.position.set(s.x, 0, s.z);
   g.rotation.y = s.rot;
-  const body = new THREE.Mesh(sh.geo, vertexColorToon);
-  g.add(isFloor(DECOR_BY_ID[id]?.cat) ? body : addOutline(body, 0.02)); // 바닥 돌 수천 개에 테두리를 두르면 지저분하고 무겁다
+  const paved = isFloor(DECOR_BY_ID[id]?.cat), body = new THREE.Mesh(sh.geo, paved ? floorToon('pave') : vertexColorToon);
+  g.add(paved ? body : addOutline(body, 0.02)); // 바닥 돌 수천 개에 테두리를 두르면 지저분하고 무겁다
   const bobs = [], halos = [], lights = []; // lights: 둘레 캐릭터·물체를 실제로 밝히는 빛 (세상 좌표, 반지름)
   for (const l of sh.glow) {
     if (l.r) {

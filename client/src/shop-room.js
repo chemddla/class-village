@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import { mergeParts } from './weld.js';
 import { SHOP_ROOM, SHOP_IN_COUNTER } from '../../shared/house.js';
-import { paint, vertexColorToon, addOutline } from './materials.js';
+import { paint, addOutline } from './materials.js';
+import { floorToon } from './ground-tex.js';
 
 const box = (w, h, d, x, y, z, color) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
 const cyl = (r, h, x, y, z, color, r2 = r, seg = 12) => paint(new THREE.CylinderGeometry(r2, r, h, seg).translate(x, y, z), color);
@@ -197,7 +198,7 @@ export function createShopView(scene) {
   return {
     show(v) {
       if (v && !mesh) {
-        mesh = addOutline(new THREE.Mesh(shopGeometry(), vertexColorToon), 0.02);
+        mesh = addOutline(new THREE.Mesh(shopGeometry(), floorToon('woodX')), 0.02);
         mesh.frustumCulled = false;
         scene.add(mesh);
       }

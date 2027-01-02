@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import { mergeParts } from './weld.js';
 import { TRAIN_ROOM, TRAIN_COUNTER, TRAIN_DUMMIES } from '../../shared/house.js';
-import { paint, vertexColorToon, addOutline } from './materials.js';
+import { paint, addOutline } from './materials.js';
+import { floorToon } from './ground-tex.js';
 
 const box = (w, h, d, x, y, z, color, rz = 0) => paint(new THREE.BoxGeometry(w, h, d).rotateZ(rz).translate(x, y, z), color);
 const cyl = (r, h, x, y, z, color, rTop = r, seg = 12) => paint(new THREE.CylinderGeometry(rTop, r, h, seg).translate(x, y, z), color);
@@ -133,7 +134,7 @@ export function createTrainView(scene) {
   return {
     show(v) {
       if (v && !mesh) {
-        mesh = addOutline(new THREE.Mesh(trainGeometry(), vertexColorToon), 0.02);
+        mesh = addOutline(new THREE.Mesh(trainGeometry(), floorToon('woodZ')), 0.02);
         mesh.frustumCulled = false;
         scene.add(mesh);
       }

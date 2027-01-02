@@ -7,7 +7,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { mergeParts } from './weld.js';
 import { GACHA_ROOM, GACHA_COUNTER, GACHA_MACHINES, GACHA_MACHINE_W, GACHA_MACHINE_D } from '../../shared/house.js';
 import { DOLLS, clawLayout, CLAW_BOX, CHUTE } from '../../shared/gacha.js';
-import { paint, vertexColorToon, addOutline } from './materials.js';
+import { paint, addOutline } from './materials.js';
+import { floorToon } from './ground-tex.js';
 import { plushParts } from './plush.js';
 
 const box = (w, h, d, x, y, z, color) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), color);
@@ -147,7 +148,7 @@ export function createGachaView(scene) {
     show(v) {
       if (v && !group) {
         group = new THREE.Group();
-        const mesh = addOutline(new THREE.Mesh(gachaGeometry(), vertexColorToon), 0.02);
+        const mesh = addOutline(new THREE.Mesh(gachaGeometry(), floorToon('tile')), 0.02);
         mesh.frustumCulled = false;
         const glass = new THREE.Mesh(glassGeometry(), new THREE.MeshBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
         glass.frustumCulled = false;
